@@ -87,8 +87,10 @@ jobs:
         steps:
             - id: set-matrix
               run: |
-                  # Use Intel macOS to avoid the constrained macOS arm64 runner pool.
-                  echo 'matrix=[{"runner":"ubuntu","os":"ubuntu-latest"},{"runner":"windows","os":"windows-latest"},{"runner":"macos","os":"macos-15-intel"}]' >> $GITHUB_OUTPUT
+                  # Gate on Ubuntu + Windows only. GitHub does not allocate
+                  # macOS runners for this repository (macOS e2e jobs queue
+                  # ~15 minutes with no runner and are cancelled).
+                  echo 'matrix=[{"runner":"ubuntu","os":"ubuntu-latest"},{"runner":"windows","os":"windows-latest"}]' >> $GITHUB_OUTPUT
 
     e2e:
         needs: [detect-changes, matrix_prep]
