@@ -29,8 +29,7 @@ Retain active work branches for review. Prune obsolete branches after integratio
 
 ## Fork GitHub Actions
 
-Keep `sdk-test`, `ext-vscode-test`, `ext-vscode-test-e2e`, and `desktop-test`
-enabled. SDK/CLI and extension suites run for their source, shared build scripts,
+Keep `sdk-test`, `ext-vscode-test`, and `ext-vscode-test-e2e` enabled. SDK/CLI and extension suites run for their source, shared build scripts,
 dependency, release-helper and workflow changes; documentation-only pushes skip
 these builds. PR change detection and manual test runs remain available.
 
@@ -40,18 +39,17 @@ retains Node 22 as the supported build baseline. Update action pins from officia
 releases and check their `action.yml` runtimes rather than changing `node-version`
 to suppress action-runtime warnings.
 
-For this CLI/VSIX fork, full desktop UI/sidecar and npm package publishing-contract
-checks are optional via `sdk-test`'s `full_upstream_checks` manual input. The Windows
-standalone CLI plugin-resource test, SDK/CLI/Hub tests, SQLite smoke test and terminal
-end-to-end tests remain required. `desktop-test` stays available manually in the
-fork; upstream retains automatic desktop installer checks. Qlty uploads remain
+For this CLI/VSIX fork, npm package publishing-contract checks are optional via
+`sdk-test`'s `full_upstream_checks` manual input. The Windows CLI
+plugin-resource test, SDK/CLI/Hub tests, SQLite smoke test and terminal
+end-to-end tests remain required. Qlty uploads remain
 upstream-only; fork coverage artifacts remain available on GitHub.
 
 The test workflows share the `ci-quiet-period` GitHub environment. Configure its
 **Wait timer** in repository **Settings > Environments** to choose the quiet
 period in whole minutes; zero removes the delay. GitHub holds each workflow's
 initial job before assigning a runner, and downstream build/test jobs wait on
-that initial job. Both independent desktop test jobs use the same wait timer.
+that initial job.
 No deployment record is created. New runs cancel older runs of the same workflow
 on the same branch or PR, restarting the wait for the new run. Manual and reusable
 test runs also respect this environment. Configure the environment in each fork;

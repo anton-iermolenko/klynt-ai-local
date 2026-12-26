@@ -14,8 +14,7 @@
 // per-turn values), turn 2's metrics will equal 2500/65/80/1100 instead of
 // 1500/40/30/900, and the assertions will catch it.
 //
-// The run passes --act because the cassette was recorded in act mode; the
-// default yolo mode sends a follow-up request the cassette lacks.
+// The run passes --act because the cassette was recorded in act mode.
 // ---------------------------------------------------------------------------
 
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";

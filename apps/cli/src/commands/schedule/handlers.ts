@@ -6,7 +6,7 @@ import {
 	formatResolvedAddressLabel,
 	parseJsonObjectFlag,
 	parseList,
-	parseMode,
+	parseUserMode,
 	resolveAddress,
 	toPositiveInt,
 } from "./common";
@@ -63,7 +63,7 @@ export function registerScheduleCommands(
 		.option("--disabled", "Create in disabled state")
 		.option("--max-parallel <n>", "Max parallel executions", "1")
 		.option("--metadata-json <json>", "Metadata as JSON object")
-		.option("--mode <act|plan|yolo>", "Execution mode", "yolo")
+		.option("--mode <act|plan>", "Execution mode (default: auto-approve)")
 		.option("--model <model>", "Model to use")
 		.option("--provider <id>", "Provider ID")
 		.option("--system-prompt <text>", "System prompt override")
@@ -74,6 +74,12 @@ export function registerScheduleCommands(
 	createCmd.action(
 		action(async (name: string) => {
 			const opts = createCmd.opts();
+			const mode = opts.mode === undefined ? "yolo" : parseUserMode(opts.mode);
+			if (!mode) {
+				io.writeErr(`invalid mode: ${opts.mode} (expected act or plan)`);
+				fail();
+				return;
+			}
 			const metadataJson = parseJsonObjectFlag(opts.metadataJson);
 			const metadata = scheduleMetadata({
 				metadata: metadataJson && {
@@ -103,7 +109,7 @@ export function registerScheduleCommands(
 					prompt: opts.prompt,
 					provider: modelSelection.provider,
 					model: modelSelection.model,
-					mode: parseMode(opts.mode) ?? "yolo",
+					mode,
 					workspaceRoot: opts.workspace,
 					cwd: opts.cwd,
 					systemPrompt: opts.systemPrompt,
@@ -253,7 +259,19 @@ export function registerScheduleCommands(
 					io.writeln("No schedules found.");
 					return;
 				}
-				emitJsonOrText(!!opts.json, io, schedules);
+				const displaySchedules = opts.json
+					? schedules
+					: Array.isArray(schedules)
+						? schedules.map((item) =>
+								item &&
+								typeof item === "object" &&
+								"mode" in item &&
+								item.mode === "yolo"
+									? { ...item, mode: "auto-approve" }
+									: item,
+							)
+						: schedules;
+				emitJsonOrText(!!opts.json, io, displaySchedules);
 			} finally {
 				client.close();
 			}

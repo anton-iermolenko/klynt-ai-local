@@ -600,7 +600,7 @@ export async function handleConnectorUserTurn<
 	}
 	await input.onMessageReceived?.(receivedDetails);
 
-	const toolLockCommand = commandName?.match(/^\/(tools|yolo)$/i);
+	const toolLockCommand = commandName?.match(/^\/(tools|auto-approve)$/i);
 	if (input.forceDisableTools && toolLockCommand) {
 		const settingName = toolLockCommand[1]?.toLowerCase();
 		await postConnectorText(
@@ -883,7 +883,7 @@ export async function handleConnectorUserTurn<
 						: []),
 					`isDM=${input.thread.isDM ? "true" : "false"}`,
 					`tools=${effectiveCurrent.enableTools ? "on" : "off"}`,
-					`yolo=${effectiveCurrent.autoApproveTools ? "on" : "off"}`,
+					`auto-approve=${effectiveCurrent.autoApproveTools ? "on" : "off"}`,
 					`muted=${threadMuted ? "true" : "false"}`,
 					`cwd=${effectiveCurrent.cwd || input.baseStartRequest.cwd}`,
 					`workspaceRoot=${effectiveCurrent.workspaceRoot || input.baseStartRequest.workspaceRoot}`,

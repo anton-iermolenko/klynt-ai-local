@@ -31,7 +31,6 @@ README_IMAGES = ("assets/branding/klynt-banner.png",)
 EXTENSION_PACKAGER = "local/package-extension.cjs"
 RELEASE_WORKFLOW = ".github/workflows/klynt-github-release.yml"
 KEPT_WORKFLOWS = (
-    "desktop-test.yml",
     "ext-vscode-test-e2e.yml",
     "ext-vscode-test.yml",
     "klynt-github-release.yml",
@@ -39,6 +38,7 @@ KEPT_WORKFLOWS = (
 )
 RETIRED_WORKFLOWS = (
     "cli-publish.yml",
+    "desktop-test.yml",
     "desktop-publish.yml",
     "ext-jb-test-integration.yml",
     "ext-vscode-ab-package.yml",
@@ -67,9 +67,24 @@ RETIRED_PATHS = (
     "apps/cli/script/publish-npm.ts",
     "sdk/scripts/release.ts",
     "sdk/scripts/version.ts",
+    "apps/examples/desktop-app",
+    "apps/examples/menubar",
+    "apps/vscode/standalone",
+    "apps/vscode/src/standalone",
+    "apps/vscode/src/hosts/external",
+    "apps/vscode/testing-platform",
+    "apps/vscode/scripts/package-standalone.mjs",
+    "apps/vscode/scripts/test-standalone-core-api-server.ts",
+    "apps/vscode/scripts/testing-platform-orchestrator.ts",
+    "apps/vscode/scripts/testing-platform-workos-fetch-mock.cjs",
+    "apps/vscode/scripts/runclinecore.sh",
+    "apps/vscode/scripts/download-ripgrep.mjs",
+    "apps/vscode/scripts/generate-stubs.js",
+    "apps/vscode/scripts/get-vscode-usages.sh",
+    "apps/vscode/scripts/test-hostbridge-server.ts",
+    "apps/vscode/tests/specs",
 )
 PINNED_PROTOBUFJS = "7.6.6"
-STANDALONE_MANIFEST = "apps/vscode/standalone/runtime-files/package.json"
 
 
 def run(root, *args, env=None):
@@ -179,9 +194,6 @@ def verify_packaging_surface(root, tracked=None):
     root_overrides = json.loads((root / "package.json").read_text()).get("overrides", {})
     if root_overrides.get("protobufjs") != PINNED_PROTOBUFJS:
         problems.append(f"root protobufjs override must be {PINNED_PROTOBUFJS}")
-    standalone = json.loads((root / STANDALONE_MANIFEST).read_text())
-    if standalone.get("overrides", {}).get("protobufjs") != PINNED_PROTOBUFJS:
-        problems.append(f"{STANDALONE_MANIFEST} protobufjs override must be {PINNED_PROTOBUFJS}")
     if problems:
         raise ValueError("; ".join(problems))
     return {
@@ -191,7 +203,6 @@ def verify_packaging_surface(root, tracked=None):
         "npmLockfiles": [],
         "bunLockfile": "bun.lock",
         "protobufjsPin": PINNED_PROTOBUFJS,
-        "standaloneRuntimeLockfile": "none (bun-only resolution from runtime-files/package.json)",
     }
 
 

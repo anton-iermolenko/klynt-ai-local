@@ -125,10 +125,8 @@ function createSdkLogger() {
 
 /**
  * Host identity for the session's client context, resolved through HostProvider
- * rather than the `vscode` module directly: this file is also bundled into the
- * standalone cline-core (JetBrains), where `vscode` is a Proxy-stub module and
- * direct API reads would yield non-string values. The hostbridge returns the
- * per-host values (e.g. "Cline for JetBrains" + IDE version on JetBrains).
+ * rather than the `vscode` module directly. The hostbridge returns the
+ * per-host values (extension type, platform name and versions).
  */
 async function resolveHostIdentity() {
 	try {
@@ -956,7 +954,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 
 	// Always pass a providerConfig so the proxy/CA-aware fetch reaches the SDK
 	// gateway; without it the agent loop uses bare global fetch and corporate
-	// proxy/self-signed CA setups fail on JetBrains and CLI. Cloud providers
+	// proxy/self-signed CA setups fail on hosts whose global fetch is not proxy-aware. Cloud providers
 	// additionally need structured options (region/project/auth/SAP OAuth), which core
 	// reads from providerConfig in createAgentModelFromConfig.
 	const nativeProviderConfig = isLocalHostingProvider(sdkProviderId)

@@ -347,7 +347,7 @@ describe("NodeHubClient", () => {
 
 			const client = new NodeHubClient({
 				url: "ws://127.0.0.1:25463/hub",
-				clientType: "code-sidecar",
+				clientType: "cli",
 			});
 			await client.connect();
 			const socket = MockWebSocket.instances[0];

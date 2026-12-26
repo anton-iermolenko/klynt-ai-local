@@ -2,10 +2,14 @@ import { Command, CommanderError, Option } from "commander";
 import { version } from "../../package.json";
 import { CLI_DEFAULT_MAX_CONSECUTIVE_MISTAKES } from "../runtime/defaults";
 import {
+	KLYNT_CREDIT,
+	KLYNT_REPOSITORY_URL,
+	KLYNT_TAGLINE,
+} from "../tui/components/klynt-splash-static";
+import {
 	CLI_COMPACTION_MODE_OPTION_DESCRIPTION,
 	parseCliCompactionMode,
 } from "../utils/compaction-mode";
-import { KLYNT_CREDIT, KLYNT_REPOSITORY_URL, KLYNT_TAGLINE } from "../tui/components/klynt-splash-static";
 import type { ParsedArgs } from "../utils/types";
 
 export { CommanderError };
@@ -31,14 +35,10 @@ export function addRootOptions(cmd: Command): Command {
 				"--restart-role <id>",
 				"Start a fresh conversation for one goal role",
 			)
-			.option(
-				"-y, --yolo",
-				"Auto-approve a limited tool set for unsupervised runs (benchmarks, CI). DANGEROUS: use only in sandboxed environments.",
-			)
 			.option("--json", "Output messages as JSON instead of styled text")
 			.option(
 				"--auto-approve <boolean>",
-				"Set tool auto-approval for all tools (default: true). With a prompt, false runs in act mode instead of yolo.",
+				"Set tool auto-approval for all tools (default: false).",
 				normalizeAutoApproveValue,
 			)
 			.option("-c, --cwd <path>", "Working directory")
@@ -121,10 +121,14 @@ export function createProgram(): Command {
 		})
 		.allowExcessArguments()
 		.enablePositionalOptions()
-		.addHelpText("after", () => `\n${KLYNT_TAGLINE}\nKlynt CLI v${version}\n${KLYNT_REPOSITORY_URL}\n${KLYNT_CREDIT}\n`)
+		.addHelpText(
+			"after",
+			() =>
+				`\n${KLYNT_TAGLINE}\nKlynt CLI v${version}\n${KLYNT_REPOSITORY_URL}\n${KLYNT_CREDIT}\n`,
+		)
 		.argument(
 			"[prompt]",
-			"Your prompt. Runs in yolo mode by default; pass --auto-approve false (or --act/--plan) to opt out.",
+			"Your prompt. Runs in Act mode with approvals by default; pass --auto-approve true to auto-approve tools, or --plan for plan mode.",
 		);
 
 	addRootOptions(program);
@@ -139,13 +143,13 @@ export function commanderToParsedArgs(program: Command): ParsedArgs {
 		verbose: !!opts.verbose,
 		interactive: !!opts.tui,
 		outputMode: opts.json ? "json" : "text",
-		mode: opts.plan ? "plan" : opts.yolo ? "yolo" : opts.zen ? "zen" : "act",
-		modeExplicitlySet: !!(opts.plan || opts.act || opts.yolo || opts.zen),
+		mode: opts.plan ? "plan" : opts.zen ? "zen" : "act",
+		modeExplicitlySet: !!(opts.plan || opts.act || opts.zen),
 		sandbox: !!opts.dataDir,
 		acpMode: !!opts.acp,
 		thinking: false,
 		reasoningEffort: undefined,
-		defaultToolAutoApprove: true,
+		defaultToolAutoApprove: false,
 		id: opts.id,
 		goal: opts.goal,
 		restartRole: opts.restartRole,
@@ -163,10 +167,6 @@ export function commanderToParsedArgs(program: Command): ParsedArgs {
 		} else if (raw) {
 			result.invalidAutoApprove = raw;
 		}
-	}
-	if (opts.yolo) {
-		result.defaultToolAutoApprove = true;
-		result.autoApproveOverride = true;
 	}
 
 	// Timeout validation

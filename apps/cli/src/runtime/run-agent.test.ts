@@ -281,7 +281,7 @@ describe("runAgent", () => {
 		);
 	});
 
-	it("provides submit_and_exit for one-shot yolo runs", async () => {
+	it("provides submit_and_exit for one-shot runs", async () => {
 		const startedAt = new Date("2026-03-22T00:00:00.000Z");
 		const endedAt = new Date("2026-03-22T00:00:01.000Z");
 		sessionManagerMocks.start.mockResolvedValue({
@@ -333,7 +333,7 @@ describe("runAgent", () => {
 					maxConsecutiveMistakes: 3,
 				},
 				logger: undefined,
-				mode: "yolo",
+				mode: "act",
 				modelId: "google/gemini-3-flash-preview",
 				outputMode: "text",
 				providerId: "openrouter",
@@ -471,7 +471,7 @@ describe("runAgent", () => {
 					maxConsecutiveMistakes: 3,
 				},
 				logger: undefined,
-				mode: "yolo",
+				mode: "act",
 				modelId: "google/gemini-3-flash-preview",
 				outputMode: "text",
 				providerId: "openrouter",
@@ -542,7 +542,7 @@ describe("runAgent", () => {
 				maxConsecutiveMistakes: 3,
 			},
 			logger: undefined,
-			mode: "yolo",
+			mode: "act",
 			modelId: "google/gemini-3-flash-preview",
 			outputMode: "text",
 			providerId: "openrouter",
@@ -587,7 +587,7 @@ describe("runAgent", () => {
 					maxConsecutiveMistakes: 3,
 				},
 				logger,
-				mode: "yolo",
+				mode: "act",
 				modelId: "google/gemini-3-flash-preview",
 				outputMode: "text",
 				providerId: "openrouter",
@@ -605,8 +605,6 @@ describe("runAgent", () => {
 		});
 		expect(outputMocks.writeErr).toHaveBeenCalledWith("Missing API key");
 	});
-
-;
 
 	it("emits JSON error lines for non-completed results", async () => {
 		const startedAt = new Date("2026-03-22T00:00:00.000Z");
@@ -655,7 +653,7 @@ describe("runAgent", () => {
 					maxConsecutiveMistakes: 3,
 				},
 				logger: undefined,
-				mode: "yolo",
+				mode: "act",
 				modelId: "anthropic/claude-sonnet-4.6",
 				outputMode: "json",
 				providerId: "cline",
@@ -672,14 +670,6 @@ describe("runAgent", () => {
 			'Missing API key for provider "cline".',
 		);
 	});
-
-;
-
-;
-
-;
-
-;
 
 	it("surfaces post-run bookkeeping failures after a completed result", async () => {
 		const startedAt = new Date("2026-03-22T00:00:00.000Z");
@@ -732,7 +722,7 @@ describe("runAgent", () => {
 				logger: {
 					log: vi.fn(),
 				},
-				mode: "yolo",
+				mode: "act",
 				modelId: "google/gemini-3-flash-preview",
 				outputMode: "text",
 				providerId: "openrouter",
@@ -794,7 +784,7 @@ describe("runAgent", () => {
 					maxConsecutiveMistakes: 3,
 				},
 				logger: undefined,
-				mode: "yolo",
+				mode: "act",
 				modelId: "google/gemini-3-flash-preview",
 				outputMode: "text",
 				providerId: "openrouter",
@@ -855,7 +845,7 @@ describe("runAgent", () => {
 					maxConsecutiveMistakes: 3,
 				},
 				logger: undefined,
-				mode: "yolo",
+				mode: "act",
 				modelId: "google/gemini-3-flash-preview",
 				outputMode: "text",
 				providerId: "openrouter",
@@ -872,8 +862,4 @@ describe("runAgent", () => {
 			expect.stringContaining("[thinking]"),
 		);
 	});
-
-;
-
-;
 });

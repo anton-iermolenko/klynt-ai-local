@@ -16,7 +16,7 @@ export function createMistakeLimitDecisionResolver(input: {
 		if (input.autoApproveAllRef.current) {
 			return {
 				action: "stop" as const,
-				reason: `max consecutive mistakes reached (${context.maxConsecutiveMistakes}) in yolo mode`,
+				reason: `max consecutive mistakes reached (${context.maxConsecutiveMistakes}) with auto-approve enabled`,
 			};
 		}
 		const detail = context.details?.trim();

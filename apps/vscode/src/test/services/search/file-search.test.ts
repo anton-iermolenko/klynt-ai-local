@@ -342,7 +342,7 @@ describe("File Search", () => {
 		})
 
 		it("normalizes platform separators in host-index results and dedupes them against open tabs", async () => {
-			// The JetBrains host relativizes with java.nio Path, so on Windows every
+			// Native hosts may relativize paths with their own separator, so on Windows every
 			// nested item arrives as `cline\sdk\README.md`. The webview then shows
 			// only the label for such paths (every README rendered as "/README.md"),
 			// and the open-tabs dedupe, which already normalizes to `/`, misses them.

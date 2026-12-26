@@ -14,12 +14,12 @@ const ZEN_DISPATCH_ACK_TIMEOUT_MS = 5_000;
  * Unlike a normal CLI run, zen mode does not stay connected to watch the
  * session stream. It submits the turn to the hub and exits immediately. The
  * hub continues to execute the agent loop in the background and, on
- * completion, already publishes a `ui.notify` event which the menubar app
- * (if installed) surfaces as a system notification. If the menubar app is not
- * running, users can still find the result later via `cline history`.
+ * completion, already publishes a `ui.notify` event which connected UI
+ * clients surface as a notification. If no UI client is running, users can
+ * still find the result later via `cline history`.
  *
  * Because no human is available to approve tool calls once the CLI exits,
- * zen mode forces full tool auto-approval (same semantics as yolo) and only
+ * zen mode forces full tool auto-approval (unattended preset) and only
  * works with a hub-backed session. Sandbox mode (enabled via --data-dir) is
  * incompatible with zen because sandbox requires a local backend that
  * terminates with the CLI.
@@ -78,7 +78,7 @@ export async function runZen(
 			userImages,
 			userFiles,
 		} = await buildUserInputMessage(prompt, userInstructionService, {
-			// Zen runs in yolo mode, whose preset has no skills tool — skill
+			// Zen uses the unattended preset, which has no skills tool — skill
 			// commands must keep expanding textually.
 			mode: "yolo",
 		});
@@ -90,7 +90,7 @@ export async function runZen(
 			model: config.modelId,
 			apiKey: config.apiKey || undefined,
 			systemPrompt: config.systemPrompt,
-			// Zen runs unattended: use yolo-style tool behavior so tool calls are
+			// Zen runs unattended: use the unattended preset so tool calls are
 			// auto-approved without a human in the loop.
 			mode: "yolo",
 			rules: undefined,

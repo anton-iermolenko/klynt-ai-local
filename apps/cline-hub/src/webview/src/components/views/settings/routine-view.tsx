@@ -816,7 +816,7 @@ export function RoutineSchedulesContent() {
 				prompt,
 				provider,
 				model,
-				mode: editingSchedule?.mode ?? "yolo", // New routines must default to yolo mode.
+				mode: editingSchedule?.mode ?? "yolo", // New routines default to unattended execution.
 				workspace_root: workspaceRoot,
 				cwd: editingSchedule ? (editingSchedule.cwd ?? null) : workspaceRoot,
 				system_prompt: editingSchedule
@@ -944,7 +944,7 @@ export function RoutineSchedulesContent() {
 										{schedule.name}
 									</h3>
 									<span className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">
-										{schedule.mode}
+										{schedule.mode === "yolo" ? "Auto-approve" : schedule.mode}
 									</span>
 									<span className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">
 										{schedule.cronPattern === ONE_TIME_SCHEDULE_CRON_PATTERN

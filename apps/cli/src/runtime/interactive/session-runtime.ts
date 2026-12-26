@@ -164,13 +164,10 @@ export function createInteractiveSessionRuntime(input: {
 			// but falls back to the local runtime while the hub is prewarmed in the
 			// background. Forcing `hub` here routes through `ensureCompatibleLocalHubUrl`,
 			// which can poll for up to the hub startup timeout before the TUI is usable.
-			// Yolo and sandbox modes must stay fully local and must not prewarm or reuse
+			// Sandbox and goal runs must stay fully local and must not prewarm or reuse
 			// the shared daemon hub.
 			backendMode: "auto",
-			forceLocalBackend:
-				input.config.mode === "yolo" ||
-				input.config.sandbox === true ||
-				forGoal,
+			forceLocalBackend: input.config.sandbox === true || forGoal,
 			capabilities: {
 				toolExecutors: {
 					askQuestion: (question, options) => {
@@ -192,7 +189,6 @@ export function createInteractiveSessionRuntime(input: {
 	const makeRuntimeHooks = (manager: CliCore): RuntimeHooks =>
 		createRuntimeHooks({
 			verbose: input.config.verbose,
-			yolo: input.config.mode === "yolo",
 			cwd: input.config.cwd,
 			workspaceRoot: input.config.workspaceRoot,
 			dispatchHookEvent: async (payload) => {

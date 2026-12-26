@@ -80,7 +80,7 @@ const PROTO_DIR = path.resolve("proto")
 const TS_OUT_DIR = path.resolve("src/shared/proto")
 const GRPC_JS_OUT_DIR = path.resolve("src/generated/grpc-js")
 const NICE_JS_OUT_DIR = path.resolve("src/generated/nice-grpc")
-const DESCRIPTOR_OUT_DIR = path.resolve("dist-standalone/proto")
+const DESCRIPTOR_OUT_DIR = path.resolve("src/generated/proto")
 
 // protoc invokes the ts-proto plugin as a child process, so it needs a path it can
 // directly execute. On POSIX the package's JS bin (with its shebang) works. On
@@ -93,7 +93,7 @@ function resolveTsProtoPlugin() {
 	if (!isWindows) {
 		return pluginJs
 	}
-	const wrapperDir = path.resolve("dist-standalone")
+	const wrapperDir = path.resolve("node_modules/.cache/protoc-gen-ts_proto")
 	fsSync.mkdirSync(wrapperDir, { recursive: true })
 	const wrapperPath = path.join(wrapperDir, "protoc-gen-ts_proto.cmd")
 	// %* forwards protoc's plugin args/stdio to the JS entry run under node.
@@ -184,8 +184,6 @@ async function cleanup() {
 	await rmrf("src/generated")
 
 	// Clean up generated files that were moved.
-	await rmrf("src/standalone/services/host-grpc-client.ts")
-	await rmrf("src/standalone/server-setup.ts")
 	await rmrf("src/hosts/vscode/host-grpc-service-config.ts")
 	await rmrf("src/core/controller/grpc-service-config.ts")
 	const oldhostbridgefiles = [

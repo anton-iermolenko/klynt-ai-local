@@ -153,7 +153,7 @@ describe("cli interactive e2e", () => {
 		const output = outputOf(result);
 		expect(output).toContain("What can I do for you?");
 		expect(output).toContain("○ Plan ● Act (Tab)");
-		expect(output).toContain("Auto-approve all enabled (Shift+Tab)");
+		expect(output).toContain("Auto-approve all disabled (Shift+Tab)");
 	});
 
 	it("toggles plan/act mode with Tab", () => {
@@ -291,10 +291,10 @@ describe("cli interactive e2e", () => {
 		const env: NodeJS.ProcessEnv = { ...createCliEnv(), TERM: "dumb" };
 		delete env.NO_COLOR;
 		delete env.FORCE_COLOR;
-		const result = runInteractiveCli(
-			[{ delaySeconds: 3.0, input: "" }],
-			{ launchArgs: [], env },
-		);
+		const result = runInteractiveCli([{ delaySeconds: 3.0, input: "" }], {
+			launchArgs: [],
+			env,
+		});
 		const rawOutput = `${typeof result.stdout === "string" ? result.stdout : result.stdout.toString("utf8")}${
 			typeof result.stderr === "string"
 				? result.stderr
@@ -302,9 +302,10 @@ describe("cli interactive e2e", () => {
 		}`;
 		const output = outputOf(result);
 		expect(result.status).toBe(1);
-		expect(output).toContain("interactive mode requires an ANSI-capable terminal");
+		expect(output).toContain(
+			"interactive mode requires an ANSI-capable terminal",
+		);
 		expect(output).toContain("Log file:");
 		expect(rawOutput).not.toMatch(/\u001b\[/);
 	});
-
 });

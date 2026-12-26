@@ -55,8 +55,6 @@ describe("session history origin", () => {
 
 	it.each([
 		{ name: "VSCode Extension", source: "vscode" },
-		{ name: "Cline for JetBrains", source: "jetbrains" },
-		{ name: "Cline", source: "jetbrains", platform: "WebStorm" },
 		{ name: "cline-cli", source: "cli" },
 		{ name: "cline-acp", source: "cli" },
 		{ name: "cline-sdk", source: "core" },

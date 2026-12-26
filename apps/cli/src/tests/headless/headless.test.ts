@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// CLI headless use cases  (cline -y / cline --json / piped stdin)
+// CLI headless use cases  (cline "prompt" / cline --json / piped stdin)
 //
 // These tests run cline as a child process (no TUI harness) and assert on
 // stdout, stderr, and exit codes.
@@ -8,8 +8,7 @@
 // Run them with:  CLINE_BIN=... npm test -- headless @live
 //
 // Cassette-backed runs pass --act. The cassettes were recorded in act mode,
-// where a text-only reply ends the run. The default yolo mode ends only on a
-// submit_and_exit call, so it sends a follow-up request the cassettes lack.
+// where a text-only reply ends the run.
 // ---------------------------------------------------------------------------
 
 import { test } from "@microsoft/tui-test";
@@ -23,13 +22,13 @@ import { clineEnv } from "../helpers/env.js";
 import { expectExitCode, expectVisible } from "../helpers/terminal.js";
 
 // ---------------------------------------------------------------------------
-// cline -y "tell me a joke"
+// cline "tell me a joke"
 // Golden path: prints only LLM output (no chrome), then exits 0.
 // Without a usable provider: prints local-provider guidance and exits 1.
 // ---------------------------------------------------------------------------
-test.describe("cline -y (headless unconfigured provider) - removed provider saved", () => {
+test.describe("cline (headless unconfigured provider) - removed provider saved", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["-y", "tell me a joke"] },
+		program: { file: CLINE_BIN, args: ["tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("removed-provider"),
 	});
@@ -57,44 +56,53 @@ test.describe("piped stdin | cline - removed provider saved", () => {
 		env: clineEnv("removed-provider"),
 	});
 
-	test("prints local-provider guidance for piped stdin", async ({ terminal }) => {
+	test("prints local-provider guidance for piped stdin", async ({
+		terminal,
+	}) => {
 		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
 	});
 });
 
 // ---------------------------------------------------------------------------
-// cline -y --verbose "tell me a joke" 2>&1
+// cline --auto-approve true --verbose "tell me a joke" 2>&1
 // Golden path: prints model info, prompt, api request, reasoning, task_completion lines
 // ---------------------------------------------------------------------------
-test.describe("cline -y --verbose - removed provider saved", () => {
+test.describe("cline --auto-approve true --verbose - removed provider saved", () => {
 	test.use({
 		program: {
 			file: "sh",
-			args: ["-c", `${CLINE_BIN} -y --verbose "tell me a joke" 2>&1`],
+			args: [
+				"-c",
+				`${CLINE_BIN} --auto-approve true --verbose "tell me a joke" 2>&1`,
+			],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("removed-provider"),
 	});
 
-	test("prints local-provider guidance in verbose mode", async ({ terminal }) => {
+	test("prints local-provider guidance in verbose mode", async ({
+		terminal,
+	}) => {
 		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
 	});
 });
 
 // ---------------------------------------------------------------------------
-// cline -y --json "tell me a joke"
-// Headless yolo with JSON output (one JSON object per line)
+// cline --json "tell me a joke"
+// Headless mode with JSON output (one JSON object per line)
 // ---------------------------------------------------------------------------
-test.describe("cline -y --json - removed provider saved", () => {
+test.describe("cline --json - removed provider saved", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["-y", "--json", "tell me a joke"] },
+		program: { file: CLINE_BIN, args: ["--json", "tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("removed-provider"),
 	});
 
-	test("outputs JSON error for a removed saved provider", async ({ terminal }) => {
+	test("outputs JSON error for a removed saved provider", async ({
+		terminal,
+	}) => {
 		await expectVisible(terminal, /"type":"error"/i);
 		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
@@ -191,11 +199,17 @@ test.describe("cline --json - authenticated @live", () => {
 // cline -t 2 -y "tell me a joke"
 // Timeout: should print "Error: Timeout" and exit 1
 // ---------------------------------------------------------------------------
-test.describe("cline -t (timeout) - headless yolo", () => {
+test.describe("cline -t (timeout) - headless run", () => {
 	test.use({
 		program: {
 			file: CLINE_BIN,
-			args: ["-t", "2", "-y", "tell me a long detailed joke"],
+			args: [
+				"-t",
+				"2",
+				"--auto-approve",
+				"true",
+				"tell me a long detailed joke",
+			],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
@@ -230,7 +244,7 @@ test.describe("cline --json -t (timeout) - JSON mode", () => {
 });
 
 // ---------------------------------------------------------------------------
-// cline -y -m <model-id> "what model are you"
+// cline -m <model-id> "what model are you"
 // Model flag in headless mode - should use specified model but not persist
 // ---------------------------------------------------------------------------
 test.describe("cline -m (model flag in headless) @live", () => {

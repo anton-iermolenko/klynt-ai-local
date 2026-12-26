@@ -144,7 +144,6 @@ export async function runAgent(
 		logCliError(config.logger, "File index prewarm failed", { error });
 	});
 
-	const isYoloMode = config.mode === "yolo";
 	const toolExecutors = {
 		askQuestion: askQuestionInTerminal,
 		submit: submitAndExitInTerminal,
@@ -154,8 +153,7 @@ export async function runAgent(
 			toolExecutors,
 			requestToolApproval,
 		},
-		forceLocalBackend:
-			isYoloMode || config.sandbox === true || !!config.goalTeam,
+		forceLocalBackend: config.sandbox === true || !!config.goalTeam,
 		logger: config.logger,
 		cwd: config.cwd,
 		workspaceRoot: config.workspaceRoot,
@@ -163,7 +161,6 @@ export async function runAgent(
 	});
 	const runtimeHooks = createRuntimeHooks({
 		verbose: config.verbose,
-		yolo: isYoloMode,
 		cwd: config.cwd,
 		workspaceRoot: config.workspaceRoot,
 		dispatchHookEvent: async (payload) => {

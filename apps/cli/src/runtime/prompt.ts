@@ -88,7 +88,7 @@ function resolveMentionPath(filePath: string): string {
  * description requires the model to invoke it on slash-command references),
  * the typed command passes through and the instructions arrive as a tool
  * result — keeping the persisted transcript as what the user typed. When the
- * tool is unavailable (yolo preset, user toggle), expansion is the only
+ * tool is unavailable (unattended preset, user toggle), expansion is the only
  * delivery path.
  */
 export function shouldExpandSkillSlashCommands(mode?: string): boolean {

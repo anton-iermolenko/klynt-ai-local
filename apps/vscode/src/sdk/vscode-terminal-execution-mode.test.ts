@@ -25,7 +25,7 @@ describe("getEffectiveTerminalExecutionMode", () => {
 		expect(getEffectiveTerminalExecutionMode("vscodeTerminal")).toBe("vscodeTerminal")
 	})
 
-	it("clamps vscodeTerminal to backgroundExec on the standalone (JetBrains/CLI) build", () => {
+	it("clamps vscodeTerminal to backgroundExec on a standalone host build", () => {
 		process.env.IS_STANDALONE = "true"
 		expect(getEffectiveTerminalExecutionMode("vscodeTerminal")).toBe("backgroundExec")
 	})

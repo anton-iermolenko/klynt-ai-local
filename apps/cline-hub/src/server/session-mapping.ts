@@ -94,15 +94,6 @@ function summarizeClient(client: TrackedClient): {
 	label: string;
 	name: string;
 } {
-	const normalizedType = client.clientType.trim().toLowerCase();
-	if (
-		normalizedType === "code-sidecar" ||
-		normalizedType === "code-sidecar-approvals" ||
-		normalizedType === "code-sidecar-observer" ||
-		normalizedType === "code-sidecar-list"
-	) {
-		return { key: "code-app", label: "Klynt Desktop", name: "Klynt Desktop" };
-	}
 	return {
 		key: client.clientId,
 		label: formatClientLabel(client.clientType),

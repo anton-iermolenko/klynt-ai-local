@@ -165,7 +165,6 @@ async function dispatchHookPayload(
 
 export function createRuntimeHooks(options: {
 	verbose?: boolean;
-	yolo?: boolean;
 	cwd?: string;
 	workspaceRoot?: string;
 	dispatchHookEvent: (payload: HookEventPayload) => Promise<void>;
@@ -173,12 +172,6 @@ export function createRuntimeHooks(options: {
 	hooks?: AgentHooks;
 	shutdown: () => Promise<void>;
 } {
-	if (options.yolo === true) {
-		return {
-			hooks: undefined,
-			shutdown: async () => {},
-		};
-	}
 	const verbose = options.verbose === true;
 	const cwd = options.cwd?.trim() || process.cwd();
 	const workspaceRoot = options.workspaceRoot?.trim() || cwd;

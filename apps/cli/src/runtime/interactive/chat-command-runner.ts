@@ -148,7 +148,7 @@ export async function runInteractiveChatCommand(input: {
 			[
 				`sessionId=${input.sessionRuntime.getActiveSessionId()}`,
 				`tools=${input.chatCommandState.enableTools ? "on" : "off"}`,
-				`yolo=${input.autoApproveAllRef.current ? "on" : "off"}`,
+				`auto-approve=${input.autoApproveAllRef.current ? "on" : "off"}`,
 				`cwd=${input.chatCommandState.cwd}`,
 				`workspaceRoot=${input.chatCommandState.workspaceRoot}`,
 			].join("\n"),

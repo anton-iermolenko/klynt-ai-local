@@ -18,7 +18,7 @@ describe("isBunEmbeddedModulePath", () => {
 		"",
 		"   ",
 		"/usr/local/bin/cline",
-		"C:\\Users\\me\\AppData\\Local\\Cline\\code-sidecar.exe",
+		"C:\\Users\\me\\AppData\\Local\\Klynt\\klynt.exe",
 		"./entry.js",
 		"B:\\real-drive\\entry.js",
 		"/home/user/$bunfs/root/entry.js",

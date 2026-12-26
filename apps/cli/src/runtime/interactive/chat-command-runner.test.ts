@@ -207,7 +207,7 @@ describe("runInteractiveChatCommand", () => {
 		});
 
 		const result = await runInteractiveChatCommand({
-			prompt: "/yolo on",
+			prompt: "/auto-approve on",
 			enabled: true,
 			config,
 			host: chatCommandHost,
@@ -223,7 +223,7 @@ describe("runInteractiveChatCommand", () => {
 			turnResult: {
 				usage: { inputTokens: 0, outputTokens: 0 },
 				iterations: 0,
-				commandOutput: "yolo=on",
+				commandOutput: "auto-approve=on",
 			},
 		});
 		expect(state.autoApproveTools).toBe(true);

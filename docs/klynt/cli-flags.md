@@ -8,7 +8,7 @@ This reference describes the `klynt` command as implemented by `apps/cli/src/com
 Usage: klynt [options] [command] [prompt]
 ```
 
-- `prompt` is a single quoted positional argument. One-shot prompt runs default to yolo mode. Pass `--auto-approve false` to run in act mode instead of yolo, or pass `--plan` for plan mode.
+- `prompt` is a single quoted positional argument. A bare `klynt "<prompt>"` runs in Act mode with tool approvals. Pass `--auto-approve true` to approve tools automatically, or `--plan` for plan mode.
 - Piped stdin can be used instead of a prompt argument (for example `cat file.txt | klynt "Summarize this"`).
 - `--json` in an agent run requires either a prompt or piped stdin; it is not supported with `-i/--tui`.
 - `--data-dir` isolates local state at the given directory and enables sandbox mode automatically.
@@ -21,9 +21,8 @@ Usage: klynt [options] [command] [prompt]
 | `-p, --plan` | | | Run in plan mode. |
 | `--goal <file>` | Markdown goal file | | Run or resume a goal team defined in Markdown. |
 | `--restart-role <id>` | Role id | | Start a fresh conversation for one goal role. |
-| `-y, --yolo` | | | Auto-approve a limited tool set for unsupervised runs (benchmarks, CI). Use only in sandboxed environments. |
 | `--json` | | Off | Output messages as JSON instead of styled text. |
-| `--auto-approve <boolean>` | `true` or `false` | `true` | Set tool auto-approval for all tools. With a prompt, `false` runs in act mode instead of yolo. |
+| `--auto-approve <boolean>` | `true` or `false` | `false` | Set tool auto-approval for all tools. Without it, tool calls require approval. |
 | `-c, --cwd <path>` | Directory path | Current directory | Working directory. |
 | `--thinking <level>` | `none`, `low`, `medium`, `high`, `xhigh` | Provider default / last `/model` choice | Set reasoning effort. Bare `--thinking` uses `medium`; omitting it uses the level last chosen with `/model`, or the provider default. |
 | `--compaction <mode>` | `agentic`, `basic`, `off` | `agentic` | Context compaction mode. |

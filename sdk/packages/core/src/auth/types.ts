@@ -1,4 +1,3 @@
-
 import type { OAuthServerCloseInfo, OAuthServerListeningInfo } from "./server";
 
 export interface OAuthPrompt {
@@ -39,8 +38,8 @@ export interface OAuthLoginCallbacks {
 	 *
 	 * Use this to:
 	 * - Show a "waiting for OAuth callback on port N" status indicator in your UI.
-	 * - Forward the port in remote-development environments (e.g. JetBrains
-	 *   Gateway) from the remote machine to the machine running the browser.
+	 * - Forward the port in remote-development environments (e.g. remote SSH
+	 *   or a container) from the remote machine to the machine running the browser.
 	 *
 	 * Paired with `onServerClose` for teardown.
 	 *

@@ -27,11 +27,11 @@ export async function resolveMistakeLimitDecision(
 	| { action: "continue"; guidance?: string }
 	| { action: "stop"; reason?: string }
 > {
-	const yoloEnabled = config.toolPolicies["*"]?.autoApprove !== false;
-	if (yoloEnabled) {
+	const autoApproveEnabled = config.toolPolicies["*"]?.autoApprove !== false;
+	if (autoApproveEnabled) {
 		return {
 			action: "stop",
-			reason: `max consecutive mistakes reached (${context.maxConsecutiveMistakes}) in yolo mode`,
+			reason: `max consecutive mistakes reached (${context.maxConsecutiveMistakes}) with auto-approve enabled`,
 		};
 	}
 	const detail = context.details?.trim();

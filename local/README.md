@@ -106,9 +106,9 @@ publish/test build steps were retired in R12 and are checked absent by
 
 - Workflows: `cli-publish.yml`, `sdk-publish.yml`, `desktop-publish.yml`,
   `ext-jb-test-integration.yml`, `ext-vscode-ab-package.yml`,
-  `ext-vscode-publish*.yml` and the upstream repo janitors (`repo-*.yml`). Kept
-  workflows are `klynt-github-release.yml`, `sdk-test.yml`,
-  `ext-vscode-test.yml`, `ext-vscode-test-e2e.yml` and `desktop-test.yml`; their
+  `ext-vscode-publish*.yml`, `desktop-test.yml` and the upstream repo janitors
+  (`repo-*.yml`). Kept workflows are `klynt-github-release.yml`, `sdk-test.yml`,
+  `ext-vscode-test.yml` and `ext-vscode-test-e2e.yml`; their
   repository guards point at `anton-iermolenko/klynt-ai-local` and the upstream
   `cline/cline` guard conditions were removed.
 - Build scripts: VS Code marketplace publish/nightly/report-issue scripts and
@@ -120,14 +120,12 @@ publish/test build steps were retired in R12 and are checked absent by
 - `apps/vscode-rollout` (upstream A/B extension loader) was removed; no runtime
   or release path referenced it.
 
-**D9 standalone runtime lockfile decision: bun-only, lockfile dropped.**
-`apps/vscode/standalone/runtime-files/package-lock.json` was removed in R14 and
-is not reintroduced. `apps/vscode/scripts/package-standalone.mjs` resolves the
-standalone runtime from `apps/vscode/standalone/runtime-files/package.json` with
-`bun install` into `dist-standalone`, and `protobufjs` is pinned to `7.6.6` in
-the root overrides and the standalone manifest. Evidence: the standalone build
-and core startup were verified with no npm lockfile present, and `release.py
-check` fails if any `package-lock.json`/`npm-shrinkwrap.json` is tracked.
+**D9 superseded (N1): standalone runtime removed.** The desktop app, menubar
+example, desktop-test workflow and standalone `cline-core` build were removed;
+no npm lockfile is reintroduced and `protobufjs` stays pinned to `7.6.6` in the
+root overrides. `release.py check` fails if any
+`package-lock.json`/`npm-shrinkwrap.json` is tracked or a removed desktop,
+menubar or standalone path returns.
 
 ## Local improvements
 

@@ -49,6 +49,16 @@ export function parseMode(
 	return undefined;
 }
 
+/** User-facing schedule modes; unattended (`yolo`) remains an internal legacy value. */
+export function parseUserMode(
+	raw: string | undefined,
+): "act" | "plan" | undefined {
+	if (raw === "act" || raw === "plan") {
+		return raw;
+	}
+	return undefined;
+}
+
 export function emitJsonOrText(
 	json: boolean,
 	io: CommandIo,

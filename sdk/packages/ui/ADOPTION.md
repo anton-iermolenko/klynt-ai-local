@@ -559,7 +559,7 @@ Keep the following outside `@cline/ui`:
 - Next, Tauri, VS Code, and runtime-specific behavior
 - `#__next`, viewport locking, and shell layout
 - Application routes and information architecture
-- Session, workspace, provider, and sidecar behavior
+- Session, workspace, and provider behavior
 - Runtime event normalization and persistence
 - Approval and question request orchestration
 - Product-specific actions and animation
@@ -638,7 +638,6 @@ current product contracts should be compared before standardizing them.
 - [Optional base styles](./theme/base.css)
 - [Complete theme](./theme/index.css)
 - [Package manifest](./package.json)
-- [Desktop theme integration test (monorepo)](https://github.com/cline/cline/blob/main/apps/examples/desktop-app/webview/styles/theme-integration.test.ts)
 
 ## Conversation layout and header
 

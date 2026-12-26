@@ -1184,7 +1184,7 @@ class TelegramConnector extends ConnectorBase<
 			"[telegram] send /whereami in a chat to get its delivery thread id",
 		);
 		io.writeln(
-			"[telegram] use /tools, /yolo, or /cwd <path> to update runtime settings",
+			"[telegram] use /tools, /auto-approve, or /cwd <path> to update runtime settings",
 		);
 		io.writeln("[telegram] send /exit in a chat or press Ctrl+C to stop");
 

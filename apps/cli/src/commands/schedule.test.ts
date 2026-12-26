@@ -124,6 +124,32 @@ describe("runScheduleCommand list output", () => {
 		});
 	});
 
+	it("displays legacy yolo schedules as auto-approve in text output", async () => {
+		mockEnsureCliHubServer.mockResolvedValue({
+			url: "ws://127.0.0.1:25463/hub",
+			authToken: "test-token",
+		});
+		mockHubClientCommand.mockResolvedValue({
+			ok: true,
+			payload: {
+				schedules: [{ scheduleId: "sched_1", name: "Nightly", mode: "yolo" }],
+			},
+		});
+
+		const output: string[] = [];
+		const code = await runScheduleCommand(
+			["list", "--address", "127.0.0.1:25463"],
+			{
+				writeln: (text?: string) => output.push(text ?? ""),
+				writeErr: () => {},
+			},
+		);
+
+		expect(code).toBe(0);
+		expect(output.join("\n")).toContain('"mode": "auto-approve"');
+		expect(output.join("\n")).not.toContain('"mode": "yolo"');
+	});
+
 	it("keeps JSON list output unchanged when --json is provided", async () => {
 		mockEnsureCliHubServer.mockResolvedValue({
 			url: "ws://127.0.0.1:25463/hub",
@@ -218,6 +244,30 @@ describe("runScheduleCommand create", () => {
 				model: "claude-sonnet-4-6",
 			}),
 		);
+	});
+
+	it("rejects removed yolo mode on create", async () => {
+		const errors: string[] = [];
+		const code = await runScheduleCommand(
+			[
+				"create",
+				"Health check",
+				"--cron",
+				"0 */6 * * *",
+				"--prompt",
+				"Run tests",
+				"--workspace",
+				"/tmp/workspace",
+				"--mode",
+				"yolo",
+				"--address",
+				"127.0.0.1:25463",
+			],
+			{ writeln: () => {}, writeErr: (text: string) => errors.push(text) },
+		);
+		expect(code).toBe(1);
+		expect(errors).toEqual(["invalid mode: yolo (expected act or plan)"]);
+		expect(mockHubClientCommand).not.toHaveBeenCalled();
 	});
 
 	it("uses an explicit provider with that provider's configured model", async () => {
@@ -776,6 +826,48 @@ describe("runScheduleCommand import", () => {
 				`schedule delivery needs ${sourcePath} metadata.delivery.threadId: send /whereami in the chat to get it`,
 			]);
 			expect(mockHubClientCommand).not.toHaveBeenCalled();
+		} finally {
+			await rm(sourcePath, { force: true });
+		}
+	});
+
+	it("tolerates legacy yolo mode when importing a schedule", async () => {
+		mockEnsureCliHubServer.mockResolvedValue({
+			url: "ws://127.0.0.1:25463/hub",
+			authToken: "test-token",
+		});
+		mockHubClientCommand.mockResolvedValue({
+			ok: true,
+			payload: { schedule: { scheduleId: "sched_legacy" } },
+		});
+		const sourcePath = join(
+			tmpdir(),
+			`cline-schedule-legacy-${Date.now()}.json`,
+		);
+		await writeFile(
+			sourcePath,
+			JSON.stringify({
+				name: "Legacy Routine",
+				cronPattern: "0 9 * * *",
+				prompt: "review status",
+				mode: "yolo",
+				workspaceRoot: "/tmp/workspace",
+				modelSelection: { providerId: "anthropic", modelId: "claude" },
+			}),
+			"utf8",
+		);
+		try {
+			const errors: string[] = [];
+			const code = await runScheduleCommand(
+				["import", sourcePath, "--address", "127.0.0.1:25463"],
+				{ writeln: () => {}, writeErr: (text: string) => errors.push(text) },
+			);
+			expect(code).toBe(0);
+			expect(errors).toEqual([]);
+			expect(mockHubClientCommand).toHaveBeenCalledWith(
+				"schedule.create",
+				expect.objectContaining({ mode: "yolo" }),
+			);
 		} finally {
 			await rm(sourcePath, { force: true });
 		}

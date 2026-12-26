@@ -41,7 +41,7 @@ export interface LocalOAuthServerOptions {
 	 * Called when the local redirect server successfully binds to a port and is
 	 * ready to receive the OAuth callback. Hosts can use this to display a
 	 * "waiting for callback" status indicator or — in remote-development
-	 * environments like JetBrains Gateway — to forward the port from the remote
+	 * environments — to forward the port from the remote
 	 * machine to the local machine where the user's browser is running.
 	 *
 	 * May be async; `startLocalOAuthServer` will **await** this callback before

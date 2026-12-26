@@ -13,6 +13,7 @@ import type { CoreCompactionContext } from "../../types/config";
 import { buildAgenticSummaryInputBudget } from "./agentic-compaction";
 import { runBasicCompaction } from "./basic-compaction";
 import {
+	type ContextPipelinePrepareTurnInput,
 	createCompactionStateAwarePrepareTurn,
 	createContextCompactionPrepareTurn,
 	createImportedHistoryCompactionPrepareTurn,
@@ -1559,8 +1560,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			: String(mergedContent);
 		expect(mergedText).toContain("\n...");
 	});
-
-;
 
 	it("resolves the summarizer output budget from explicit config, else the default clamped by model metadata", () => {
 		// An explicit value is user/product intent and wins as-is (the gateway
@@ -4327,20 +4326,9 @@ describe("createContextCompactionPrepareTurn", () => {
 		expect(createHandlerMock).not.toHaveBeenCalled();
 		expect(result).toBeUndefined();
 	});
-
 	// ------------------------------------------------------------------
 	// Telemetry coverage — task.compaction_executed / task.compaction_skipped
 	// ------------------------------------------------------------------
-
-;
-
-;
-
-;
-
-;
-
-;
 
 	it("does not immediately re-trigger basic compaction on the next turn after accounting for the protected tail", async () => {
 		const prepareTurn = createContextCompactionPrepareTurn({
@@ -4871,7 +4859,7 @@ describe("createContextCompactionPrepareTurn local context validation", () => {
 		expect(prepare).toBeTypeOf("function");
 		const context = {
 			abortSignal: { throwIfAborted: () => {} },
-		} as unknown as CoreCompactionContext;
+		} as unknown as ContextPipelinePrepareTurnInput;
 		await expect(prepare?.(context)).rejects.toThrow(
 			"Maximum context size is required",
 		);

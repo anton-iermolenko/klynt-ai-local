@@ -9,7 +9,7 @@ import { ClineMemento } from "./ClineStorage"
  * Global, workspace and secret key-value storage goes through this component.
  *
  * This replaces the previous pattern of passing VSCode's ExtensionContext around
- * for storage access. All platforms (VSCode, CLI, JetBrains) use the same
+ * for storage access. All clients (VSCode, CLI) use the same
  * file-backed implementation.
  */
 export interface StorageContext {
@@ -55,10 +55,7 @@ export interface StorageContextOptions {
 	/**
 	 * Explicit workspace storage directory override.
 	 * When set, this path is used directly instead of computing a hash.
-	 * Used by JetBrains (via WORKSPACE_STORAGE_DIR env var).
-	 *
-	 * TODO: Unify JetBrains workspace path scheme with the hash-based approach
-	 * once the JetBrains client side is cleaned up.
+	 * Used by hosts with a custom workspace storage layout or by tests.
 	 */
 	workspaceStorageDir?: string
 }
@@ -119,7 +116,7 @@ export function createStorageContext(opts: StorageContextOptions = {}): StorageC
 	// Resolve workspace storage directory
 	let workspaceDir: string
 	if (opts.workspaceStorageDir) {
-		// Explicit override (JetBrains via env var, or test overrides)
+		// Explicit override (env-configured hosts or test overrides)
 		workspaceDir = opts.workspaceStorageDir
 	} else {
 		// Hash-based workspace isolation (CLI, VSCode)

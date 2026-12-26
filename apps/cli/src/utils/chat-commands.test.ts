@@ -34,7 +34,7 @@ describe("chat commands", () => {
 				expect.stringContaining("Klynt connector commands:"),
 			);
 			expect(reply).toHaveBeenCalledWith(
-				expect.stringContaining("Current state: tools=on, yolo=off"),
+				expect.stringContaining("Current state: tools=on, auto-approve=off"),
 			);
 			expect(reply).toHaveBeenCalledWith(
 				expect.stringContaining(
@@ -150,6 +150,33 @@ describe("chat commands", () => {
 				"Tool controls are locked because this connector was started with --no-tools.",
 			),
 		);
+	});
+
+	it("supports /auto-approve and no longer handles /yolo", async () => {
+		const reply = vi.fn(async () => undefined);
+		const setState = vi.fn(async () => undefined);
+		const context = {
+			enabled: true,
+			getState: async () => ({
+				enableTools: true,
+				autoApproveTools: false,
+				cwd: "/tmp",
+				workspaceRoot: "/tmp",
+			}),
+			setState,
+			reply,
+		};
+
+		expect(await maybeHandleChatCommand("/yolo on", context)).toBe(false);
+		expect(reply).not.toHaveBeenCalled();
+
+		expect(await maybeHandleChatCommand("/auto-approve on", context)).toBe(
+			true,
+		);
+		expect(setState).toHaveBeenCalledWith(
+			expect.objectContaining({ autoApproveTools: true }),
+		);
+		expect(reply).toHaveBeenCalledWith("auto-approve=on");
 	});
 
 	it("treats /new as a reset alias", async () => {

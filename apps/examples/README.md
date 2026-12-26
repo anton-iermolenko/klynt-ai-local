@@ -13,7 +13,7 @@ Prompt it to scaffold agents, create custom tools, wire up plugins, configure pr
 
 ## Getting started
 
-All examples live in this directory. Each is a standalone project with its own `package.json` and README. To run any example:
+All examples live in this directory. Each is an independent project with its own `package.json` and README. To run any example:
 
 ```bash
 cd apps/examples/<example-name>
@@ -46,8 +46,6 @@ Requires Node.js 22+.
 
 | Example | Description | Concepts |
 |---------|-------------|----------|
-| [desktop-app](./desktop-app) | Full Tauri + Next.js desktop app for running and inspecting chat sessions. | Sidecar runtime, websocket transport, session persistence |
-| [menubar](./menubar) | macOS menu bar app with Tauri. | Native app integration, compact UI |
 | [vscode](./vscode) | VS Code extension with chat panel. | Extension API, webview, workspace context |
 
 ## SDK packages

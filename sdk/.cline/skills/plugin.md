@@ -1,11 +1,11 @@
 ---
 name: cline-plugin
-description: Self-contained guide to designing, building, packaging, and distributing a plugin for any Cline-based agent (CLI, VS Code, Kanban, JetBrains, custom SDK hosts). Covers both single-file plugins and full plugin packages.
+description: Self-contained guide to designing, building, packaging, and distributing a plugin for any Cline-based agent (CLI, VS Code, Kanban, custom SDK hosts). Covers both single-file plugins and full plugin packages.
 ---
 
 # Authoring a Cline Agent Plugin
 
-A **Cline plugin** is a TypeScript module that extends any agent built on the Cline Core SDK. The same plugin runs in the Cline CLI, the VS Code and JetBrains extensions, the Kanban host, and any custom app built on `@cline/core` — write it once, every host gets the new behavior.
+A **Cline plugin** is a TypeScript module that extends any agent built on the Cline Core SDK. The same plugin runs in the Cline CLI, the VS Code extension, the Kanban host, and any custom app built on `@cline/core` — write it once, every host gets the new behavior.
 
 A plugin can:
 
@@ -623,7 +623,7 @@ For local typechecking only:
 }
 ```
 
-If your plugin lives outside a monorepo, a minimal standalone `tsconfig.json` works too:
+If your plugin lives outside a monorepo, a minimal self-contained `tsconfig.json` works too:
 
 ```json
 {

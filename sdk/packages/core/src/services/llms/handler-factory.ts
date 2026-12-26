@@ -276,9 +276,9 @@ export function createAgentModelFromConfig(
 
 	const gateway = createGateway({
 		// Forward the host-provided fetch so inference honors proxy/CA config on
-		// JetBrains and CLI, where the global fetch is not proxy-aware. Without
-		// this the agent loop falls back to bare global fetch and corporate
-		// proxy/self-signed CA setups fail.
+		// hosts where the global fetch is not proxy-aware. Without this the agent
+		// loop falls back to bare global fetch and corporate proxy/self-signed CA
+		// setups fail.
 		fetch: normalizedProviderConfig.fetch,
 		providerConfigs: [
 			{
@@ -297,7 +297,6 @@ export function createAgentModelFromConfig(
 			},
 		],
 		logger,
-
 	});
 
 	// The gateway starts with builtin providers only. Custom providers (Add

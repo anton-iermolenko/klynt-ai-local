@@ -35,7 +35,11 @@ const authMocks = vi.hoisted(() => ({
 			return { provider: "openai-compatible" };
 		}
 		const normalized = authMocks.normalizeProviderId(raw);
-		if (normalized === "anthropic" || normalized === "deepseek" || normalized === "cline") {
+		if (
+			normalized === "anthropic" ||
+			normalized === "deepseek" ||
+			normalized === "cline"
+		) {
 			return { provider: "openai-compatible", removedProvider: normalized };
 		}
 		return { provider: normalized };
@@ -375,10 +379,6 @@ describe("runCli lightweight command dispatch", () => {
 		vi.resetModules();
 	});
 
-;
-
-
-
 	it.each([
 		"connect",
 		"mcp",
@@ -602,7 +602,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects a single bare positional prompt token", async () => {
-		const consoleError = vi.spyOn(process.stderr, "write")
+		const consoleError = vi
+			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "nonexistent-command"];
@@ -625,7 +626,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects multiple bare positional prompt tokens", async () => {
-		const consoleError = vi.spyOn(process.stderr, "write")
+		const consoleError = vi
+			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "hello", "world"];
@@ -660,7 +662,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects unknown root flags before loading runtime modules", async () => {
-		const consoleError = vi.spyOn(process.stderr, "write")
+		const consoleError = vi
+			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "--made-up-flag"];
@@ -805,8 +808,6 @@ describe("runCli lightweight command dispatch", () => {
 		);
 	});
 
-;
-
 	it("loads the saved native profile into the CLI footer configuration at startup", async () => {
 		const settings = { provider: "vllm", model: "qwen-27b-max-context" };
 		providerSettingsMocks.getLastUsedProviderSettings.mockReturnValue(settings);
@@ -824,16 +825,6 @@ describe("runCli lightweight command dispatch", () => {
 			localModelProfile: "p1",
 		});
 	});
-
-;
-
-;
-
-;
-
-;
-
-;
 
 	it("treats dash-prefixed positional text after -- as a prompt", async () => {
 		forcePromptModeInput();
@@ -865,7 +856,7 @@ describe("runCli lightweight command dispatch", () => {
 		expect(runtimeMocks.runInteractive).toHaveBeenCalledTimes(1);
 		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
 			expect.objectContaining({
-				defaultToolAutoApprove: true,
+				defaultToolAutoApprove: false,
 				toolPolicies: {
 					"*": { autoApprove: false },
 				},
@@ -932,7 +923,7 @@ describe("runCli lightweight command dispatch", () => {
 			await expect(runCli()).resolves.toBeUndefined();
 			expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
 				expect.objectContaining({
-					defaultToolAutoApprove: true,
+					defaultToolAutoApprove: false,
 					toolPolicies: {
 						"*": { autoApprove: false },
 					},
@@ -1078,14 +1069,6 @@ describe("runCli lightweight command dispatch", () => {
 		);
 	});
 
-;
-
-;
-
-
-
-
-
 	it("runs kanban before loading runtime modules", async () => {
 		process.argv = ["bun", "src/index.ts", "kanban"];
 
@@ -1188,29 +1171,69 @@ describe("runCli lightweight command dispatch", () => {
 		expect(process.exitCode).toBe(1);
 	});
 
-	it("skips hub prewarm for yolo runs", async () => {
+	it("defaults a bare prompt to Act mode with approvals", async () => {
+		mockState.runAgentCalls = 0;
+		runtimeMocks.runAgent.mockClear();
 		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "--yolo", "say hello"];
+		process.argv = ["bun", "src/index.ts", "say hello"];
 
 		const { runCli } = await import("./main");
 
 		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runAgent).toHaveBeenCalledTimes(1);
-		expect(hubRuntimeMocks.ensureCliHubServer).not.toHaveBeenCalled();
+		expect(mockState.runAgentCalls).toBe(1);
+		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
+			"say hello",
+			expect.objectContaining({
+				mode: "act",
+				defaultToolAutoApprove: false,
+				toolPolicies: { "*": { autoApprove: false } },
+			}),
+			expect.anything(),
+		);
 	});
 
-	it("rejects yolo runs with a single bare prompt token", async () => {
-		const consoleError = vi.spyOn(process.stderr, "write")
+	it("keeps --auto-approve true as an explicit auto-approval override", async () => {
+		mockState.runAgentCalls = 0;
+		runtimeMocks.runAgent.mockClear();
+		forcePromptModeInput();
+		process.argv = [
+			"bun",
+			"src/index.ts",
+			"--auto-approve",
+			"true",
+			"say hello",
+		];
+
+		const { runCli } = await import("./main");
+
+		await expect(runCli()).resolves.toBeUndefined();
+		expect(mockState.runAgentCalls).toBe(1);
+		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
+			"say hello",
+			expect.objectContaining({
+				mode: "act",
+				toolPolicies: { "*": { autoApprove: true } },
+			}),
+			expect.anything(),
+		);
+	});
+
+	it.each([
+		"--yolo",
+		"-y",
+	])("rejects removed %s flag before loading runtime modules", async (flag) => {
+		const consoleError = vi
+			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
 		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "--yolo", "hello"];
+		process.argv = ["bun", "src/index.ts", flag, "say hello"];
 
 		const { runCli } = await import("./main");
 
 		await expect(runCli()).resolves.toBeUndefined();
 		expect(process.exitCode).toBe(1);
 		expect(consoleError).toHaveBeenCalledWith(
-			expect.stringContaining("Unknown command or unquoted prompt: hello"),
+			expect.stringContaining(`unknown option '${flag}'`),
 		);
 		expect(runtimeMocks.runAgent).not.toHaveBeenCalled();
 		expect(hubRuntimeMocks.ensureCliHubServer).not.toHaveBeenCalled();
@@ -1240,7 +1263,8 @@ describe("runCli lightweight command dispatch", () => {
 	it("rejects /team without quoted task text", async () => {
 		mockState.runAgentCalls = 0;
 		runtimeMocks.runAgent.mockClear();
-		const consoleError = vi.spyOn(process.stderr, "write")
+		const consoleError = vi
+			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
 
 		forcePromptModeInput();
@@ -1572,10 +1596,6 @@ describe("runCli lightweight command dispatch", () => {
 		expect(process.exitCode).toBe(1);
 		expect(runtimeMocks.runAgent).not.toHaveBeenCalled();
 	});
-
-;
-
-;
 });
 
 describe("stdinHasPipedInput", () => {

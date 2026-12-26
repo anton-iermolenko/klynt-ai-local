@@ -38,7 +38,7 @@ test.describe("root flag descriptions", () => {
 	});
 
 	test("all short flag aliases are shown", async ({ terminal }) => {
-		// `-a` and `-y` are intentionally hidden from help (still accepted at parse time).
+		// `-a` is intentionally hidden from help (still accepted at parse time).
 		await expectVisible(terminal, ["-p", "-t", "-m", "-v", "-c"]);
 	});
 });

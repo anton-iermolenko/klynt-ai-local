@@ -185,13 +185,11 @@ describe("runDoctorCommand", () => {
 						listeningPids: [],
 						hubStartupLocks: [],
 						staleCliPids: [],
-						staleSidecarPids: [],
 					}
 				: {
 						listeningPids: [50174],
 						hubStartupLocks: [],
 						staleCliPids: [50190],
-						staleSidecarPids: [],
 					},
 		);
 	});
@@ -343,7 +341,6 @@ describe("runDoctorCommand", () => {
 			killed: {
 				hubListeners: 0,
 				cliProcesses: 0,
-				sidecarProcesses: 0,
 				hubStartupLocks: 1,
 				hubDiscovery: 1,
 			},
@@ -351,7 +348,6 @@ describe("runDoctorCommand", () => {
 				hubHealthy: false,
 				listeningPids: [],
 				hubStartupLocks: [],
-				staleSidecarPids: [],
 			},
 		});
 		expect(mockClearHubDiscovery).toHaveBeenCalledWith(discoveryPath);
@@ -388,57 +384,6 @@ describe("runDoctorCommand", () => {
 				connectorSessions: 5,
 			},
 		});
-	});
-
-	it.each([
-		[
-			"/src-tauri/bin/code-sidecar",
-			"60123 /Users/example/dev/apps/examples/desktop-app/src-tauri/bin/code-sidecar\n",
-		],
-		[
-			"/bin/desktop-backend/index.js",
-			"60123 /Applications/Cline.app/Contents/MacOS/cline-cli run --no-env-file /Applications/Cline.app/Contents/Resources/bin/desktop-backend/index.js\n",
-		],
-	])("doctor --fix kills stale desktop backend processes matching %s", async (pattern, pgrepOutput) => {
-		const cwd = "/workspace";
-		mockReadHubDiscovery.mockResolvedValue(undefined);
-		mockProbeHubServer.mockResolvedValue(undefined);
-		mockSpawnSync.mockImplementation((command: string, args?: string[]) => {
-			if (
-				command === "pgrep" &&
-				Array.isArray(args) &&
-				args[0] === "-fal" &&
-				args[1] === "--" &&
-				args[2] === pattern
-			) {
-				return { status: 0, stdout: pgrepOutput };
-			}
-			return { status: 1, stdout: "" };
-		});
-		const killSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-
-		const output: string[] = [];
-		const code = await runDoctorCommand(
-			{ cwd, json: true, fix: true },
-			{
-				writeln: (text) => {
-					output.push(text ?? "");
-				},
-				writeErr: () => {},
-			},
-		);
-
-		expect(code).toBe(0);
-		expect(killSpy).toHaveBeenCalledWith(60123, "SIGKILL");
-		expect(JSON.parse(output[0] || "")).toMatchObject({
-			before: {
-				staleSidecarPids: [60123],
-			},
-			killed: {
-				sidecarProcesses: 1,
-			},
-		});
-		killSpy.mockRestore();
 	});
 });
 

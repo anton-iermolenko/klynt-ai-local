@@ -296,7 +296,7 @@ export function resolveDefaultMcpSettingsPath(): string {
 /**
  * Atomically write the MCP settings file using a temp file + rename.
  *
- * Multiple processes (CLI, VSCode extension windows, JetBrains) read and write
+ * Multiple processes (CLI, VSCode extension windows) read and write
  * this file concurrently. A plain writeFileSync can be observed half-written by
  * a concurrent reader, surfacing as a JSON parse error or, for a client that
  * treats an unreadable file as "no servers", silently dropping MCP state.

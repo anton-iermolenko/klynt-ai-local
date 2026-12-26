@@ -497,7 +497,7 @@ describe("RemoteEnvironmentService", () => {
 					platform: "linux",
 					arch: "arm64",
 				});
-				return "/opt/cline/code-sidecar-linux-arm64";
+				return "/opt/cline/klynt-remote-linux-arm64";
 			},
 			fileReadable: async () => true,
 			hashFile: async () => "abcdef0123456789fedcba9876543210",
@@ -538,7 +538,7 @@ describe("RemoteEnvironmentService", () => {
 		);
 		expect(upload).toMatchObject({
 			executable: "ssh",
-			options: { inputFile: "/opt/cline/code-sidecar-linux-arm64" },
+			options: { inputFile: "/opt/cline/klynt-remote-linux-arm64" },
 		});
 		expect(upload?.args.at(-1)).toContain("umask 077; cat >");
 		expect(upload?.args).toContain("ClearAllForwardings=yes");

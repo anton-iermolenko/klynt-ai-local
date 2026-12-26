@@ -418,7 +418,7 @@ describe("Hub agenda task vertical slice", () => {
 				clientId: "desktop",
 				payload: {
 					clientId: "desktop",
-					clientType: "code-sidecar-observer",
+					clientType: "cli-observer",
 					transport: "native",
 					capabilities: [{ name: "approval.respond" }],
 				},

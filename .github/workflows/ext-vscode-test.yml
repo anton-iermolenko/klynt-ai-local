@@ -40,7 +40,6 @@ jobs:
         name: Detect Changes
         outputs:
             vscode: ${{ steps.force.outputs.run_all == 'true' || steps.filter.outputs.vscode == 'true' }}
-            testing_platform: ${{ steps.force.outputs.run_all == 'true' || steps.filter.outputs.testing_platform == 'true' }}
         steps:
             - id: force
               if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
@@ -60,7 +59,6 @@ jobs:
                           - 'apps/vscode/proto/**'
                           - 'apps/vscode/tests/**'
                           - 'apps/vscode/scripts/**'
-                          - 'apps/vscode/standalone/**'
                           - 'apps/vscode/assets/**'
                           - 'apps/vscode/walkthrough/**'
                           - 'apps/vscode/package.json'
@@ -86,34 +84,9 @@ jobs:
                           - 'apps/vscode/playwright*.ts'
                           - 'apps/vscode/test-setup.js'
                           - '.github/workflows/ext-vscode-test.yml'
-                      testing_platform:
-                          - 'apps/vscode/src/**'
-                          - 'apps/vscode/proto/**'
-                          - 'apps/vscode/standalone/**'
-                          - 'apps/vscode/testing-platform/**'
-                          - 'apps/vscode/testing-platform/package.json'
-                          - 'apps/vscode/tests/specs/**'
-                          - 'apps/vscode/package.json'
-                          # Root bun lockfile is authoritative for the whole workspace (incl. apps/vscode).
-                          - 'bun.lock'
-                          - 'package.json'
-                          - 'scripts/**'
-                          - 'local/**'
-                          - '.github/workflows/ext-vscode-test.yml'
-                          - '.github/workflows/ext-vscode-test-e2e.yml'
-                          - '.github/workflows/klynt-github-release.yml'
-                          # SDK source packages are local workspace symlinks (@cline/*), so SDK changes affect the build.
-                          - 'sdk/packages/**'
-                          - 'apps/vscode/buf.yaml'
-                          - 'apps/vscode/tsconfig*.json'
-                          - 'apps/vscode/esbuild.mjs'
-                          - 'apps/vscode/.vscodeignore'
-                          - 'apps/vscode/scripts/**'
-                          - '.github/workflows/ext-vscode-test.yml'
-
     quality-checks:
         needs: detect-changes
-        if: needs.detect-changes.outputs.vscode == 'true' || needs.detect-changes.outputs.testing_platform == 'true'
+        if: needs.detect-changes.outputs.vscode == 'true'
         runs-on: ubuntu-latest
         name: Quality Checks
         defaults:
@@ -129,8 +102,8 @@ jobs:
                   bun-version: "1.4.2"
 
             # Single root install resolves the entire bun workspace (apps/vscode,
-            # webview-ui, testing-platform and the @cline/* SDK symlinks) at once,
-            # so the previous per-package `npm ci` steps collapse into one.
+            # webview-ui and the @cline/* SDK symlinks) at once, so the previous
+            # per-package `npm ci` steps collapse into one.
             - name: Install workspace dependencies
               working-directory: ${{ github.workspace }}
               run: bun install --frozen-lockfile
@@ -208,7 +181,7 @@ jobs:
             # removed. Scripts are now launched with `bun run`, which uses Bun's own
             # built-in cross-platform shell rather than npm's configured script-shell,
             # so that npm-specific Windows workaround no longer applies. Bash-dependent
-            # scripts (e.g. scripts/proto-lint.sh, standalone/runclinecore.sh) are
+            # scripts (e.g. scripts/proto-lint.sh) are
             # invoked explicitly via `bash ...` from within the package scripts, and
             # this job's `defaults.run.shell: bash` (Git Bash on Windows) still covers
             # the workflow `run:` blocks below.
@@ -295,63 +268,12 @@ jobs:
                   cd webview-ui
                   bun run test:coverage
 
-    test-platform-integration:
-        needs: [detect-changes, quality-checks]
-        if: needs.detect-changes.outputs.testing_platform == 'true'
-        runs-on: ubuntu-latest
-        defaults:
-          run:
-            working-directory: apps/vscode
-        steps:
-            - name: Checkout code
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-            - name: Setup Bun
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-              with:
-                  bun-version: "1.4.2"
-
-            # Single root install resolves the whole bun workspace, including the
-            # testing-platform package, so the separate per-package `npm ci` steps
-            # (extension + webview-ui + testing-platform) collapse into one.
-            - name: Install workspace dependencies
-              working-directory: ${{ github.workspace }}
-              run: bun install --frozen-lockfile
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-            # @cline/* are local workspace symlinks to source packages; build dist/
-            # before compiling the standalone core.
-            - name: Build SDK packages
-              working-directory: ${{ github.workspace }}
-              run: bun run build:sdk
-
-            - name: Assert better-sqlite3 native binary present
-              run: |
-                  NODE_FILE="node_modules/better-sqlite3/build/Release/better_sqlite3.node"
-                  if [ ! -f "$NODE_FILE" ]; then
-                    echo "ERROR: better-sqlite3 native binary missing at apps/vscode/$NODE_FILE"
-                    echo "(bun trustedDependencies postinstall likely did not run)"
-                    exit 1
-                  fi
-                  echo "Found better-sqlite3 native binary: $NODE_FILE"
-
-            - name: Download ripgrep binaries
-              run: bun run download-ripgrep
-
-            - name: Compile Standalone
-              run: bun run compile-standalone
-
-            - name: Running testing platform integration spec tests
-              timeout-minutes: 7
-              run: bun run test:tp-orchestrator -- tests/specs/ --count=1 --coverage
-
     # Keep the required "test" check as a tiny aggregate gate instead of the conditional
     # VS Code matrix. GitHub treats conditionally skipped jobs as successful required
     # checks, so the gate below preserves the old required check name while making sure
     # whichever filtered test jobs were selected actually passed.
     test:
-        needs: [detect-changes, quality-checks, vscode-test, test-platform-integration]
+        needs: [detect-changes, quality-checks, vscode-test]
         if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
         name: test
@@ -361,16 +283,14 @@ jobs:
                   DETECT_CHANGES_RESULT: ${{ needs.detect-changes.result }}
                   QUALITY_CHECKS_RESULT: ${{ needs.quality-checks.result }}
                   VSCODE_CHANGED: ${{ needs.detect-changes.outputs.vscode }}
-                  TESTING_PLATFORM_CHANGED: ${{ needs.detect-changes.outputs.testing_platform }}
                   VSCODE_TEST_RESULT: ${{ needs.vscode-test.result }}
-                  TEST_PLATFORM_RESULT: ${{ needs.test-platform-integration.result }}
               run: |
                   if [ "$DETECT_CHANGES_RESULT" != "success" ]; then
                     echo "detect-changes did not succeed: $DETECT_CHANGES_RESULT"
                     exit 1
                   fi
 
-                  if [ "$VSCODE_CHANGED" != "true" ] && [ "$TESTING_PLATFORM_CHANGED" != "true" ]; then
+                  if [ "$VSCODE_CHANGED" != "true" ]; then
                     echo "No root test paths changed; skipping root test requirements."
                     exit 0
                   fi
@@ -382,11 +302,6 @@ jobs:
 
                   if [ "$VSCODE_CHANGED" = "true" ] && [ "$VSCODE_TEST_RESULT" != "success" ]; then
                     echo "vscode-test did not succeed: $VSCODE_TEST_RESULT"
-                    exit 1
-                  fi
-
-                  if [ "$TESTING_PLATFORM_CHANGED" = "true" ] && [ "$TEST_PLATFORM_RESULT" != "success" ]; then
-                    echo "test-platform-integration did not succeed: $TEST_PLATFORM_RESULT"
                     exit 1
                   fi
 

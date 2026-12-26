@@ -4,7 +4,7 @@
  * This enables to uniquely identify which MCP server a tool belongs to.
  *
  * The timeout constants are re-exported from @cline/shared so the extension,
- * CLI, and standalone core all resolve the same default and bounds.
+ * and CLI all resolve the same default and bounds.
  */
 export {
 	DEFAULT_MCP_TIMEOUT_SECONDS,

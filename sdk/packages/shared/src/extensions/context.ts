@@ -10,7 +10,6 @@ import type {
  */
 export type ClientName =
 	| "cline-vscode"
-	| "cline-jetbrains"
 	| "cline-cli"
 	| "cline-sdk"
 	| "cline-kanban"
@@ -70,7 +69,7 @@ export interface WorkspaceContext extends WorkspaceInfo {
 	mode?: string;
 	/** Additional rules/instructions injected into the system prompt */
 	rules?: string;
-	/** IDE display name, e.g. "VS Code", "JetBrains", "Terminal Shell" */
+	/** IDE display name, e.g. "VS Code", "Terminal Shell" */
 	ide?: string;
 	/** Node process.platform string, e.g. "darwin", "win32", "linux" */
 	platform?: string;

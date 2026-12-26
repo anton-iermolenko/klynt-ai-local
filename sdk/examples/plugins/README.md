@@ -1,6 +1,6 @@
 # Cline Plugin Examples
 
-A plugin is a single file (or directory) that extends any Cline agent — CLI, Kanban, VS Code, JetBrains, or anything built on the Core SDK. Drop one in, get new tools, hooks, providers, or message rewriters everywhere.
+A plugin is a single file (or directory) that extends any Cline agent — CLI, Kanban, VS Code, or anything built on the Core SDK. Drop one in, get new tools, hooks, providers, or message rewriters everywhere.
 
 What a plugin can do:
 

@@ -103,14 +103,6 @@
 					{
 						"group": "Usage",
 						"pages": [
-							{
-								"group": "Cline Desktop",
-								"pages": [
-									"usage/cline-desktop",
-									"usage/cline-desktop-ssh",
-									"usage/cline-desktop-local-models"
-								]
-							},
 							"usage/cloud-agents",
 							"usage/ide",
 							"usage/tui",
@@ -387,10 +379,6 @@
 		{
 			"source": "/usage/cli",
 			"destination": "/usage/cli-overview"
-		},
-		{
-			"source": "/getting-started/installing-cline-jetbrains",
-			"destination": "/getting-started/installing-cline"
 		},
 		{
 			"source": "/getting-started/for-new-coders",

@@ -10,11 +10,11 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "can you update @apps/examples/desktop-app/webview/components/agent-sidebar.tsx so that the filter icon comes after the Sessions text button"
+					"text": "can you update @apps/example-app/webview/components/agent-sidebar.tsx so that the filter icon comes after the Sessions text button"
 				},
 				{
 					"type": "text",
-					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:462-480\n\nFiles edited:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:467-477\n\nCommands ran:\n</SYSTEM_NOTICE>"
+					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:462-480\n\nFiles edited:\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:467-477\n\nCommands ran:\n</SYSTEM_NOTICE>"
 				}
 			],
 			"ts": 1783376868634,
@@ -61,7 +61,7 @@
 				},
 				{
 					"type": "text",
-					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n\n\nFiles edited:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:217-217\n\nCommands ran:\n</SYSTEM_NOTICE>"
+					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n\n\nFiles edited:\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:217-217\n\nCommands ran:\n</SYSTEM_NOTICE>"
 				}
 			],
 			"ts": 1783377122343
@@ -95,7 +95,7 @@
 				},
 				{
 					"type": "text",
-					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/ui/button.tsx:1-45\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:250-300\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:240-251\n\nFiles edited:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:469-469\n\nCommands ran:\ngrep -rn \"sidebarItem\\|sidebarText\\|sidebar:\\|variant\" /Users/example/dev/cline/apps/examples/deskto...</SYSTEM_NOTICE>"
+					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n/Users/example/dev/cline/apps/example-app/webview/components/ui/button.tsx:1-45\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:250-300\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:240-251\n\nFiles edited:\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:469-469\n\nCommands ran:\ngrep -rn \"sidebarItem\\|sidebarText\\|sidebar:\\|variant\" /Users/example/dev/cline/apps/examples/deskto...</SYSTEM_NOTICE>"
 				}
 			],
 			"ts": 1783377201986
@@ -129,7 +129,7 @@
 				},
 				{
 					"type": "text",
-					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:354-380\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:356-368\n\nFiles edited:\n/Users/example/dev/cline/apps/examples/desktop-app/webview/components/agent-sidebar.tsx:358-457\n\nCommands ran:\n\n\nYour recent responses:\nThe edit was applied correctly (the diff is just showing line-number shifts). Let me verify the \"Show more\" button now has the `pl-0` class.</SYSTEM_NOTICE>"
+					"text": "<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\nFiles read:\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:354-380\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:356-368\n\nFiles edited:\n/Users/example/dev/cline/apps/example-app/webview/components/agent-sidebar.tsx:358-457\n\nCommands ran:\n\n\nYour recent responses:\nThe edit was applied correctly (the diff is just showing line-number shifts). Let me verify the \"Show more\" button now has the `pl-0` class.</SYSTEM_NOTICE>"
 				}
 			],
 			"ts": 1783377620570

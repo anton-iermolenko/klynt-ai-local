@@ -43,7 +43,6 @@ export const SessionSource = {
 	VSCODE: "vscode",
 	ENTERPRISE: "enterprise",
 	IDE: "ide",
-	JETBRAINS: "jetbrains",
 	NEOVIM: "neovim",
 	UNKNOWN: "unknown",
 } as const;

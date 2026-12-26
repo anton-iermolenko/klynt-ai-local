@@ -624,7 +624,7 @@ describe("handleConnectorUserTurn", () => {
 		});
 
 		expect(messageText(posts.at(-1))).toContain("tools=off");
-		expect(messageText(posts.at(-1))).toContain("yolo=off");
+		expect(messageText(posts.at(-1))).toContain("auto-approve=off");
 
 		await handleConnectorUserTurn({
 			...commonInput,
@@ -667,11 +667,11 @@ describe("handleConnectorUserTurn", () => {
 
 		await handleConnectorUserTurn({
 			...commonInput,
-			text: "/yolo@ClineAdapterBot on",
+			text: "/auto-approve@ClineAdapterBot on",
 		});
 
 		expect(posts.at(-1)).toEqual({
-			raw: "yolo=off (disabled by connector startup)",
+			raw: "auto-approve=off (disabled by connector startup)",
 		});
 	});
 

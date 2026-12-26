@@ -115,20 +115,9 @@ describe("createRuntimeHooks", () => {
 		eventMocks.closeInlineStreamIfNeeded.mockReset();
 	});
 
-	it("disables runtime hooks in yolo mode", async () => {
-		const runtimeHooks = createRuntimeHooks({
-			yolo: true,
-			dispatchHookEvent: vi.fn(),
-		});
-
-		expect(runtimeHooks.hooks).toBeUndefined();
-		await expect(runtimeHooks.shutdown()).resolves.toBeUndefined();
-	});
-
 	it("returns in-process hooks when dispatch is available", async () => {
 		const dispatchHookEvent = vi.fn().mockResolvedValue(undefined);
 		const runtimeHooks = createRuntimeHooks({
-			yolo: false,
 			cwd: "/workspace",
 			workspaceRoot: "/workspace",
 			dispatchHookEvent,
@@ -159,7 +148,6 @@ describe("createRuntimeHooks", () => {
 	it("does not dispatch prompt_submit for injected hook-context messages", async () => {
 		const dispatchHookEvent = vi.fn().mockResolvedValue(undefined);
 		const runtimeHooks = createRuntimeHooks({
-			yolo: false,
 			cwd: "/workspace",
 			workspaceRoot: "/workspace",
 			verbose: false,
@@ -204,7 +192,6 @@ describe("createRuntimeHooks", () => {
 	it("forwards runtime tool timing to tool_result hook payloads", async () => {
 		const dispatchHookEvent = vi.fn().mockResolvedValue(undefined);
 		const runtimeHooks = createRuntimeHooks({
-			yolo: false,
 			cwd: "/workspace",
 			workspaceRoot: "/workspace",
 			dispatchHookEvent,
@@ -230,7 +217,6 @@ describe("createRuntimeHooks", () => {
 	it("suppresses text hook output when verbose is disabled", async () => {
 		const dispatchHookEvent = vi.fn().mockResolvedValue(undefined);
 		const runtimeHooks = createRuntimeHooks({
-			yolo: false,
 			cwd: "/workspace",
 			workspaceRoot: "/workspace",
 			verbose: false,
@@ -247,7 +233,6 @@ describe("createRuntimeHooks", () => {
 	it("prints text hook output when verbose is enabled", async () => {
 		const dispatchHookEvent = vi.fn().mockResolvedValue(undefined);
 		const runtimeHooks = createRuntimeHooks({
-			yolo: false,
 			cwd: "/workspace",
 			workspaceRoot: "/workspace",
 			verbose: true,
@@ -264,7 +249,6 @@ describe("createRuntimeHooks", () => {
 	it("does not dispatch hooks after shutdown", async () => {
 		const dispatchHookEvent = vi.fn().mockResolvedValue(undefined);
 		const runtimeHooks = createRuntimeHooks({
-			yolo: false,
 			cwd: "/workspace",
 			workspaceRoot: "/workspace",
 			verbose: true,

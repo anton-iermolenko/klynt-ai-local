@@ -15,13 +15,13 @@ export function resolveHubUpdateRequiredKeyAction(
 }
 
 /**
- * Yolo and sandbox sessions force the local backend and never attach to the
- * shared managed Hub (see the forceLocalBackend condition in the interactive
- * session runtime), so a build mismatch on that Hub is another installation's
- * concern and must not interrupt these sessions with an update dialog.
+ * Sandbox sessions force the local backend and never attach to the shared
+ * managed Hub (see the forceLocalBackend condition in the interactive session
+ * runtime), so a build mismatch on that Hub is another installation's concern
+ * and must not interrupt these sessions with an update dialog.
  */
 export function shouldWatchManagedHubBuild(
-	config: Pick<Config, "mode" | "sandbox">,
+	config: Pick<Config, "sandbox">,
 ): boolean {
-	return config.mode !== "yolo" && config.sandbox !== true;
+	return config.sandbox !== true;
 }

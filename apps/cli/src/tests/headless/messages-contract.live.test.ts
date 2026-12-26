@@ -4,8 +4,7 @@
 // This file intentionally isolates persisted-artifact assertions so it can be
 // executed independently of the broader headless suite.
 //
-// The run passes --act because the cassette was recorded in act mode; the
-// default yolo mode sends a follow-up request the cassette lacks.
+// The run passes --act because the cassette was recorded in act mode.
 // ---------------------------------------------------------------------------
 
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";

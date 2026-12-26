@@ -12,7 +12,7 @@ export interface OAuthClientCallbacksOptions {
 	 *
 	 * Forwarded directly from `OAuthLoginCallbacks.onServerListening`.
 	 * Use this to show a "waiting for OAuth callback on :::1 port N" status
-	 * message or, in remote-development environments (e.g. JetBrains Gateway),
+	 * message or, in remote-development environments,
 	 * to set up a port-forward from the remote machine to the local one.
 	 */
 	onServerListening?: (info: OAuthServerListeningInfo) => void | Promise<void>;

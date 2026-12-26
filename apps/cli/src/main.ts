@@ -38,8 +38,8 @@ import {
 	installStreamErrorGuards,
 	setCurrentOutputMode,
 	writeErr,
-	writeWarn,
 	writeln,
+	writeWarn,
 } from "./utils/output";
 import {
 	getPersistedProviderApiKey,
@@ -131,7 +131,6 @@ function writePromptArgError(args: string[]): void {
 		`Unknown command or unquoted prompt: ${renderedArgs}\nPrompt text must be passed as a single quoted argument, for example: klynt "fix the tests". Use "klynt --help" to see available commands and flags.`,
 	);
 }
-
 
 export async function runCli(): Promise<void> {
 	registerClineClientIdentity("cline-cli");
@@ -704,7 +703,7 @@ export async function runCli(): Promise<void> {
 		(args.mode !== "act" || args.acpMode || args.worktree || args.id)
 	) {
 		writeErr(
-			"--goal uses Act mode in the project checkout. Omit --plan, --yolo, --zen, --acp, --worktree, and --id.",
+			"--goal uses Act mode in the project checkout. Omit --plan, --zen, --acp, --worktree, and --id.",
 		);
 		process.exitCode = 1;
 		return;
@@ -790,7 +789,7 @@ export async function runCli(): Promise<void> {
 	// Enters the Agent Client Protocol stdio transport and never falls through.
 	if (args.acpMode) {
 		const { runAcpMode } = await import("./acp/index");
-		// Only an explicit `--auto-approve true` (or `--yolo`) enables
+		// Only an explicit `--auto-approve true` enables
 		// auto-approval in ACP mode; We do not respect the default to
 		// avoid accidental auto-approval in ACP mode.
 		await runAcpMode({
@@ -869,7 +868,7 @@ export async function runCli(): Promise<void> {
 	// global settings file; explicit CLI flags take precedence over the
 	// persisted values, which in turn override the built-in defaults.
 	const persistedGlobalSettings = coreServer.readGlobalSettings();
-	const defaultToolAutoApprove = true;
+	const defaultToolAutoApprove = false;
 	const effectiveToolAutoApprove = resolveStartupToolAutoApprove(
 		args,
 		persistedGlobalSettings,
@@ -882,14 +881,7 @@ export async function runCli(): Promise<void> {
 	};
 	const effectiveMode = args.goal
 		? "act"
-		: resolveStartupMode(args, persistedGlobalSettings, {
-				nonInteractive:
-					!args.interactive &&
-					(!!args.prompt || (!process.stdin.isTTY && stdinHasPipedInput())),
-				toolAutoApprove: effectiveToolAutoApprove,
-				teamPrompt:
-					!!args.prompt && rewriteTeamPrompt(args.prompt).kind === "rewritten",
-			});
+		: resolveStartupMode(args, persistedGlobalSettings);
 	const effectiveCompactionMode = resolveStartupCompactionMode(
 		args,
 		persistedGlobalSettings,
@@ -929,7 +921,8 @@ export async function runCli(): Promise<void> {
 	try {
 		const lastUsedProviderSettings =
 			providerSettingsManager.getLastUsedProviderSettings();
-		const rawProvider = args.provider?.trim() || lastUsedProviderSettings?.provider;
+		const rawProvider =
+			args.provider?.trim() || lastUsedProviderSettings?.provider;
 		const resolvedProvider = resolveCliProvider(rawProvider);
 		const provider = resolvedProvider.provider;
 		if (resolvedProvider.removedProvider) {
@@ -937,10 +930,8 @@ export async function runCli(): Promise<void> {
 				`provider "${resolvedProvider.removedProvider}" is no longer available; ignoring its saved configuration. Choose a local provider with --provider or run \`klynt auth\`.`,
 			);
 		}
-		const isYoloMode = effectiveMode === "yolo";
 		const isZenMode = args.mode === "zen";
 		const isHeadless =
-			isYoloMode ||
 			isZenMode ||
 			args.outputMode === "json" ||
 			(!process.stdin.isTTY && !args.interactive);
@@ -951,7 +942,7 @@ export async function runCli(): Promise<void> {
 			process.exitCode = 1;
 			return;
 		}
-		let selectedProviderSettings = resolvedProvider.removedProvider
+		const selectedProviderSettings = resolvedProvider.removedProvider
 			? undefined
 			: providerSettingsManager.getProviderSettings(provider);
 
@@ -960,7 +951,7 @@ export async function runCli(): Promise<void> {
 			selectedProviderSettings,
 		);
 		const providedApiKey = args.key?.trim() || undefined;
-		let apiKey = providedApiKey || persistedApiKey || undefined;
+		const apiKey = providedApiKey || persistedApiKey || undefined;
 
 		const isInteractive =
 			(args.interactive || (!args.prompt && !args.goal)) && !isHeadless;
@@ -1052,8 +1043,8 @@ export async function runCli(): Promise<void> {
 
 			defaultToolAutoApprove,
 			toolPolicies,
-			enableSpawnAgent: !isYoloMode,
-			enableAgentTeams: !isYoloMode,
+			enableSpawnAgent: true,
+			enableAgentTeams: true,
 			enableTools: true,
 			cwd,
 			workspaceRoot,
@@ -1074,7 +1065,7 @@ export async function runCli(): Promise<void> {
 				},
 				logger: loggerAdapter.core,
 			},
-			teamName: !isYoloMode ? args.teamName?.trim() || undefined : undefined,
+			teamName: args.teamName?.trim() || undefined,
 		};
 		if (args.goal) {
 			try {
@@ -1207,8 +1198,8 @@ export async function runCli(): Promise<void> {
 
 		// Zen mode: dispatch the task to the background hub and exit. The CLI
 		// does not stay connected to stream output; completion is delivered via
-		// the hub's existing ui.notify broadcast (picked up by the menubar app
-		// when installed).
+		// the hub's existing ui.notify broadcast (picked up by connected UI
+		// clients).
 		if (isZenMode) {
 			const { runZen } = await import("./runtime/run-zen");
 			await runZen(effectivePrompt, config, userInstructionService);

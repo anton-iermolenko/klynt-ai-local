@@ -176,8 +176,8 @@ describe("cli tuistory e2e", () => {
 	])("shows history restore failures from the welcome screen", async (raw, expectedError) => {
 		const env = createCliEnv();
 		const messagesPath = seedHistory(env, "broken-history", raw);
-		// Yolo keeps this regression test entirely local; no provider turn is sent.
-		const session = await launchCli(["--yolo"], env);
+		// Auto-approve keeps this regression test free of approval prompts; no provider turn is sent.
+		const session = await launchCli(["--auto-approve", "true"], env);
 		await waitForChatView(session);
 		await openHistory(session);
 		await session.press("enter");
@@ -206,7 +206,7 @@ describe("cli tuistory e2e", () => {
 			}),
 			"2026-01-02T12:00:00.000Z",
 		);
-		const session = await launchCli(["--yolo"], env);
+		const session = await launchCli(["--auto-approve", "true"], env);
 		await waitForChatView(session);
 		await openHistory(session);
 		await session.waitForText("Latest: Fresh continuation", {
@@ -233,7 +233,7 @@ describe("cli tuistory e2e", () => {
 		const screen = await session.text({ trimEnd: true });
 		expect(screen).toContain("What can I do for you?");
 		expect(screen).toContain("○ Plan ● Act (Tab)");
-		expect(screen).toContain("Auto-approve all enabled (Shift+Tab)");
+		expect(screen).toContain("Auto-approve all disabled (Shift+Tab)");
 	});
 
 	it("toggles plan/act mode with Tab", async () => {
@@ -258,16 +258,16 @@ describe("cli tuistory e2e", () => {
 		const session = await launchCli();
 		await waitForChatView(session);
 		expect(await session.text()).toContain(
-			"Auto-approve all enabled (Shift+Tab)",
+			"Auto-approve all disabled (Shift+Tab)",
 		);
 
 		await session.press(["shift", "tab"]);
-		await session.waitForText("Auto-approve all disabled (Shift+Tab)", {
+		await session.waitForText("Auto-approve all enabled (Shift+Tab)", {
 			timeout: UI_TIMEOUT_MS,
 		});
 
 		const screen = await session.text();
-		expect(screen).not.toContain("Auto-approve all enabled (Shift+Tab)");
+		expect(screen).not.toContain("Auto-approve all disabled (Shift+Tab)");
 	});
 
 	it("opens /settings, navigates tabs, and closes with Escape", async () => {
@@ -314,5 +314,4 @@ describe("cli tuistory e2e", () => {
 		expect(screen).toContain("Settings");
 		expect(screen).toContain("▸ Provider");
 	});
-
 });

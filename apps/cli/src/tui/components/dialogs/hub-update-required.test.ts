@@ -28,21 +28,11 @@ describe("hub update required dialog", () => {
 });
 
 describe("shouldWatchManagedHubBuild", () => {
-	it("watches for hub-attached modes", () => {
-		expect(shouldWatchManagedHubBuild({ mode: "act", sandbox: false })).toBe(
-			true,
-		);
-		expect(shouldWatchManagedHubBuild({ mode: "plan", sandbox: false })).toBe(
-			true,
-		);
+	it("watches for hub-attached sessions", () => {
+		expect(shouldWatchManagedHubBuild({ sandbox: false })).toBe(true);
 	});
 
-	it("skips yolo and sandbox sessions, which force the local backend and never attach to the managed Hub", () => {
-		expect(shouldWatchManagedHubBuild({ mode: "yolo", sandbox: false })).toBe(
-			false,
-		);
-		expect(shouldWatchManagedHubBuild({ mode: "act", sandbox: true })).toBe(
-			false,
-		);
+	it("skips sandbox sessions, which force the local backend and never attach to the managed Hub", () => {
+		expect(shouldWatchManagedHubBuild({ sandbox: true })).toBe(false);
 	});
 });

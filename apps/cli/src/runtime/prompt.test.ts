@@ -93,9 +93,9 @@ describe("resolveSystemPrompt workspace metadata", () => {
 	});
 });
 
-describe("resolveSystemPrompt YOLO mode", () => {
+describe("resolveSystemPrompt unattended preset", () => {
 	it("preserves caller rules and workspace metadata without plan/act instructions", async () => {
-		const cwd = mkdtempSync(join(tmpdir(), "cline-yolo-prompt-"));
+		const cwd = mkdtempSync(join(tmpdir(), "cline-unattended-prompt-"));
 		workspaceDirectories.push(cwd);
 
 		const prompt = await resolveSystemPrompt({

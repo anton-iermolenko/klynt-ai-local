@@ -52,8 +52,16 @@ describe("parseArgs", () => {
 			acpMode: false,
 			thinking: false,
 			reasoningEffort: undefined,
-			defaultToolAutoApprove: true,
+			defaultToolAutoApprove: false,
 		});
+	});
+
+	it("defaults a bare prompt to Act mode with approvals", () => {
+		const parsed = parseArgs(["Audit the repo"]);
+		expect(parsed.mode).toBe("act");
+		expect(parsed.modeExplicitlySet).toBe(false);
+		expect(parsed.defaultToolAutoApprove).toBe(false);
+		expect(parsed.autoApproveOverride).toBeUndefined();
 	});
 
 	it("parses prompt, runtime flags, and global approval settings", () => {
@@ -215,19 +223,11 @@ describe("parseArgs", () => {
 		expect(parsed.invalidRetries).toBeUndefined();
 	});
 
-	it("supports yolo as an auto-approval shortcut", () => {
-		const parsedYolo = parseArgs(["--yolo"]);
-		expect(parsedYolo.mode).toBe("yolo");
-		expect(parsedYolo.defaultToolAutoApprove).toBe(true);
-		expect(parsedYolo.autoApproveOverride).toBe(true);
-	});
-
 	it("marks explicit mode flags so persisted settings do not override them", () => {
 		expect(parseArgs([]).modeExplicitlySet).toBe(false);
 		expect(parseArgs(["Audit the repo"]).modeExplicitlySet).toBe(false);
 		expect(parseArgs(["--plan"]).modeExplicitlySet).toBe(true);
 		expect(parseArgs(["--act"]).modeExplicitlySet).toBe(true);
-		expect(parseArgs(["--yolo"]).modeExplicitlySet).toBe(true);
 		expect(parseArgs(["--zen", "do it"]).modeExplicitlySet).toBe(true);
 	});
 

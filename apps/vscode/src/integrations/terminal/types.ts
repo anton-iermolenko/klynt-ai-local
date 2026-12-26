@@ -2,9 +2,8 @@
  * Shared terminal process types for the VSCode foreground terminal manager.
  *
  * These types describe the event/process surface implemented by
- * `VscodeTerminalProcess` and consumed by `VscodeTerminalManager`. The
- * standalone (CLI/JetBrains) terminal manager was removed — those hosts run
- * commands through the SDK's built-in `run_commands` (child_process) tool.
+ * `VscodeTerminalProcess` and consumed by `VscodeTerminalManager`. Other hosts
+ * run commands through the SDK's built-in `run_commands` (child_process) tool.
  */
 
 import type { EventEmitter } from "events"

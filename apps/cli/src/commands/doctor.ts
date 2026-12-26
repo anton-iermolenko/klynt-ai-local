@@ -71,7 +71,6 @@ type DoctorStatus = {
 	staleHubPids: number[];
 	hubStartupLocks: StartupArtifact[];
 	staleCliPids: number[];
-	staleSidecarPids: number[];
 	activeConnectors: ActiveConnectorRecord[];
 	/** Undefined when the running hub cannot report supervision. */
 	supervisedConnectors?: SupervisedConnectorRecord[];
@@ -256,30 +255,6 @@ function listStaleHubPids(currentHubPids: number[]): number[] {
 			if (current.has(record.pid) || /\bpgrep\s+-fal\b/.test(record.command)) {
 				continue;
 			}
-			records.set(record.pid, record);
-		}
-	}
-	return [...records.values()].map((record) => record.pid);
-}
-
-function listStaleSidecarPids(): number[] {
-	const patterns = [
-		"/apps/examples/desktop-app/sidecar/index.ts",
-		"/apps/examples/desktop-app/dist/sidecar/index.js",
-		// The packaged desktop backend runs on the bundled Cline CLI.
-		"/bin/desktop-backend/index.js",
-		// Keep the pre-example-reorg paths so `doctor --fix` can still clean up
-		// stale sidecars that were launched from older checkouts.
-		"/apps/code/sidecar/index.ts",
-		"/apps/code/dist/sidecar/index.js",
-		// Backend executable of earlier desktop releases.
-		"/src-tauri/bin/code-sidecar",
-		"/Resources/code-sidecar",
-		" code-sidecar",
-	];
-	const records = new Map<number, ProcessRecord>();
-	for (const pattern of patterns) {
-		for (const record of listMatchingProcesses(pattern)) {
 			records.set(record.pid, record);
 		}
 	}
@@ -472,7 +447,6 @@ async function collectDoctorStatus(cwd: string): Promise<DoctorStatus> {
 		staleHubPids: listStaleHubPids(currentHubPids),
 		hubStartupLocks: listHubStartupLocks(cwd),
 		staleCliPids: listStaleCliPids(),
-		staleSidecarPids: listStaleSidecarPids(),
 		activeConnectors: listActiveConnectors(),
 		...((await listSupervisedConnectorsSafely()) ?? {}),
 		recentSpawnedProcesses: readRecentSpawnedProcesses(),
@@ -679,7 +653,6 @@ export async function runDoctorCommand(
 		writeln(formatDaemonPidList("stale hub daemons", before.staleHubPids));
 		writeln(formatStartupLockList("hub startup locks", before.hubStartupLocks));
 		writeln(formatPidList("cli processes", before.staleCliPids));
-		writeln(formatPidList("sidecar processes", before.staleSidecarPids));
 		if (before.activeConnectors.length === 0) {
 			writeln(`active connectors ${c.dim}0${c.reset}`);
 		} else {
@@ -703,12 +676,9 @@ export async function runDoctorCommand(
 		if (
 			before.listeningPids.length > 0 ||
 			before.staleHubPids.length > 0 ||
-			before.staleCliPids.length > 0 ||
-			before.staleSidecarPids.length > 0
+			before.staleCliPids.length > 0
 		) {
-			io.writeln(
-				"\nRun `klynt doctor fix` to kill all stale local processes, including stale sidecars.",
-			);
+			io.writeln("\nRun `klynt doctor fix` to kill all stale local processes.");
 		}
 		return 0;
 	}
@@ -734,13 +704,6 @@ export async function runDoctorCommand(
 			!staleHubTargets.includes(pid),
 	);
 	const killedCli = killPids(staleCliTargets);
-	const staleSidecarTargets = before.staleSidecarPids.filter(
-		(pid) =>
-			!refreshedAfterGracefulStop.listeningPids.includes(pid) &&
-			!staleHubTargets.includes(pid) &&
-			!staleCliTargets.includes(pid),
-	);
-	const killedSidecars = killPids(staleSidecarTargets);
 	const stoppedConnectors = await stopAllConnectors({
 		writeln: () => {},
 		writeErr: () => {},
@@ -761,7 +724,6 @@ export async function runDoctorCommand(
 					hubListeners: killedHub,
 					staleHubDaemons: killedStaleHubs,
 					cliProcesses: killedCli,
-					sidecarProcesses: killedSidecars,
 					connectorProcesses: stoppedConnectors.stoppedProcesses,
 					connectorSessions: stoppedConnectors.stoppedSessions,
 					hubStartupLocks: clearedArtifacts.startupLocks,
@@ -774,7 +736,6 @@ export async function runDoctorCommand(
 	writeln(`killed hub listeners ${c.dim}${killedHub}${c.reset}`);
 	writeln(`killed stale hub daemons ${c.dim}${killedStaleHubs}${c.reset}`);
 	writeln(`killed cli processes ${c.dim}${killedCli}${c.reset}`);
-	writeln(`killed sidecar processes ${c.dim}${killedSidecars}${c.reset}`);
 	writeln(
 		`stopped connector processes ${c.dim}${stoppedConnectors.stoppedProcesses}${c.reset}`,
 	);
@@ -817,16 +778,9 @@ export async function runDoctorCommand(
 			survived(staleCliTargets, after.staleCliPids),
 		),
 	);
-	writeln(
-		formatPidList(
-			"remaining sidecar processes",
-			survived(staleSidecarTargets, after.staleSidecarPids),
-		),
-	);
 	const spawnedDuringFix = [
 		...appeared(staleHubTargets, after.staleHubPids),
 		...appeared(staleCliTargets, after.staleCliPids),
-		...appeared(staleSidecarTargets, after.staleSidecarPids),
 	];
 	if (spawnedDuringFix.length > 0) {
 		writeln(formatDaemonPidList("started during fix", spawnedDuringFix));

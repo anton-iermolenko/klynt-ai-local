@@ -11,9 +11,8 @@ const require = createRequire(import.meta.url)
 
 const production = process.argv.includes("--production") || process.env["IS_DEBUG_BUILD"] === "false"
 const watch = process.argv.includes("--watch")
-const standalone = process.argv.includes("--standalone")
 const e2eBuild = process.argv.includes("--e2e-build")
-const destDir = standalone ? "dist-standalone" : "dist"
+const destDir = "dist"
 
 /**
  * @type {import('esbuild').Plugin}
@@ -90,14 +89,14 @@ const esbuildProblemMatcherPlugin = {
 
 const buildEnvVars = {
 	"import.meta.url": "_importMetaUrl",
-	"process.env.IS_STANDALONE": JSON.stringify(standalone ? "true" : "false"),
+	"process.env.IS_STANDALONE": "false",
 }
 
 if (production) {
 	// IS_DEV is always disable in production builds.
 	buildEnvVars["process.env.IS_DEV"] = "false"
 }
-// Base configuration shared between extension and standalone builds
+// Base configuration for the extension build
 const baseConfig = {
 	bundle: true,
 	minify: production,
@@ -154,16 +153,6 @@ const extensionConfig = {
 	metafile: true,
 }
 
-// Standalone-specific configuration
-const standaloneConfig = {
-	...baseConfig,
-	entryPoints: ["src/standalone/cline-core.ts"],
-	outfile: `${destDir}/cline-core.js`,
-	// These modules need to load files from the module directory at runtime,
-	// so they cannot be bundled.
-	external: ["vscode", "@grpc/reflection", "grpc-health-check", "better-sqlite3"],
-}
-
 // E2E build script configuration
 const e2eBuildConfig = {
 	...baseConfig,
@@ -186,7 +175,7 @@ function copyPluginRuntime() {
 }
 
 async function main() {
-	const config = standalone ? standaloneConfig : e2eBuild ? e2eBuildConfig : extensionConfig
+	const config = e2eBuild ? e2eBuildConfig : extensionConfig
 	if (!e2eBuild) copyPluginRuntime()
 	const extensionCtx = await esbuild.context(config)
 	if (watch) {

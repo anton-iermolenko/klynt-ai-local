@@ -32,18 +32,6 @@ export function resolveClientSessionSource(
 	if (identity.includes("vscode") || identity.includes("visual studio code")) {
 		return SessionSource.VSCODE;
 	}
-	if (
-		identity.includes("jetbrains") ||
-		identity.includes("webstorm") ||
-		identity.includes("intellij") ||
-		identity.includes("pycharm") ||
-		identity.includes("goland") ||
-		identity.includes("clion") ||
-		identity.includes("rider") ||
-		identity.includes("android studio")
-	) {
-		return SessionSource.JETBRAINS;
-	}
 	if (identity.includes("neovim")) return SessionSource.NEOVIM;
 	if (identity.includes("kanban")) return SessionSource.KANBAN;
 	if (identity.includes("desktop")) return SessionSource.DESKTOP;

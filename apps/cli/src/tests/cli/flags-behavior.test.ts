@@ -76,20 +76,21 @@ test.describe("cline --config (local OpenAI-compatible fixture)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// cline --json --yolo "prompt"
-// Starts cline in headless yolo mode with all output conforming to JSON
+// cline --json --auto-approve true "prompt"
+// Starts cline in headless mode with all output conforming to JSON
 // ---------------------------------------------------------------------------
-test.describe("cline --json (headless yolo mode)", () => {
+test.describe("cline --json (headless auto-approve mode)", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["--json", "--yolo", "tell me a joke"] },
+		program: {
+			file: CLINE_BIN,
+			args: ["--json", "--auto-approve", "true", "tell me a joke"],
+		},
 		...TERMINAL_WIDE,
 		env: clineEnv("removed-provider"),
 	});
 
-	test("starts in headless yolo mode with JSON output", async ({
-		terminal,
-	}) => {
-		// Explicit yolo with --json should produce a JSON error line when only a removed provider is saved.
+	test("starts in headless mode with JSON output", async ({ terminal }) => {
+		// Explicit auto-approval with --json should produce a JSON error line when only a removed provider is saved.
 		await expectVisible(terminal, /No provider is configured/i);
 	});
 });

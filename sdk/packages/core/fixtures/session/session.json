@@ -34,7 +34,7 @@
 			"forkedAt": "2026-07-15T05:42:01.804Z",
 			"source": "cli"
 		},
-		"title": "can you update @apps/examples/desktop-app/webview/components/agent-sidebar.tsx so that the filter icon comes afte (fork)"
+		"title": "can you update @apps/example-app/webview/components/agent-sidebar.tsx so that the filter icon comes afte (fork)"
 	},
 	"messages_path": "/Users/example/.cline/data/sessions/1784094124598_rruoq/1784094124598_rruoq.messages.json"
 }

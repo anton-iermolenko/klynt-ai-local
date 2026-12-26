@@ -22,17 +22,17 @@ describe("resolveClineRequestClientContext", () => {
 
 	it("reports the host's identity", async () => {
 		mocks.getHostVersion.mockResolvedValue({
-			clineType: "Cline for JetBrains",
+			clineType: "Cline for CLI",
 			clineVersion: "4.2.0",
-			platform: "IntelliJ IDEA",
+			platform: "cli",
 			version: "2025.3",
 		})
 		mocks.getWorkspacePaths.mockResolvedValue({ paths: ["/a", "/b"] })
 
 		await expect(resolveClineRequestClientContext()).resolves.toEqual({
-			name: "Cline for JetBrains",
+			name: "Cline for CLI",
 			version: "4.2.0",
-			platform: "IntelliJ IDEA",
+			platform: "cli",
 			platformVersion: "2025.3",
 			isMultiRoot: true,
 		})

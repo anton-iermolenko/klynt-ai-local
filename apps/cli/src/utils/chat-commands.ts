@@ -297,9 +297,9 @@ function formatHelp(state: ChatCommandState): string {
 		"Klynt connector commands:",
 		"/help or /start - show this help",
 		"/new or /clear - start a fresh session",
-		"/whereami - show thread, cwd, tools, and yolo state",
+		"/whereami - show thread, cwd, tools, and auto-approve state",
 		"/tools [on|off|toggle] - allow repo/file/shell tools",
-		"/yolo [on|off|toggle] - auto-approve tool use",
+		"/auto-approve [on|off|toggle] - auto-approve tool use",
 		"/cwd <path> - change working directory",
 		"/schedule create/list/trigger/delete - manage scheduled workflows",
 		"/abort - stop the current task",
@@ -307,7 +307,7 @@ function formatHelp(state: ChatCommandState): string {
 		"/unmute [target] - resume processing this thread or target",
 		"/exit - stop this connector",
 		"",
-		`Current state: tools=${state.enableTools ? "on" : "off"}, yolo=${state.autoApproveTools ? "on" : "off"}, muted=${state.threadMuted ? "true" : "false"}`,
+		`Current state: tools=${state.enableTools ? "on" : "off"}, auto-approve=${state.autoApproveTools ? "on" : "off"}, muted=${state.threadMuted ? "true" : "false"}`,
 		state.toolsLocked
 			? "Tool controls are locked because this connector was started with --no-tools."
 			: undefined,
@@ -400,19 +400,21 @@ function createDefaultChatCommandHost(): ChatCommandHost {
 			},
 		})
 		.register("command", {
-			names: ["/yolo"],
+			names: ["/auto-approve"],
 			run: async ({ args, state }, context) => {
 				const resolved = parseBooleanValue(args[0], state.autoApproveTools);
 				if (args[0] && resolved === undefined) {
-					await context.reply(usage("/yolo [on|off|toggle]"));
+					await context.reply(usage("/auto-approve [on|off|toggle]"));
 					return;
 				}
 				if (resolved === undefined) {
-					await context.reply(`yolo=${state.autoApproveTools ? "on" : "off"}`);
+					await context.reply(
+						`auto-approve=${state.autoApproveTools ? "on" : "off"}`,
+					);
 					return;
 				}
 				await context.setState({ ...state, autoApproveTools: resolved });
-				await context.reply(`yolo=${resolved ? "on" : "off"}`);
+				await context.reply(`auto-approve=${resolved ? "on" : "off"}`);
 			},
 		})
 		.register("command", {

@@ -12,14 +12,13 @@ on:
             - "apps/cline-hub/**"
             - "package.json"
             - "bun.lock"
-            - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
             - ".github/workflows/klynt-github-release.yml"
             - "local/**"
     workflow_dispatch:
         inputs:
             full_upstream_checks:
-                description: Also test desktop app and SDK publishing contracts
+                description: Also test SDK publishing contracts
                 type: boolean
                 default: false
     pull_request:
@@ -30,14 +29,13 @@ on:
             - "apps/cline-hub/**"
             - "package.json"
             - "bun.lock"
-            - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
             - ".github/workflows/klynt-github-release.yml"
             - "local/**"
     workflow_call:
         inputs:
             full_upstream_checks:
-                description: Also test desktop app and SDK publishing contracts
+                description: Also test SDK publishing contracts
                 type: boolean
                 default: false
             source_ref:
@@ -162,24 +160,6 @@ jobs:
             - name: Run SDK Tests (Windows)
               if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' && steps.build_cli_step.outcome == 'success' && matrix.os == 'windows-latest' }}
               run: bun -F './sdk/packages/**' test
-
-            - name: Run Desktop Sidecar Tests
-              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os == 'ubuntu-latest' }}
-              run: |
-                  bun -F @cline/code test:sidecar
-                  bun -F @cline/code test:sidecar-startup
-
-            - name: Run Windows compiled plugin resource tests
-              if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os == 'windows-latest' }}
-              run: bun -F @cline/code test:sidecar-startup --test-name-pattern "standalone CLI"
-
-            - name: Run Desktop Settings UI Tests
-              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' }}
-              run: bun -F @cline/code test:settings-ui
-
-            - name: Run Desktop Chat UI Tests
-              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' }}
-              run: bun -F @cline/code test:chat-ui
 
             - name: Smoke test SQLite under Node
               if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os != 'windows-latest' }}

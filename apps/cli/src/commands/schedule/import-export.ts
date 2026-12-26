@@ -10,6 +10,7 @@ import {
 	parseJsonObjectFlag,
 	parseList,
 	parseMode,
+	parseUserMode,
 	resolveAddress,
 	toPositiveInt,
 } from "./common";
@@ -242,7 +243,7 @@ export function registerScheduleUpdateCommand(
 		.option("--enabled", "Enable the schedule")
 		.option("--max-parallel <n>", "New max parallel executions")
 		.option("--metadata-json <json>", "New metadata as JSON object")
-		.option("--mode <act|plan|yolo>", "New execution mode")
+		.option("--mode <act|plan>", "New execution mode")
 		.option("--model <model>", "New model")
 		.option("--name <name>", "New name")
 		.option("--pause", "Pause the schedule")
@@ -258,6 +259,15 @@ export function registerScheduleUpdateCommand(
 	updateCmd.action(
 		action(async (scheduleId: string) => {
 			const opts = updateCmd.opts();
+			let mode: "act" | "plan" | undefined;
+			if (opts.mode !== undefined) {
+				mode = parseUserMode(opts.mode);
+				if (!mode) {
+					io.writeErr(`invalid mode: ${opts.mode} (expected act or plan)`);
+					fail();
+					return;
+				}
+			}
 			const address = resolveAddress(opts.address);
 			const ensured = await ensureSchedulerHub(address, process.cwd(), io);
 			if (!ensured.ok) {
@@ -307,7 +317,7 @@ export function registerScheduleUpdateCommand(
 					prompt: opts.prompt,
 					provider: opts.provider,
 					model: opts.model,
-					mode: parseMode(opts.mode),
+					mode,
 					workspaceRoot: opts.workspace,
 					cwd: opts.cwd,
 					systemPrompt: opts.systemPrompt,

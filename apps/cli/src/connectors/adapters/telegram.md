@@ -54,9 +54,9 @@ The Telegram connector uses the shared connector command parser:
 
 - `/help` or `/start` - show connector help
 - `/new` or `/clear` - start a fresh session for the current thread
-- `/whereami` - show thread, cwd, tools, and yolo state
+- `/whereami` - show thread, cwd, tools, and auto-approve state
 - `/tools [on|off|toggle]` - allow or block repo/file/shell tools
-- `/yolo [on|off|toggle]` - auto-approve tool use
+- `/auto-approve [on|off|toggle]` - auto-approve tool use
 - `/cwd <path>` - change working directory
 - `/schedule create/list/trigger/delete` - manage scheduled workflows
 - `/abort` - stop the current task
@@ -74,7 +74,7 @@ Use `--no-tools` when the Telegram surface is not trusted:
 cline connect telegram -k "$TELEGRAM_BOT_TOKEN" --no-tools
 ```
 
-When the connector starts with `--no-tools`, chat commands such as `/tools on` and `/yolo on` cannot re-enable tools for that connector run.
+When the connector starts with `--no-tools`, chat commands such as `/tools on` and `/auto-approve on` cannot change tool controls for that connector run.
 
 For participant restrictions, run the interactive connector wizard with `cline connect`. The Telegram wizard asks whether to restrict access, points you to `@userinfobot`, and configures your numeric Telegram user ID.
 

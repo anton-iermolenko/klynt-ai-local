@@ -4,8 +4,8 @@
 // MITM / self-signed CAs out of the box. This runs in the Node `bin/cline`
 // wrapper (not Bun), reads the full OS store via tls.getCACertificates("system")
 // (Node >= 22, no --use-system-ca flag), and hands the certs to the Bun child
-// via NODE_EXTRA_CA_CERTS, which both runtimes honor. Mirrors the JetBrains
-// plugin's configureCertificates(), sourcing from the OS instead of the IDE.
+// via NODE_EXTRA_CA_CERTS, which both runtimes honor. Sourced from the OS
+// trust store instead of relying on an IDE-specific certificate hook.
 //
 // Dependency-free CommonJS with injectable modules so it is unit-testable and
 // ships verbatim in the published wrapper package.

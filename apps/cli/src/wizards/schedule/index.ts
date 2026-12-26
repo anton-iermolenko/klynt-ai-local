@@ -136,11 +136,10 @@ async function actionCreate(client: HubScheduleClient): Promise<void> {
 	const mode = await p.select({
 		message: "Agent mode",
 		options: [
-			{ value: "yolo", label: "Yolo", hint: "execute without approvals" },
 			{ value: "act", label: "Act", hint: "execute tasks" },
 			{ value: "plan", label: "Plan", hint: "plan only" },
 		],
-		initialValue: "yolo",
+		initialValue: "act",
 	});
 	if (isCancel(mode)) return;
 
@@ -218,7 +217,7 @@ async function actionCreate(client: HubScheduleClient): Promise<void> {
 		prompt: (prompt as string).trim(),
 		provider: modelSelection.provider,
 		model: modelSelection.model,
-		mode: mode as "act" | "plan" | "yolo",
+		mode: mode as "act" | "plan",
 		workspaceRoot: (workspace as string).trim(),
 		systemPrompt,
 		maxIterations,
