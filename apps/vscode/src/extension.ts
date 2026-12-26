@@ -545,7 +545,7 @@ function setupHostProvider(context: ExtensionContext) {
 
 		if (vscode.env.uiKind === vscode.UIKind.Web) {
 			// In VS Code Web (Codespaces, code serve-web), vscode:// URIs redirect to the
-			// desktop app instead of staying in the browser. Use asExternalUri to convert
+			// native VS Code instead of staying in the browser. Use asExternalUri to convert
 			// to a web-reachable HTTPS URL that routes back to the extension's URI handler.
 			const externalUri = await vscode.env.asExternalUri(callbackUri)
 			return externalUri.toString(true)

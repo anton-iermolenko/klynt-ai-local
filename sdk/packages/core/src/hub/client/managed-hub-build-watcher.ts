@@ -101,7 +101,7 @@ function isHubStartupLockHeld(discoveryPath: string): boolean {
  * running Hub matches this build.
  *
  * A mismatch means another Cline installation replaced the shared Hub with a
- * different build (for example, the CLI was updated while the desktop app
+ * different build (for example, the CLI was updated while another client
  * kept running). This client can keep talking to it over the compatible wire
  * protocol, but it should prompt the user to update and restart so client
  * and Hub run the same code again.
@@ -147,7 +147,7 @@ export async function checkManagedHubBuildMismatch(): Promise<
 		return report("unsupported_protocol");
 	}
 	// Two independently built artifacts of the same release never share a
-	// build fingerprint: a CLI and a desktop app cut from different commits
+	// build fingerprint: two separately built clients cut from different commits
 	// at the same core version carry different buildIds and build epochs, so
 	// they disagree forever. That disagreement is not user-actionable in
 	// either direction - "update" would install nothing newer, and the

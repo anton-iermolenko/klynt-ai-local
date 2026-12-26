@@ -1,12 +1,13 @@
 /**
- * Login-shell PATH resolution for the desktop sidecar.
+ * Login-shell PATH resolution for hub daemons started outside a login shell.
  *
- * When the Tauri app is launched from Finder/the Dock on macOS, it inherits
- * launchd's minimal PATH (/usr/bin:/bin:/usr/sbin:/sbin) instead of the
- * user's shell PATH. The sidecar — and every process it spawns for the agent
- * (bash tool, MCP servers) — then can't find tools like `gh` that live in
- * /opt/homebrew/bin or other shell-profile-added directories, even though
- * the same task works from the CLI in a terminal.
+ * A process launched without a login shell on macOS (for example, from
+ * launchd or a GUI app) inherits launchd's minimal PATH
+ * (/usr/bin:/bin:/usr/sbin:/sbin) instead of the user's shell PATH. The hub
+ * daemon — and every process it spawns for the agent (bash tool, MCP
+ * servers) — then can't find tools like `gh` that live in /opt/homebrew/bin
+ * or other shell-profile-added directories, even though the same task works
+ * from the CLI in a terminal.
  *
  * At startup we ask the user's login shell for its PATH and merge it into
  * process.env.PATH, so child processes see the same PATH a terminal would.

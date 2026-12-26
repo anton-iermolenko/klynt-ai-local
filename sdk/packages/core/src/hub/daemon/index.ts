@@ -472,8 +472,8 @@ function resolveLaunchCommand(
 		cwd: workspaceRoot,
 		env: {
 			// Record which client's build is starting this shared daemon. An
-			// embedding host that already stamped the launcher (the desktop app
-			// running `cline-cli hub ensure`) keeps its own identity; otherwise
+			// embedding host that already stamped the launcher (for example, a
+			// host running `cline-cli hub ensure`) keeps its own identity; otherwise
 			// this process's client identity (cline-cli, cline-acp, ...) is used.
 			...withHubLauncherIdentity(
 				withResolvedClineBuildEnv(process.env),

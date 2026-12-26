@@ -59,12 +59,7 @@ secrets.json
 tui-traces
 tests/**/cache
 
-# Tauri generated code
-apps/*/src-tauri/gen
-apps/*/src-tauri/bin
-apps/examples/*/src-tauri/gen
-apps/examples/*/src-tauri/bin
-# Tauri UI test snapshots
+# TUI test snapshots
 apps/*/src/tests/.tui-test
 apps/*/src/tests/tui-traces
 apps/vscode/webview-ui/src/**/*.js

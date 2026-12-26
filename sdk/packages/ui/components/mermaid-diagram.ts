@@ -819,7 +819,7 @@ export function buildMermaidThemeVariables(
  * `config:`, `classDef` and `style` layer on top of this inside Mermaid, so
  * nothing here is forced per node. `htmlLabels: false` keeps labels as SVG
  * `<text>` instead of `<foreignObject>`, which taints canvases in WebKit and
- * would make PNG export fail in the Tauri webview.
+ * would make PNG export fail in WebKit webviews.
  */
 export function buildMermaidConfig(
 	tokens: MermaidThemeTokens,

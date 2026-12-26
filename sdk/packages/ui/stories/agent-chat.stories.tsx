@@ -558,8 +558,8 @@ function SummaryToolRow({ summary }: { summary: ToolSummary }) {
 
 /**
  * Rows driven end-to-end by `buildToolSummary` from
- * `@cline/ui/components/agent-chat/tool-summary` — the same payloads the
- * desktop app and cloud dashboard feed it.
+ * `@cline/ui/components/agent-chat/tool-summary` — the same payloads host
+ * UIs and the cloud dashboard feed it.
  */
 export const ToolSummaries = () => (
 	<ChatFrame>

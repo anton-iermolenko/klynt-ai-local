@@ -556,7 +556,7 @@ package upgrades.
 
 Keep the following outside `@cline/ui`:
 
-- Next, Tauri, VS Code, and runtime-specific behavior
+- Next, VS Code, and runtime-specific behavior
 - `#__next`, viewport locking, and shell layout
 - Application routes and information architecture
 - Session, workspace, and provider behavior

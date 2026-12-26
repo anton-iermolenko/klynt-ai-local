@@ -1122,7 +1122,7 @@ export interface HubUIShowWindowPayload {
 
 /**
  * Human phrase for the live work an outdated Hub is serving, used by the
- * "Hub update required" surfaces in the CLI and the desktop app - the two
+ * "Hub update required" surfaces in the CLI and other Klynt clients - they
  * must read identically, which is why the copy lives here. Falls back to an
  * unquantified phrase when the Hub could not answer the activity query.
  */

@@ -200,7 +200,7 @@ export const Overview = () => (
 			<div>
 				<h2 className="text-xl font-semibold">Sidebar surfaces</h2>
 				<p className="text-sm text-muted-foreground">
-					Semantic tokens consumed by host sidebars, such as the desktop app.
+					Semantic tokens consumed by host sidebars, such as the VS Code extension.
 				</p>
 			</div>
 			<div className="grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -25,8 +25,8 @@ export interface HubLauncherIdentity {
 
 /**
  * Stamp the launcher identity onto a daemon environment. A launcher already
- * in `env` is kept as a whole: an embedding host (the desktop app running
- * `cline-cli hub ensure`) stamps itself before handing the spawn to the CLI,
+ * in `env` is kept as a whole: an embedding host that runs
+ * `cline-cli hub ensure` stamps itself before handing the spawn to the CLI,
  * and filling in fields it left unset from the CLI's identity would pair the
  * host's name with another build's version.
  */

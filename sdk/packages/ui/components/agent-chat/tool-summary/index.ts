@@ -1,7 +1,7 @@
 /**
  * Shared, framework-free presentation logic for agent tool calls.
  *
- * Consumers (desktop app, cloud dashboard, future clients) feed the raw
+ * Consumers (host UIs, cloud dashboard, future clients) feed the raw
  * `{ toolName, input, result }` payload of a tool call in and get back a
  * structured summary — label, per-item details, diff counts, extracted
  * output text — which they render with the agent-chat primitives

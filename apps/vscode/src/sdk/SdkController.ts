@@ -867,9 +867,9 @@ export class Controller {
 	/**
 	 * Directory used when no workspace folder is open: the SDK's shared chat
 	 * workspace (`~/.cline/data/workspaces/chat`, seeded with an AGENTS.md
-	 * etiquette file), matching how the desktop app and CLI host sessions
-	 * started without a project. Desktop is only a last resort when the chat
-	 * workspace cannot be created. Memoized so repeated no-workspace calls
+	 * etiquette file), matching how the CLI hosts sessions started without a
+	 * project. The user's Desktop directory is only a last resort when the
+	 * chat workspace cannot be created. Memoized so repeated no-workspace calls
 	 * don't re-touch the filesystem.
 	 */
 	private getNoWorkspaceFallback(): Promise<string> {

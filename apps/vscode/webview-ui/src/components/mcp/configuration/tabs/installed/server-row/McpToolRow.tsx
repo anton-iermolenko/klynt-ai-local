@@ -11,7 +11,7 @@ type McpToolRowProps = {
 }
 
 // Per-tool MCP auto-approve checkboxes are hidden for now: the SDK approval
-// path (shared with the CLI and desktop app) is all-or-nothing via the global
+// path (shared with the CLI and other SDK hosts) is all-or-nothing via the global
 // "Use MCP servers" toggle, so they would be no-ops. Flip this back on if the
 // SDK ever gains per-tool approval granularity.
 export const SHOW_MCP_PER_TOOL_AUTO_APPROVE = false
