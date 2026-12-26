@@ -306,6 +306,6 @@ describe("cli interactive e2e", () => {
 			"interactive mode requires an ANSI-capable terminal",
 		);
 		expect(output).toContain("Log file:");
-		expect(rawOutput).not.toMatch(/\u001b\[/);
+		expect(rawOutput).not.toContain("\u001b[");
 	});
 });

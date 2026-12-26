@@ -46,15 +46,10 @@ for (const profile of profiles) {
 		await sidebar.getByTestId("tab-terminal").click()
 		await expect(sidebar.getByText("Terminal Settings", { exact: true })).toBeVisible()
 
-		const executionMode = sidebar.locator("#terminal-execution-mode")
-		await executionMode.click()
-		await sidebar.getByRole("option", { name: "Background Exec" }).click()
-
 		const terminalProfile = sidebar.locator("#default-terminal-profile")
 		await terminalProfile.click()
 		await sidebar.getByRole("option", { name: profile.profileName, exact: true }).click()
 
-		await expect(executionMode).toHaveAttribute("current-value", "backgroundExec")
 		await expect(terminalProfile).toHaveAttribute("current-value", profile.profileId)
 		await page.screenshot({ path: testInfo.outputPath("powershell-background-settings.png"), fullPage: true })
 

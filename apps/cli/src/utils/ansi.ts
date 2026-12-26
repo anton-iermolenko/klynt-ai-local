@@ -1,6 +1,7 @@
 import { platform } from "node:os";
 
 const ANSI_SEQUENCE_PATTERN =
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape parsing intentionally matches ESC and BEL control characters
 	/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-Z\^_`])/g;
 
 /** Remove ANSI/VT escape sequences so output is safe on dumb terminals. */

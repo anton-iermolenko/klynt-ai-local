@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test"
 import { e2e } from "./utils/helpers"
 
-e2e("Chat - can send messages and switch between modes", async ({ helper, sidebar }) => {
+e2e("Chat - can send messages and switch between modes", async ({ helper, page, sidebar }) => {
 	// Sign in
 	await helper.signin(sidebar)
 
@@ -46,7 +46,7 @@ e2e("Chat - can send messages and switch between modes", async ({ helper, sideba
 	await expect(sidebar.getByTestId("slash-help-dialog")).toBeVisible()
 	await expect(sidebar.getByText("Restore the latest checkpoint", { exact: true })).toBeVisible()
 	await expect(inputbox).toHaveValue("")
-	await sidebar.keyboard.press("Escape")
+	await page.keyboard.press("Escape")
 	await expect(sidebar.getByTestId("slash-help-dialog")).toBeHidden()
 
 	// === @ mentions preserve following text ===
@@ -57,7 +57,7 @@ e2e("Chat - can send messages and switch between modes", async ({ helper, sideba
 	await inputbox.fill("@prob")
 
 	// Wait for menu to be visible and click on menu item
-	await sidebar.getByText("Problems", { exact: false }).first().click()
+	await sidebar.getByRole("option", { name: "Problems", exact: true }).first().click()
 	await expect(inputbox).toHaveValue("@problems ")
 
 	// Add following text to verify it works correctly

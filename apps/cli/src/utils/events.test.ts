@@ -92,7 +92,7 @@ describe("handleEvent text formatting", () => {
 		);
 
 		expect(output).toContain('[read_files] {"path":"/tmp/demo.txt"}');
-		expect(output).not.toMatch(/\x1b\[/);
+		expect(output).not.toContain("\u001b[");
 		expect(output).toMatch(/⎿.*ok/s);
 	});
 
