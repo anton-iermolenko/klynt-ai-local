@@ -10,6 +10,7 @@ import {
 	resolveClineBuildEnv,
 	resolveHubCommandTimeoutMs,
 } from "@cline/shared";
+import { TLSSocket } from "node:tls";
 import { HttpProxyAgent } from "http-proxy-agent";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { getProxyForUrl } from "proxy-from-env";
@@ -89,6 +90,62 @@ function getWebSocketCtor(): WebSocketCtor {
 	return ctor;
 }
 
+/**
+ * Node's HTTP client can reject a TLS socket whose raw handle still has unread
+ * bytes as "socket hang up" when the socket is handed to the request before the
+ * handshake finishes (nodejs/node#68144, seen on 24.24). HttpsProxyAgent
+ * returns the TLS socket as soon as the CONNECT tunnel is established, so wait
+ * for secureConnect before letting the HTTP request take ownership. Node's
+ * HTTPS server flushes the session ticket after the client's Finished, so no
+ * raw handshake bytes remain pending by the time the handoff runs.
+ */
+function deferTlsHandoffUntilSecure(
+	agent: HttpsProxyAgent<string>,
+): HttpsProxyAgent<string> {
+	const connect = agent.connect.bind(agent);
+	agent.connect = async (req, opts) => {
+		const socket = await connect(req, opts);
+		if (!(socket instanceof TLSSocket)) {
+			return socket;
+		}
+		await new Promise<void>((resolve, reject) => {
+			function cleanup(): void {
+				socket.off("secureConnect", onSecureConnect);
+				socket.off("error", onError);
+				socket.off("close", onClose);
+				req.off("close", onRequestClose);
+			}
+			function onSecureConnect(): void {
+				cleanup();
+				resolve();
+			}
+			function onError(error: Error): void {
+				cleanup();
+				reject(error);
+			}
+			function onClose(): void {
+				cleanup();
+				reject(
+					new Error("TLS socket closed before secure handshake completed"),
+				);
+			}
+			function onRequestClose(): void {
+				cleanup();
+				socket.destroy();
+				reject(
+					new Error("Hub request closed before TLS handshake completed"),
+				);
+			}
+			socket.once("secureConnect", onSecureConnect);
+			socket.once("error", onError);
+			socket.once("close", onClose);
+			req.once("close", onRequestClose);
+		});
+		return socket;
+	};
+	return agent;
+}
+
 function resolveWebSocketProxyAgent(url: URL) {
 	const proxyLookupUrl = new URL(url);
 	proxyLookupUrl.protocol = url.protocol === "wss:" ? "https:" : "http:";
@@ -97,7 +154,7 @@ function resolveWebSocketProxyAgent(url: URL) {
 		return undefined;
 	}
 	return url.protocol === "wss:"
-		? new HttpsProxyAgent(proxyUrl)
+		? deferTlsHandoffUntilSecure(new HttpsProxyAgent(proxyUrl))
 		: new HttpProxyAgent(proxyUrl);
 }
 

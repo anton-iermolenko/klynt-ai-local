@@ -49,11 +49,13 @@ export async function waitForJobStatus<T>(options: {
 			performance.now() >= deadline
 		)
 			return output;
-		await delay(
-			Math.min(250, Math.max(0, deadline - performance.now())),
-			undefined,
-			{ signal },
-		);
+		const remainingMs = deadline - performance.now();
+		if (remainingMs <= 0) return output;
+		// Round the wait up and re-check the deadline afterwards: sub-millisecond
+		// delays truncate and timers can wake slightly early, which otherwise lets
+		// the loop squeeze in extra status polls after the deadline has elapsed.
+		await delay(Math.min(250, Math.ceil(remainingMs)), undefined, { signal });
+		if (performance.now() >= deadline) return output;
 	}
 }
 
