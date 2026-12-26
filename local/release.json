@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25",
+  "version": "2026.12.26",
   "displayName": "Klynt",
   "repository": "https://github.com/anton-iermolenko/klynt-ai-local",
   "description": "Built for Local AI — a workflow for sustained coding and investigation. Bring your own model endpoint — no account required."
