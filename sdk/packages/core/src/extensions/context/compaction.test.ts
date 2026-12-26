@@ -4854,3 +4854,26 @@ describe("independent local summary allocation", () => {
 		else await expect(run).rejects.toThrow("Original context was preserved");
 	});
 });
+
+describe("createContextCompactionPrepareTurn local context validation", () => {
+	it("defers a missing local context window error until a turn prepares", async () => {
+		const prepare = createContextCompactionPrepareTurn({
+			providerId: "openai-compatible",
+			modelId: "local-model",
+			providerConfig: {
+				providerId: "openai-compatible",
+				modelId: "local-model",
+				baseUrl: "http://localhost:8000/v1",
+				localInference: { inputTokenCounting: false },
+			} as LlmsProviders.ProviderConfig,
+			compaction: { enabled: true, strategy: "agentic" },
+		});
+		expect(prepare).toBeTypeOf("function");
+		const context = {
+			abortSignal: { throwIfAborted: () => {} },
+		} as unknown as CoreCompactionContext;
+		await expect(prepare?.(context)).rejects.toThrow(
+			"Maximum context size is required",
+		);
+	});
+});

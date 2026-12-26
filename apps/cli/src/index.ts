@@ -12,14 +12,16 @@ import {
 	setConnectorCliLaunchSpec,
 } from "@cline/shared";
 import { logCliProcessError } from "./logging/errors";
+import { resolveCliLogPath } from "./logging/log-path";
 import {
 	abortActiveRuntime,
 	cleanupActiveRuntime,
 	isAbortInProgress,
 } from "./runtime/active-runtime";
+import { restoreActiveTuiStdioCapture } from "./tui/stdio-capture";
 import { registerClineClientIdentity } from "./utils/cline-client-identity";
 import { resolveCliLaunchSpec } from "./utils/internal-launch";
-import { writeErr } from "./utils/output";
+import { formatCliFailure, writeErr } from "./utils/output";
 
 // Initialize VCR before any HTTP requests are made.
 // Set CLINE_VCR=record|playback and CLINE_VCR_CASSETTE=<path> to enable.
@@ -78,15 +80,23 @@ if (!isMainThread) {
 	};
 	process.on("SIGINT", forwardSignalToRuntime);
 	process.on("SIGTERM", forwardSignalToRuntime);
+	const safeCliLogPath = (): string | undefined => {
+		try {
+			return resolveCliLogPath();
+		} catch {
+			return undefined;
+		}
+	};
 	const handleFatalProcessError = (kind: string, error: unknown) => {
 		if (handlingFatalProcessError) {
 			process.exit(1);
 		}
 		handlingFatalProcessError = true;
 		logCliProcessError(kind, error);
-		writeErr(
-			error instanceof Error ? (error.stack ?? error.message) : String(error),
-		);
+		// The TUI capture swallows stdio writes; restore the real streams before
+		// reporting so a fatal startup error can never exit silently.
+		restoreActiveTuiStdioCapture();
+		writeErr(formatCliFailure(error, safeCliLogPath()));
 		cleanupActiveRuntime();
 		abortActiveRuntime();
 		void disposeAll().finally(() => {
@@ -113,7 +123,8 @@ if (!isMainThread) {
 			await runCli();
 		} catch (err) {
 			logCliProcessError("runCli", err);
-			writeErr(err instanceof Error ? err.message : String(err));
+			restoreActiveTuiStdioCapture();
+			writeErr(formatCliFailure(err, safeCliLogPath()));
 			cleanupActiveRuntime();
 			abortActiveRuntime();
 			exitCode = 1;

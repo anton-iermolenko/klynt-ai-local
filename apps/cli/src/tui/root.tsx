@@ -1025,7 +1025,13 @@ function App(props: TuiProps) {
 						props.config.reasoningEffort = result.reasoningEffort;
 					}
 
-					handleModelChange().then(() => setAppView("home"));
+					void handleModelChange()
+						.then(() => setAppView("home"))
+						.catch((error: unknown) => {
+							const message =
+								error instanceof Error ? error.message : String(error);
+							showToast(`Setup failed: ${message}`, "error");
+						});
 				}}
 				onExit={() => {
 					exitCline();

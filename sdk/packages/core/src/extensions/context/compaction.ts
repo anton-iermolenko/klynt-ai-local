@@ -297,10 +297,8 @@ export function createContextCompactionPrepareTurn(
 			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
 				providerId,
 			));
-	if (isLocal && !localSettings?.contextWindow)
-		throw new Error(
-			"Maximum context size is required: discover it from the server or enter it manually.",
-		);
+	const missingLocalContextMessage =
+		"Maximum context size is required: discover it from the server or enter it manually.";
 	const baseEstimateMessageTokens = createTokenEstimator();
 	const irreducibleRequests = new Set<string>();
 	const strategy = userCompaction?.strategy ?? "agentic";
@@ -312,6 +310,10 @@ export function createContextCompactionPrepareTurn(
 
 	return async (context) => {
 		context.abortSignal.throwIfAborted();
+		// A session can be opened (and configured) before a local model's context
+		// window is known. Only a turn that actually needs the budget must fail.
+		if (isLocal && !localSettings?.contextWindow)
+			throw new Error(missingLocalContextMessage);
 		// Plan cuts against the same repaired protocol used for provider requests.
 		// Keep typed follow-ups separate and preserve any unfinished trailing calls.
 		context = {

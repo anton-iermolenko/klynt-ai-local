@@ -16,6 +16,7 @@ import {
 	type OAuthCredentials,
 	toProviderApiKey,
 } from "../utils/provider-auth";
+import { isAnsiSupported } from "../utils/ansi";
 import { listLocalProviders } from "../utils/provider-catalog";
 
 export {
@@ -28,7 +29,7 @@ export {
 export type { OAuthCredentials };
 
 // Keep headless auth output free of ANSI styling (pipes, NO_COLOR, dumb terminals).
-const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && process.env.TERM !== "dumb";
+const useColor = isAnsiSupported(process.stdout);
 const c = {
 	reset: useColor ? "\x1b[0m" : "",
 	dim: useColor ? "\x1b[2m" : "",

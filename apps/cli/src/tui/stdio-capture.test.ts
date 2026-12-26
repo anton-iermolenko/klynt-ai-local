@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installTuiStdioCapture } from "./stdio-capture";
+import {
+	installTuiStdioCapture,
+	isTuiStdioCaptureActive,
+	restoreActiveTuiStdioCapture,
+} from "./stdio-capture";
 
 describe("installTuiStdioCapture", () => {
 	let restoreCapture: (() => void) | undefined;
@@ -88,6 +92,18 @@ describe("installTuiStdioCapture", () => {
 		process.stdout.write("hello\n");
 
 		expect(consoleLogSpy).not.toHaveBeenCalled();
+	});
+
+	it("restores active capture immediately so fatal errors are visible", () => {
+		restoreCapture = installTuiStdioCapture();
+		expect(isTuiStdioCaptureActive()).toBe(true);
+
+		restoreActiveTuiStdioCapture();
+		restoreCapture = undefined;
+		expect(isTuiStdioCaptureActive()).toBe(false);
+
+		process.stderr.write("startup failed\n");
+		expect(stderrWriteSpy).toHaveBeenCalledWith("startup failed\n");
 	});
 
 	it("restores the original stream writers", () => {

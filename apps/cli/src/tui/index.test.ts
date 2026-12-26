@@ -10,6 +10,7 @@ const rendererMock = vi.hoisted(() => ({
 	})),
 	isDestroyed: false,
 	on: vi.fn(),
+	setBackgroundColor: vi.fn(),
 	setTerminalTitle: vi.fn(),
 }));
 

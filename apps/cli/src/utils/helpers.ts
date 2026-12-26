@@ -6,6 +6,7 @@ import { type HookEventPayload, parseHookEventPayload } from "@cline/shared";
 import { ensureHookLogDir } from "@cline/shared/storage";
 import { nanoid } from "nanoid";
 import { commanderToParsedArgs, createProgram } from "../commands/program";
+import { stripAnsi } from "./ansi";
 import type { ParsedArgs } from "./types";
 
 export function sanitizeSessionToken(value: string): string {
@@ -361,7 +362,7 @@ export function formatToolInput(toolName: string, input: unknown): string {
 	return truncate(input, 60);
 }
 
-export function formatToolOutput(output: unknown): string {
+function formatToolOutputText(output: unknown): string {
 	if (output === null || output === undefined) {
 		return "";
 	}
@@ -419,6 +420,10 @@ export function formatToolOutput(output: unknown): string {
 	}
 
 	return truncate(output, 100);
+}
+
+export function formatToolOutput(output: unknown): string {
+	return stripAnsi(formatToolOutputText(output));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { stripAnsi } from "../../utils/ansi";
 import { useTheme } from "../hooks/use-theme";
 import type { ResolvedTheme } from "../themes";
 import { makeUnifiedDiff } from "../utils/diff";
@@ -294,7 +295,11 @@ function GenericOutput(props: { outputSummary: string; fullText?: string }) {
 }
 
 export function ToolOutput(props: ToolOutputProps) {
-	const { toolName, outputSummary, rawOutput, rawInput, error } = props;
+	const { toolName, rawOutput, rawInput } = props;
+	// Tool output can come from a child process that emits ANSI SGR/OSC codes.
+	// Render plain text so unsupported terminals never show literal escapes.
+	const outputSummary = stripAnsi(props.outputSummary ?? "");
+	const error = props.error ? stripAnsi(props.error) : undefined;
 	const terminalTheme = useTheme();
 	const [errorExpanded, setErrorExpanded] = useState(false);
 
@@ -326,7 +331,8 @@ export function ToolOutput(props: ToolOutputProps) {
 	if (toolName === "switch_to_act_mode") return null;
 	if (!outputSummary.trim() && !rawOutput) return null;
 
-	const fullText = rawOutput ? extractFullOutputText(rawOutput) : undefined;
+	const extractedText = rawOutput ? extractFullOutputText(rawOutput) : undefined;
+	const fullText = extractedText ? stripAnsi(extractedText) : undefined;
 
 	if (isAskTool(toolName)) {
 		const answer = (fullText || outputSummary).trim();

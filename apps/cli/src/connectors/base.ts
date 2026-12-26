@@ -10,6 +10,7 @@ import { basename, join } from "node:path";
 import { resolveClineDataDir } from "@cline/core";
 import { isSupervisedConnectorProcess } from "@cline/shared";
 import { Command, CommanderError } from "commander";
+import { stripAnsi } from "../utils/ansi";
 import {
 	CONNECT_ALREADY_RUNNING_EXIT_CODE,
 	isProcessRunning,
@@ -33,17 +34,6 @@ const CONNECTOR_STARTUP_TIMEOUT_MS = 15_000;
 const CONNECTOR_STARTUP_POLL_MS = 100;
 const CHILD_LOG_TAIL_BYTES = 8_192;
 const CHILD_LOG_TAIL_LINES = 3;
-const ESC = String.fromCharCode(27);
-const BEL = String.fromCharCode(7);
-const ANSI_SEQUENCE_PATTERN = new RegExp(
-	`${ESC}(?:[@-Z\\\\-_]|\\[[0-?]*[ -/]*[@-~]|\\][^${BEL}]*(?:${BEL}|${ESC}\\\\))`,
-	"g",
-);
-
-function stripAnsiCodes(text: string): string {
-	return text.replace(ANSI_SEQUENCE_PATTERN, "");
-}
-
 /**
  * Surface why a detached connector child died. The child's own error is the
  * useful part; the parent only knows that it exited, so quote the tail of the
@@ -67,7 +57,7 @@ function formatChildLogHint(logPath: string): string {
 			// A partial first line is likely when starting mid-file.
 			.split("\n")
 			.slice(size > length ? 1 : 0)
-			.map((line) => stripAnsiCodes(line).trim())
+			.map((line) => stripAnsi(line).trim())
 			.filter((line) => line.length > 0)
 			.slice(-CHILD_LOG_TAIL_LINES);
 		if (lines.length === 0) {

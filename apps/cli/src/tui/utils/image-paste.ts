@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { release, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripAnsi } from "../../utils/ansi";
 import {
 	bufferToImageDataUrl,
 	isImagePath,
@@ -13,13 +14,6 @@ import {
 const COMMAND_TIMEOUT_MS = 1500;
 const MAX_CLIPBOARD_BYTES = 20 * 1024 * 1024;
 const PASTE_DECODER = new TextDecoder();
-const ESC = String.fromCharCode(27);
-const BEL = String.fromCharCode(7);
-const ANSI_SEQUENCE_PATTERN = new RegExp(
-	`${ESC}(?:[@-Z\\\\-_]|\\[[0-?]*[ -/]*[@-~]|\\][^${BEL}]*(?:${BEL}|${ESC}\\\\))`,
-	"g",
-);
-
 interface PasteLikeEvent {
 	bytes: Uint8Array;
 	metadata?: {
@@ -38,10 +32,6 @@ function normalizePasteText(text: string): string {
 
 function decodePasteBytes(bytes: Uint8Array): string {
 	return PASTE_DECODER.decode(bytes);
-}
-
-function stripAnsiSequences(text: string): string {
-	return text.replace(ANSI_SEQUENCE_PATTERN, "");
 }
 
 function stripWrappingQuotes(text: string): string {
@@ -252,7 +242,7 @@ export function readImmediateImagePasteAttachment(
 	}
 
 	const text = normalizePasteText(
-		stripAnsiSequences(decodePasteBytes(event.bytes)),
+		stripAnsi(decodePasteBytes(event.bytes)),
 	);
 	return readImageDataUrlFromPastedText(text);
 }
@@ -266,7 +256,7 @@ export async function readImagePasteAttachment(
 	}
 
 	const text = normalizePasteText(
-		stripAnsiSequences(decodePasteBytes(event.bytes)),
+		stripAnsi(decodePasteBytes(event.bytes)),
 	);
 
 	if (text.trim()) {

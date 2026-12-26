@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import { runConnectAdapter } from "../../commands/connect";
+import { write, writeDiagnostic } from "../../utils/output";
 import {
 	PLATFORMS,
 	type PlatformDef,
@@ -226,8 +227,8 @@ export async function runConnectWizard(): Promise<number> {
 
 	return runConnectAdapter(platform.id, args, {
 		writeln: (text) => {
-			if (text) console.log(text);
+			if (text) write(`${text}\n`);
 		},
-		writeErr: (text) => console.error(text),
+		writeErr: (text) => writeDiagnostic(text),
 	});
 }

@@ -34,6 +34,17 @@ function createCapturedWrite(): {
 	};
 }
 
+let activeRestore: (() => void) | undefined;
+
+/** Restore the real streams immediately so fatal errors cannot be swallowed. */
+export function restoreActiveTuiStdioCapture(): void {
+	activeRestore?.();
+}
+
+export function isTuiStdioCaptureActive(): boolean {
+	return activeRestore !== undefined;
+}
+
 export function installTuiStdioCapture(): () => void {
 	const originalStdoutWrite = process.stdout.write;
 	const originalStderrWrite = process.stderr.write;
@@ -44,7 +55,7 @@ export function installTuiStdioCapture(): () => void {
 	process.stdout.write = stdout.write;
 	process.stderr.write = stderr.write;
 
-	return () => {
+	const restore = () => {
 		if (restored) {
 			return;
 		}
@@ -53,5 +64,10 @@ export function installTuiStdioCapture(): () => void {
 		stderr.flush();
 		process.stdout.write = originalStdoutWrite;
 		process.stderr.write = originalStderrWrite;
+		if (activeRestore === restore) {
+			activeRestore = undefined;
+		}
 	};
+	activeRestore = restore;
+	return restore;
 }

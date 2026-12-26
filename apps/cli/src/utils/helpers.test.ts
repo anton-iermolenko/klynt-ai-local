@@ -374,6 +374,9 @@ describe("format helpers", () => {
 			]),
 		).toBe("first (+2 more)");
 		expect(formatToolOutput(null)).toBe("");
+		expect(formatToolOutput("hit \x1b[7mdeploy\x1b[0m now")).toBe(
+			"hit deploy now",
+		);
 	});
 
 	// Regression tests for https://github.com/cline/cline/issues/13036:

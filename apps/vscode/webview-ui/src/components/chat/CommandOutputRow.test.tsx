@@ -76,4 +76,19 @@ describe("CommandOutputContent", () => {
 		await act(async () => {})
 		expect(onOutputChange).not.toHaveBeenCalled()
 	})
+
+	it("strips ANSI escape sequences from rendered command output", async () => {
+		const { container } = render(
+			<CommandOutputContent
+				isContainerExpanded={true}
+				isOutputFullyExpanded={false}
+				onToggle={vi.fn()}
+				output={".gitignore:74:/\x1b[7mdeploy\x1b[0m/open-webui/data/"}
+			/>,
+		)
+		await act(async () => {})
+		const text = container.textContent ?? ""
+		expect(text).toContain(".gitignore:74:/deploy/open-webui/data/")
+		expect(text).not.toContain("\x1b")
+	})
 })

@@ -1098,28 +1098,42 @@ export async function runCli(): Promise<void> {
 			config.providerId,
 			[config.modelId],
 		)?.[config.modelId];
-		try {
-			// For OAuth providers, don't write the resolved key into apiKey;
-			// the token lives in auth.accessToken and apiKey is reserved for
-			// migrated/manual keys.
-			const persistApiKey =
-				// Persist explicit `-k/--key` even for OAuth-capable providers.
-				providedApiKey
-					? { apiKey: providedApiKey }
-					: apiKey && !isOAuthProvider(provider)
-						? { apiKey }
-						: {};
-			providerSettingsManager.saveProviderSettings({
-				...(selectedProviderSettings ?? {}),
-				provider,
-				model: config.modelId,
-				...persistApiKey,
-			});
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			writeln(
-				`${c.dim}[provider-settings] failed to persist selection (${message})${c.reset}`,
+		// Opening the bare interactive TUI on a fresh install must not persist a
+		// placeholder provider + default model: that made the TUI look configured
+		// and skipped onboarding. Persist only an explicit or existing selection.
+		const shouldPersistProviderSelection =
+			!isInteractive ||
+			Boolean(
+				args.provider?.trim() ||
+					lastUsedProviderSettings ||
+					selectedProviderSettings ||
+					args.model ||
+					args.key,
 			);
+		if (shouldPersistProviderSelection) {
+			try {
+				// For OAuth providers, don't write the resolved key into apiKey;
+				// the token lives in auth.accessToken and apiKey is reserved for
+				// migrated/manual keys.
+				const persistApiKey =
+					// Persist explicit `-k/--key` even for OAuth-capable providers.
+					providedApiKey
+						? { apiKey: providedApiKey }
+						: apiKey && !isOAuthProvider(provider)
+							? { apiKey }
+							: {};
+				providerSettingsManager.saveProviderSettings({
+					...(selectedProviderSettings ?? {}),
+					provider,
+					model: config.modelId,
+					...persistApiKey,
+				});
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				writeln(
+					`${c.dim}[provider-settings] failed to persist selection (${message})${c.reset}`,
+				);
+			}
 		}
 		// Check for piped input (skip when stdin is not a real pipe/file, e.g. headless CI).
 		// Guard `isTTY` first so we never block on fd 0 when stdin is a terminal (and avoid

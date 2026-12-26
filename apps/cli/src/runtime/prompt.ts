@@ -10,6 +10,7 @@ import {
 } from "@cline/core";
 import { type AgentMode, buildClineSystemPrompt } from "@cline/shared";
 import { isImagePath, loadImageAsDataUrl } from "../utils/image-attachments";
+import { writeDiagnostic } from "../utils/output";
 
 export async function resolveSystemPrompt(input: {
 	cwd: string;
@@ -186,7 +187,7 @@ export async function buildUserInputMessage(
 			);
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
-			console.error(`[warning] ${errorMsg}`);
+			writeDiagnostic(`[warning] ${errorMsg}`);
 		}
 	}
 

@@ -1,12 +1,17 @@
 import { registerDisposable } from "@cline/shared";
+import {
+	isAnsiSupported,
+	stripAnsi,
+	supportsTerminalControl,
+} from "./ansi";
 import { nowIso } from "./helpers";
 import type { ActiveCliSession, CliOutputMode } from "./types";
 
 // =============================================================================
-// ANSI Colors (no dependencies for speed)
+// ANSI Colors (degrade to plain text when the terminal cannot render VT)
 // =============================================================================
 
-export const c = {
+const ANSI_CODES = {
 	reset: "\x1b[0m",
 	dim: "\x1b[2m",
 	bold: "\x1b[1m",
@@ -15,6 +20,37 @@ export const c = {
 	yellow: "\x1b[33m",
 	red: "\x1b[31m",
 	gray: "\x1b[90m",
+} as const;
+
+function colorCode(stream: NodeJS.WriteStream, code: string): string {
+	return isAnsiSupported(stream) ? code : "";
+}
+
+export const c = {
+	get reset() {
+		return colorCode(process.stdout, ANSI_CODES.reset);
+	},
+	get dim() {
+		return colorCode(process.stdout, ANSI_CODES.dim);
+	},
+	get bold() {
+		return colorCode(process.stdout, ANSI_CODES.bold);
+	},
+	get cyan() {
+		return colorCode(process.stdout, ANSI_CODES.cyan);
+	},
+	get green() {
+		return colorCode(process.stdout, ANSI_CODES.green);
+	},
+	get yellow() {
+		return colorCode(process.stdout, ANSI_CODES.yellow);
+	},
+	get red() {
+		return colorCode(process.stdout, ANSI_CODES.red);
+	},
+	get gray() {
+		return colorCode(process.stdout, ANSI_CODES.gray);
+	},
 };
 
 // =============================================================================
@@ -151,8 +187,9 @@ export function emitJsonLine(
 }
 
 export function write(text: string): void {
+	const output = isAnsiSupported(process.stdout) ? text : stripAnsi(text);
 	try {
-		process.stdout.write(text);
+		process.stdout.write(output);
 	} catch (error) {
 		if (!isBrokenPipeError(error)) {
 			throw error;
@@ -168,8 +205,9 @@ export function writeln(text = ""): void {
 }
 
 export function writeDiagnostic(text: string): void {
+	const output = isAnsiSupported(process.stderr) ? text : stripAnsi(text);
 	try {
-		process.stderr.write(`${text}\n`);
+		process.stderr.write(`${output}\n`);
 	} catch (error) {
 		if (!isBrokenPipeError(error)) {
 			throw error;
@@ -178,10 +216,25 @@ export function writeDiagnostic(text: string): void {
 }
 
 export function prepareTerminalForPostTuiOutput(): void {
-	if (currentOutputMode === "json" || !process.stdout.isTTY) {
+	if (currentOutputMode === "json" || !supportsTerminalControl(process.stdout)) {
 		return;
 	}
 	write("\r\x1b[J");
+}
+
+function writeStderrLine(label: string, color: string, text: string): void {
+	const line = isAnsiSupported(process.stderr)
+		? `${color}${label}:${ANSI_CODES.reset} ${text}`
+		: `${label}: ${stripAnsi(text)}`;
+	try {
+		// Write directly: Bun's console.error colorizes every message red even on
+		// dumb/non-TTY streams, which leaks raw ANSI escapes on Windows terminals.
+		process.stderr.write(`${line}\n`);
+	} catch (error) {
+		if (!isBrokenPipeError(error)) {
+			throw error;
+		}
+	}
 }
 
 export function writeErr(text: string): void {
@@ -189,7 +242,7 @@ export function writeErr(text: string): void {
 		emitJsonLine("stderr", { type: "error", message: text });
 		return;
 	}
-	console.error(`${c.red}error:${c.reset} ${text}`);
+	writeStderrLine("error", ANSI_CODES.red, text);
 }
 
 export function writeWarn(text: string): void {
@@ -197,7 +250,14 @@ export function writeWarn(text: string): void {
 		emitJsonLine("stderr", { type: "warning", message: text });
 		return;
 	}
-	console.error(`${c.yellow}warning:${c.reset} ${text}`);
+	writeStderrLine("warning", ANSI_CODES.yellow, text);
+}
+
+/** Format an error for stderr with an optional log file pointer. */
+export function formatCliFailure(error: unknown, logPath?: string): string {
+	const raw = error instanceof Error ? error.message : String(error ?? "");
+	const message = raw.trim() || "Unknown error";
+	return logPath ? `${message}\nLog file: ${logPath}` : message;
 }
 
 // =============================================================================

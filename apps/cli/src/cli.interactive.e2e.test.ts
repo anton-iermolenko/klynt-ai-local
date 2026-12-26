@@ -47,7 +47,8 @@ function toShellSingleQuotedLiteral(value: string): string {
 function buildScriptCommand(scriptedInput: string, launchArgs: string): string {
 	const quietFlag = "-q";
 	if (process.platform === "linux") {
-		return `(${scriptedInput}) | script ${quietFlag} /dev/null -- ${toShellSingleQuotedLiteral(bunExec)} ${launchArgs}`;
+		const command = `${toShellSingleQuotedLiteral(bunExec)} ${launchArgs}`;
+		return `(${scriptedInput}) | script ${quietFlag} -e -c ${toShellSingleQuotedLiteral(command)} /dev/null`;
 	}
 
 	return `(${scriptedInput}) | script ${quietFlag} /dev/null ${toShellSingleQuotedLiteral(bunExec)} ${launchArgs}`;
@@ -271,4 +272,39 @@ describe("cli interactive e2e", () => {
 		expect(output).toContain("Configuration");
 		expect(output).toContain("[Tools] Plugins Agents Hooks Skills Rules MCP");
 	});
+	it("opens the onboarding TUI on a fresh no-arg launch and stays open until quit", () => {
+		const env = createCliEnv();
+		const result = runInteractiveCli(
+			[
+				{ delaySeconds: INITIAL_RENDER_DELAY_SECONDS, input: "" },
+				{ delaySeconds: INITIAL_RENDER_DELAY_SECONDS, input: "" },
+			],
+			{ launchArgs: [], env },
+		);
+		const output = outputOf(result);
+		expect(output).toContain("Welcome to Klynt");
+		expect(output).toContain("Choose a model provider");
+		expect(result.status).toBe(0);
+	});
+
+	it("prints a visible error, a log pointer and exits non-zero on a dumb terminal", () => {
+		const env: NodeJS.ProcessEnv = { ...createCliEnv(), TERM: "dumb" };
+		delete env.NO_COLOR;
+		delete env.FORCE_COLOR;
+		const result = runInteractiveCli(
+			[{ delaySeconds: 3.0, input: "" }],
+			{ launchArgs: [], env },
+		);
+		const rawOutput = `${typeof result.stdout === "string" ? result.stdout : result.stdout.toString("utf8")}${
+			typeof result.stderr === "string"
+				? result.stderr
+				: result.stderr.toString("utf8")
+		}`;
+		const output = outputOf(result);
+		expect(result.status).toBe(1);
+		expect(output).toContain("interactive mode requires an ANSI-capable terminal");
+		expect(output).toContain("Log file:");
+		expect(rawOutput).not.toMatch(/\u001b\[/);
+	});
+
 });

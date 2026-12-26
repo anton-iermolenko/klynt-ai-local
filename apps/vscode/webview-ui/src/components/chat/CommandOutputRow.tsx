@@ -5,12 +5,13 @@ import { memo, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { FileServiceClient } from "@/services/grpc-client"
+import { stripAnsi } from "@/utils/ansi"
 import CodeBlock from "../common/CodeBlock"
 import ExpandHandle from "./ExpandHandle"
 
 export const CommandOutputContent = memo(
 	({
-		output,
+		output: rawOutput,
 		isOutputFullyExpanded,
 		onToggle,
 		isContainerExpanded,
@@ -22,6 +23,7 @@ export const CommandOutputContent = memo(
 		isContainerExpanded: boolean
 		onOutputChange?: () => void
 	}) => {
+		const output = stripAnsi(rawOutput)
 		const outputLines = output.split("\n")
 		const lineCount = outputLines.length
 		const shouldAutoShow = lineCount <= 5
@@ -147,8 +149,9 @@ export const CommandOutputRow = memo(
 			}
 			return {
 				command: text.slice(0, outputIndex).trim(),
-				output: text
-					.slice(outputIndex + COMMAND_OUTPUT_STRING.length)
+				output: stripAnsi(
+					text.slice(outputIndex + COMMAND_OUTPUT_STRING.length),
+				)
 					.trim()
 					.split("")
 					.map((char) => {

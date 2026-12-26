@@ -555,7 +555,7 @@ function createCommandProgressEmitter(
 			if (!entry?.chunk) continue;
 			const marker =
 				entry.droppedChars > 0
-					? `\u001b[0m[${entry.droppedChars} command-output characters skipped while streaming]\n`
+					? `[${entry.droppedChars} command-output characters skipped while streaming]\n`
 					: "";
 			const markerFits = marker.length < maxPendingChars;
 			const chunk = markerFits

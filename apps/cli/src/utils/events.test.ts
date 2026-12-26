@@ -91,9 +91,8 @@ describe("handleEvent text formatting", () => {
 			{} as Config,
 		);
 
-		expect(output).toContain(
-			`\x1b[36m[read_files]\x1b[0m {"path":"/tmp/demo.txt"}`,
-		);
+		expect(output).toContain('[read_files] {"path":"/tmp/demo.txt"}');
+		expect(output).not.toMatch(/\x1b\[/);
 		expect(output).toMatch(/⎿.*ok/s);
 	});
 
@@ -205,7 +204,7 @@ describe("handleEvent text formatting", () => {
 			{} as Config,
 		);
 
-		expect(output).toContain(`\x1b[36m[team_task]\x1b[0m create`);
+		expect(output).toContain("[team_task] create");
 		expect(output).toContain("error:");
 		expect(output).toContain(
 			'Field "status" is not allowed when action=create',

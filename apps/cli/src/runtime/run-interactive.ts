@@ -10,6 +10,7 @@ import {
 } from "@cline/core";
 import { formatModeSwitchNotice } from "@cline/shared";
 import { logCliError } from "../logging/errors";
+import { resolveCliLogPath } from "../logging/log-path";
 import { exportHistorySession } from "../session/history-export";
 import { deleteSession } from "../session/session";
 import type {
@@ -30,6 +31,7 @@ import {
 	zeroCliUsageCost,
 } from "../utils/free-model-cost";
 import {
+	formatCliFailure,
 	prepareTerminalForPostTuiOutput,
 	writeErr,
 	writeln,
@@ -486,6 +488,7 @@ export async function runInteractive(
 		tuiApp?.destroy();
 	});
 	let startupErrorReported = false;
+	let startupFailure: unknown;
 	let updateCliAfterExit = false;
 	const loadDeferredInitialMessages = resumeSessionId?.trim()
 		? async () => {
@@ -820,8 +823,11 @@ export async function runInteractive(
 					return;
 				}
 				startupErrorReported = true;
+				startupFailure = error;
+				// Flush the failure after the TUI has released stdio: writing while the
+				// stdio capture is active would silently discard the message.
 				logCliError(config.logger, "Interactive startup failed", { error });
-				writeErr(error instanceof Error ? error.message : String(error));
+				process.exitCode = 1;
 				tuiApp?.destroy();
 			});
 		}, 0);
@@ -832,6 +838,18 @@ export async function runInteractive(
 		await tuiApp.waitUntilExit();
 	} finally {
 		exitSummary = await cleanupRuntime();
+	}
+	if (startupFailure !== undefined) {
+		prepareTerminalForPostTuiOutput();
+		let logPath: string | undefined;
+		try {
+			logPath = resolveCliLogPath();
+		} catch {
+			logPath = undefined;
+		}
+		writeErr(formatCliFailure(startupFailure, logPath));
+		process.exitCode = 1;
+		return;
 	}
 	if (exitSummary) {
 		prepareTerminalForPostTuiOutput();
@@ -848,7 +866,7 @@ export async function runInteractive(
 		const exitCode = await checkForUpdates({ includeKanban: false });
 		writeln(
 			exitCode === 0
-				? "Start cline again to reconnect to the updated Hub."
+				? "Start Klynt again to reconnect to the updated Hub."
 				: "Update did not complete. Run 'klynt update' manually, then start klynt again.",
 		);
 	}

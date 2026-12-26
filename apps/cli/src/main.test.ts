@@ -602,9 +602,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects a single bare positional prompt token", async () => {
-		const consoleError = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
+		const consoleError = vi.spyOn(process.stderr, "write")
+			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "nonexistent-command"];
 
@@ -626,9 +625,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects multiple bare positional prompt tokens", async () => {
-		const consoleError = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
+		const consoleError = vi.spyOn(process.stderr, "write")
+			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "hello", "world"];
 
@@ -662,9 +660,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects unknown root flags before loading runtime modules", async () => {
-		const consoleError = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
+		const consoleError = vi.spyOn(process.stderr, "write")
+			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "--made-up-flag"];
 
@@ -1203,9 +1200,8 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("rejects yolo runs with a single bare prompt token", async () => {
-		const consoleError = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
+		const consoleError = vi.spyOn(process.stderr, "write")
+			.mockImplementation(() => true);
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "--yolo", "hello"];
 
@@ -1244,9 +1240,8 @@ describe("runCli lightweight command dispatch", () => {
 	it("rejects /team without quoted task text", async () => {
 		mockState.runAgentCalls = 0;
 		runtimeMocks.runAgent.mockClear();
-		const consoleError = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
+		const consoleError = vi.spyOn(process.stderr, "write")
+			.mockImplementation(() => true);
 
 		forcePromptModeInput();
 		process.argv = ["bun", "src/index.ts", "/team"];
