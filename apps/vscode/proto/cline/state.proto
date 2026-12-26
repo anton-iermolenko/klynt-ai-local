@@ -18,6 +18,8 @@ service StateService {
   rpc togglePlanActModeProto(TogglePlanActModeRequest) returns (Boolean);
   rpc updateAutoApprovalSettings(AutoApprovalSettingsRequest) returns (Empty);
   rpc updateSettings(UpdateSettingsRequest) returns (Empty);
+  rpc getToolCatalog(EmptyRequest) returns (ToolCatalog);
+  rpc updateToolEnabled(UpdateToolEnabledRequest) returns (ToolCatalog);
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);
@@ -252,6 +254,24 @@ message UpdateSettingsRequest {
   optional bool show_feature_tips = 42;
   reserved 44; // was compaction_strategy (removed)
   optional bool web_search_enabled = 45;
+}
+
+// Customize > Tools: built-in tool enablement backed by the shared
+// `disabledTools` / `tools` global settings.
+message ToolCatalogEntry {
+  string id = 1;
+  string description = 2;
+  bool enabled = 3;
+  repeated string tool_names = 4;
+}
+
+message ToolCatalog {
+  repeated ToolCatalogEntry tools = 1;
+}
+
+message UpdateToolEnabledRequest {
+  repeated string tool_names = 1;
+  bool enabled = 2;
 }
 
 message ProcessInfo {

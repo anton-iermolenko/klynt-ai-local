@@ -22,7 +22,7 @@ Default file layout:
 
 | File | Default path | Owner |
 | --- | --- | --- |
-| Global settings | `~/.cline/data/settings/global-settings.json` | CLI/TUI and shared SDK settings |
+| Global settings | `~/.cline/data/settings/global-settings.json` | CLI/TUI, VS Code extension, and shared SDK settings |
 | Provider settings | `~/.cline/data/settings/providers.json` | CLI/TUI and SDK provider configuration |
 | MCP settings | `~/.cline/data/settings/cline_mcp_settings.json` | CLI/TUI and VS Code extension |
 | Extension/general state | `~/.cline/data/globalState.json` | VS Code extension/shared state layer |
@@ -42,11 +42,11 @@ Schema: `GlobalSettingsSchema` in `sdk/packages/core/src/services/global-setting
 | `planActMode` | `"plan"` or `"act"` | omitted | Invalid values are ignored. |
 | `toolAutoApprove` | boolean | omitted | Global tool auto-approval preference; invalid values are ignored. |
 | `tuiTheme` | string | omitted | Trimmed; empty or whitespace-only values are ignored. |
-| `disabledTools` | string array | omitted | Values are trimmed, de-duplicated and sorted. `web_pages` disables `load_web_page`, `search_web_page`, `read_web_page_content`; `editor` disables `read_file`, `apply_draft`, `create_from_draft`, `draft_create`, `draft_append`, `draft_finalize`, `draft_discard`. |
+| `disabledTools` | string array | omitted | Values are trimmed, de-duplicated and sorted. `web_pages` disables `load_web_page`, `search_web_page`, `read_web_page_content`; `editor` disables `read_file`, `apply_draft`, `create_from_draft`, `draft_create`, `draft_append`, `draft_finalize`, `draft_discard`. Written by the CLI config view and by VS Code **Customize → Tools** (through the group `toolNames`), and read through alias expansion by both hosts. Unknown names are tolerated. Changes take effect in the active VS Code session after the idle session rebuild, or on the next session. |
 | `webSearchProvider` | string | omitted | Must match `^[a-z][a-z0-9-]*$`. |
 | `webPageProvider` | string | omitted | Must match `^[a-z][a-z0-9-]*$`. |
 | `fileEditor` | object | omitted | Optional keys: `maxChars` (positive integer, maximum `16777216`), `draftChunkChars` (positive integer, maximum `16777216`), `advertiseLengthBounds` (boolean), `lockTimeoutMs` (positive integer, maximum `30000`). |
-| `tools` | object | omitted | Per-model-tool settings. Only `web_search` is configurable: `{"tools":{"web_search":{"enabled":true}}}`; any other tool key fails schema validation. |
+| `tools` | object | omitted | Per-model-tool settings. Only `web_search` is configurable: `{"tools":{"web_search":{"enabled":true}}}`; any other tool key fails schema validation. The CLI config view and VS Code **Customize → Tools** both update `web_search` here instead of writing `disabledTools`. |
 | `disabledPlugins` | string array | omitted | Plugin paths are trimmed, de-duplicated and sorted. |
 | `disabledAgentPlugins` | string array | omitted | Agent plugin names are trimmed, de-duplicated and sorted. |
 
@@ -76,6 +76,35 @@ Example:
   }
 }
 ```
+
+## Tool selection (CLI and VS Code)
+
+`disabledTools` and `tools.web_search.enabled` are the shared source of truth for per-tool enable/disable in both hosts. Per-tool auto-approve is not part of this setting.
+
+- The CLI config view writes `disabledTools` (or `tools.web_search.enabled` for `web_search`) directly.
+- VS Code exposes the same catalog under **Customize → Tools** (the Rules/Hooks/Skills/Workflows Customize surface). The catalog is built from the SDK built-in tool catalog for the VS Code host with the active mode and provider/model capability checks, so `tasks`, `spawn_agent`, and `teams` are not shown in VS Code. Each toggle sends the catalog row's `toolNames` group to the extension; the extension writes the shared settings file and requests a session rebuild with reason `tools` when the active session is idle.
+- `web_search` is also shown in legacy VS Code feature settings; both surfaces read and write the same `tools.web_search.enabled` value.
+
+## Chat slash commands (VS Code)
+
+The VS Code chat composer runs built-in slash commands locally instead of sending them to the model. The `/` menu lists exactly these commands, each mapped to an existing VS Code surface or action:
+
+| Command | Action |
+| --- | --- |
+| `/mcp` | Open the MCP view. |
+| `/settings` | Open Settings. |
+| `/model` | Open the model picker in Settings. |
+| `/history` | Open task history. |
+| `/compact` | Compact the active task context (unavailable with no active task or while error recovery is offered). |
+| `/clear` | Start a new task and clear the composer, quote, and attachments. |
+| `/goal` | Show a notice that Goals live in the Klynt CLI (`/goal`). |
+| `/undo` | Restore the latest checkpoint (requires Checkpoints to be enabled and a checkpoint for the latest user message). |
+| `/plugins` | Open Customize. |
+| `/help` | Open the read-only slash-command help dialog. |
+
+Workflow files and connected MCP prompts still appear in the menu and are inserted as `/name` prompts (for example `mcp:<server>:<prompt>`) and expanded on send. Built-in commands take no arguments. First-token commands that are unknown or were dropped (`/deep-planning`, `/new-task`, `/newtask`, `/smol`, `/theme`, `/quit`, `/team`, `/fork`) are rejected with a short notice in the composer and are never sent to the model; if a user workflow has one of those names and is enabled, the workflow still wins. Slash paths appearing later in a message (for example `/release/notes.txt`) are treated as ordinary text. A workflow named `newtask` or `smol` that is enabled is sent as a prompt rather than rejected as a dropped built-in.
+
+CLI-only surfaces: Goals (`/goal`) and agent teams (`/team`) are documented for the Klynt CLI; VS Code shows a CLI pointer for `/goal` and rejects `/team`.
 
 ## Provider settings (`providers.json`)
 

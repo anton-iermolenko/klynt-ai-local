@@ -44,7 +44,6 @@ import { ShowMessageRequest, ShowMessageType } from "@/shared/proto/host/window"
 import { Logger } from "@/shared/services/Logger"
 import { resolveDataDirFromEnv } from "@/shared/storage/storage-context"
 import { arePathsEqual, getDesktopDir } from "@/utils/path"
-import { BUILTIN_SLASH_COMMANDS } from "./builtin-slash-commands"
 import { buildStartSessionInput, createHistoryItemFromSession } from "./cline-session-factory"
 import { MessageTranslatorState } from "./message-translator"
 import { createProviderCatalog } from "./model-catalog/catalog"
@@ -582,6 +581,28 @@ export class Controller {
 		this.sessionConfigChanges.handleCheckpointsSettingChanged(previous, next)
 	}
 
+	handleToolSettingsChanged(description: string): void {
+		this.sessionConfigChanges.handleToolSettingsChanged(description)
+	}
+
+	/**
+	 * Provider/model pair used to evaluate model-tool availability in Customize.
+	 */
+	getBuiltinToolAvailability(): { providerId?: string; modelId?: string } {
+		const mode = this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
+		let configuredModelId: string | undefined
+		try {
+			const api = this.stateManager.getApiConfiguration()
+			configuredModelId = mode === "plan" ? api.planModeApiModelId : api.actModeApiModelId
+		} catch {
+			configuredModelId = undefined
+		}
+		return {
+			providerId: this.getSessionProviderId() ?? this.getActiveProviderId(),
+			modelId: this.getTaskModelId() ?? this.getSessionModelId() ?? configuredModelId,
+		}
+	}
+
 	private handleSessionBecameIdle(): void {
 		this.sessionRebuilds?.sessionBecameIdle()
 	}
@@ -752,7 +773,7 @@ export class Controller {
 				globalToggles: this.stateManager.getGlobalSettingsKey("globalWorkflowToggles"),
 				workspaceToggles: this.stateManager.getWorkspaceStateKey("workflowToggles"),
 			})
-			return expandSlashCommands(text, [...service.listRuntimeCommands(), ...BUILTIN_SLASH_COMMANDS], {
+			return expandSlashCommands(text, service.listRuntimeCommands(), {
 				disabledWorkflowNames,
 				workflowRecords,
 			})
@@ -980,7 +1001,7 @@ export class Controller {
 
 	/**
 	 * Manually compact (condense) the active task's conversation. Triggered by
-	 * the compact button and the `/compact` (alias `/smol`) slash command.
+	 * the compact button and the `/compact` slash command.
 	 * Mirrors the CLI's `/compact` local command: runs an SDK manual compaction
 	 * and persists the compaction sidecar so the model's working context is
 	 * reduced on the next turn and later resumes.

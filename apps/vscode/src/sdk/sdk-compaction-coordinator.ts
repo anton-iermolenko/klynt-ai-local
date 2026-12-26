@@ -1,6 +1,6 @@
 // Replaces classic manual-condense handling from src/core/task (see origin/main)
 //
-// Coordinates a manual "/compact" (alias "/smol") request triggered from the
+// Coordinates a manual "/compact" request triggered from the
 // VSCode compact button or slash command. This mirrors the CLI's
 // `compactCurrentSession` (apps/cli/src/runtime/interactive/session-runtime.ts):
 //
@@ -66,7 +66,7 @@ export class SdkCompactionCoordinator {
 
 	/**
 	 * Compact the displayed task's conversation. Mirrors the CLI's `/compact`
-	 * (alias `/smol`) local command. No-ops with a status message when there is
+	 * local command. No-ops with a status message when there is
 	 * nothing to compact or a turn is running.
 	 */
 	async compactTask(): Promise<void> {

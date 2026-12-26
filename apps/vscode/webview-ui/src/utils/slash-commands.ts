@@ -96,7 +96,7 @@ export function getMcpPromptCommands(mcpServers: McpServer[] = []): SlashCommand
 
 // Regex for detecting slash commands in text
 // Must be at start of string OR preceded by whitespace to avoid matching URLs/paths
-// e.g., matches "/newtask" or "text /newtask" but not "http://example.com/newtask"
+// e.g., matches "/compact" or "text /compact" but not "http://example.com/compact"
 // Note: Colons are allowed to support MCP prompt commands like /mcp:server:prompt
 export const slashCommandRegex = /(^|\s)(\/[a-zA-Z0-9_.:@-]+)(?=\s|$)/
 export const slashCommandRegexGlobal = new RegExp(slashCommandRegex.source, "g")
@@ -116,7 +116,7 @@ export function removeSlashCommand(text: string, position: number): { newText: s
 
 	if (matchEnd) {
 		// matchEnd[1] is the whitespace or empty string before the slash
-		// matchEnd[2] is the slash command (e.g., "/newtask")
+		// matchEnd[2] is the slash command (e.g., "/compact")
 		const slashCommand = matchEnd[2]
 		const newText = text.slice(0, position - slashCommand.length) + afterCursor.replace(/^ /, "") // removes the space immediately after the command
 		const newPosition = position - slashCommand.length
@@ -197,6 +197,36 @@ export function getMatchingSlashCommands(
 
 	// filter commands that start with the query (case insensitive)
 	return allCommands.filter((cmd) => cmd.name.toLowerCase().startsWith(query.toLowerCase()))
+}
+
+function normalizeSlashCommandName(name: string): string {
+	return name
+		.replace(/^\/+/, "")
+		.toLowerCase()
+		.replace(/\.(?:md|markdown|txt)$/, "")
+}
+
+/**
+ * Returns true when `name` resolves to a user-configured workflow or MCP prompt
+ * that is currently enabled. Used to distinguish prompt-expanding commands from
+ * built-in VS Code actions and rejected legacy commands.
+ */
+export function isConfiguredSlashCommand(
+	name: string,
+	localWorkflowToggles: Record<string, boolean> = {},
+	globalWorkflowToggles: Record<string, boolean> = {},
+	remoteWorkflowToggles?: Record<string, boolean>,
+	remoteWorkflows?: any[],
+	mcpServers: McpServer[] = [],
+): boolean {
+	const normalized = normalizeSlashCommandName(name)
+	if (!normalized) {
+		return false
+	}
+	return [
+		...getWorkflowCommands(localWorkflowToggles, globalWorkflowToggles, remoteWorkflowToggles, remoteWorkflows),
+		...getMcpPromptCommands(mcpServers),
+	].some((command) => normalizeSlashCommandName(command.name) === normalized)
 }
 
 /**

@@ -39,6 +39,23 @@ describe("SdkSessionConfigChangeCoordinator", () => {
 		expect(options.rebuilds.request).toHaveBeenCalledWith("checkpoints", expect.any(Function))
 	})
 
+	it("schedules a tool-settings rebuild with the tools reason", () => {
+		const { coordinator, options } = makeCoordinator({ activeSession: makeActiveSession({ isRunning: true }) })
+
+		coordinator.handleToolSettingsChanged("tool settings changed: web_pages")
+
+		expect(options.sessions.replaceActiveSession).not.toHaveBeenCalled()
+		expect(options.rebuilds.request).toHaveBeenCalledWith("tools", expect.any(Function))
+	})
+
+	it("ignores tool-settings changes without an active session", () => {
+		const { coordinator, options } = makeCoordinator()
+
+		coordinator.handleToolSettingsChanged("tool settings changed: web_pages")
+
+		expect(options.rebuilds.request).not.toHaveBeenCalled()
+	})
+
 	it("does not replace a newer session that reused the same session ID", async () => {
 		const activeSession = makeActiveSession()
 		const newerSession = makeActiveSession({ isRunning: true })

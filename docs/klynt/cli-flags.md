@@ -44,6 +44,12 @@ Usage: klynt [options] [command] [prompt]
 | `-v, --verbose` | | | Show verbose output. |
 | `-h, --help` | | | Display help for the command. |
 
+## Slash commands
+
+Slash commands are typed in the chat composer rather than passed as CLI flags. The Klynt CLI TUI supports `/model`, `/settings`, `/mcp`, `/plugins`, `/compact`, `/clear`, `/goal`, `/history`, `/undo`, `/help`, `/theme`, `/quit`, `/team`, and `/fork`; `/goal` starts or resumes a Markdown goal team (see `--goal <file>` above).
+
+The Klynt VS Code chat composer exposes the mapped subset `/mcp`, `/settings`, `/model`, `/history`, `/compact`, `/clear`, `/goal`, `/undo`, `/plugins`, and `/help`; `/goal` shows a CLI pointer and `/theme`, `/quit`, and `/team` are not available in VS Code. `/deep-planning`, `/new-task`, and `/smol` are dropped from VS Code (use Plan mode, the New Task UI or `/clear`, and `/compact` respectively) and are rejected locally with a composer notice when typed. Custom workflow files and connected MCP prompts (`mcp:<server>:<prompt>`) remain available in VS Code. See [Configuration](configuration.md#chat-slash-commands-vs-code).
+
 ## Commands
 
 | Command | Purpose |

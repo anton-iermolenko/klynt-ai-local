@@ -1,10 +1,14 @@
 import type { ClineMessage } from "@shared/ExtensionMessage"
-import { EmptyRequest, StringRequest } from "@shared/proto/cline/common"
+import { CheckpointRestoreRequest } from "@shared/proto/cline/checkpoints"
+import { EmptyRequest, Int64Request, StringRequest } from "@shared/proto/cline/common"
 import { AskResponseRequest, NewTaskRequest } from "@shared/proto/cline/task"
 import { IntentEvent } from "@shared/proto/cline/ui"
 import { useCallback, useRef, useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { SlashServiceClient, TaskServiceClient, UiServiceClient } from "@/services/grpc-client"
+import { isBaseSlashCommand, getUnavailableSlashCommandHint, parseLeadingSlashCommand } from "@shared/slashCommands"
+import { CheckpointsServiceClient, SlashServiceClient, TaskServiceClient, UiServiceClient } from "@/services/grpc-client"
+import { isConfiguredSlashCommand } from "@/utils/slash-commands"
+import { getLatestCheckpointTarget } from "../utils/messageUtils"
 import { buttonsForPhase, getTurnStateMessage } from "../shared/buttonConfig"
 import type { ButtonActionInvocation, ChatState, MessageHandlers } from "../types/chatTypes"
 
@@ -15,22 +19,25 @@ function formatDraftText(text: string, activeQuote: string | null): string {
 	return `[context] \n>  ${activeQuote} \n[/context] \n\n ${text}`
 }
 
-// `/compact` and its aliases `/smol` and `/newtask` run a real SDK manual
-// compaction via the condense RPC. Sending the literal text to the model would
-// make it improvise a fake summary instead of compacting the context window
-// (CLINE-2503). `/newtask` aliases compaction because condensing achieves its
-// goal (continue working with a fresh, summarized context) without the legacy
-// new_task tool.
-function isCompactionCommand(text: string): boolean {
-	return text === "/compact" || text === "/smol" || text === "/newtask"
-}
-
 /**
  * Custom hook for managing message handlers
  * Handles sending messages, button clicks, and task management
  */
 export function useMessageHandlers(messages: ClineMessage[], chatState: ChatState): MessageHandlers {
-	const { backgroundCommandRunning, turnState } = useExtensionState()
+	const {
+		backgroundCommandRunning,
+		turnState,
+		navigateToMcp,
+		navigateToSettings,
+		navigateToSettingsModelPicker,
+		navigateToHistory,
+		navigateToMarketplace,
+		enableCheckpointsSetting,
+		localWorkflowToggles,
+		globalWorkflowToggles,
+		remoteWorkflowToggles,
+		mcpServers,
+	} = useExtensionState()
 	const {
 		setInputValue,
 		activeQuote,
@@ -45,6 +52,8 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 		setPendingResponse,
 		clineAsk,
 		lastMessage,
+		setCommandNotice,
+		setHelpDialogOpen,
 	} = chatState
 	const cancelInFlightRef = useRef(false)
 	const pendingResponseIdRef = useRef(0)
@@ -82,6 +91,46 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 		}
 	}, [recoverySeq])
 
+	const clearTask = useCallback(
+		async (source: "chat_new_task" | "navbar") => {
+			UiServiceClient.trackIntent(
+				IntentEvent.create({
+					action: "new_task_clicked",
+					source,
+					hasActiveTask: messages.length > 0,
+				}),
+			).catch((error) => console.error("Failed to track new task click:", error))
+			// Drop any unconfirmed optimistic message: if it lingered past an explicit
+			// New Task, withPendingUserMessage would re-inject the old task (and its
+			// attachments) into the freshly cleared transcript, leaving the chat stuck
+			// on the previous task (#12924).
+			setPendingUserMessage(undefined)
+			setPendingResponse(undefined)
+			await TaskServiceClient.clearTask(EmptyRequest.create({}))
+		},
+		[messages.length, setPendingUserMessage, setPendingResponse],
+	)
+
+	// Start a new task
+	const startNewTask = useCallback(
+		async (source: "chat_new_task" | "navbar" = "chat_new_task") => {
+			if (!claimErrorRecovery()) {
+				return false
+			}
+			// Quotes refer to rows in the task being closed. Keep independent draft
+			// text and attachments, but do not carry stale task context forward.
+			setActiveQuote(null)
+			try {
+				await clearTask(source)
+			} catch (error) {
+				releaseErrorRecoveryClaim()
+				throw error
+			}
+			return true
+		},
+		[claimErrorRecovery, clearTask, releaseErrorRecoveryClaim, setActiveQuote],
+	)
+
 	// Manual compaction does not take part in the recovery claim, so it is
 	// unavailable while Retry / Start New Task are offered. The header button
 	// and the typed /compact command both go through this gate.
@@ -92,6 +141,132 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 		await SlashServiceClient.condense(StringRequest.create({ value: "compact" }))
 		return true
 	}, [errorRecoveryAvailable])
+
+	const executeSlashCommand = useCallback(
+		async (commandName: string) => {
+			const name = commandName.replace(/^\/+/, "").toLowerCase()
+			const notice = (message: string) => setCommandNotice?.(message)
+			switch (name) {
+				case "mcp":
+					navigateToMcp?.("configure")
+					return
+				case "settings":
+					navigateToSettings?.()
+					return
+				case "model":
+					navigateToSettingsModelPicker?.({})
+					return
+				case "history":
+					navigateToHistory?.()
+					return
+				case "plugins":
+					navigateToMarketplace?.()
+					return
+				case "help":
+					setHelpDialogOpen?.(true)
+					return
+				case "goal":
+					notice("Goals are available in the Klynt CLI. Run `klynt` and use /goal.")
+					return
+				case "clear": {
+					try {
+						if (!(await startNewTask("chat_new_task"))) {
+							return
+						}
+					} catch (error) {
+						console.error("Failed to start a new task:", error)
+						notice("Could not start a new task.")
+						return
+					}
+					setInputValue("")
+					setActiveQuote(null)
+					setSelectedImages([])
+					setSelectedFiles([])
+					return
+				}
+				case "compact": {
+					if (messages.length === 0) {
+						notice("There is no active task to compact.")
+						return
+					}
+					if (errorRecoveryAvailable) {
+						notice("Compact is unavailable while an error recovery action is offered.")
+						return
+					}
+					setInputValue("")
+					setActiveQuote(null)
+					await compactTask().catch((err) => {
+						console.error("Failed to compact task:", err)
+						notice("Failed to compact the task.")
+					})
+					if ("disableAutoScrollRef" in chatState) {
+						;(chatState as any).disableAutoScrollRef.current = false
+					}
+					return
+				}
+				case "undo": {
+					if (enableCheckpointsSetting === false) {
+						notice("Checkpoints are disabled. Enable Checkpoints in Settings to use /undo.")
+						return
+					}
+					const target = getLatestCheckpointTarget(messages)
+					if (!target) {
+						notice("No checkpoint is available to restore.")
+						return
+					}
+					try {
+						const exists = await CheckpointsServiceClient.checkpointExistsForMessage(
+							Int64Request.create({ value: target.messageTs }),
+						)
+						if (!exists.value) {
+							notice("No checkpoint is available to restore.")
+							return
+						}
+						await CheckpointsServiceClient.checkpointRestore(
+							CheckpointRestoreRequest.create({
+								number: target.runCount,
+								restoreType: "taskAndWorkspace",
+							}),
+						)
+						setInputValue("")
+						setActiveQuote(null)
+					} catch (error) {
+						console.error("Failed to restore checkpoint:", error)
+						notice("Could not restore the latest checkpoint.")
+					}
+					return
+				}
+				default: {
+					const hint = getUnavailableSlashCommandHint(name)
+					notice(
+						hint
+							? `/${name} is not available in Klynt VS Code. ${hint}`
+							: `/${name} is not available in Klynt VS Code. Type /help to see available commands.`,
+					)
+					return
+				}
+			}
+		},
+		[
+			messages,
+			errorRecoveryAvailable,
+			compactTask,
+			startNewTask,
+			setInputValue,
+			setActiveQuote,
+			setSelectedImages,
+			setSelectedFiles,
+			setCommandNotice,
+			setHelpDialogOpen,
+			navigateToMcp,
+			navigateToSettings,
+			navigateToSettingsModelPicker,
+			navigateToHistory,
+			navigateToMarketplace,
+			enableCheckpointsSetting,
+			chatState,
+		],
+	)
 
 	// Handle sending a message
 	const handleSendMessage = useCallback(
@@ -109,25 +284,39 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 				messageToSend = formatDraftText(messageToSend, submittedQuote)
 			}
 
-			// Intercept the built-in compaction commands when an active task exists.
-			// With no active task there is nothing to compact, so fall through to
-			// normal new-task handling.
-			if (messages.length > 0 && isCompactionCommand(messageToSend)) {
-				// While Retry / Start New Task are offered the command is neither
-				// compacted nor sent to the model as text; the draft stays put.
-				if (errorRecoveryAvailable) {
+			// Built-in slash commands and rejected/unknown first-token commands are
+			// handled locally and never sent to the model. Configured workflow and MCP
+			// prompt commands still fall through to normal prompt expansion.
+			const leadingCommand = parseLeadingSlashCommand(submittedText)
+			if (leadingCommand) {
+				const commandName = leadingCommand.name.toLowerCase()
+				if (isBaseSlashCommand(commandName)) {
+					if (leadingCommand.rest) {
+						setCommandNotice?.(`/${commandName} does not take arguments.`)
+						return
+					}
+					// During API error recovery /compact only surfaces a notice, so keep the
+					// typed text in the composer just like other blocked recovery submissions.
+					if (!(commandName === "compact" && errorRecoveryAvailable)) {
+						setInputValue("")
+						setActiveQuote(null)
+					}
+					await executeSlashCommand(commandName)
 					return
 				}
-				// Clear the input before awaiting the RPC — condense resolves only
-				// after compaction finishes, and the typed command lingering in the
-				// field the whole time reads as if the send didn't register.
-				setInputValue("")
-				setActiveQuote(null)
-				await compactTask().catch((err) => console.error("Failed to compact task:", err))
-				if ("disableAutoScrollRef" in chatState) {
-					;(chatState as any).disableAutoScrollRef.current = false
+				if (
+					!isConfiguredSlashCommand(
+						commandName,
+						localWorkflowToggles,
+						globalWorkflowToggles,
+						remoteWorkflowToggles,
+						undefined,
+						mcpServers,
+					)
+				) {
+					await executeSlashCommand(commandName)
+					return
 				}
-				return
 			}
 
 			if (hasContent) {
@@ -410,6 +599,12 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 			recoverySeq,
 			errorRecoveryAvailable,
 			compactTask,
+			executeSlashCommand,
+			localWorkflowToggles,
+			globalWorkflowToggles,
+			remoteWorkflowToggles,
+			mcpServers,
+			setCommandNotice,
 			claimErrorRecovery,
 			releaseErrorRecoveryClaim,
 			setInputValue,
@@ -424,46 +619,6 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 			setPendingResponse,
 			chatState,
 		],
-	)
-
-	const clearTask = useCallback(
-		async (source: "chat_new_task" | "navbar") => {
-			UiServiceClient.trackIntent(
-				IntentEvent.create({
-					action: "new_task_clicked",
-					source,
-					hasActiveTask: messages.length > 0,
-				}),
-			).catch((error) => console.error("Failed to track new task click:", error))
-			// Drop any unconfirmed optimistic message: if it lingered past an explicit
-			// New Task, withPendingUserMessage would re-inject the old task (and its
-			// attachments) into the freshly cleared transcript, leaving the chat stuck
-			// on the previous task (#12924).
-			setPendingUserMessage(undefined)
-			setPendingResponse(undefined)
-			await TaskServiceClient.clearTask(EmptyRequest.create({}))
-		},
-		[messages.length, setPendingUserMessage, setPendingResponse],
-	)
-
-	// Start a new task
-	const startNewTask = useCallback(
-		async (source: "chat_new_task" | "navbar" = "chat_new_task") => {
-			if (!claimErrorRecovery()) {
-				return false
-			}
-			// Quotes refer to rows in the task being closed. Keep independent draft
-			// text and attachments, but do not carry stale task context forward.
-			setActiveQuote(null)
-			try {
-				await clearTask(source)
-			} catch (error) {
-				releaseErrorRecoveryClaim()
-				throw error
-			}
-			return true
-		},
-		[claimErrorRecovery, clearTask, releaseErrorRecoveryClaim, setActiveQuote],
 	)
 
 	// Execute button action based on type
@@ -591,6 +746,7 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 		errorRecoveryAvailable,
 		recoveryActionInFlight,
 		compactTask,
+		executeSlashCommand,
 		handleSendMessage,
 		executeButtonAction,
 		handleTaskCloseButtonClick,

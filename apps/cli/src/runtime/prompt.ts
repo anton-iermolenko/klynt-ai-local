@@ -5,7 +5,7 @@ import {
 	buildWorkspaceMetadata,
 	isSkillsToolAvailable,
 	mergeRulesForSystemPrompt,
-	readGlobalSettings,
+	resolveDisabledToolNames,
 	type UserInstructionConfigService,
 } from "@cline/core";
 import { type AgentMode, buildClineSystemPrompt } from "@cline/shared";
@@ -95,7 +95,7 @@ export function shouldExpandSkillSlashCommands(mode?: string): boolean {
 	try {
 		return !isSkillsToolAvailable({
 			mode: mode === "plan" || mode === "yolo" ? mode : "act",
-			disabledToolIds: new Set(readGlobalSettings().disabledTools ?? []),
+			disabledToolIds: resolveDisabledToolNames(),
 		});
 	} catch {
 		return true;

@@ -1,5 +1,6 @@
 import React from "react"
 import ChatTextArea from "@/components/chat/ChatTextArea"
+import { HelpDialog } from "@/components/chat/HelpDialog"
 import QuotedMessagePreview from "@/components/chat/QuotedMessagePreview"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { ChatState, MessageHandlers, ScrollBehavior } from "../../types/chatTypes"
@@ -39,6 +40,10 @@ export const InputSection: React.FC<InputSectionProps> = ({
 		handleFocusChange,
 		lastMessage,
 		pendingResponse,
+		commandNotice,
+		setCommandNotice,
+		helpDialogOpen,
+		setHelpDialogOpen,
 	} = chatState
 
 	const { isAtBottom, scrollToBottomAuto } = scrollBehavior
@@ -64,6 +69,21 @@ export const InputSection: React.FC<InputSectionProps> = ({
 
 	return (
 		<>
+			{commandNotice && (
+				<div
+					className="mx-3.5 mb-1 flex items-start justify-between gap-2 rounded-xs border border-input-border bg-banner-background px-2 py-1 text-xs"
+					data-testid="slash-command-notice"
+					role="status">
+					<span className="min-w-0">{commandNotice}</span>
+					<button
+						aria-label="Dismiss notice"
+						className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-description underline"
+						onClick={() => setCommandNotice?.(undefined)}
+						type="button">
+						Dismiss
+					</button>
+				</div>
+			)}
 
 			{activeQuote && (
 				<div style={{ marginBottom: "-12px", marginTop: "10px" }}>
@@ -86,6 +106,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
 				}}
 				onSelectFilesAndImages={selectFilesAndImages}
 				onSend={() => messageHandlers.handleSendMessage(inputValue, selectedImages, selectedFiles)}
+				onSlashCommand={(name) => messageHandlers.executeSlashCommand(name)}
 				placeholderText={placeholderText}
 				ref={textAreaRef}
 				selectedFiles={selectedFiles}
@@ -96,6 +117,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
 				setSelectedImages={setSelectedImages}
 				shouldDisableFilesAndImages={shouldDisableFilesAndImages}
 			/>
+			<HelpDialog onOpenChange={(open) => setHelpDialogOpen?.(open)} open={!!helpDialogOpen} />
 		</>
 	)
 }

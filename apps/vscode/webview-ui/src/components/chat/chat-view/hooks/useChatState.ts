@@ -69,6 +69,8 @@ export function useChatState(messages: ClineMessage[]): ChatState {
 	const [expandedRows, setExpandedRows] = useState<Record<number, boolean>>({})
 	const [pendingUserMessage, setPendingUserMessage] = useState<PendingUserMessage | undefined>(undefined)
 	const [pendingResponse, setPendingResponse] = useState<PendingResponse | undefined>(undefined)
+	const [commandNotice, setCommandNotice] = useState<string | undefined>(undefined)
+	const [helpDialogOpen, setHelpDialogOpen] = useState(false)
 
 	// Refs
 	const textAreaRef = useRef<HTMLTextAreaElement>(null)
@@ -90,6 +92,8 @@ export function useChatState(messages: ClineMessage[]): ChatState {
 		setActiveQuote(null)
 		setSelectedImages([])
 		setSelectedFiles([])
+		setCommandNotice(undefined)
+		setHelpDialogOpen(false)
 	}, [setInputValue, setActiveQuote, setSelectedImages, setSelectedFiles])
 
 	// Handle focus change
@@ -130,6 +134,10 @@ export function useChatState(messages: ClineMessage[]): ChatState {
 		setPendingUserMessage,
 		pendingResponse,
 		setPendingResponse,
+		commandNotice,
+		setCommandNotice,
+		helpDialogOpen,
+		setHelpDialogOpen,
 
 		// Refs
 		textAreaRef,

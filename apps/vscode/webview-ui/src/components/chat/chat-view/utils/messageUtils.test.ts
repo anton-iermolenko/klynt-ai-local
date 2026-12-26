@@ -4,7 +4,13 @@ import { join } from "node:path"
 import type { ClineMessage } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
 import { readUiMessages } from "../../../../../../src/sdk/legacy-state-reader"
-import { canRestoreWorkspaceFromMessage, filterVisibleMessages, groupLowStakesTools, isToolGroup } from "./messageUtils"
+import {
+	canRestoreWorkspaceFromMessage,
+	filterVisibleMessages,
+	getLatestCheckpointTarget,
+	groupLowStakesTools,
+	isToolGroup,
+} from "./messageUtils"
 
 const createTextMessage = (ts: number, text: string): ClineMessage => ({
 	type: "say",
@@ -53,6 +59,35 @@ const createAskMessage = (
 		ask === "followup" ? { question: "Pick one", options, selected } : { response: "Pick one", options, selected },
 	),
 	ts,
+})
+
+describe("getLatestCheckpointTarget", () => {
+	it("returns the latest restorable user message and its run count", () => {
+		const messages: ClineMessage[] = [
+			createTaskMessage(1, "first"),
+			createTextMessage(2, "working"),
+			{ ts: 3, type: "say", say: "checkpoint_created" },
+			createUserFeedbackMessage(4, "second"),
+		]
+
+		expect(getLatestCheckpointTarget(messages)).toEqual({ runCount: 2, messageTs: 4 })
+	})
+
+	it("skips synthesized answers to follow-up and mistake-limit questions", () => {
+		const messages: ClineMessage[] = [
+			createTaskMessage(1, "first"),
+			createAskMessage(2, "followup", ["Option A", "Option B"], "Option A"),
+			createUserFeedbackMessage(3, "Option A"),
+			{ ts: 4, type: "ask", ask: "mistake_limit_reached", text: "limit" },
+			createUserFeedbackMessage(5, "Continue"),
+		]
+
+		expect(getLatestCheckpointTarget(messages)).toEqual({ runCount: 1, messageTs: 1 })
+	})
+
+	it("returns undefined when no user message has a checkpoint", () => {
+		expect(getLatestCheckpointTarget([createTextMessage(1, "hello")])).toBeUndefined()
+	})
 })
 
 describe("filterVisibleMessages", () => {

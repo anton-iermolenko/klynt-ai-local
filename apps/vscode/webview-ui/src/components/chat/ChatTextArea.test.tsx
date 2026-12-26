@@ -95,6 +95,36 @@ describe("ChatTextArea model label", () => {
 		mocks.model = "text-only-model"
 	})
 
+	it("runs a built-in slash command via onSlashCommand instead of inserting it", () => {
+		const setInputValue = vi.fn()
+		const onSlashCommand = vi.fn()
+		render(
+			<ChatTextArea
+				activeQuote={null}
+				inputValue=""
+				onSelectFilesAndImages={vi.fn()}
+				onSend={vi.fn()}
+				onSlashCommand={onSlashCommand}
+				placeholderText="Type a message"
+				selectedFiles={[]}
+				selectedImages={[]}
+				sendingDisabled={false}
+				setInputValue={setInputValue}
+				setSelectedFiles={vi.fn()}
+				setSelectedImages={vi.fn()}
+				shouldDisableFilesAndImages={false}
+			/>,
+		)
+		const textarea = screen.getByPlaceholderText("Type a message")
+		fireEvent.change(textarea, { target: { value: "/he", selectionStart: 3 } })
+		fireEvent.click(screen.getByText("/help"))
+
+		expect(onSlashCommand).toHaveBeenCalledWith("help")
+		expect(setInputValue).toHaveBeenCalledWith("")
+		expect(setInputValue).not.toHaveBeenCalledWith("/help ")
+		expect(screen.queryByTestId("slash-commands-menu")).not.toBeInTheDocument()
+	})
+
 	it("shows the local provider, model, and local-only controls for a local task", () => {
 		const { textarea } = renderTextArea()
 		expect(screen.getByTitle("Open API Settings")).toHaveTextContent("anthropic:text-only-model")

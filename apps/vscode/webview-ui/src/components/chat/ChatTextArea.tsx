@@ -8,7 +8,7 @@ import { mentionRegex, mentionRegexGlobal } from "@shared/context-mentions"
 import { StringRequest } from "@shared/proto/cline/common"
 import { FileSearchRequest, FileSearchType, RelativePathsRequest } from "@shared/proto/cline/file"
 import { PlanActMode, TogglePlanActModeRequest } from "@shared/proto/cline/state"
-import { type SlashCommand } from "@shared/slashCommands"
+import { isBaseSlashCommand, type SlashCommand } from "@shared/slashCommands"
 import { Mode } from "@shared/storage/types"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
 import { AtSignIcon, PlusIcon, TriangleAlertIcon } from "lucide-react"
@@ -86,6 +86,7 @@ interface ChatTextAreaProps {
 	setSelectedImages: React.Dispatch<React.SetStateAction<string[]>>
 	setSelectedFiles: React.Dispatch<React.SetStateAction<string[]>>
 	onSend: () => void
+	onSlashCommand?: (commandName: string) => void
 	onSelectFilesAndImages: () => void
 	shouldDisableFilesAndImages: boolean
 	onHeightChange?: (height: number) => void
@@ -212,6 +213,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			setSelectedImages,
 			setSelectedFiles,
 			onSend,
+			onSlashCommand,
 			onSelectFilesAndImages,
 			shouldDisableFilesAndImages,
 			onHeightChange,
@@ -478,6 +480,23 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 				const queryLength = slashCommandsQuery.length
 				setSlashCommandsQuery("")
 
+				if (isBaseSlashCommand(command.name)) {
+					if (textAreaRef.current) {
+						const { newText, newPosition } = removeSlashCommand(textAreaRef.current.value, cursorPosition)
+						setInputValue(newText)
+						setCursorPosition(newPosition)
+						setIntendedCursorPosition(newPosition)
+					}
+					onSlashCommand?.(command.name)
+					setTimeout(() => {
+						if (textAreaRef.current) {
+							textAreaRef.current.blur()
+							textAreaRef.current.focus()
+						}
+					}, 0)
+					return
+				}
+
 				if (textAreaRef.current) {
 					const { newValue, commandIndex } = insertSlashCommand(
 						textAreaRef.current.value,
@@ -499,7 +518,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					}, 0)
 				}
 			},
-			[setInputValue, slashCommandsQuery, cursorPosition],
+			[setInputValue, slashCommandsQuery, cursorPosition, onSlashCommand],
 		)
 		const handleKeyDown = useCallback(
 			(event: React.KeyboardEvent<HTMLTextAreaElement>) => {

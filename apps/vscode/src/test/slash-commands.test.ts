@@ -59,6 +59,30 @@ describe("getAvailableSlashCommands", () => {
 			}
 		})
 
+		it("should list exactly the mapped VS Code slash commands", async () => {
+			const response = await getAvailableSlashCommands(mockController as Controller, EmptyRequest.create())
+
+			response.commands.map((cmd) => cmd.name).should.deepEqual([
+				"mcp",
+				"settings",
+				"model",
+				"history",
+				"compact",
+				"clear",
+				"goal",
+				"undo",
+				"plugins",
+				"help",
+			])
+		})
+
+		it("should not include dropped deep-planning, new-task or smol commands", async () => {
+			const response = await getAvailableSlashCommands(mockController as Controller, EmptyRequest.create())
+			for (const dropped of ["deep-planning", "new-task", "newtask", "smol", "theme", "quit", "team"]) {
+				;(response.commands.some((cmd) => cmd.name === dropped) === false).should.be.true()
+			}
+		})
+
 		it("should not include the deprecated subagent slash command", async () => {
 			const response = await getAvailableSlashCommands(mockController as Controller, EmptyRequest.create())
 			const deprecatedCommand = response.commands.find((cmd) => cmd.name === "subagent")

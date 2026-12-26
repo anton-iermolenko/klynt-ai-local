@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
 	getMatchingSlashCommands,
 	getMcpPromptCommands,
+	isConfiguredSlashCommand,
 	removeSlashCommand,
 	slashCommandRegex,
 	validateSlashCommand,
@@ -29,28 +30,28 @@ describe("slash-commands", () => {
 			"\r\nhello world",
 			"\n  hello world",
 		])("preserves following-line whitespace in %j", (suffix) => {
-			expect(removeSlashCommand(`/newtask${suffix}`, 8)).toEqual({
+			expect(removeSlashCommand(`/compact${suffix}`, 8)).toEqual({
 				newText: suffix,
 				newPosition: 0,
 			})
 		})
 
 		it("preserves the prefix and following-line text for a command in the middle", () => {
-			expect(removeSlashCommand("Please /newtask\nhello world", 15)).toEqual({
+			expect(removeSlashCommand("Please /compact\nhello world", 15)).toEqual({
 				newText: "Please \nhello world",
 				newPosition: 7,
 			})
 		})
 
 		it.each([
-			["/newtask hello world", "hello world"],
-			["/newtask  hello world", " hello world"],
+			["/compact hello world", "hello world"],
+			["/compact  hello world", " hello world"],
 		])("removes only the immediately following space from %j", (text, newText) => {
 			expect(removeSlashCommand(text, 8)).toEqual({ newText, newPosition: 0 })
 		})
 
 		it("removes a command at the end of the input", () => {
-			expect(removeSlashCommand("Please /newtask", 15)).toEqual({ newText: "Please ", newPosition: 7 })
+			expect(removeSlashCommand("Please /compact", 15)).toEqual({ newText: "Please ", newPosition: 7 })
 		})
 
 		it("leaves text without a command at the cursor unchanged", () => {
@@ -181,15 +182,50 @@ describe("slash-commands", () => {
 	})
 
 	describe("getMatchingSlashCommands with default commands", () => {
+		it("lists exactly the mapped VS Code slash commands", () => {
+			const result = getMatchingSlashCommands("")
+
+			expect(result.map((command) => command.name)).toEqual([
+				"mcp",
+				"settings",
+				"model",
+				"history",
+				"compact",
+				"clear",
+				"goal",
+				"undo",
+				"plugins",
+				"help",
+			])
+			for (const dropped of ["deep-planning", "new-task", "newtask", "smol", "theme", "quit", "team"]) {
+				expect(result.some((command) => command.name === dropped)).toBe(false)
+			}
+		})
+
 		it("shows /compact for the comp prefix", () => {
 			const result = getMatchingSlashCommands("comp")
 
 			expect(result).toContainEqual({
 				name: "compact",
-				description: "Condenses your current context window",
+				description: "Compact context window",
 				section: "default",
 				cliCompatible: true,
 			})
+		})
+	})
+
+	describe("isConfiguredSlashCommand", () => {
+		it("recognizes enabled local workflow basenames with or without extension", () => {
+			const toggles = { "/tmp/my-workflow.md": true, "/tmp/off.md": false }
+			expect(isConfiguredSlashCommand("my-workflow.md", toggles, {})).toBe(true)
+			expect(isConfiguredSlashCommand("my-workflow", toggles, {})).toBe(true)
+			expect(isConfiguredSlashCommand("off", toggles, {})).toBe(false)
+		})
+
+		it("recognizes connected MCP prompts case-insensitively", () => {
+			const servers = [createMockMcpServer({ name: "server", prompts: [{ name: "summarize" }] })]
+			expect(isConfiguredSlashCommand("mcp:server:summarize", {}, {}, undefined, undefined, servers)).toBe(true)
+			expect(isConfiguredSlashCommand("mcp:server:other", {}, {}, undefined, undefined, servers)).toBe(false)
 		})
 	})
 

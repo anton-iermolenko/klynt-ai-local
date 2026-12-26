@@ -47,6 +47,15 @@ export class SdkSessionConfigChangeCoordinator {
 		})
 	}
 
+	handleToolSettingsChanged(description: string): void {
+		this.requestRebuild({
+			reason: "tools",
+			description,
+			disposeReason: "toolSettingsChange",
+			failureMessage: "Failed to reload tool settings. The change may not apply until the next task.",
+		})
+	}
+
 	private requestRebuild(details: RebuildDetails): void {
 		Logger.log(`[SdkController] Session configuration changed: ${details.description}`)
 

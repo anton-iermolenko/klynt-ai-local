@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildUserInputMessage, resolveSystemPrompt } from "./prompt";
+import { buildUserInputMessage, resolveSystemPrompt, shouldExpandSkillSlashCommands } from "./prompt";
 
 const workspaceDirectories: string[] = [];
 
@@ -50,6 +50,28 @@ describe("buildUserInputMessage", () => {
 		expect(result.prompt).toBe("summarize [file: notes with spaces.md]");
 		expect(result.userImages).toEqual([]);
 		expect(result.userFiles).toEqual([filePath]);
+	});
+});
+
+describe("shouldExpandSkillSlashCommands", () => {
+	it("uses the shared disabledTools alias resolution", () => {
+		const dir = mkdtempSync(join(tmpdir(), "cli-prompt-settings-"));
+		workspaceDirectories.push(dir);
+		const settingsPath = join(dir, "global-settings.json");
+		const previous = process.env.CLINE_GLOBAL_SETTINGS_PATH;
+		process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+		try {
+			// With the skills tool enabled, typed /skill commands pass through to the tool.
+			writeFileSync(settingsPath, JSON.stringify({ disabledTools: ["web_pages"] }));
+			expect(shouldExpandSkillSlashCommands("act")).toBe(false);
+
+			// Once the skills tool is disabled, expansion is the only delivery path.
+			writeFileSync(settingsPath, JSON.stringify({ disabledTools: ["skills"] }));
+			expect(shouldExpandSkillSlashCommands("act")).toBe(true);
+		} finally {
+			if (previous === undefined) delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+			else process.env.CLINE_GLOBAL_SETTINGS_PATH = previous;
+		}
 	});
 });
 

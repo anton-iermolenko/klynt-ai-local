@@ -113,6 +113,30 @@ export function canRestoreWorkspaceFromMessage(messages: ClineMessage[], message
 /**
  * Filter messages that should be visible in the chat
  */
+export interface CheckpointUndoTarget {
+	runCount: number
+	messageTs: number
+}
+
+/**
+ * Returns the most recent user-message checkpoint target in the transcript.
+ * Keep in sync with `findVisibleCheckpointUserMessageByRun` in the SDK
+ * controller: run counts are indexed by restorable user messages, skipping
+ * synthesized answers to follow-up questions.
+ */
+export function getLatestCheckpointTarget(messages: ClineMessage[]): CheckpointUndoTarget | undefined {
+	let runCount = 0
+	let target: CheckpointUndoTarget | undefined
+	messages.forEach((message, index) => {
+		if (!isVisibleCheckpointUserMessage(message) || isCheckpointAnswerMessage(messages, index)) {
+			return
+		}
+		runCount += 1
+		target = { runCount, messageTs: message.ts }
+	})
+	return target
+}
+
 export function filterVisibleMessages(messages: ClineMessage[]): ClineMessage[] {
 	return messages.filter((message, index, arr) => {
 		if (isDuplicateAskOptionEcho(message, arr[index - 1])) {

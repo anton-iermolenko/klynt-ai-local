@@ -36,19 +36,18 @@ e2e("Chat - can send messages and switch between modes", async ({ helper, sideba
 	await expect(planButton).toHaveAttribute("aria-checked", "true")
 	await expect(actButton).not.toHaveAttribute("aria-checked", "true")
 
-	// === slash commands preserve following text ===
+	// === slash commands run VS Code actions instead of inserting text ===
 	await expect(inputbox).toHaveValue("")
 	// Type partial slash command to trigger menu
-	await inputbox.fill("/newt")
-
-	// Wait for menu to be visible and click on menu item
+	await inputbox.fill("/he")
 	await inputbox.focus()
-	await sidebar.getByText("newtask", { exact: false }).click()
-	await expect(inputbox).toHaveValue("/newtask ")
-
-	// Add following text to verify it works correctly
-	await inputbox.pressSequentially("following text should be preserved")
-	await expect(inputbox).toHaveValue("/newtask following text should be preserved")
+	await expect(sidebar.getByTestId("slash-commands-menu")).toBeVisible()
+	await sidebar.getByTestId("slash-commands-menu").getByText("/help", { exact: true }).click()
+	await expect(sidebar.getByTestId("slash-help-dialog")).toBeVisible()
+	await expect(sidebar.getByText("Restore the latest checkpoint", { exact: true })).toBeVisible()
+	await expect(inputbox).toHaveValue("")
+	await sidebar.keyboard.press("Escape")
+	await expect(sidebar.getByTestId("slash-help-dialog")).toBeHidden()
 
 	// === @ mentions preserve following text ===
 	await inputbox.fill("")

@@ -11,6 +11,13 @@ const cancelTask = vi.fn().mockResolvedValue(undefined)
 const clearTask = vi.fn().mockResolvedValue(undefined)
 const condense = vi.fn().mockResolvedValue(undefined)
 const trackIntent = vi.fn().mockResolvedValue(undefined)
+const checkpointExistsForMessage = vi.fn().mockResolvedValue({ value: true })
+const checkpointRestore = vi.fn().mockResolvedValue(undefined)
+const navigateToMcp = vi.fn()
+const navigateToSettings = vi.fn()
+const navigateToSettingsModelPicker = vi.fn()
+const navigateToHistory = vi.fn()
+const navigateToMarketplace = vi.fn()
 
 vi.mock("@/services/grpc-client", () => ({
 	TaskServiceClient: {
@@ -23,6 +30,10 @@ vi.mock("@/services/grpc-client", () => ({
 	SlashServiceClient: {
 		condense: (req: unknown) => condense(req),
 		reportBug: vi.fn().mockResolvedValue(undefined),
+	},
+	CheckpointsServiceClient: {
+		checkpointExistsForMessage: (req: unknown) => checkpointExistsForMessage(req),
+		checkpointRestore: (req: unknown) => checkpointRestore(req),
 	},
 	UiServiceClient: {
 		trackIntent: (req: unknown) => trackIntent(req),
@@ -39,18 +50,34 @@ vi.mock("@shared/proto/cline/ui", () => ({
 }))
 vi.mock("@shared/proto/cline/common", () => ({
 	EmptyRequest: { create: (x: unknown) => x },
+	Int64Request: { create: (x: unknown) => x },
 	StringRequest: { create: (x: unknown) => x },
+}))
+vi.mock("@shared/proto/cline/checkpoints", () => ({
+	CheckpointRestoreRequest: { create: (x: unknown) => x },
 }))
 
 // useExtensionState supplies turnState (+ backgroundCommandRunning, cloud target) to the hook.
 let mockTurnState: TurnState | undefined
 let mockCloudTaskTarget: { target: "local" | "cloud"; repoUrl?: string; branch?: string } | undefined
+let mockEnableCheckpointsSetting: boolean | undefined = true
+let mockLocalWorkflowToggles: Record<string, boolean> = {}
 vi.mock("@/context/ExtensionStateContext", () => ({
 	useExtensionState: () => ({
 		backgroundCommandRunning: false,
 		turnState: mockTurnState,
 		cloudSessionsEnabled: true,
 		cloudTaskTarget: mockCloudTaskTarget,
+		navigateToMcp,
+		navigateToSettings,
+		navigateToSettingsModelPicker,
+		navigateToHistory,
+		navigateToMarketplace,
+		enableCheckpointsSetting: mockEnableCheckpointsSetting,
+		localWorkflowToggles: mockLocalWorkflowToggles,
+		globalWorkflowToggles: {},
+		remoteWorkflowToggles: {},
+		mcpServers: [],
 	}),
 }))
 
@@ -121,8 +148,19 @@ describe("useMessageHandlers — send routing", () => {
 		condense.mockResolvedValue(undefined)
 		trackIntent.mockReset()
 		trackIntent.mockResolvedValue(undefined)
+		checkpointExistsForMessage.mockReset()
+		checkpointExistsForMessage.mockResolvedValue({ value: true })
+		checkpointRestore.mockReset()
+		checkpointRestore.mockResolvedValue(undefined)
+		navigateToMcp.mockReset()
+		navigateToSettings.mockReset()
+		navigateToSettingsModelPicker.mockReset()
+		navigateToHistory.mockReset()
+		navigateToMarketplace.mockReset()
 		mockTurnState = undefined
 		mockCloudTaskTarget = undefined
+		mockEnableCheckpointsSetting = true
+		mockLocalWorkflowToggles = {}
 	})
 
 	it("sends a local request when Local is selected", async () => {
@@ -152,56 +190,41 @@ describe("useMessageHandlers — send routing", () => {
 		expect(trackIntent).not.toHaveBeenCalled()
 	})
 
-	it("routes the /smol alias to the condense RPC as well", async () => {
-		mockTurnState = { phase: "completed", seq: 7 }
-		const { result } = renderHook(() => useMessageHandlers(completedConversation, makeChatState(completedConversation)))
+	it.each(["/deep-planning", "/smol", "/newtask"])(
+		"rejects dropped command %s with a notice instead of sending it",
+		async (command) => {
+			mockTurnState = { phase: "completed", seq: 7 }
+			const setCommandNotice = vi.fn()
+			const { result } = renderHook(() =>
+				useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+			)
 
-		await act(async () => {
-			await result.current.handleSendMessage("/smol", [], [])
-		})
+			await act(async () => {
+				await result.current.handleSendMessage(command, [], [])
+			})
 
-		expect(condense).toHaveBeenCalledTimes(1)
-		expect(newTask).not.toHaveBeenCalled()
-		expect(askResponse).not.toHaveBeenCalled()
-		expect(trackIntent).not.toHaveBeenCalled()
-	})
+			expect(condense).not.toHaveBeenCalled()
+			expect(newTask).not.toHaveBeenCalled()
+			expect(askResponse).not.toHaveBeenCalled()
+			expect(trackIntent).not.toHaveBeenCalled()
+			expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("is not available in Klynt VS Code"))
+		},
+	)
 
-	it("routes the /newtask alias to the condense RPC as well", async () => {
-		mockTurnState = { phase: "completed", seq: 7 }
-		const { result } = renderHook(() => useMessageHandlers(completedConversation, makeChatState(completedConversation)))
-
-		await act(async () => {
-			await result.current.handleSendMessage("/newtask", [], [])
-		})
-
-		expect(condense).toHaveBeenCalledTimes(1)
-		expect(condense).toHaveBeenCalledWith(expect.objectContaining({ value: "compact" }))
-		expect(newTask).not.toHaveBeenCalled()
-		expect(askResponse).not.toHaveBeenCalled()
-		expect(trackIntent).not.toHaveBeenCalled()
-	})
-
-	it("does not intercept /compact when there is no active task (starts a new task instead)", async () => {
+	it("does not run /compact when there is no active task", async () => {
 		mockTurnState = { phase: "idle", seq: 1 }
-		const { result } = renderHook(() => useMessageHandlers([], makeChatState([])))
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() => useMessageHandlers([], makeChatState([], { setCommandNotice })))
 
 		await act(async () => {
 			await result.current.handleSendMessage("/compact", [], [])
 		})
 
 		expect(condense).not.toHaveBeenCalled()
-		expect(newTask).toHaveBeenCalledTimes(1)
-		expect(trackIntent).toHaveBeenCalledWith(
-			expect.objectContaining({
-				action: "prompt_submitted",
-				source: "chat_submit",
-				hasText: true,
-				hasImages: false,
-				hasFiles: false,
-				hasActiveTask: false,
-				textLength: "/compact".length,
-			}),
-		)
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+		expect(trackIntent).not.toHaveBeenCalled()
+		expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("no active task to compact"))
 	})
 
 	it("after a completed turn (no clineAsk), Enter continues the conversation via askResponse — NOT newTask", async () => {
@@ -1254,5 +1277,227 @@ describe("useMessageHandlers — send routing", () => {
 		expect(newTask).toHaveBeenCalledTimes(1)
 		expect(newTask).toHaveBeenCalledWith(expect.objectContaining({ text: "should be sent", images: [], files: [] }))
 		expect(askResponse).not.toHaveBeenCalled()
+	})
+})
+
+describe("useMessageHandlers — slash command mapping", () => {
+	beforeEach(() => {
+		newTask.mockReset()
+		newTask.mockResolvedValue(undefined)
+		askResponse.mockReset()
+		askResponse.mockResolvedValue(undefined)
+		clearTask.mockReset()
+		clearTask.mockResolvedValue(undefined)
+		condense.mockReset()
+		condense.mockResolvedValue(undefined)
+		trackIntent.mockReset()
+		trackIntent.mockResolvedValue(undefined)
+		checkpointExistsForMessage.mockReset()
+		checkpointExistsForMessage.mockResolvedValue({ value: true })
+		checkpointRestore.mockReset()
+		checkpointRestore.mockResolvedValue(undefined)
+		navigateToMcp.mockReset()
+		navigateToSettings.mockReset()
+		navigateToSettingsModelPicker.mockReset()
+		navigateToHistory.mockReset()
+		navigateToMarketplace.mockReset()
+		mockTurnState = { phase: "completed", seq: 7 }
+		mockEnableCheckpointsSetting = true
+		mockLocalWorkflowToggles = {}
+	})
+
+	it.each([
+		["mcp", () => expect(navigateToMcp).toHaveBeenCalledWith("configure")],
+		["settings", () => expect(navigateToSettings).toHaveBeenCalledWith()],
+		["model", () => expect(navigateToSettingsModelPicker).toHaveBeenCalledWith({})],
+		["history", () => expect(navigateToHistory).toHaveBeenCalledWith()],
+		["plugins", () => expect(navigateToMarketplace).toHaveBeenCalledWith()],
+	])("maps /%s to its VS Code surface", async (command, assertSurface) => {
+		const { result } = renderHook(() => useMessageHandlers(completedConversation, makeChatState(completedConversation)))
+
+		await act(async () => {
+			await result.current.handleSendMessage(`/${command}`, [], [])
+		})
+
+		assertSurface()
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+		expect(condense).not.toHaveBeenCalled()
+	})
+
+	it("opens help locally for /help", async () => {
+		const setHelpDialogOpen = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setHelpDialogOpen })),
+		)
+
+		await act(async () => {
+			await result.current.handleSendMessage("/help", [], [])
+		})
+
+		expect(setHelpDialogOpen).toHaveBeenCalledWith(true)
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+	})
+
+	it("points /goal to the Klynt CLI without sending text", async () => {
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
+
+		await act(async () => {
+			await result.current.handleSendMessage("/goal fix tests", [], [])
+		})
+
+		expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("does not take arguments"))
+		await act(async () => {
+			await result.current.handleSendMessage("/goal", [], [])
+		})
+		expect(setCommandNotice).toHaveBeenLastCalledWith(expect.stringContaining("Klynt CLI"))
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+	})
+
+	it("starts a new task and clears the composer for /clear", async () => {
+		const { result } = renderHook(() => {
+			const chatState = useChatState(completedConversation)
+			return { chatState, handlers: useMessageHandlers(completedConversation, chatState) }
+		})
+		act(() => {
+			result.current.chatState.setInputValue("/clear")
+			result.current.chatState.setActiveQuote("quoted")
+		})
+
+		await act(async () => {
+			await result.current.handlers.handleSendMessage("/clear", [], [])
+		})
+
+		expect(clearTask).toHaveBeenCalledTimes(1)
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+		expect(result.current.chatState.inputValue).toBe("")
+		expect(result.current.chatState.activeQuote).toBeNull()
+	})
+
+	it("restores the latest checkpoint for /undo", async () => {
+		const conversation: ClineMessage[] = [
+			{ ts: 1, type: "say", say: "task", text: "first" },
+			{ ts: 2, type: "say", say: "text", text: "working" },
+			{ ts: 3, type: "say", say: "user_feedback", text: "second" },
+		]
+		const { result } = renderHook(() => useMessageHandlers(conversation, makeChatState(conversation)))
+
+		await act(async () => {
+			await result.current.handleSendMessage("/undo", [], [])
+		})
+
+		expect(checkpointExistsForMessage).toHaveBeenCalledWith({ value: 3 })
+		expect(checkpointRestore).toHaveBeenCalledWith({ number: 2, restoreType: "taskAndWorkspace" })
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+	})
+
+	it("explains /undo when checkpoints are disabled", async () => {
+		mockEnableCheckpointsSetting = false
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
+
+		await act(async () => {
+			await result.current.handleSendMessage("/undo", [], [])
+		})
+
+		expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("Checkpoints are disabled"))
+		expect(checkpointExistsForMessage).not.toHaveBeenCalled()
+		expect(checkpointRestore).not.toHaveBeenCalled()
+	})
+
+	it("does not restore /undo when no checkpoint exists for the latest message", async () => {
+		checkpointExistsForMessage.mockResolvedValue({ value: false })
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
+
+		await act(async () => {
+			await result.current.handleSendMessage("/undo", [], [])
+		})
+
+		expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("No checkpoint is available"))
+		expect(checkpointRestore).not.toHaveBeenCalled()
+	})
+
+	it.each(["/deep-planning", "/smol", "/newtask", "/theme", "/quit", "/team", "/nope"])(
+		"rejects %s locally without sending or invoking a tool",
+		async (command) => {
+			const setCommandNotice = vi.fn()
+			const { result } = renderHook(() =>
+				useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+			)
+
+			await act(async () => {
+				await result.current.handleSendMessage(command, [], [])
+			})
+
+			expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("is not available in Klynt VS Code"))
+			expect(newTask).not.toHaveBeenCalled()
+			expect(askResponse).not.toHaveBeenCalled()
+			expect(condense).not.toHaveBeenCalled()
+			expect(clearTask).not.toHaveBeenCalled()
+		},
+	)
+
+	it("sends enabled workflow commands as prompts", async () => {
+		mockLocalWorkflowToggles = { "/tmp/my-workflow.md": true }
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
+
+		await act(async () => {
+			await result.current.handleSendMessage("/my-workflow do the thing", [], [])
+		})
+
+		expect(setCommandNotice).not.toHaveBeenCalled()
+		expect(askResponse).toHaveBeenCalledWith(
+			expect.objectContaining({ responseType: "messageResponse", text: "/my-workflow do the thing" }),
+		)
+	})
+
+	it("lets enabled workflows named like dropped built-ins win over rejection", async () => {
+		mockLocalWorkflowToggles = { "/tmp/smol.md": true, "/tmp/newtask.md": true }
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
+
+		await act(async () => {
+			await result.current.handleSendMessage("/smol", [], [])
+		})
+		expect(askResponse).toHaveBeenLastCalledWith(
+			expect.objectContaining({ responseType: "messageResponse", text: "/smol" }),
+		)
+		await act(async () => {
+			await result.current.handleSendMessage("/newtask", [], [])
+		})
+		expect(askResponse).toHaveBeenLastCalledWith(
+			expect.objectContaining({ responseType: "messageResponse", text: "/newtask" }),
+		)
+		expect(setCommandNotice).not.toHaveBeenCalled()
+		expect(condense).not.toHaveBeenCalled()
+	})
+
+	it("leaves slash paths that are not the first token alone", async () => {
+		const { result } = renderHook(() => useMessageHandlers(completedConversation, makeChatState(completedConversation)))
+
+		await act(async () => {
+			await result.current.handleSendMessage("Check /release/notes.txt", [], [])
+		})
+
+		expect(askResponse).toHaveBeenCalledWith(
+			expect.objectContaining({ responseType: "messageResponse", text: "Check /release/notes.txt" }),
+		)
 	})
 })

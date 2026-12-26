@@ -24,6 +24,7 @@ import HookRow from "./HookRow"
 import NewRuleRow from "./NewRuleRow"
 import RuleRow from "./RuleRow"
 import RulesToggleList from "./RulesToggleList"
+import ToolSettingsList from "./ToolSettingsList"
 
 const ClineRulesToggleModal: React.FC = () => {
 	const {
@@ -60,7 +61,7 @@ const ClineRulesToggleModal: React.FC = () => {
 	const { width: viewportWidth, height: viewportHeight } = useWindowSize()
 	const [arrowPosition, setArrowPosition] = useState(0)
 	const [menuPosition, setMenuPosition] = useState(0)
-	const [currentView, setCurrentView] = useState<"rules" | "workflows" | "hooks" | "skills">("rules")
+	const [currentView, setCurrentView] = useState<"rules" | "workflows" | "hooks" | "skills" | "tools">("rules")
 
 	// Auto-switch to rules tab if hooks become disabled while viewing hooks tab
 	useEffect(() => {
@@ -441,6 +442,9 @@ const ClineRulesToggleModal: React.FC = () => {
 								<TabButton isActive={currentView === "workflows"} onClick={() => setCurrentView("workflows")}>
 									Workflows
 								</TabButton>
+								<TabButton isActive={currentView === "tools"} onClick={() => setCurrentView("tools")}>
+									Tools
+								</TabButton>
 							</div>
 						</div>
 
@@ -490,10 +494,15 @@ const ClineRulesToggleModal: React.FC = () => {
 									skill's description, Klynt uses the <span className="font-bold">use_skill</span> tool to load
 									the full instructions.
 								</p>
-							) : (
+							) : currentView === "hooks" ? (
 								<p>
 									Hooks allow you to execute custom scripts at specific points in Klynt's execution lifecycle,
 									enabling automation and integration with external tools.
+								</p>
+							) : (
+								<p>
+									Tools are the built-in actions Klynt can use. Disable tools you do not want offered to the model in
+									VS Code sessions. This shared setting is also used by the Klynt CLI.
 								</p>
 							)}
 						</div>
@@ -834,6 +843,8 @@ const ClineRulesToggleModal: React.FC = () => {
 									</div>
 								</div>
 							</>
+						) : currentView === "tools" ? (
+							<ToolSettingsList active={isVisible} />
 						) : null}
 					</div>
 				</PopupModalContainer>

@@ -464,3 +464,14 @@ export {
 	refreshLocalModelDefaults,
 } from "../../../../sdk/packages/core/src/services/providers/local-inference-discovery"
 export { resolveMessageDisplayRole } from "../../../../sdk/packages/core/src/session/user-run-messages"
+
+export {
+	getCoreBuiltinToolCatalog,
+	type BuiltinToolAvailabilityContext,
+	type ToolCatalogEntry,
+} from "../../../../sdk/packages/core/src/extensions/tools/runtime"
+export {
+	resolveDisabledToolNames,
+	resolveModelToolSettings,
+	setDisabledTools,
+} from "../../../../sdk/packages/core/src/services/global-settings"

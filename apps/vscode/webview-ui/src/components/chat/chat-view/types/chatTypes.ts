@@ -63,6 +63,10 @@ export interface ChatState {
 	setPendingUserMessage: React.Dispatch<React.SetStateAction<PendingUserMessage | undefined>>
 	pendingResponse: PendingResponse | undefined
 	setPendingResponse: React.Dispatch<React.SetStateAction<PendingResponse | undefined>>
+	commandNotice: string | undefined
+	setCommandNotice: React.Dispatch<React.SetStateAction<string | undefined>>
+	helpDialogOpen: boolean
+	setHelpDialogOpen: React.Dispatch<React.SetStateAction<boolean>>
 
 	// Refs
 	textAreaRef: React.RefObject<HTMLTextAreaElement>
@@ -90,6 +94,7 @@ export interface MessageHandlers {
 	errorRecoveryAvailable: boolean
 	recoveryActionInFlight: boolean
 	compactTask: () => Promise<boolean>
+	executeSlashCommand: (commandName: string) => Promise<void>
 	executeButtonAction: (invocation: ButtonActionInvocation) => Promise<boolean>
 	handleSendMessage: (text: string, images: string[], files: string[]) => Promise<void>
 	handleTaskCloseButtonClick: () => void

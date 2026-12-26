@@ -78,14 +78,8 @@ describe("expandSlashCommands", () => {
 		expect(expandSlashCommands("/debug this failure", commands)).toBe("/debug this failure")
 	})
 
-	it("still expands builtin pseudo-skills, which the skills tool does not serve", () => {
-		const builtin: AvailableRuntimeCommand = {
-			id: "builtin:deep-planning",
-			name: "deep-planning",
-			instructions: "Plan deeply.",
-			kind: "skill",
-		}
-		expect(expandSlashCommands("/deep-planning the refactor", [builtin])).toBe("Plan deeply. the refactor")
+	it("does not expand the removed deep-planning built-in command", () => {
+		expect(expandSlashCommands("/deep-planning the refactor", commands)).toBe("/deep-planning the refactor")
 	})
 
 	it("does not treat path segments as commands", () => {
