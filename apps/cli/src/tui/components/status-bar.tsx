@@ -2,6 +2,7 @@ import type { AgentMode } from "@cline/core";
 import {
 	isLocalHostingProvider,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
+	resolveExecutionModelProfile,
 } from "@cline/shared";
 import { useTerminalDimensions } from "@opentui/react";
 import {
@@ -109,7 +110,7 @@ export function resolveModelDisplayName(config: {
 	let displayName = config.modelId;
 	if (isLocalHostingProvider(config.providerId ?? "")) {
 		const profile = config.localModelProfile;
-		displayName += ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[profile ?? "default"]})`;
+		displayName += ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[resolveExecutionModelProfile(profile)]})`;
 	}
 	if (config.thinking && config.reasoningEffort) {
 		displayName = `${displayName} (${config.reasoningEffort})`;

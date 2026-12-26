@@ -2,11 +2,24 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const createContextCompactionPrepareTurn = vi.fn()
 const createSessionCompactionState = vi.fn((input: unknown) => ({ version: 1, input }))
+const hasReducibleCompactionHistory = vi.fn(() => true)
+const classifyCompactionError = vi.fn((error: unknown) => ({
+	failureClass: "internal",
+	message: error instanceof Error ? error.message : String(error),
+	retryable: false,
+}))
+const isTransientCompactionFailure = vi.fn((failure: { retryable?: boolean }) => failure.retryable === true)
 vi.mock("@cline/core", () => ({
 	applyLocalModelLimits: vi.fn(),
 	readGlobalSettings: () => ({ compaction: { targetTokens: 61000, maxTargetTokens: 94000 } }),
-	createContextCompactionPrepareTurn: (...args: unknown[]) => createContextCompactionPrepareTurn(...args),
+	createContextCompactionPrepareTurn: (...args: unknown[]) =>
+		(createContextCompactionPrepareTurn as (...args: unknown[]) => unknown)(...args),
 	createSessionCompactionState: (input: unknown) => createSessionCompactionState(input),
+	hasReducibleCompactionHistory: (...args: unknown[]) =>
+		(hasReducibleCompactionHistory as (...args: unknown[]) => unknown)(...args),
+	classifyCompactionError: (...args: unknown[]) => (classifyCompactionError as (...args: unknown[]) => unknown)(...args),
+	isTransientCompactionFailure: (...args: unknown[]) =>
+		(isTransientCompactionFailure as (...args: unknown[]) => unknown)(...args),
 }))
 
 vi.mock("@/shared/services/Logger", () => ({
@@ -33,13 +46,52 @@ describe("compactSessionMessages", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks()
+		hasReducibleCompactionHistory.mockReturnValue(true)
+		classifyCompactionError.mockImplementation((error: unknown) => ({
+			failureClass: "internal",
+			message: error instanceof Error ? error.message : String(error),
+			retryable: false,
+		}))
+		isTransientCompactionFailure.mockImplementation((failure: { retryable?: boolean }) => failure.retryable === true)
 	})
 
 	it("returns compacted=false without invoking the SDK when there are no messages", async () => {
 		const result = await compactSessionMessages({ config: baseConfig, sessionId: "s1", messages: [] })
 
-		expect(result).toEqual({ compacted: false, messages: [] })
+		expect(result).toEqual({ compacted: false, messages: [], reason: "nothing_to_compact" })
 		expect(createContextCompactionPrepareTurn).not.toHaveBeenCalled()
+	})
+
+	it("skips a tiny exchange without calling the model", async () => {
+		hasReducibleCompactionHistory.mockReturnValue(false)
+		const messages = [
+			{ role: "user" as const, content: "hi" },
+			{ role: "assistant" as const, content: "hello" },
+		]
+		const result = await compactSessionMessages({ config: baseConfig, sessionId: "s1", messages })
+
+		expect(result).toEqual({ compacted: false, messages, reason: "nothing_to_compact" })
+		expect(createContextCompactionPrepareTurn).not.toHaveBeenCalled()
+	})
+
+	it("retries a transient compaction failure once", async () => {
+		const compact = vi
+			.fn()
+			.mockRejectedValueOnce(Object.assign(new Error("rate limit"), { status: 429 }))
+			.mockResolvedValueOnce({ messages: [{ role: "user", content: "summary" }], systemPrompt: "rewritten" })
+		createContextCompactionPrepareTurn.mockReturnValueOnce(compact)
+		classifyCompactionError.mockReturnValueOnce({ failureClass: "provider_transient", message: "retry", retryable: true })
+		isTransientCompactionFailure.mockReturnValueOnce(true)
+
+		const result = await compactSessionMessages({
+			config: baseConfig,
+			sessionId: "s1",
+			messages: [{ role: "user", content: "long context" }],
+			retryDelayMs: 1,
+		})
+
+		expect(compact).toHaveBeenCalledTimes(2)
+		expect(result.compacted).toBe(true)
 	})
 
 	it("builds a manual-mode prepareTurn and force-enables compaction", async () => {

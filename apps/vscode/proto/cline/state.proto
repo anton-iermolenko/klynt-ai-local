@@ -20,6 +20,7 @@ service StateService {
   rpc updateSettings(UpdateSettingsRequest) returns (Empty);
   rpc getToolCatalog(EmptyRequest) returns (ToolCatalog);
   rpc updateToolEnabled(UpdateToolEnabledRequest) returns (ToolCatalog);
+  rpc acknowledgeLocalInferenceP2Migration(EmptyRequest) returns (Empty);
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);

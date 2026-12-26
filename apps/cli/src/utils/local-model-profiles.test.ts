@@ -5,8 +5,10 @@ import { ProviderSettingsManager } from "@cline/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	activateLocalModelProfile,
+	LOCAL_INFERENCE_P2_MIGRATION_NOTICE,
 	nextLocalModelProfile,
 	readLocalModelProfiles,
+	takeLocalInferenceP2MigrationNotice,
 } from "./local-model-profiles";
 import type { Config } from "./types";
 
@@ -51,18 +53,37 @@ function fixture(providerId: string) {
 }
 
 describe("CLI native model profiles", () => {
-	it("cycles D -> P1 -> P2 -> D without persisting draft changes", () => {
-		const { manager } = fixture("vllm");
+	it("cycles Default <-> Profile 1 without exposing Compaction as an execution profile", () => {
+		const { manager, config } = fixture("vllm");
 		const before = readFileSync(manager.getFilePath(), "utf8");
 		const profiles = readLocalModelProfiles(manager, "vllm", ["A", "B"])!;
 		expect(profiles).toEqual({ A: "default", B: "default" });
 		profiles.A = nextLocalModelProfile(profiles.A);
 		expect(profiles.A).toBe("p1");
 		profiles.A = nextLocalModelProfile(profiles.A);
-		expect(profiles.A).toBe("p2");
-		expect(nextLocalModelProfile(profiles.A)).toBe("default");
+		expect(profiles.A).toBe("default");
+		expect(nextLocalModelProfile("p2")).toBe("p1");
+		expect(() =>
+			activateLocalModelProfile(config, manager, "A", "p2" as never),
+		).toThrow(
+			"Compaction is not an execution profile; choose Default or Profile 1.",
+		);
 		expect(readFileSync(manager.getFilePath(), "utf8")).toBe(before);
 		expect(readLocalModelProfiles(manager, "anthropic", ["A"])).toBeUndefined();
+	});
+	it("emits the legacy p2 selection notice once", () => {
+		let pending = true;
+		const manager = {
+			hasPendingLocalInferenceP2MigrationNotice: () => pending,
+			acknowledgeLocalInferenceP2MigrationNotice: () => {
+				pending = false;
+				return true;
+			},
+		};
+		expect(takeLocalInferenceP2MigrationNotice(manager)).toBe(
+			LOCAL_INFERENCE_P2_MIGRATION_NOTICE,
+		);
+		expect(takeLocalInferenceP2MigrationNotice(manager)).toBeUndefined();
 	});
 	it.each([
 		"vllm",
@@ -101,8 +122,12 @@ describe("CLI native model profiles", () => {
 			input: 0.01,
 			output: 0.2,
 		});
-		activateLocalModelProfile(config, manager, "A", "p2");
-		expect(config.providerConfig?.localInference?.temperature).toBe(0.4);
+		expect(() =>
+			activateLocalModelProfile(config, manager, "A", "p2" as never),
+		).toThrow(
+			"Compaction is not an execution profile; choose Default or Profile 1.",
+		);
+		expect(config.localModelProfile).toBe("p1");
 		manager.saveProviderSettings({
 			...manager.getProviderSettings(providerId),
 			model: "B",

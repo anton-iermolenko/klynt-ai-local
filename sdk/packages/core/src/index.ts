@@ -798,6 +798,16 @@ export {
 } from "./extensions/context/compaction";
 export { summarizeConversation } from "./extensions/context/summarize-conversation";
 export {
+	COMPACTION_FAILURE_FALLBACK_MESSAGE,
+	type CompactionFailureClass,
+	type CompactionFailureInfo,
+	type CompactionFailureOptions,
+	classifyCompactionError,
+	hasReducibleCompactionHistory,
+	isTransientCompactionFailure,
+	redactCompactionDetail,
+} from "./extensions/context/compaction-failure";
+export {
 	CLINE_PLUGIN_RUNTIME_DIR_ENV,
 	resolvePluginRuntimeDirectory,
 	setPluginSandboxLauncher,

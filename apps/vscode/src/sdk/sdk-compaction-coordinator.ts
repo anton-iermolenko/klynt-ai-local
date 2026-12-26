@@ -24,6 +24,7 @@
 // which the SDK does not treat as a runtime command, so the model improvised a
 // fake "Conversation Summary" instead of compacting (CLINE-2503).
 
+import { type CompactionFailureInfo, classifyCompactionError } from "@cline/core"
 import type { Message as SdkMessage } from "@cline/llms"
 import type { ClineCompactionInfo, ClineMessage } from "@shared/ExtensionMessage"
 import type { Mode } from "@shared/storage/types"
@@ -39,7 +40,29 @@ import type { SdkTaskHistory } from "./sdk-task-history"
 import { prepareTaskResumeStartInput } from "./sdk-task-resume"
 import type { SdkSessionHost } from "./session-host"
 
-const COMPACTION_FAILURE_MESSAGE = "Couldn't compact the conversation. Please try again."
+const COMPACTION_LOG_HINT = "See the Klynt Output panel for details."
+const COMPACTION_NOTHING_TO_COMPACT_MESSAGE = "Nothing to compact yet"
+
+class CompactionFailureReportedError extends Error {
+	constructor(readonly failure: CompactionFailureInfo) {
+		super(failure.message)
+		this.name = "CompactionFailureReportedError"
+	}
+}
+
+function compactionFailureInfo(info: CompactionFailureInfo): ClineCompactionInfo {
+	return {
+		status: "failed",
+		mode: "manual",
+		message: info.message,
+		failureClass: info.failureClass,
+		httpStatus: info.httpStatus,
+		detail: info.detail,
+		logHint: COMPACTION_LOG_HINT,
+		retryable: info.retryable,
+		attempts: info.retryable ? 2 : 1,
+	}
+}
 const COMPACTION_UNSUPPORTED_MESSAGE = "Compaction is not supported by this runtime yet. Please update Klynt and try again."
 const COMPACTION_TURN_RUNNING_MESSAGE =
 	"Cannot compact while a response is in progress. Try again once the current turn finishes."
@@ -108,8 +131,13 @@ export class SdkCompactionCoordinator {
 					await this.runCompaction(current.sdkHost, current.sessionId)
 				})
 			} catch (error) {
-				Logger.error("[SdkController] compactTask failed:", error)
-				this.emitInfo(COMPACTION_FAILURE_MESSAGE, activeSession.sessionId)
+				if (error instanceof CompactionFailureReportedError) {
+					await this.options.postStateToWebview()
+					return
+				}
+				this.logCompactionFailure("manual", error, activeSession.sessionId)
+				const failure = classifyCompactionError(error, { logHint: COMPACTION_LOG_HINT })
+				this.emitInfo(failure.message, activeSession.sessionId)
 				await this.options.postStateToWebview()
 			} finally {
 				this.compactInFlight = false
@@ -129,8 +157,13 @@ export class SdkCompactionCoordinator {
 		try {
 			await this.compactDisplayedTask(displayedTaskId)
 		} catch (error) {
-			Logger.error("[SdkController] compactTask failed:", error)
-			this.emitInfo(COMPACTION_FAILURE_MESSAGE, displayedTaskId)
+			if (error instanceof CompactionFailureReportedError) {
+				await this.options.postStateToWebview()
+				return
+			}
+			this.logCompactionFailure("manual", error, displayedTaskId)
+			const failure = classifyCompactionError(error, { logHint: COMPACTION_LOG_HINT })
+			this.emitInfo(failure.message, displayedTaskId)
 			await this.options.postStateToWebview()
 		} finally {
 			this.compactInFlight = false
@@ -207,7 +240,11 @@ export class SdkCompactionCoordinator {
 		const messages = (await sdkHost.readMessages(sessionId)) as SdkMessage[]
 		const messagesBefore = messages.length
 		if (messagesBefore === 0) {
-			this.emitInfo("No messages to compact.", sessionId)
+			this.emitCompactionRow(
+				{ status: "skipped", mode: "manual", message: COMPACTION_NOTHING_TO_COMPACT_MESSAGE },
+				Date.now(),
+				sessionId,
+			)
 			await this.options.postStateToWebview()
 			return
 		}
@@ -248,7 +285,19 @@ export class SdkCompactionCoordinator {
 			})
 
 			if (!result.compacted) {
-				this.emitCompactionRow(noticeInfo ?? { status: "skipped", mode: "manual" }, compactionTs, sessionId)
+				const skippedInfo: ClineCompactionInfo =
+					result.reason === "nothing_to_compact"
+						? {
+								status: "skipped",
+								mode: "manual",
+								message: COMPACTION_NOTHING_TO_COMPACT_MESSAGE,
+							}
+						: (noticeInfo ?? {
+								status: "skipped",
+								mode: "manual",
+								message: COMPACTION_NOTHING_TO_COMPACT_MESSAGE,
+							})
+				this.emitCompactionRow(skippedInfo, compactionTs, sessionId)
 				await this.options.postStateToWebview()
 				return
 			}
@@ -280,10 +329,40 @@ export class SdkCompactionCoordinator {
 			// Manual-mode counterpart of the translator's finalizeDanglingCompaction
 			// (message-translator.ts), which handles auto compaction from turn
 			// events — keep the terminal-state rules of the two in sync.
-			this.emitCompactionRow({ status: "failed", mode: "manual" }, compactionTs, sessionId)
+			const failure = classifyCompactionError(error, {
+				attempts: 2,
+				logHint: COMPACTION_LOG_HINT,
+			})
+			this.logCompactionFailure("manual", error, sessionId, failure)
+			this.emitCompactionRow(compactionFailureInfo(failure), compactionTs, sessionId)
 			await this.options.postStateToWebview()
-			throw error
+			throw new CompactionFailureReportedError(failure)
 		}
+	}
+
+	private logCompactionFailure(
+		trigger: "manual" | "auto" | "overflow_recovery",
+		error: unknown,
+		sessionId?: string,
+		failureInput?: CompactionFailureInfo,
+	): void {
+		const failure =
+			failureInput ??
+			classifyCompactionError(error, {
+				attempts: 2,
+				logHint: COMPACTION_LOG_HINT,
+			})
+		const fields = [
+			`trigger=${trigger}`,
+			`class=${failure.failureClass}`,
+			`attempt=${failure.retryable ? 2 : 1}`,
+			failure.httpStatus !== undefined ? `status=${failure.httpStatus}` : undefined,
+			sessionId ? `session=${sessionId}` : undefined,
+			failure.detail ? `detail=${failure.detail}` : undefined,
+		]
+			.filter(Boolean)
+			.join(" ")
+		Logger.error(`[SdkController] compaction_failure ${fields}`)
 	}
 
 	private getCurrentMode(): Mode {

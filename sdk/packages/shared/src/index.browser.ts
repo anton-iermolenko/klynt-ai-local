@@ -122,11 +122,16 @@ export * from "./llms/gateway";
 export {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
+	DEFAULT_THINKING_BUDGET_RATIO,
+	type ExecutionModelProfileId,
+	ExecutionModelProfileIdSchema,
 	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
 	LOCAL_FIRST_PROVIDER_IDS,
 	LOCAL_MODEL_PROFILE_LABELS,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
+	LOCAL_PROVIDER_ALIASES,
+	type LocalFirstProviderId,
 	type LocalInferenceEngine,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
@@ -136,9 +141,9 @@ export {
 	localInferenceEngine,
 	localInferenceUrl,
 	localInferenceUserOverrides,
-	LOCAL_PROVIDER_ALIASES,
-	type LocalFirstProviderId,
 	normalizeLocalProviderId,
+	resolveDefaultThinkingBudgetTokens,
+	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
 } from "./llms/local-inference";
 export {

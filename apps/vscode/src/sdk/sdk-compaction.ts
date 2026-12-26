@@ -14,8 +14,11 @@ import { isLocalHostingProvider } from "@cline/shared"
 import {
 	applyLocalModelLimits,
 	type CoreSessionConfig,
+	classifyCompactionError,
 	createContextCompactionPrepareTurn,
 	createSessionCompactionState,
+	hasReducibleCompactionHistory,
+	isTransientCompactionFailure,
 	readGlobalSettings,
 	type SessionCompactionState,
 } from "@cline/core"
@@ -44,12 +47,15 @@ export interface CompactSessionMessagesInput {
 	 * with token + message counters) so the caller can drive progress UI.
 	 */
 	emitStatusNotice?: (message: string, metadata?: Record<string, unknown>) => void
+	/** Delay before the single transient-failure retry (tests use a short delay). */
+	retryDelayMs?: number
 }
 
 export interface CompactSessionMessagesResult {
 	compacted: boolean
 	messages: SdkMessage[]
 	compactionState?: SessionCompactionState
+	reason?: "nothing_to_compact"
 }
 
 /**
@@ -59,8 +65,8 @@ export interface CompactSessionMessagesResult {
  * nothing to compact or the configured strategy declines to compact.
  */
 export async function compactSessionMessages(input: CompactSessionMessagesInput): Promise<CompactSessionMessagesResult> {
-	if (input.messages.length === 0) {
-		return { compacted: false, messages: input.messages }
+	if (input.messages.length === 0 || !hasReducibleCompactionHistory(input.messages)) {
+		return { compacted: false, messages: input.messages, reason: "nothing_to_compact" }
 	}
 
 	applyLocalModelLimits(input.config)
@@ -102,23 +108,37 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 		return { compacted: false, messages: input.messages }
 	}
 
-	const result = await compact({
-		agentId: "cline-vscode",
-		conversationId: input.sessionId,
-		parentAgentId: null,
-		iteration: 0,
-		messages: input.messages,
-		apiMessages: input.messages,
-		abortSignal: new AbortController().signal,
-		systemPrompt: input.config.systemPrompt ?? "",
-		tools: input.tools ?? [],
-		model: {
-			id: input.config.modelId,
-			provider: input.config.providerId,
-			info: compactionModelInfo,
-		},
-		emitStatusNotice: input.emitStatusNotice,
-	})
+	const runCompactionAttempt = () =>
+		compact({
+			agentId: "cline-vscode",
+			conversationId: input.sessionId,
+			parentAgentId: null,
+			iteration: 0,
+			messages: input.messages,
+			apiMessages: input.messages,
+			abortSignal: new AbortController().signal,
+			systemPrompt: input.config.systemPrompt ?? "",
+			tools: input.tools ?? [],
+			model: {
+				id: input.config.modelId,
+				provider: input.config.providerId,
+				info: compactionModelInfo,
+			},
+			emitStatusNotice: input.emitStatusNotice,
+		})
+	let result: Awaited<ReturnType<typeof runCompactionAttempt>>
+	try {
+		result = await runCompactionAttempt()
+	} catch (error) {
+		const failure = classifyCompactionError(error)
+		if (!isTransientCompactionFailure(failure)) throw error
+		Logger.warn("[SdkCompaction] Compaction failed transiently; retrying once", {
+			failureClass: failure.failureClass,
+			httpStatus: failure.httpStatus,
+		})
+		await new Promise((resolve) => setTimeout(resolve, input.retryDelayMs ?? 500))
+		result = await runCompactionAttempt()
+	}
 	if (!result) {
 		return { compacted: false, messages: input.messages }
 	}

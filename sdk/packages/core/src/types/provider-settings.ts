@@ -72,6 +72,11 @@ export interface StoredProviderSettings {
 	lastUsedProvider?: string;
 	modes: StoredProviderModes;
 	repairs?: StoredProviderRepairs;
+	/**
+	 * Pending one-time notice: legacy execution selection of the Compaction slot
+	 * was migrated to Default. Cleared when the user acknowledges the notice.
+	 */
+	localInferenceP2ExecutionMigrated?: boolean;
 	providers: Record<string, StoredProviderSettingsEntry>;
 }
 
@@ -104,6 +109,7 @@ export const StoredProviderSettingsSchema: z.ZodType<StoredProviderSettings> =
 		lastUsedProvider: z.string().min(1).optional(),
 		modes: StoredProviderModesSchema.default({}),
 		repairs: StoredProviderRepairsSchema.optional(),
+		localInferenceP2ExecutionMigrated: z.boolean().optional(),
 		providers: z.record(z.string(), StoredProviderSettingsEntrySchema),
 	});
 

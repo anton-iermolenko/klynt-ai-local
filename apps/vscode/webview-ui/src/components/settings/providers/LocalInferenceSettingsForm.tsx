@@ -3,18 +3,23 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
-	LOCAL_MODEL_PROFILE_LABELS,
+	type ExecutionModelProfileId,
+	ExecutionModelProfileIdSchema,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	type LocalModelBudget,
 	type LocalModelProfileId,
 	LocalModelProfileIdSchema,
 	localInferenceUserOverrides,
+	resolveDefaultThinkingBudgetTokens,
+	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
 } from "@cline/shared"
+import { EmptyRequest } from "@shared/proto/cline/common"
 import type { ProviderConfigResponse } from "@shared/proto/cline/models"
 import { type CSSProperties, useEffect, useState } from "react"
+import { StateServiceClient } from "@/services/grpc-client"
 
 const samplingFields = [
 	["temperature", "Temperature"],
@@ -122,24 +127,42 @@ export function LocalInferenceSettingsForm({
 	const [settings, setSettings] = useState<LocalInferenceSettings>({})
 	const [error, setError] = useState<string>()
 	const [saving, setSaving] = useState(false)
+	const [editingCompaction, setEditingCompaction] = useState(false)
+	const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false)
 	const [fieldDrafts, setFieldDrafts] = useState<Partial<Record<LocalInferenceOverrideField, string>>>({})
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset drafts/errors on server/model changes even if JSON is identical.
 	useEffect(() => {
-		setSettings(config?.localInferenceJson ? JSON.parse(config.localInferenceJson) : {})
+		const json = editingCompaction ? config?.localInferenceCompactionJson : config?.localInferenceJson
+		setSettings(json ? JSON.parse(json) : {})
 		setError(undefined)
 		setFieldDrafts({})
-	}, [config?.localInferenceJson, config?.localInferenceModelId, config?.localInferenceScope, config?.localInferenceProfile])
+	}, [
+		config?.localInferenceJson,
+		config?.localInferenceCompactionJson,
+		config?.localInferenceModelId,
+		config?.localInferenceScope,
+		config?.localInferenceProfile,
+		editingCompaction,
+	])
 	const estimated = ["ollama", "lmstudio", "litellm", "openai", "openai-compatible", "anthropic-compatible"].includes(
 		config?.providerId ?? "",
 	)
 	const generic = ["lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
 	const messagesCompatible = config?.providerId === "anthropic-compatible"
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
-	const profile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
-	const thinkingLocked = profile === COMPACTION_MODEL_PROFILE_ID
-	const effective = resolveLocalInferenceSettings(
+	const selectedProfile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
+	const executionProfile = resolveExecutionModelProfile(selectedProfile)
+	const profile: LocalModelProfileId = editingCompaction ? COMPACTION_MODEL_PROFILE_ID : executionProfile
+	const thinkingLocked = editingCompaction
+	const resolvedEffective = resolveLocalInferenceSettings(
 		applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...settings }, profile),
 	)
+	const thinkingOff = thinkingLocked || resolvedEffective.thinking === false
+	const effective = thinkingOff ? { ...resolvedEffective, thinking: false, thinkingBudgetTokens: 0 } : resolvedEffective
+	const explicitThinkingBudget =
+		!thinkingOff && resolvedEffective.thinkingBudgetTokens !== undefined ? resolvedEffective.thinkingBudgetTokens : undefined
+	const derivedThinkingBudget = resolveDefaultThinkingBudgetTokens(resolvedEffective.maxOutputTokens)
+	const thinkingBudgetValue = thinkingOff ? 0 : (explicitThinkingBudget ?? derivedThinkingBudget)
 	const editedFields = localInferenceUserOverrides(settings)
 	const active = (key: LocalInferenceOverrideField) =>
 		!(settings.disabledOverrides ?? []).includes(key) &&
@@ -150,13 +173,19 @@ export function LocalInferenceSettingsForm({
 	let budgetError: string | undefined
 	try {
 		budget = resolveLocalModelBudget({ ...(estimated ? { inputTokenCounting: false } : {}), ...settings })
-		if (
-			effective.supportsReasoning !== false &&
-			effective.thinking !== false &&
-			effective.thinkingBudgetTokens &&
-			effective.thinkingBudgetTokens >= budget.maxOutputTokens
-		)
-			throw new Error("Thinking must leave room for the answer within normal output tokens.")
+		if (effective.supportsReasoning !== false && effective.thinking !== false) {
+			const budgetTokens = thinkingBudgetValue
+			if (budgetTokens !== undefined && (!Number.isInteger(budgetTokens) || budgetTokens <= 0))
+				throw new Error("Thinking token budget must be a positive whole number.")
+			if (budgetTokens !== undefined && budgetTokens >= budget.maxOutputTokens)
+				throw new Error("Thinking must leave room for the answer within normal output tokens.")
+			if (
+				(config?.providerId === "ninfer" || config?.providerId === "ninfer-all") &&
+				budgetTokens !== undefined &&
+				budgetTokens < 1024
+			)
+				throw new Error("ninfer-all Messages thinking budget must be at least 1,024 tokens.")
+		}
 	} catch (e) {
 		budgetError = e instanceof Error ? e.message : String(e)
 	}
@@ -179,8 +208,8 @@ export function LocalInferenceSettingsForm({
 			setSaving(false)
 		}
 	}
-	const activateProfile = async (selected: LocalModelProfileId) => {
-		if (disabled || selected === profile || !config?.localInferenceModelId) return
+	const activateProfile = async (selected: ExecutionModelProfileId) => {
+		if (disabled || (!editingCompaction && selected === executionProfile) || !config?.localInferenceModelId) return
 		setError(undefined)
 		setSaving(true)
 		try {
@@ -194,6 +223,7 @@ export function LocalInferenceSettingsForm({
 			}
 			await write({ ...scope, localInferenceProfile: selected })
 			setFieldDrafts({})
+			setEditingCompaction(false)
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
 		} finally {
@@ -224,7 +254,7 @@ export function LocalInferenceSettingsForm({
 			<label key={key} style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
 				<input
 					aria-label={label}
-					disabled={disabled || (thinkingLocked && key === "thinkingBudgetTokens")}
+					disabled={disabled || (thinkingLocked && (key === "thinkingBudgetTokens" || key === "maxOutputTokens"))}
 					onBlur={() => commitField(key)}
 					onChange={(event) => {
 						const text = event.target.value
@@ -265,11 +295,25 @@ export function LocalInferenceSettingsForm({
 				aria-label={label}
 				disabled={disabled || (thinkingLocked && key === "thinking")}
 				onChange={(event) => {
-					const next = mark(
-						{ ...settings, [key]: event.target.value === "" ? undefined : event.target.value === "true" },
-						key,
-						event.target.value !== "",
-					)
+					const rawValue = event.target.value
+					let updated: LocalInferenceSettings = {
+						...settings,
+						[key]: rawValue === "" ? undefined : rawValue === "true",
+					}
+					if (key === "thinking") {
+						if (rawValue === "false") updated = { ...updated, thinking: false, thinkingBudgetTokens: 0 }
+						else if (
+							rawValue === "true" &&
+							(settings.thinkingBudgetTokens === 0 || settings.thinkingBudgetTokens === undefined)
+						)
+							updated = { ...updated, thinking: true, thinkingBudgetTokens: undefined }
+						setFieldDrafts((drafts) => {
+							const copy = { ...drafts }
+							delete copy.thinkingBudgetTokens
+							return copy
+						})
+					}
+					const next = mark(updated, key, rawValue !== "")
 					setSettings(next)
 					void save(next)
 				}}
@@ -286,23 +330,41 @@ export function LocalInferenceSettingsForm({
 			<span>{label}</span>
 		</label>
 	)
+	const showMigrationNotice = config?.localInferenceP2MigrationNotice === true && !migrationNoticeDismissed
+	const dismissMigrationNotice = async () => {
+		setMigrationNoticeDismissed(true)
+		try {
+			await StateServiceClient.acknowledgeLocalInferenceP2Migration(EmptyRequest.create())
+		} catch {
+			setMigrationNoticeDismissed(false)
+		}
+	}
 	return (
 		<fieldset disabled={disabled} style={{ border: "none", padding: 0, marginTop: 16, minWidth: 0 }}>
 			<legend style={{ fontWeight: 600 }}>Model context & compaction</legend>
+			{showMigrationNotice && (
+				<div role="status" style={{ ...hint, display: "flex", gap: 8, alignItems: "center", marginTop: 0 }}>
+					<span>
+						Compaction now runs automatically. Your previous Compaction selection is no longer a chat profile; you are
+						on Default.
+					</span>
+					<button
+						aria-label="Dismiss Compaction migration notice"
+						disabled={disabled}
+						onClick={() => void dismissMigrationNotice()}
+						type="button">
+						Dismiss
+					</button>
+				</div>
+			)}
 			<div
 				aria-label="Model profiles"
 				role="group"
 				style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 12px" }}>
-				{(
-					[
-						["default", "Default"],
-						["p1", "Profile 1"],
-						["p2", LOCAL_MODEL_PROFILE_LABELS.p2],
-					] as const
-				).map(([id, label]) => (
+				{ExecutionModelProfileIdSchema.options.map((id) => (
 					<button
-						aria-pressed={profile === id}
-						disabled={disabled || profile === id}
+						aria-pressed={executionProfile === id}
+						disabled={disabled || (!editingCompaction && executionProfile === id)}
 						key={id}
 						onClick={() => void activateProfile(id)}
 						onMouseDown={(event) => event.preventDefault()}
@@ -312,9 +374,13 @@ export function LocalInferenceSettingsForm({
 							cursor: "pointer",
 							border: "1px solid var(--vscode-button-border, transparent)",
 							background:
-								profile === id ? "var(--vscode-button-background)" : "var(--vscode-button-secondaryBackground)",
+								executionProfile === id
+									? "var(--vscode-button-background)"
+									: "var(--vscode-button-secondaryBackground)",
 							color:
-								profile === id ? "var(--vscode-button-foreground)" : "var(--vscode-button-secondaryForeground)",
+								executionProfile === id
+									? "var(--vscode-button-foreground)"
+									: "var(--vscode-button-secondaryForeground)",
 						}}
 						title={
 							id === "default"
@@ -322,20 +388,96 @@ export function LocalInferenceSettingsForm({
 								: "Activate saved settings; first use copies Default"
 						}
 						type="button">
-						{label}
+						{id === "default" ? "Default" : "Profile 1"}
 					</button>
 				))}
+				<button
+					aria-pressed={editingCompaction}
+					disabled={disabled}
+					onClick={() => setEditingCompaction((editing) => !editing)}
+					onMouseDown={(event) => event.preventDefault()}
+					style={{
+						flex: "1 1 100px",
+						padding: "6px 8px",
+						cursor: "pointer",
+						border: "1px solid var(--vscode-button-border, transparent)",
+						background: editingCompaction
+							? "var(--vscode-button-background)"
+							: "var(--vscode-button-secondaryBackground)",
+						color: editingCompaction ? "var(--vscode-button-foreground)" : "var(--vscode-button-secondaryForeground)",
+					}}
+					title="Edit automatic compaction settings; not an execution profile"
+					type="button">
+					Compaction settings
+				</button>
 			</div>
-			{thinkingLocked && (
+			<p style={hint}>
+				Compaction runs automatically with thinking off. Use Compaction settings to edit its budget and sampling; it is
+				not selectable as an execution profile.
+			</p>
+			{editingCompaction && (
 				<p style={hint}>
-					Thinking is always off in this profile. Compaction uses it automatically; you can also select it for normal
-					conversation.
+					Compaction (Non-Thinking): thinking is always off and the summary output is read-only while editing these
+					settings.
 				</p>
 			)}
 			<p style={hint}>Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.</p>
 			<div style={grid}>
 				{numeric("contextWindow", "Maximum context size (tokens)", effective.contextWindow)}
-				{numeric("maxOutputTokens", "Normal output tokens (including thinking)", effective.maxOutputTokens)}
+				{numeric(
+					"maxOutputTokens",
+					editingCompaction
+						? "Compaction summary output tokens (read-only)"
+						: "Normal output tokens (including thinking)",
+					effective.maxOutputTokens,
+				)}
+				{config?.providerId !== "ollama" && effective.supportsReasoning !== false && (
+					<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+						<input
+							aria-label="Thinking token budget"
+							disabled={disabled || thinkingOff}
+							onBlur={() => commitField("thinkingBudgetTokens")}
+							onChange={(event) => {
+								const text = event.target.value
+								setFieldDrafts((drafts) => ({ ...drafts, thinkingBudgetTokens: text }))
+								const value = text === "" ? undefined : Number(text)
+								setSettings(
+									mark(
+										{ ...settings, thinkingBudgetTokens: value },
+										"thinkingBudgetTokens",
+										value !== undefined,
+									),
+								)
+							}}
+							placeholder="0"
+							step="1"
+							style={{
+								...inputStyle,
+								color:
+									thinkingOff || explicitThinkingBudget !== undefined
+										? "var(--vscode-input-foreground)"
+										: "var(--vscode-descriptionForeground)",
+								fontStyle: thinkingOff || explicitThinkingBudget !== undefined ? "normal" : "italic",
+							}}
+							type="number"
+							value={thinkingOff ? 0 : (fieldDrafts.thinkingBudgetTokens ?? thinkingBudgetValue ?? "")}
+						/>
+						<span>Thinking token budget</span>
+						{!thinkingOff && explicitThinkingBudget === undefined && (
+							<span style={{ ...hint, margin: 0 }}>
+								Default: {thinkingBudgetValue !== undefined ? format(thinkingBudgetValue) : "65% of output"} (65%
+								of normal output)
+							</span>
+						)}
+						{thinkingOff && (
+							<span style={{ ...hint, margin: 0 }}>
+								{thinkingLocked
+									? "Compaction always runs with thinking off."
+									: "Thinking is off, so the budget is 0."}
+							</span>
+						)}
+					</label>
+				)}
 				{numeric(
 					"compaction.targetTokens",
 					"Compaction: Target Tokens",
@@ -355,8 +497,6 @@ export function LocalInferenceSettingsForm({
 						<h4>Thinking for normal conversation</h4>
 						<div style={grid}>
 							{select("thinking", "Thinking")}
-							{config?.providerId !== "ollama" &&
-								numeric("thinkingBudgetTokens", "Thinking token budget", effective.thinkingBudgetTokens)}
 							{config?.providerId !== "seppia" && (
 								<label style={{ display: "grid", gap: 4 }}>
 									<input
@@ -388,7 +528,10 @@ export function LocalInferenceSettingsForm({
 								</label>
 							)}
 						</div>
-						<p style={hint}>Thinking consumes part of normal output. Compaction summaries request thinking off.</p>
+						<p style={hint}>
+							Thinking consumes part of normal output. The budget above is disabled at 0 when thinking is off;
+							compaction summaries always run with thinking off.
+						</p>
 					</>
 				)}
 				{config?.providerId === "ollama" && (

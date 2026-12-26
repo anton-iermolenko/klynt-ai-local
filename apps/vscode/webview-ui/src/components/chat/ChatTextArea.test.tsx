@@ -135,7 +135,6 @@ describe("ChatTextArea model label", () => {
 		fireEvent.change(textarea, { target: { value: "@", selectionStart: 1 } })
 		expect(screen.getByText("Problems")).toBeInTheDocument()
 	})
-
 })
 
 describe("ChatTextArea image attachments vs. model capability", () => {
@@ -218,8 +217,8 @@ describe("ChatTextArea native profile label", () => {
 	})
 	it.each([
 		["p1", "P1"],
-		["p2", "C"],
-	])("shows the current per-model profile %s", async (profile, label) => {
+		["p2", "D"],
+	])("shows the current execution profile %s (legacy compaction selection normalizes to Default)", async (profile, label) => {
 		mocks.readProviderConfig.mockResolvedValue({
 			providerId: "vllm",
 			localInferenceModelId: mocks.model,
@@ -234,10 +233,10 @@ describe("ChatTextArea native profile label", () => {
 		mocks.readProviderConfig.mockResolvedValue({
 			providerId: "vllm",
 			localInferenceModelId: "different-model",
-			localInferenceProfile: "p2",
+			localInferenceProfile: "p1",
 		})
 		renderTextArea()
 		await waitFor(() => expect(mocks.readProviderConfig).toHaveBeenCalled())
-		expect(screen.getByTitle("Open API Settings")).not.toHaveTextContent("(C)")
+		expect(screen.getByTitle("Open API Settings")).not.toHaveTextContent("(P1)")
 	})
 })

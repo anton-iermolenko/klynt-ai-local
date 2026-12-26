@@ -1,7 +1,9 @@
+import { classifyCompactionError } from "@cline/core";
 import { useTerminalDimensions } from "@opentui/react";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialog } from "@opentui-ui/dialog/react";
 import { useCallback } from "react";
+import { resolveCliLogPath } from "../../logging/log-path";
 import type { SlashCommandRegistry } from "../commands/slash-command-registry";
 import { resolveSlashCommand } from "../commands/slash-command-registry";
 import { ForkConfirmContent } from "../components/dialogs/fork-confirm";
@@ -144,22 +146,32 @@ export function useLocalCommandActions(input: {
 							messagesBefore: result.messagesBefore,
 							messagesAfter:
 								result.workingContextMessagesAfter ?? result.messagesAfter,
+							message:
+								result.reason === "nothing_to_compact"
+									? "Nothing to compact yet"
+									: undefined,
 						}
 					: entry,
 			);
 		} catch (error) {
-			const cancelled =
-				error instanceof Error &&
-				(error.name === "AbortError" || /abort/i.test(error.message));
+			const failure = classifyCompactionError(error, {
+				attempts: 2,
+				logHint: `See ${resolveCliLogPath()} for details.`,
+			});
+			const cancelled = failure.failureClass === "cancelled";
 			session.updateLastEntry((entry) =>
 				entry.kind === "compaction" && entry.status === "started"
-					? { ...entry, status: cancelled ? "cancelled" : "failed" }
+					? {
+							...entry,
+							status: cancelled ? "cancelled" : "failed",
+							message: cancelled ? undefined : failure.message,
+						}
 					: entry,
 			);
 			if (!cancelled) {
 				session.appendEntry({
 					kind: "error",
-					text: `Compaction failed: ${error instanceof Error ? error.message : String(error)}`,
+					text: failure.message,
 				});
 			}
 		} finally {
@@ -225,7 +237,7 @@ export function useLocalCommandActions(input: {
 				name: resolved.name,
 				isRunning: session.isRunning,
 				invocation,
-						openConfig,
+				openConfig,
 				openMcpManager,
 				openModelSelector,
 				openSkills,
@@ -243,7 +255,7 @@ export function useLocalCommandActions(input: {
 			onClearConversation,
 			onExit,
 			onUndo,
-				openConfig,
+			openConfig,
 			openMcpManager,
 			openHelp,
 			openHistory,

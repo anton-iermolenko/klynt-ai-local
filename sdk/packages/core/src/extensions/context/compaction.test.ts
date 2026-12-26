@@ -4869,3 +4869,54 @@ describe("createContextCompactionPrepareTurn local context validation", () => {
 		);
 	});
 });
+
+describe("auto compaction pressure guard (owner tiny-prompt case)", () => {
+	it("never calls the summarizer for roughly 6.8k tokens against a 208k profile", async () => {
+		const compact = vi.fn(async () => undefined);
+		const logger = { debug: vi.fn(), log: vi.fn() };
+		const messages: MessageWithMetadata[] = [
+			{
+				role: "user",
+				content:
+					"Investigate the failing compaction button. " +
+					"context ".repeat(4000),
+			},
+			{
+				role: "assistant",
+				content: "I will inspect the repository. " + "evidence ".repeat(3500),
+			},
+			{ role: "user", content: "Continue." },
+		];
+		const prepare = createContextCompactionPrepareTurn({
+			providerId: "openai-compatible",
+			modelId: "local-208k",
+			providerConfig: {
+				providerId: "openai-compatible",
+				modelId: "local-208k",
+				knownModels: {
+					"local-208k": { id: "local-208k", maxInputTokens: 208_000 },
+				},
+			} as LlmsProviders.ProviderConfig,
+			compaction: { enabled: true, strategy: "agentic", compact },
+			logger,
+		})!;
+		const result = await prepare({
+			agentId: "owner-repro",
+			conversationId: "owner-repro",
+			parentAgentId: null,
+			iteration: 1,
+			abortSignal: new AbortController().signal,
+			systemPrompt: "You are helpful.",
+			tools: [],
+			messages,
+			apiMessages: messages,
+			model: {
+				id: "local-208k",
+				provider: "openai-compatible",
+				info: { id: "local-208k", maxInputTokens: 208_000 },
+			},
+		});
+		expect(result).toBeUndefined();
+		expect(compact).not.toHaveBeenCalled();
+	});
+});

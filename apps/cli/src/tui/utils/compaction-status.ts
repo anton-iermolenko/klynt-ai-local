@@ -81,7 +81,9 @@ export function formatCompactionDividerLabel(
 		return "Compaction cancelled";
 	}
 	if (entry.status === "skipped") {
-		return "Compaction skipped";
+		return entry.message
+			? `Compaction skipped: ${entry.message}`
+			: "Compaction skipped";
 	}
 	const parts: string[] = [
 		entry.compactionMode === "manual"

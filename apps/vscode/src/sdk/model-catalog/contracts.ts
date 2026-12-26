@@ -94,6 +94,9 @@ export interface EffectiveProviderConfig {
 	readonly localInferenceModelId?: string
 	readonly localInferenceScope?: string
 	readonly localInferenceProfile?: import("@cline/shared").LocalModelProfileId
+	/** Saved Compaction (p2) slot settings, editable without selecting it for execution. */
+	readonly localInferenceCompaction?: import("@cline/shared").LocalInferenceSettings
+	readonly localInferenceP2MigrationNotice?: boolean
 	readonly providerId: ProviderId
 	readonly apiKey?: string
 	readonly baseUrl?: string

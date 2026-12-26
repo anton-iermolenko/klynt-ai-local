@@ -190,3 +190,24 @@ rules, and [CLI flags](cli-flags.md) for the `/compact` command surfaces.
   resources and continuity metadata.
 - `sdk/packages/core/src/session/models/session-compaction.ts` — sidecar
   persistence and validation.
+
+## Guards, retries and failure reporting
+
+Automatic compaction does not call the summarizer far below the effective
+budget: it requires the normal trigger check and a hard pressure floor of
+`min(triggerTokens, 0.5 × rawMaxInputTokens)`. A manual `/compact` (or the VS
+Code Compaction action) with no reducible history — an empty transcript or
+only the current exchange — is a neutral no-op reported as `Compaction
+skipped: Nothing to compact yet` rather than a failure. Early manual
+compaction of a conversation with real reducible history remains allowed.
+
+A transient endpoint failure (timeout, network error, HTTP 408/429/5xx) is
+retried once after a short delay on both VS Code and the CLI. Persistent
+failures are classified (`provider_transient`, `provider_auth`,
+`context_overflow`, `invalid_summary`, `config_invalid`, `cancelled`,
+`internal`) and shown with an actionable message, HTTP status/class,
+attempt count and a log pointer instead of the generic retry wording; the VS
+Code row offers **Retry** when the failure is retryable. The structured
+`compaction_failure` log entry records the trigger (`auto`, `manual` or
+`overflow_recovery`), class, status, attempt and session without prompt or
+secret contents.

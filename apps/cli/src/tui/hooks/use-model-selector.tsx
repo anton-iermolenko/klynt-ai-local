@@ -5,7 +5,11 @@ import {
 	refreshProviderModelsFromSource,
 	resolveProviderConfig,
 } from "@cline/core";
-import type { LocalModelProfileId } from "@cline/shared";
+import {
+	type ExecutionModelProfileId,
+	type LocalModelProfileId,
+	resolveExecutionModelProfile,
+} from "@cline/shared";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import type { DialogActions } from "@opentui-ui/dialog/react";
 import { useCallback } from "react";
@@ -125,7 +129,6 @@ async function fetchOpenAiCompatibleModelIds(
 		return [];
 	}
 }
-
 
 function providerToExistingProviderOptions(_input: {
 	providerId: string;
@@ -385,7 +388,7 @@ export function useModelSelector(opts: {
 			}
 
 			let pendingLocalProfile:
-				| { modelId: string; profile: LocalModelProfileId }
+				| { modelId: string; profile: ExecutionModelProfileId }
 				| undefined;
 			let pickingModel = true;
 
@@ -454,12 +457,13 @@ export function useModelSelector(opts: {
 				if (isNativeLocalProvider(config.providerId)) {
 					pendingLocalProfile = {
 						modelId: selectedKey,
-						profile:
+						profile: resolveExecutionModelProfile(
 							selectedProfile ??
-							profileManager.getLocalModelProfileId(
-								config.providerId,
-								selectedKey,
-							),
+								profileManager.getLocalModelProfileId(
+									config.providerId,
+									selectedKey,
+								),
+						),
 					};
 					pickingModel = false;
 					break;

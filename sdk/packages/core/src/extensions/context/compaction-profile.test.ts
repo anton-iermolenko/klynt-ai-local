@@ -31,28 +31,28 @@ function fixture(provider: "vllm" | "llamacpp") {
 		},
 	});
 	manager.saveProviderSettings(manager.getProviderSettings(provider), {
-		localModelProfile: "p2",
+		localModelProfileSlot: "p2",
 	});
-	manager.saveProviderSettings({
-		...manager.getProviderSettings(provider),
-		localInference: {
-			contextWindow: 30_000,
-			maxOutputTokens: 900,
-			inputTokenCounting: false,
-			temperature: 0.23,
-			topP: 0.63,
-			topK: 13,
-			minP: 0.04,
-			presencePenalty: 0.2,
-			repeatPenalty: 1.07,
-			thinking: true,
-			thinkingBudgetTokens: 500,
-			reasoningEffort: "high",
+	manager.saveProviderSettings(
+		{
+			...manager.getProviderSettings(provider),
+			localInference: {
+				contextWindow: 30_000,
+				maxOutputTokens: 900,
+				inputTokenCounting: false,
+				temperature: 0.23,
+				topP: 0.63,
+				topK: 13,
+				minP: 0.04,
+				presencePenalty: 0.2,
+				repeatPenalty: 1.07,
+				thinking: true,
+				thinkingBudgetTokens: 500,
+				reasoningEffort: "high",
+			},
 		},
-	});
-	manager.saveProviderSettings(manager.getProviderSettings(provider), {
-		localModelProfile: "default",
-	});
+		{ localModelProfileSlot: "p2" },
+	);
 	return manager;
 }
 function transport() {
@@ -78,10 +78,10 @@ describe("Compaction (Non-Thinking) profile", () => {
 		"llamacpp",
 	] as const)("retains the non-thinking template flag when %s reasoning support is disabled", async (provider) => {
 		const manager = fixture(provider);
-		manager.saveProviderSettings(manager.getProviderSettings(provider), {
-			localModelProfile: "p2",
-		});
-		const config = manager.getProviderConfig(provider)!;
+		const config = manager.getLocalModelProfileConfig(
+			manager.getProviderConfig(provider)!,
+			"p2",
+		);
 		const wire = transport();
 		for await (const chunk of createHandler({
 			...config,
@@ -172,10 +172,10 @@ describe("Compaction (Non-Thinking) profile", () => {
 		"llamacpp",
 	] as const)("locks manually selected %s requests even if a caller tries to enable reasoning", async (provider) => {
 		const manager = fixture(provider);
-		manager.saveProviderSettings(manager.getProviderSettings(provider), {
-			localModelProfile: "p2",
-		});
-		const config = manager.getProviderConfig(provider)!;
+		const config = manager.getLocalModelProfileConfig(
+			manager.getProviderConfig(provider)!,
+			"p2",
+		);
 		const wire = transport();
 		for await (const chunk of createHandler({
 			...config,
@@ -203,8 +203,10 @@ describe("Compaction (Non-Thinking) profile", () => {
 					: "reasoning_budget_tokens"
 			],
 		).toBe(0);
-		expect(manager.getProviderSettings(provider)?.localInference).toMatchObject(
-			{ profileId: "p2", thinking: false, thinkingBudgetTokens: 0 },
-		);
+		expect(config.localInference).toMatchObject({
+			profileId: "p2",
+			thinking: false,
+			thinkingBudgetTokens: 0,
+		});
 	});
 });

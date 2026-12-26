@@ -265,6 +265,8 @@ describe("compactInteractiveMessages", () => {
 				role: "user" as const,
 				content: `${" ".repeat(80)}same count but content should be trimmed${" ".repeat(80)}`,
 			},
+			{ role: "assistant" as const, content: "reply" },
+			{ role: "user" as const, content: "follow-up" },
 		];
 		const config = createConfig();
 		config.compaction = {
@@ -274,6 +276,8 @@ describe("compactInteractiveMessages", () => {
 						role: "user",
 						content: "same count but content should be trimmed",
 					},
+					{ role: "assistant", content: "reply" },
+					{ role: "user", content: "follow-up" },
 				],
 			}),
 		};

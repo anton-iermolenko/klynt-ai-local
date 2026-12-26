@@ -39,6 +39,10 @@ import type { ProviderConfig } from "../../types/provider-settings";
 import { runAgenticCompaction } from "./agentic-compaction";
 import { runBasicCompaction } from "./basic-compaction";
 import {
+	classifyCompactionError,
+	isTransientCompactionFailure,
+} from "./compaction-failure";
+import {
 	COMPACTION_TRIGGER_RATIO,
 	createTokenEstimator,
 	DEFAULT_MAX_INPUT_TOKENS,
@@ -558,6 +562,27 @@ export function createContextCompactionPrepareTurn(
 		if (effectiveMode === "auto" && !shouldCompact) {
 			return undefined;
 		}
+		// Guard against spurious automatic compaction when context pressure is
+		// far below the trigger (tiny prompt, resume, or stale model budget).
+		// Manual `/compact` is preflighted separately and may compact early
+		// when there is real reducible history.
+		if (effectiveMode === "auto") {
+			const pressureFloor = Math.min(
+				requestTriggerTokens,
+				rawMaxInputTokens * 0.5,
+			);
+			if (requestInputTokens < pressureFloor) {
+				config.logger?.debug("Auto compaction skipped below pressure floor", {
+					reason: "below_pressure_floor",
+					requestInputTokens,
+					pressureFloor,
+					requestTriggerTokens,
+					rawMaxInputTokens,
+					messageCount: context.messages.length,
+				});
+				return undefined;
+			}
+		}
 		let requestTargetTokens: number;
 		let messageTargetTokens: number;
 		if (effectiveMode === "auto") {
@@ -820,29 +845,53 @@ export function createContextCompactionPrepareTurn(
 		} else {
 			try {
 				result = await runBuiltinStrategy(builtinOptions);
-			} catch (error) {
+			} catch (initialError) {
+				let error = initialError;
+				const failure = classifyCompactionError(error);
 				if (
-					strategy !== "agentic" ||
-					isCompactionCancellation(error, context.abortSignal)
+					effectiveMode === "auto" &&
+					isTransientCompactionFailure(failure) &&
+					!context.abortSignal.aborted
 				) {
-					throw error;
-				}
-				if (beforeMeasurement || localBudget)
-					throw new Error(
-						(beforeMeasurement ? "Measured" : "Estimated") +
-							" summary compaction failed; original context was preserved. " +
-							(error instanceof Error ? error.message : String(error)),
-						{ cause: error },
-					);
-				config.logger?.log(
-					"Agentic compaction failed; falling back to basic compaction",
-					{
+					config.logger?.log("Compaction attempt failed; retrying once", {
 						severity: "warn",
-						...describeCompactionError(error),
-					},
-				);
-				executedStrategy = "basic";
-				result = await BUILTIN_COMPACTION_STRATEGIES.basic(builtinOptions);
+						failureClass: failure.failureClass,
+						httpStatus: failure.httpStatus,
+						trigger: effectiveMode,
+					});
+					await new Promise((resolve) => setTimeout(resolve, 500));
+					context.abortSignal.throwIfAborted();
+					try {
+						result = await runBuiltinStrategy(builtinOptions);
+						error = undefined;
+					} catch (retryError) {
+						error = retryError;
+					}
+				}
+				if (error !== undefined) {
+					if (
+						strategy !== "agentic" ||
+						isCompactionCancellation(error, context.abortSignal)
+					) {
+						throw error;
+					}
+					if (beforeMeasurement || localBudget)
+						throw new Error(
+							(beforeMeasurement ? "Measured" : "Estimated") +
+								" summary compaction failed; original context was preserved. " +
+								(error instanceof Error ? error.message : String(error)),
+							{ cause: error },
+						);
+					config.logger?.log(
+						"Agentic compaction failed; falling back to basic compaction",
+						{
+							severity: "warn",
+							...describeCompactionError(error),
+						},
+					);
+					executedStrategy = "basic";
+					result = await BUILTIN_COMPACTION_STRATEGIES.basic(builtinOptions);
+				}
 			}
 		}
 

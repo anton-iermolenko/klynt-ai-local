@@ -1,8 +1,9 @@
 import {
+	type ExecutionModelProfileId,
 	isLocalHostingProvider,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
-	type LocalModelProfileId,
 	LocalModelProfileIdSchema,
+	resolveExecutionModelProfile,
 } from "@cline/shared"
 import { mentionRegex, mentionRegexGlobal } from "@shared/context-mentions"
 import { StringRequest } from "@shared/proto/cline/common"
@@ -273,7 +274,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 		const [localModelProfile, setLocalModelProfile] = useState<{
 			providerId: string
 			modelId: string
-			profile: LocalModelProfileId
+			profile: ExecutionModelProfileId
 		}>()
 		useEffect(() => {
 			let cancelled = false
@@ -289,8 +290,8 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							setLocalModelProfile({
 								providerId: selectedProvider,
 								modelId: selectedModelId,
-								profile: LocalModelProfileIdSchema.catch("default").parse(
-									config.localInferenceProfile ?? "default",
+								profile: resolveExecutionModelProfile(
+									LocalModelProfileIdSchema.catch("default").parse(config.localInferenceProfile ?? "default"),
 								),
 							})
 						}
@@ -881,7 +882,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					setFileSearchResults([])
 				}
 			},
-			[setInputValue, setFileSearchResults, selectedType]
+			[setInputValue, setFileSearchResults, selectedType],
 		)
 
 		useEffect(() => {
@@ -1667,7 +1668,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					<div className="relative flex-1 min-w-0 h-5">
 						{/* ButtonGroup - always in DOM but visibility controlled */}
 						<ButtonGroup className="absolute top-0 left-0 right-0 ease-in-out w-full h-5 z-10 flex items-center">
-							{(
+							{
 								<Tooltip>
 									<TooltipContent>Add Context</TooltipContent>
 									<TooltipTrigger>
@@ -1683,7 +1684,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 										</VSCodeButton>
 									</TooltipTrigger>
 								</Tooltip>
-							)}
+							}
 
 							<Tooltip>
 								<TooltipContent>Add Files & Images</TooltipContent>
@@ -1707,12 +1708,12 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							</Tooltip>
 
 							{/* MCP servers and rules/workflows/hooks/skills configure this machine, not the cloud sandbox. */}
-							{(
+							{
 								<>
 									<ServersToggleModal />
 									<ClineRulesToggleModal />
 								</>
-							)}
+							}
 
 							<ModelContainer>
 								<ModelButtonWrapper>
@@ -1728,7 +1729,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							</ModelContainer>
 						</ButtonGroup>
 					</div>
-					{(
+					{
 						<Tooltip>
 							<TooltipContent
 								className="text-xs px-2 flex flex-col gap-1"
@@ -1759,7 +1760,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 								</SwitchContainer>
 							</TooltipTrigger>
 						</Tooltip>
-					)}
+					}
 				</div>
 			</div>
 		)

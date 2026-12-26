@@ -212,6 +212,12 @@ vi.mock("@cline/core", async () => {
 			getLocalModelProfileId() {
 				return providerSettingsMocks.getLocalModelProfileId();
 			}
+			hasPendingLocalInferenceP2MigrationNotice() {
+				return false;
+			}
+			acknowledgeLocalInferenceP2MigrationNotice() {
+				return false;
+			}
 			getProviderConfig(providerId: string, options?: unknown) {
 				return providerSettingsMocks.getProviderConfig(providerId, options);
 			}

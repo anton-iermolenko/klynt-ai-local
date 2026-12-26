@@ -873,6 +873,7 @@ export function createInteractiveSessionRuntime(input: {
 		messagesAfter: number;
 		workingContextMessagesAfter?: number;
 		compacted: boolean;
+		reason?: "nothing_to_compact";
 	}> => {
 		const manager = sessionManager;
 		const sourceSessionId = activeSessionId;
@@ -888,7 +889,12 @@ export function createInteractiveSessionRuntime(input: {
 		// active session with them.
 		const messagesBefore = messages.length;
 		if (messagesBefore === 0) {
-			return { messagesBefore: 0, messagesAfter: 0, compacted: false };
+			return {
+				messagesBefore: 0,
+				messagesAfter: 0,
+				compacted: false,
+				reason: "nothing_to_compact",
+			};
 		}
 		const sessionRecord = await manager.get(sourceSessionId);
 		if (sessionRecord?.status === "running") {
@@ -917,6 +923,7 @@ export function createInteractiveSessionRuntime(input: {
 				messagesBefore,
 				messagesAfter: messagesBefore,
 				compacted: false,
+				reason: result.reason,
 			};
 		}
 		if (!result.compactionState) {

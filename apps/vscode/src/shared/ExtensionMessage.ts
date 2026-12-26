@@ -366,6 +366,15 @@ export interface ClineCompactionInfo {
 	tokensAfter?: number
 	messagesBefore?: number
 	messagesAfter?: number
+	/** Neutral skipped explanation (e.g. "Nothing to compact yet"). */
+	message?: string
+	/** Actionable failure explanation for failed rows. */
+	failureClass?: string
+	httpStatus?: number
+	detail?: string
+	logHint?: string
+	retryable?: boolean
+	attempts?: number
 }
 
 /**

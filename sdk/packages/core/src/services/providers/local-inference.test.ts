@@ -283,10 +283,13 @@ describe("native per-model configuration slots", () => {
 			localInference: { contextWindow: 150000 },
 		});
 		store.saveProviderSettings(store.getProviderSettings("vllm"), {
-			localModelProfile: "p2",
+			localModelProfileSlot: "p2",
 		});
 		const raw = JSON.parse(readFileSync(store.getFilePath(), "utf8"));
-		raw.providers.vllm.settings.localInference = {
+		const slots = raw.providers.vllm.localModelProfileSlots;
+		const slotKey = Object.keys(slots)[0];
+		slots[slotKey].selected = "p2";
+		slots[slotKey].p2 = {
 			contextWindow: 150000,
 			temperature: 0.17,
 			thinking: true,
@@ -294,24 +297,41 @@ describe("native per-model configuration slots", () => {
 			reasoningEffort: "high",
 		};
 		writeFileSync(store.getFilePath(), JSON.stringify(raw));
-		expect(store.getProviderConfig("vllm")?.localInference).toMatchObject({
+		const migrated = new ProviderSettingsManager({
+			filePath: store.getFilePath(),
+		});
+		expect(migrated.getLocalModelProfileId("vllm")).toBe("default");
+		expect(migrated.hasPendingLocalInferenceP2MigrationNotice()).toBe(true);
+		expect(migrated.acknowledgeLocalInferenceP2MigrationNotice()).toBe(true);
+		expect(migrated.hasPendingLocalInferenceP2MigrationNotice()).toBe(false);
+		expect(
+			migrated.getLocalModelProfileConfig(
+				migrated.getProviderConfig("vllm")!,
+				"p2",
+			).localInference,
+		).toMatchObject({
 			temperature: 0.17,
 			profileId: "p2",
 			thinking: false,
 			reasoningEffort: "none",
 			thinkingBudgetTokens: 0,
 		});
-		store.saveProviderSettings({
-			...store.getProviderSettings("vllm"),
-			localInference: {
-				contextWindow: 150000,
-				thinking: true,
-				reasoningEffort: "high",
+		migrated.saveProviderSettings(
+			{
+				...migrated.getProviderSettings("vllm"),
+				localInference: {
+					contextWindow: 150000,
+					thinking: true,
+					reasoningEffort: "high",
+				},
 			},
-		});
+			{ localModelProfileSlot: "p2" },
+		);
 		expect(
-			JSON.parse(readFileSync(store.getFilePath(), "utf8")).providers.vllm
-				.settings.localInference.thinking,
+			migrated.getLocalModelProfileConfig(
+				migrated.getProviderConfig("vllm")!,
+				"p2",
+			).localInference?.thinking,
 		).toBe(false);
 	});
 	it.each([
@@ -335,10 +355,15 @@ describe("native per-model configuration slots", () => {
 				...store.getProviderSettings(provider),
 				...patch,
 			});
-		const activate = (slot: "default" | "p1" | "p2") =>
+		const activate = (slot: "default" | "p1") =>
 			store.saveProviderSettings(store.getProviderSettings(provider), {
 				localModelProfile: slot,
 			});
+		const saveCompaction = (patch: Record<string, unknown>) =>
+			store.saveProviderSettings(
+				{ ...store.getProviderSettings(provider), ...patch },
+				{ localModelProfileSlot: "p2" },
+			);
 		activate("p1");
 		expect(store.getLocalModelProfileId(provider)).toBe("p1");
 		expect(
@@ -352,12 +377,16 @@ describe("native per-model configuration slots", () => {
 				compaction: { targetTokens: 61000 },
 			},
 		});
-		activate("p2");
+		saveCompaction({});
 		// First use copies Default, never the currently active P1.
 		expect(
-			store.getProviderSettings(provider)?.localInference?.temperature,
+			store.getLocalModelProfileConfig(store.getProviderConfig(provider)!, "p2")
+				.localInference?.temperature,
 		).toBe(0.4);
-		save({
+		expect(
+			store.getProviderSettings(provider)?.localInference?.temperature,
+		).toBe(0.7);
+		saveCompaction({
 			localInference: {
 				contextWindow: 150000,
 				maxOutputTokens: 12000,
@@ -393,10 +422,11 @@ describe("native per-model configuration slots", () => {
 		expect(store.getLocalModelProfileId(provider)).toBe("default");
 		save({ baseUrl: "http://fixture/v1" });
 		expect(store.getLocalModelProfileId(provider)).toBe("p1");
-		activate("p2");
 		expect(
-			store.getProviderSettings(provider)?.localInference?.temperature,
+			store.getLocalModelProfileConfig(store.getProviderConfig(provider)!, "p2")
+				.localInference?.temperature,
 		).toBe(0.9);
+		expect(store.getLocalModelProfileId(provider)).toBe("p1");
 		const entry = store.read().providers[provider];
 		expect(JSON.stringify(entry.localModelProfileSlots)).not.toContain(
 			"fixture-secret",

@@ -1,8 +1,4 @@
-import type {
-	AgentMode,
-	CheckpointEntry,
-	TeamEvent,
-} from "@cline/core";
+import type { AgentMode, CheckpointEntry, TeamEvent } from "@cline/core";
 import type {
 	MessageWithMetadata,
 	ToolApprovalRequest,
@@ -58,6 +54,7 @@ export type ChatEntry = (
 			tokensAfter?: number;
 			messagesBefore?: number;
 			messagesAfter?: number;
+			message?: string;
 	  }
 	| { kind: "team"; text: string }
 	| { kind: "user_submitted"; text: string; delivery?: "queue" | "steer" }
@@ -108,6 +105,7 @@ export interface InteractiveCompactionResult {
 	messagesAfter: number;
 	workingContextMessagesAfter?: number;
 	compacted: boolean;
+	reason?: "nothing_to_compact";
 }
 
 export interface UserInputAttachments {

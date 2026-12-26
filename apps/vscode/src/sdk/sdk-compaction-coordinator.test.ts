@@ -1,4 +1,4 @@
-import { createContextCompactionPrepareTurn } from "@cline/core"
+import { classifyCompactionError, createContextCompactionPrepareTurn, hasReducibleCompactionHistory } from "@cline/core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { StateManager } from "@/core/storage/StateManager"
 import { SdkCompactionCoordinator, type SdkCompactionCoordinatorOptions } from "./sdk-compaction-coordinator"
@@ -7,6 +7,14 @@ vi.mock("@cline/core", () => ({
 	createContextCompactionPrepareTurn: vi.fn(),
 	applyLocalModelLimits: vi.fn(),
 	readGlobalSettings: () => ({}),
+	classifyCompactionError: vi.fn((error: unknown) => ({
+		failureClass: "internal",
+		message: error instanceof Error ? error.message : String(error),
+		retryable: false,
+	})),
+	compactionFailureInfo: vi.fn((failure: Record<string, unknown>) => failure),
+	hasReducibleCompactionHistory: vi.fn(() => true),
+	isTransientCompactionFailure: vi.fn(() => false),
 	createSessionCompactionState: vi.fn((input: { compactedMessages: unknown[] }) => ({
 		version: 1,
 		messages: input.compactedMessages,
@@ -14,6 +22,8 @@ vi.mock("@cline/core", () => ({
 }))
 
 const mockCreateContextCompactionPrepareTurn = createContextCompactionPrepareTurn as unknown as ReturnType<typeof vi.fn>
+const mockClassifyCompactionError = classifyCompactionError as unknown as ReturnType<typeof vi.fn>
+const mockHasReducibleCompactionHistory = hasReducibleCompactionHistory as unknown as ReturnType<typeof vi.fn>
 
 vi.mock("@/shared/services/Logger", () => ({
 	Logger: {
@@ -27,6 +37,12 @@ vi.mock("@/shared/services/Logger", () => ({
 describe("SdkCompactionCoordinator", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
+		mockHasReducibleCompactionHistory.mockReturnValue(true)
+		mockClassifyCompactionError.mockImplementation((error: unknown) => ({
+			failureClass: "internal",
+			message: error instanceof Error ? error.message : String(error),
+			retryable: false,
+		}))
 	})
 
 	it("reports when there is no active session or displayed task", async () => {
@@ -64,8 +80,60 @@ describe("SdkCompactionCoordinator", () => {
 		await coordinator.compactTask()
 
 		expect(mockCreateContextCompactionPrepareTurn).not.toHaveBeenCalled()
-		expect(options.messages.appendAndEmit).toHaveBeenCalledWith(
-			[expect.objectContaining({ say: "info", text: "No messages to compact." })],
+		const rows = compactionRows(options)
+		expect(rows).toHaveLength(1)
+		expect(rows[0].info).toMatchObject({ status: "skipped", mode: "manual", message: "Nothing to compact yet" })
+	})
+
+	it("skips a tiny prompt/reply exchange without calling the model", async () => {
+		const activeSession = makeActiveSession()
+		activeSession.sdkHost.readMessages.mockResolvedValueOnce([
+			{ role: "user", content: "hi" },
+			{ role: "assistant", content: "hello" },
+		])
+		const { coordinator, options } = makeCoordinator({ activeSession })
+		mockHasReducibleCompactionHistory.mockReturnValueOnce(false)
+
+		await coordinator.compactTask()
+
+		expect(mockCreateContextCompactionPrepareTurn).not.toHaveBeenCalled()
+		const rows = compactionRows(options)
+		expect(rows[rows.length - 1].info).toMatchObject({
+			status: "skipped",
+			mode: "manual",
+			message: "Nothing to compact yet",
+		})
+	})
+
+	it("shows a classified actionable failure instead of the raw generic message", async () => {
+		const activeSession = makeActiveSession()
+		const { coordinator, options } = makeCoordinator({ activeSession })
+		mockCreateContextCompactionPrepareTurn.mockReturnValueOnce(
+			vi.fn().mockRejectedValue(Object.assign(new Error("rate limit"), { status: 429 })),
+		)
+		mockClassifyCompactionError.mockReturnValue({
+			failureClass: "provider_transient",
+			message:
+				"Compaction failed: the model endpoint did not respond. Tried twice. Check that the server is running and retry. See the Klynt Output panel for details.",
+			retryable: true,
+			httpStatus: 429,
+			detail: "rate limit",
+		})
+
+		await coordinator.compactTask()
+
+		const rows = compactionRows(options)
+		expect(rows[rows.length - 1].info).toMatchObject({
+			status: "failed",
+			failureClass: "provider_transient",
+			retryable: true,
+			attempts: 2,
+			httpStatus: 429,
+			logHint: "See the Klynt Output panel for details.",
+		})
+		expect(rows[rows.length - 1].info.message).not.toBe("Couldn't compact the conversation. Please try again.")
+		expect(options.messages.appendAndEmit).not.toHaveBeenCalledWith(
+			[expect.objectContaining({ say: "info", text: "Couldn't compact the conversation. Please try again." })],
 			expect.anything(),
 		)
 	})
@@ -235,8 +303,12 @@ describe("SdkCompactionCoordinator", () => {
 		await coordinator.compactTask()
 
 		const rows = compactionRows(options)
-		expect(rows[rows.length - 1].info.status).toBe("failed")
-		expect(options.messages.appendAndEmit).toHaveBeenCalledWith(
+		expect(rows[rows.length - 1].info).toMatchObject({
+			status: "failed",
+			message: "Compaction sidecar could not be persisted.",
+			logHint: "See the Klynt Output panel for details.",
+		})
+		expect(options.messages.appendAndEmit).not.toHaveBeenCalledWith(
 			[expect.objectContaining({ say: "info", text: "Couldn't compact the conversation. Please try again." })],
 			expect.anything(),
 		)
@@ -250,8 +322,12 @@ describe("SdkCompactionCoordinator", () => {
 		await coordinator.compactTask()
 
 		const rows = compactionRows(options)
-		expect(rows[rows.length - 1].info.status).toBe("failed")
-		expect(options.messages.appendAndEmit).toHaveBeenCalledWith(
+		expect(rows[rows.length - 1].info).toMatchObject({
+			status: "failed",
+			message: "boom",
+			logHint: "See the Klynt Output panel for details.",
+		})
+		expect(options.messages.appendAndEmit).not.toHaveBeenCalledWith(
 			[expect.objectContaining({ say: "info", text: "Couldn't compact the conversation. Please try again." })],
 			expect.anything(),
 		)
@@ -322,6 +398,10 @@ describe("SdkCompactionCoordinator", () => {
 		expect(resumedHost.stop).toHaveBeenCalledWith("history-task")
 		expect(resumedHost.dispose).toHaveBeenCalledWith("compactDisplayedTask")
 		expect(options.messages.appendAndEmit).toHaveBeenCalledWith(
+			[expect.objectContaining({ say: "info", text: "boom" })],
+			expect.anything(),
+		)
+		expect(options.messages.appendAndEmit).not.toHaveBeenCalledWith(
 			[expect.objectContaining({ say: "info", text: "Couldn't compact the conversation. Please try again." })],
 			expect.anything(),
 		)

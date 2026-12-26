@@ -1,7 +1,10 @@
 import {
 	applyLocalModelLimits,
+	classifyCompactionError,
 	createContextCompactionPrepareTurn,
 	createSessionCompactionState,
+	hasReducibleCompactionHistory,
+	isTransientCompactionFailure,
 	type ProviderConfig,
 	type ProviderSettings,
 	type ProviderSettingsManager,
@@ -62,7 +65,21 @@ export async function compactInteractiveMessages(input: {
 	compacted: boolean;
 	canonicalMessages: MessageWithMetadata[];
 	compactionState?: SessionCompactionState;
+	reason?: "nothing_to_compact";
 }> {
+	// Manual compaction intentionally summarizes the full canonical transcript
+	// instead of reusing a prior sidecar summary, which avoids summary-of-summary
+	// drift across repeated `/compact` calls.
+	const conversationMessages = input.messages.filter(
+		(message) => message.metadata?.displayOnly !== true,
+	);
+	if (!hasReducibleCompactionHistory(conversationMessages)) {
+		return {
+			compacted: false,
+			canonicalMessages: input.messages,
+			reason: "nothing_to_compact",
+		};
+	}
 	applyLocalModelLimits(input.config, input.providerSettingsManager);
 	const modelInfo = input.config.knownModels?.[input.config.modelId];
 	const compactionModelInfo = modelInfo
@@ -96,28 +113,37 @@ export async function compactInteractiveMessages(input: {
 	if (!compact) {
 		return { compacted: false, canonicalMessages: input.messages };
 	}
-	// Manual compaction intentionally summarizes the full canonical transcript
-	// instead of reusing a prior sidecar summary, which avoids summary-of-summary
-	// drift across repeated `/compact` calls.
-	const conversationMessages = input.messages.filter(
-		(message) => message.metadata?.displayOnly !== true,
-	);
-	const result = await compact({
-		agentId: "cli",
-		conversationId: input.sessionId,
-		parentAgentId: null,
-		iteration: 0,
-		messages: conversationMessages,
-		apiMessages: conversationMessages,
-		abortSignal: input.abortSignal ?? new AbortController().signal,
-		systemPrompt: input.config.systemPrompt ?? "",
-		tools: input.tools ?? [],
-		model: {
-			id: input.config.modelId,
-			provider: input.config.providerId,
-			info: compactionModelInfo,
-		},
-	});
+	const runCompactionAttempt = () =>
+		compact({
+			agentId: "cli",
+			conversationId: input.sessionId,
+			parentAgentId: null,
+			iteration: 0,
+			messages: conversationMessages,
+			apiMessages: conversationMessages,
+			abortSignal: input.abortSignal ?? new AbortController().signal,
+			systemPrompt: input.config.systemPrompt ?? "",
+			tools: input.tools ?? [],
+			model: {
+				id: input.config.modelId,
+				provider: input.config.providerId,
+				info: compactionModelInfo,
+			},
+		});
+	let result: Awaited<ReturnType<typeof runCompactionAttempt>>;
+	try {
+		result = await runCompactionAttempt();
+	} catch (error) {
+		const failure = classifyCompactionError(error);
+		if (!isTransientCompactionFailure(failure)) throw error;
+		input.config.logger?.log?.("Compaction failed transiently; retrying once", {
+			severity: "warn",
+			failureClass: failure.failureClass,
+			httpStatus: failure.httpStatus,
+		});
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		result = await runCompactionAttempt();
+	}
 	if (!result?.messages) {
 		return { compacted: false, canonicalMessages: input.messages };
 	}

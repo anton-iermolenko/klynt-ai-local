@@ -520,6 +520,7 @@ function patchTouchesCredentials(patch: ProviderConfigPatch): boolean {
 function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConfigPatch): void {
 	const existing = getProviderSettings(providerId)
 	const next: ProviderSettingsRecord = { ...existing }
+	let compactionProfileEdit = false
 	if (patch.localInference !== undefined || patch.localInferenceProfile !== undefined) {
 		if (!isLocalHostingProvider(providerId.toString())) throw new Error("Native model controls require a local provider")
 		if (!patch.localInferenceModelId || patch.localInferenceModelId !== existing.model)
@@ -528,6 +529,8 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 			throw new Error("Provider URL changed; reload its configuration before saving")
 		const activeProfile = getProviderSettingsManager().getLocalModelProfileId(providerSettingsProviderId(providerId))
 		if (patch.localInference === undefined) {
+			if (patch.localInferenceProfile === "p2")
+				throw new Error("Compaction is not an execution profile; choose Default or Profile 1.")
 			getProviderSettingsManager().saveProviderSettings(
 				{ ...existing, provider: providerSettingsProviderId(providerId) },
 				{
@@ -537,7 +540,8 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 			)
 			return
 		}
-		if ((patch.localInferenceProfile ?? "default") !== activeProfile)
+		compactionProfileEdit = patch.localInferenceProfile === "p2"
+		if (!compactionProfileEdit && (patch.localInferenceProfile ?? "default") !== activeProfile)
 			throw new Error("Model profile changed; reload its configuration before saving")
 		next.localInference = {
 			...getLocalModelDefaults(
@@ -638,11 +642,24 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 	// The manager inherits the previous entry's tokenSource when none is given,
 	// so without an explicit source a migrated entry stays labelled "migration"
 	// after every GUI save even though the user has since authored its auth.
+	if (compactionProfileEdit) {
+		const provider = providerSettingsProviderId(providerId)
+		getProviderSettingsManager().saveProviderSettings(
+			{ ...next, provider },
+			{
+				setLastUsed: false,
+				localModelProfileSlot: "p2",
+				tokenSource: patchTouchesCredentials(patch) ? "manual" : undefined,
+			},
+		)
+		return
+	}
 	saveProviderSettings(providerId, next, patchTouchesCredentials(patch) ? "manual" : undefined)
 }
 
 function getModelIdKey(providerId: ProviderId, mode: Mode): keyof ApiConfiguration & SettingsKey {
-	return getProviderModelIdKey(providerForStorage(providerId) ?? "openai-compatible", mode) as keyof ApiConfiguration & SettingsKey
+	return getProviderModelIdKey(providerForStorage(providerId) ?? "openai-compatible", mode) as keyof ApiConfiguration &
+		SettingsKey
 }
 
 function getModelInfoKey(providerId: ProviderId, mode: Mode): (keyof ApiConfiguration & SettingsKey) | undefined {

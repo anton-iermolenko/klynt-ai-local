@@ -16,6 +16,8 @@ type ProviderSettingsLike = {
 	readonly localInferenceModelId?: string
 	readonly localInferenceScope?: string
 	readonly localInferenceProfile?: import("@cline/shared").LocalModelProfileId
+	readonly localInferenceCompaction?: LocalInferenceSettings
+	readonly localInferenceP2MigrationNotice?: boolean
 	readonly apiKey?: string
 	readonly baseUrl?: string
 	readonly apiLine?: string
@@ -125,7 +127,11 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 		const settings: unknown = getProviderSettingsManager().getProviderSettings(toSdkProviderId(providerId))
 		if (!isPlainRecord(settings)) return {}
 		const savedLocalInference = settings.localInference as LocalInferenceSettings | undefined
-		const localDefaults = getLocalModelDefaults(readString(settings, "baseUrl"), readString(settings, "model") ?? "", toSdkProviderId(providerId))
+		const localDefaults = getLocalModelDefaults(
+			readString(settings, "baseUrl"),
+			readString(settings, "model") ?? "",
+			toSdkProviderId(providerId),
+		)
 		const localInference = savedLocalInference ?? localDefaults
 		return {
 			apiKey: readString(settings, "apiKey"),
@@ -137,12 +143,27 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 					}
 				: undefined,
 			localInferenceModelId: readString(settings, "model"),
-			localInferenceProfile: isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
-				? getProviderSettingsManager().getLocalModelProfileId(toSdkProviderId(providerId))
-				: undefined,
-			localInferenceScope: isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
-				? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
-				: undefined,
+			localInferenceProfile:
+				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
+					? getProviderSettingsManager().getLocalModelProfileId(toSdkProviderId(providerId))
+					: undefined,
+			localInferenceScope:
+				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
+					? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
+					: undefined,
+			localInferenceCompaction:
+				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
+					? getProviderSettingsManager().getLocalModelProfileSettings(
+							toSdkProviderId(providerId),
+							readString(settings, "model") ?? "",
+							"p2",
+						)
+					: undefined,
+			localInferenceP2MigrationNotice:
+				isLocalHostingProvider(providerId.toString()) &&
+				getProviderSettingsManager().hasPendingLocalInferenceP2MigrationNotice()
+					? true
+					: undefined,
 			baseUrl: readString(settings, "baseUrl"),
 			apiLine: readString(settings, "apiLine"),
 			headers: readHeaders(settings, "headers"),
@@ -164,7 +185,10 @@ function readStringFromConfig(config: ApiConfiguration, field: keyof ApiConfigur
 	return typeof value === "string" && value.length > 0 ? value : undefined
 }
 
-function readHeadersFromConfig(config: ApiConfiguration, field: keyof ApiConfiguration | undefined): Readonly<Record<string, string>> | undefined {
+function readHeadersFromConfig(
+	config: ApiConfiguration,
+	field: keyof ApiConfiguration | undefined,
+): Readonly<Record<string, string>> | undefined {
 	if (!field) return undefined
 	const value = config[field]
 	return isPlainRecord(value) ? readHeaders({ value }, "value") : undefined
@@ -206,12 +230,13 @@ function assignIfDefined<T extends ConfigKey>(target: Partial<ConfigParts>, key:
 export function buildEffectiveProviderConfig(providerId: ProviderId): EffectiveProviderConfig {
 	const providerSettings = readProviderSettings(providerId)
 	const stateConfig = readStateConfig(providerId, StateManager.get().getApiConfiguration())
-	const merged: Partial<ConfigParts> = {
-		localInference: providerSettings.localInference,
-		localInferenceModelId: providerSettings.localInferenceModelId,
-		localInferenceScope: providerSettings.localInferenceScope,
-		localInferenceProfile: providerSettings.localInferenceProfile,
-	}
+	const merged: Partial<ConfigParts> = {}
+	assignIfDefined(merged, "localInference", providerSettings.localInference)
+	assignIfDefined(merged, "localInferenceModelId", providerSettings.localInferenceModelId)
+	assignIfDefined(merged, "localInferenceScope", providerSettings.localInferenceScope)
+	assignIfDefined(merged, "localInferenceProfile", providerSettings.localInferenceProfile)
+	assignIfDefined(merged, "localInferenceCompaction", providerSettings.localInferenceCompaction)
+	assignIfDefined(merged, "localInferenceP2MigrationNotice", providerSettings.localInferenceP2MigrationNotice)
 	assignIfDefined(merged, "apiKey", stateConfig.apiKey ?? providerSettings.apiKey)
 	assignIfDefined(merged, "baseUrl", stateConfig.baseUrl ?? providerSettings.baseUrl)
 	assignIfDefined(merged, "headers", stateConfig.headers ?? providerSettings.headers)

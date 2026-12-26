@@ -3,6 +3,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
 
+const acknowledgeLocalInferenceP2Migration = vi.fn(async () => undefined)
+vi.mock("@/services/grpc-client", () => ({
+	StateServiceClient: {
+		acknowledgeLocalInferenceP2Migration: (...args: unknown[]) =>
+			(acknowledgeLocalInferenceP2Migration as (...args: unknown[]) => unknown)(...args),
+	},
+}))
+
 const summaryLabel = "Compaction: Summarized History Budget"
 const defaults = {
 	contextWindow: 150000,
@@ -69,6 +77,10 @@ describe("native model controls", () => {
 		expect(screen.getByText("Hard compaction cap").nextElementSibling).toHaveTextContent("121,871")
 		expect(screen.queryByText(/This is a planning allocation/)).not.toBeInTheDocument()
 		expect(screen.getByText("Advanced settings").closest("details")).not.toHaveAttribute("open")
+		const budget = screen.getByLabelText("Thinking token budget")
+		expect(budget).toBeEnabled()
+		expect(budget).toHaveValue(5200)
+		expect(screen.getByText("Advanced settings").closest("details")?.contains(budget)).toBe(false)
 	})
 	it("does not save unchanged fields when moving focus", () => {
 		const write = vi.fn()
@@ -78,6 +90,20 @@ describe("native model controls", () => {
 		fireEvent.blur(screen.getByLabelText("Reasoning effort"))
 		expect(write).not.toHaveBeenCalled()
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
+	})
+	it("shows the one-time Compaction migration notice and acknowledges dismissal", async () => {
+		acknowledgeLocalInferenceP2Migration.mockClear()
+		const saved = ProviderConfigResponse.create({
+			...config(),
+			localInferenceP2MigrationNotice: true,
+		})
+		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={vi.fn()} />)
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"Compaction now runs automatically. Your previous Compaction selection is no longer a chat profile; you are on Default.",
+		)
+		fireEvent.click(screen.getByRole("button", { name: "Dismiss Compaction migration notice" }))
+		await waitFor(() => expect(acknowledgeLocalInferenceP2Migration).toHaveBeenCalledTimes(1))
+		await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument())
 	})
 	it("clears an override to its default without deleting the saved budget and permits a new edit", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
@@ -240,20 +266,26 @@ describe("native model controls", () => {
 })
 
 describe("model profile buttons", () => {
-	it("keeps Compaction (Non-Thinking) selectable, locks reasoning and preserves editable sampling", async () => {
+	it("keeps Compaction out of execution profiles, locks its reasoning and preserves editable sampling", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
+		const compaction = {
+			...defaults,
+			temperature: 0.2,
+			thinking: true,
+			thinkingBudgetTokens: 2000,
+			reasoningEffort: "high",
+		}
 		const saved = ProviderConfigResponse.create({
-			...config("A", {
-				...defaults,
-				temperature: 0.2,
-				thinking: true,
-				thinkingBudgetTokens: 2000,
-				reasoningEffort: "high",
-			}),
+			...config("A"),
 			localInferenceProfile: "p2",
+			localInferenceCompactionJson: JSON.stringify(compaction),
 		})
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
-		expect(screen.getByRole("button", { name: "Compaction (Non-Thinking)" })).toHaveAttribute("aria-pressed", "true")
+		expect(screen.queryByRole("button", { name: /Compaction \(Non-Thinking\)/ })).not.toBeInTheDocument()
+		expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute("aria-pressed", "true")
+		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
+		expect(screen.getByRole("button", { name: "Compaction settings" })).toHaveAttribute("aria-pressed", "true")
+		expect(screen.getByLabelText("Compaction summary output tokens (read-only)")).toBeDisabled()
 		expect(screen.getByLabelText("Thinking")).toBeDisabled()
 		expect(screen.getByLabelText("Thinking")).toHaveValue("false")
 		expect(screen.getByLabelText("Thinking token budget")).toBeDisabled()
@@ -298,9 +330,29 @@ describe("model profile buttons", () => {
 			throw new Error("Profile save failed")
 		})
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		fireEvent.click(screen.getByRole("button", { name: "Compaction (Non-Thinking)" }))
+		fireEvent.click(screen.getByRole("button", { name: "Profile 1" }))
 		expect(await screen.findByRole("alert")).toHaveTextContent("Profile save failed")
 		expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute("aria-pressed", "true")
+	})
+	it("moves the thinking budget to the top level and wires off to disabled zero", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
+		const details = screen.getByText("Advanced settings").closest("details")!
+		const budget = screen.getByLabelText("Thinking token budget")
+		expect(details.contains(budget)).toBe(false)
+		expect(budget).toHaveValue(5200)
+		fireEvent.change(screen.getByLabelText("Thinking"), { target: { value: "false" } })
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		expect(parse(write.mock.calls[0][0])).toMatchObject({ thinking: false, thinkingBudgetTokens: 0 })
+		await waitFor(() => expect(budget).toBeDisabled())
+		expect(budget).toHaveValue(0)
+		expect(screen.getByText(/the budget is 0/)).toBeInTheDocument()
+		fireEvent.change(screen.getByLabelText("Thinking"), { target: { value: "true" } })
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+		expect(parse(write.mock.calls[1][0]).thinking).toBe(true)
+		expect(parse(write.mock.calls[1][0]).thinkingBudgetTokens).toBeUndefined()
+		await waitFor(() => expect(budget).toBeEnabled())
+		expect(budget).toHaveValue(5200)
 	})
 	it("saves an in-focus edit to the current slot before activating another", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)

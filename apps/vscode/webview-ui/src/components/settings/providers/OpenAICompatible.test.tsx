@@ -230,7 +230,7 @@ describe("OpenAICompatibleProvider", () => {
 		})
 	})
 
-	it("loads the selected model’s profiles before sending a scoped compaction switch", async () => {
+	it("offers only Default and Profile 1 for execution and does not select Compaction as an execution profile", async () => {
 		const selected = "router/selected-model"
 		const config = {
 			providerId: "openai",
@@ -244,8 +244,11 @@ describe("OpenAICompatibleProvider", () => {
 		mocks.useProviderConfig.mockReturnValue({ config, ...hooks })
 		const provider = <OpenAICompatibleProvider currentMode="act" providerId="openai" showModelOptions={false} />
 		const view = render(provider)
-		const profile = screen.getByRole("button", { name: "Compaction (Non-Thinking)" })
-		expect(profile).toBeDisabled()
+		expect(screen.getByRole("button", { name: "Default" })).toBeInTheDocument()
+		expect(screen.getByRole("button", { name: "Profile 1" })).toBeInTheDocument()
+		expect(screen.queryByRole("button", { name: "Compaction (Non-Thinking)" })).not.toBeInTheDocument()
+		const compaction = screen.getByRole("button", { name: "Compaction settings" })
+		expect(compaction).toBeDisabled()
 		await act(async () => fireEvent.click(screen.getByRole("button", { name: "Load model profiles" })))
 		expect(mocks.commitSelection).toHaveBeenCalledWith("act", { providerId: "openai", modelId: selected })
 		mocks.useProviderConfig.mockReturnValue({
@@ -253,13 +256,12 @@ describe("OpenAICompatibleProvider", () => {
 			...hooks,
 		})
 		view.rerender(<OpenAICompatibleProvider currentMode="act" providerId="openai" showModelOptions={false} />)
-		expect(profile).toBeEnabled()
-		await act(async () => fireEvent.click(profile))
-		expect(mocks.write).toHaveBeenCalledWith({
-			localInferenceProfile: "p2",
-			localInferenceModelId: selected,
-			localInferenceScope: "new-scope",
-		})
+		expect(compaction).toBeEnabled()
+		await act(async () => fireEvent.click(compaction))
+		expect(compaction).toHaveAttribute("aria-pressed", "true")
+		expect(mocks.write).not.toHaveBeenCalled()
+		expect(screen.getByRole("button", { name: "Default" })).not.toBeDisabled()
+		expect(screen.getByRole("button", { name: "Profile 1" })).not.toBeDisabled()
 	})
 
 	it("refreshes keyless endpoints and displays only the saved-key mask", async () => {

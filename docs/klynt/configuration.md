@@ -127,7 +127,7 @@ Each entry in `providers`:
 | `settings` | object | yes | Provider settings object (table below). |
 | `updatedAt` | string | yes | ISO 8601 datetime string (for example `2026-01-15T12:00:00.000Z`). |
 | `tokenSource` | `"manual"`, `"oauth"` or `"migration"` | no | Defaults to `"manual"` when omitted; written on save. |
-| `localModelProfileSlots` | object | no | Map of profile key to `{"selected": "default" \| "p1" \| "p2", "p1"?: LocalInferenceSettings, "p2"?: LocalInferenceSettings}`. `selected` defaults to `"default"`; `p2` is the compaction profile. |
+| `localModelProfileSlots` | object | no | Map of profile key to `{"selected": "default" \| "p1", "p1"?: LocalInferenceSettings, "p2"?: LocalInferenceSettings}`. `selected` defaults to `"default"`. Only `default` and `p1` are execution profiles for normal Plan/Act chat; `p2` is the shared automatic Compaction (Non-Thinking) settings slot and is never selectable for execution. Legacy files with `selected: "p2"` are migrated to `"default"` on read while the `p2` slot is preserved unchanged; a one-time one-line notice is shown in settings (VS Code) or at CLI startup. |
 | `localModelProfiles` | object | no | Map of profile key to a `LocalInferenceSettings` object. |
 
 ### `settings` fields
@@ -165,7 +165,7 @@ Each entry in `providers`:
 - `serverDefaults`: `{"contextWindow"?: positive integer, "maxOutputTokens"?: positive integer}`.
 - Capability booleans: `supportsVision`, `supportsTools`, `supportsReasoning`, `thinking`, `preserveThinking`, `useServerTokenCounter`, `inputTokenCounting`.
 - Limits and sampling: `contextWindow`, `maxInputTokens`, `maxOutputTokens` (positive integers); `temperature` (`0`–`2`); `topP` and `minP` (`0`–`1`); `topK` (integer `>= 0`); `presencePenalty` and `frequencyPenalty` (`-2`–`2`); `repeatPenalty` (`> 0`).
-- Reasoning: `reasoningFormat` (`"chat-template"`, `"thinking"`, `"reasoning-effort"`, `"reasoning-max-tokens"`, `"none"`); `thinkingBudgetField` (`"thinking_budget"`, `"thinking_token_budget"`, `"reasoning_budget_tokens"`, `"none"`); `reasoningEffort` (1–64 characters); `thinkingBudgetTokens` (integer `>= 0`).
+- Reasoning: `reasoningFormat` (`"chat-template"`, `"thinking"`, `"reasoning-effort"`, `"reasoning-max-tokens"`, `"none"`); `thinkingBudgetField` (`"thinking_budget"`, `"thinking_token_budget"`, `"reasoning_budget_tokens"`, `"none"`); `reasoningEffort` (1–64 characters); `thinkingBudgetTokens` (integer `>= 0`). In the VS Code engine/model settings the **Thinking token budget** field sits at the top level next to the context/output fields, while the thinking on/off control stays under **Advanced settings**. When thinking is off the field is disabled and displays `0`, and the effective stored value is `0`; when thinking is on an unset budget derives `floor(0.65 × maxOutputTokens)` (for example 6,760 at 208,000 output tokens) and is shown as a derived default until edited. The CLI has no budget input widget; edit the same `localInference.thinkingBudgetTokens` JSON key or profile value directly (or leave it unset to use the 65% default). Compaction always forces thinking off with `thinkingBudgetTokens: 0`.
 - `compaction`: object with `bufferTokens` (`>= 0`), `targetTokens` (`> 0`), `summaryTokens` (`> 0`), `maxTargetTokens` (`> 0`), `preserveRecentTokens` (`>= 0`).
 
 ### Built-in provider ids and defaults
@@ -383,3 +383,11 @@ Equivalent legacy flat form for the `filesystem` server:
   }
 }
 ```
+
+## Compaction behavior and failures
+
+Compaction always runs automatically with the shared Compaction (Non-Thinking) settings slot (`p2`) and thinking off. Execution model profiles are limited to Default and Profile 1; the Compaction settings panel edits the shared `p2` configuration without changing the active execution profile.
+
+- **Tiny prompts and no-op manual compaction:** a transcript with no reducible history (an empty transcript or only the current user/assistant exchange) is not sent to the summarizer. A manual `/compact` returns a neutral skipped notice, `Nothing to compact yet`, and shows no failure row.
+- **Automatic pressure guard:** automatic compaction never calls the summarizer far below the computed trigger (a hard floor of `min(triggerTokens, 0.5 × rawMaxInputTokens)` plus the normal trigger check), so the reported ~6.8k-token prompt on a 208k-token profile is left alone.
+- **One retry and actionable errors:** transient endpoint failures (timeouts, network errors, HTTP 408/429/5xx) are retried once with a short delay in both VS Code and the CLI. Failures are classified as `cancelled`, `provider_auth`, `context_overflow`, `invalid_summary`, `config_invalid`, `provider_transient` or `internal` and surface a short actionable message with the HTTP status/class, attempts, and a log pointer (`See the Klynt Output panel for details.` in VS Code; the CLI log path for the CLI). The generic `Couldn't compact the conversation. Please try again.` wording remains only as the unknown internal fallback.

@@ -80,6 +80,8 @@ const mocks = vi.hoisted(() => {
 				getProviderSettings: (providerId: string) => providerSettingsById[providerId],
 				getLocalModelProfileId: (providerId: string) =>
 					providerSettingsById[providerId]?.fixtureActiveProfile ?? "default",
+				getLocalModelProfileSettings: () => undefined,
+				hasPendingLocalInferenceP2MigrationNotice: () => false,
 				saveProviderSettings,
 			}
 		},
@@ -177,7 +179,7 @@ describe("createProviderConfigStore", () => {
 		expect(secondRead).not.toBe(firstRead)
 	})
 
-// Pasted API keys can carry invisible clipboard artifacts (surrounding
+	// Pasted API keys can carry invisible clipboard artifacts (surrounding
 	// whitespace, newlines, zero-width characters). The masked key field hides
 	// them from the user and the provider rejects the key with a 401 that
 	// looks identical to a genuinely wrong key, so the write boundary must
@@ -466,7 +468,7 @@ describe("createProviderConfigStore", () => {
 		expectResolvedSelection(store.readSelection(deepSeekProviderId, "act"), deepSeekSelection, modelInfoB)
 	})
 
-it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
+	it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		mocks.setProviderSettings({
 			"openai-compatible": {
@@ -990,7 +992,7 @@ it("reads migrated OpenAI Compatible settings from the SDK provider id", async (
 		})
 	})
 
-it("keeps Plan and Act selections independent and mirrors the latest selection to provider settings", async () => {
+	it("keeps Plan and Act selections independent and mirrors the latest selection to provider settings", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		mocks.setApiConfiguration({ planActSeparateModelsSetting: true })
 		const store = createProviderConfigStore()

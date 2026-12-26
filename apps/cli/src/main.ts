@@ -28,7 +28,10 @@ import {
 	normalizeAutoApproveArgs,
 	resolveWorkspaceRoot,
 } from "./utils/helpers";
-import { readLocalModelProfiles } from "./utils/local-model-profiles";
+import {
+	readLocalModelProfiles,
+	takeLocalInferenceP2MigrationNotice,
+} from "./utils/local-model-profiles";
 import {
 	c,
 	installStreamErrorGuards,
@@ -1078,6 +1081,10 @@ export async function runCli(): Promise<void> {
 			config.providerId,
 			[config.modelId],
 		)?.[config.modelId];
+		const migrationNotice = takeLocalInferenceP2MigrationNotice(
+			providerSettingsManager,
+		);
+		if (migrationNotice) writeWarn(migrationNotice);
 		// Opening the bare interactive TUI on a fresh install must not persist a
 		// placeholder provider + default model: that made the TUI look configured
 		// and skipped onboarding. Persist only an explicit or existing selection.

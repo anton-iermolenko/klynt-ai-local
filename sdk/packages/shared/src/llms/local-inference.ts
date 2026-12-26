@@ -1,9 +1,34 @@
 import { z } from "zod";
 
 export const DEFAULT_LOCAL_OUTPUT_TOKENS = 8_000;
+/** Default thinking share of normal output tokens when no explicit budget is saved. */
+export const DEFAULT_THINKING_BUDGET_RATIO = 0.65;
+export function resolveDefaultThinkingBudgetTokens(
+	maxOutputTokens: number | undefined,
+): number | undefined {
+	if (
+		typeof maxOutputTokens !== "number" ||
+		!Number.isFinite(maxOutputTokens) ||
+		maxOutputTokens <= 0
+	)
+		return undefined;
+	return Math.floor(maxOutputTokens * DEFAULT_THINKING_BUDGET_RATIO);
+}
 export const LocalModelProfileIdSchema = z.enum(["default", "p1", "p2"]);
 export type LocalModelProfileId = z.infer<typeof LocalModelProfileIdSchema>;
+/** Profiles that may be selected for normal Plan/Act execution. */
+export const ExecutionModelProfileIdSchema = z.enum(["default", "p1"]);
+export type ExecutionModelProfileId = z.infer<
+	typeof ExecutionModelProfileIdSchema
+>;
 export const COMPACTION_MODEL_PROFILE_ID = "p2" as const;
+
+/** Map a persisted/legacy slot id to an executable profile. */
+export function resolveExecutionModelProfile(
+	profileId: LocalModelProfileId | undefined,
+): ExecutionModelProfileId {
+	return profileId === "p1" ? "p1" : "default";
+}
 export const LOCAL_MODEL_PROFILE_LABELS: Record<LocalModelProfileId, string> = {
 	default: "Default",
 	p1: "Profile 1",
@@ -122,7 +147,7 @@ export type LocalInferenceSettings = z.infer<
 	typeof LocalInferenceSettingsSchema
 >;
 
-/** Compaction is also selectable for chat, but its reasoning policy is fixed. */
+/** Compaction is automatic only; its reasoning policy is fixed and non-thinking. */
 export function applyLocalModelProfile(
 	settings: LocalInferenceSettings,
 	profileId: LocalModelProfileId,

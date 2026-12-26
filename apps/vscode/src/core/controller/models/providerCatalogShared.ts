@@ -247,6 +247,10 @@ export function toRedactedProviderConfigResponse(
 		localInferenceModelId: config.localInferenceModelId,
 		localInferenceScope: config.localInferenceScope,
 		localInferenceProfile: config.localInferenceProfile,
+		localInferenceCompactionJson: config.localInferenceCompaction
+			? JSON.stringify(config.localInferenceCompaction)
+			: undefined,
+		localInferenceP2MigrationNotice: config.localInferenceP2MigrationNotice,
 	})
 }
 

@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => {
 			return {
 				getProviderSettings: (providerId: string) => providerSettingsById[providerId],
 				getLocalModelProfileId: () => "default",
+				getLocalModelProfileSettings: () => undefined,
+				hasPendingLocalInferenceP2MigrationNotice: () => false,
 			}
 		},
 	}
@@ -106,7 +108,7 @@ describe("buildEffectiveProviderConfig", () => {
 		})
 	})
 
-it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
+	it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
 		const { buildEffectiveProviderConfig } = await import("./effective-config")
 		mocks.setProviderSettings({
 			"openai-compatible": {
@@ -125,7 +127,7 @@ it("reads migrated OpenAI Compatible settings from the SDK provider id", async (
 		})
 	})
 
-it("respects remote-config-locked LiteLLM key already applied by StateManager", async () => {
+	it("respects remote-config-locked LiteLLM key already applied by StateManager", async () => {
 		const { buildEffectiveProviderConfig } = await import("./effective-config")
 		mocks.setProviderSettings({
 			litellm: {
@@ -145,5 +147,4 @@ it("respects remote-config-locked LiteLLM key already applied by StateManager", 
 			baseUrl: "https://remote-litellm.example.com/v1",
 		})
 	})
-
 })

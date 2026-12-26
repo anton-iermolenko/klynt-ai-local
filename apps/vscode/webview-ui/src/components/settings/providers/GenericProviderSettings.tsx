@@ -166,13 +166,7 @@ export const GenericProviderSettings = ({
 						onSelect={handleModelSelect}
 						selectedModel={pickerSelection}
 						selectedModelSuffix={
-							isLocalInference && nativeModelIsActive
-								? nativeConfig?.localInferenceProfile === "p1"
-									? " (P1)"
-									: nativeConfig?.localInferenceProfile === "p2"
-										? " (C)"
-										: ""
-								: ""
+							isLocalInference && nativeModelIsActive && nativeConfig?.localInferenceProfile === "p1" ? " (P1)" : ""
 						}
 					/>
 

@@ -62,6 +62,8 @@ export interface ProviderSettingsManagerOptions {
 export interface SaveProviderSettingsOptions {
 	/** Activate a saved slot for the currently selected native model. */
 	localModelProfile?: LocalModelProfileId;
+	/** Save settings into a non-executable slot without changing execution selection. */
+	localModelProfileSlot?: LocalModelProfileId;
 	setLastUsed?: boolean;
 	tokenSource?: ProviderTokenSource;
 }
@@ -146,9 +148,14 @@ function inferLegacyDataDir(filePath: string): string | undefined {
 function normalizeLocalProfiles(
 	state: StoredProviderSettings,
 ): StoredProviderSettings {
+	let migratedFromP2 = false;
 	for (const [providerId, entry] of Object.entries(state.providers)) {
 		if (!localInferenceEngine(providerId)) continue;
 		for (const slots of Object.values(entry.localModelProfileSlots ?? {})) {
+			if (slots.selected === COMPACTION_MODEL_PROFILE_ID) {
+				slots.selected = "default";
+				migratedFromP2 = true;
+			}
 			if (slots.p1) slots.p1 = applyLocalModelProfile(slots.p1, "p1");
 			if (slots.p2)
 				slots.p2 = applyLocalModelProfile(
@@ -175,6 +182,7 @@ function normalizeLocalProfiles(
 			);
 		}
 	}
+	if (migratedFromP2) state.localInferenceP2ExecutionMigrated = true;
 	return state;
 }
 
@@ -219,7 +227,19 @@ export class ProviderSettingsManager {
 			const result = StoredProviderSettingsSchema.safeParse(parsed);
 			if (result.success) {
 				const normalized = normalizeStoredProviderSettingsAliases(result.data);
+				const pendingBeforeMigration =
+					normalized.localInferenceP2ExecutionMigrated === true;
 				normalizeLocalProfiles(normalized);
+				if (
+					normalized.localInferenceP2ExecutionMigrated &&
+					!pendingBeforeMigration
+				) {
+					try {
+						this.write(normalized);
+					} catch {
+						// Keep serving the migrated in-memory view; retry persistence on next read/write.
+					}
+				}
 				registerConfiguredProvidersFromSettings(normalized);
 				sdkDebug(
 					`providers.read providers=[${Object.keys(normalized.providers).join(",")}] lastUsed=${normalized.lastUsedProvider ?? "none"}`,
@@ -286,10 +306,15 @@ export class ProviderSettingsManager {
 			previousEntry?.localModelProfileSlots ?? {},
 		);
 		if (
-			options.localModelProfile !== undefined &&
+			(options.localModelProfile !== undefined ||
+				options.localModelProfileSlot !== undefined) &&
 			!localInferenceEngine(providerId)
 		)
 			throw new Error("Model profiles require a native local provider");
+		if (options.localModelProfile === COMPACTION_MODEL_PROFILE_ID)
+			throw new Error(
+				"Compaction is not an execution profile; choose Default or Profile 1.",
+			);
 		if (localInferenceEngine(providerId)) {
 			const old = previousEntry?.settings;
 			const oldKey = old?.model
@@ -315,8 +340,13 @@ export class ProviderSettingsManager {
 					options.localModelProfile !== undefined
 						? LocalModelProfileIdSchema.parse(options.localModelProfile)
 						: slots.selected;
+				const targetSlot =
+					options.localModelProfileSlot !== undefined
+						? LocalModelProfileIdSchema.parse(options.localModelProfileSlot)
+						: selected;
+				const compactionSlotEdit = targetSlot === COMPACTION_MODEL_PROFILE_ID;
 				const modelChanged = oldKey !== key;
-				const slotChanged = selected !== slots.selected;
+				const slotChanged = targetSlot !== slots.selected;
 				const defaults = () =>
 					localModelProfiles[key] ??
 					mergeLocalDefaults(
@@ -347,19 +377,23 @@ export class ProviderSettingsManager {
 					);
 				if (
 					(modelChanged && oldKey !== undefined) ||
-					slotChanged ||
+					(slotChanged && !compactionSlotEdit) ||
+					(compactionSlotEdit && !slots[COMPACTION_MODEL_PROFILE_ID]) ||
 					!validatedSettings.localInference
 				) {
 					validatedSettings.localInference = structuredClone(
-						selected === "default"
+						targetSlot === "default"
 							? defaults()
-							: (slots[selected] ?? defaults()),
+							: (slots[targetSlot] ?? defaults()),
 					);
 					delete validatedSettings.reasoning;
 					delete validatedSettings.maxTokens;
 					delete validatedSettings.contextWindow;
 				}
-				if (options.localModelProfile !== undefined)
+				if (
+					options.localModelProfile !== undefined ||
+					options.localModelProfileSlot !== undefined
+				)
 					resolveLocalModelBudget({
 						...getLocalModelDefaults(
 							validatedSettings.baseUrl,
@@ -370,14 +404,27 @@ export class ProviderSettingsManager {
 					});
 				validatedSettings.localInference = applyLocalModelProfile(
 					validatedSettings.localInference ?? {},
-					selected,
+					targetSlot,
 				);
-				if (selected === "default")
+				if (targetSlot === "default")
 					localModelProfiles[key] = validatedSettings.localInference;
-				else slots[selected] = validatedSettings.localInference;
-				slots.selected = selected;
-				if (selected !== "default" || localModelProfileSlots[key])
+				else slots[targetSlot] = validatedSettings.localInference;
+				if (!compactionSlotEdit) slots.selected = selected;
+				if (
+					compactionSlotEdit ||
+					selected !== "default" ||
+					localModelProfileSlots[key]
+				)
 					localModelProfileSlots[key] = slots;
+				if (compactionSlotEdit) {
+					// Editing Compaction settings must not replace the active
+					// execution profile's saved local inference settings.
+					validatedSettings.localInference = structuredClone(
+						selected === "default"
+							? defaults()
+							: (slots[selected] ?? defaults()),
+					);
+				}
 			} else {
 				if (options.localModelProfile !== undefined)
 					throw new Error("Select a model before activating its profile");
@@ -478,6 +525,24 @@ export class ProviderSettingsManager {
 		return this.resolveProviderSettings(state, providerId);
 	}
 
+	/** True while the one-time execution-profile migration notice is pending. */
+	hasPendingLocalInferenceP2MigrationNotice(): boolean {
+		return this.read().localInferenceP2ExecutionMigrated === true;
+	}
+
+	/**
+	 * Acknowledge the one-time migration notice. Returns true if it was pending.
+	 * Persistence failure leaves it pending so a later read can retry.
+	 */
+	acknowledgeLocalInferenceP2MigrationNotice(): boolean {
+		const state = this.read();
+		if (!state.localInferenceP2ExecutionMigrated) return false;
+		const next = { ...state };
+		delete next.localInferenceP2ExecutionMigrated;
+		this.write(next);
+		return true;
+	}
+
 	getLocalModelProfileId(
 		providerId: string,
 		modelId?: string,
@@ -522,6 +587,25 @@ export class ProviderSettingsManager {
 				normalizedProviderId,
 			)
 		);
+	}
+
+	/** Read a saved slot's settings without activating it (e.g. Compaction panel). */
+	getLocalModelProfileSettings(
+		providerId: string,
+		modelId: string,
+		profileId: LocalModelProfileId,
+	): import("@cline/shared").LocalInferenceSettings | undefined {
+		const normalizedProviderId = normalizePersistedProviderId(providerId);
+		const entry = this.read().providers[normalizedProviderId];
+		if (!entry || !localInferenceEngine(normalizedProviderId)) return undefined;
+		const key = localModelProfileKey(entry.settings.baseUrl, modelId);
+		const slots = entry.localModelProfileSlots?.[key];
+		if (profileId === "default") {
+			return entry.settings.model === modelId
+				? entry.settings.localInference
+				: entry.localModelProfiles?.[key];
+		}
+		return slots?.[profileId];
 	}
 
 	/** Resolve or initialize a slot without selecting it for normal conversation. */
