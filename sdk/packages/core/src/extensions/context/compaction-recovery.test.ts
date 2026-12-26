@@ -11,7 +11,8 @@ import {
 } from "./compaction-shared";
 
 const createHandlerMock = vi.hoisted(() => vi.fn());
-vi.mock("@cline/llms", () => ({
+vi.mock("@cline/llms", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@cline/llms")>()),
 	createHandlerAsync: (config: unknown) => createHandlerMock(config),
 }));
 const estimate = createTokenEstimator();

@@ -915,9 +915,13 @@ export async function runCli(): Promise<void> {
 			);
 		}
 		const isZenMode = args.mode === "zen";
+		const hasNonInteractiveRunTarget =
+			!(args.interactive === true) &&
+			(Boolean(args.prompt?.trim()) || Boolean(args.goal));
 		const isHeadless =
 			isZenMode ||
 			args.outputMode === "json" ||
+			hasNonInteractiveRunTarget ||
 			(!process.stdin.isTTY && !args.interactive);
 		if (resolvedProvider.removedProvider && isHeadless) {
 			writeErr(

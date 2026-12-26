@@ -1721,8 +1721,10 @@ describe("provider mutation consistency", () => {
 			updateLocalProvider(manager, { providerId, apiKey: "failing" }),
 		).rejects.toThrow("catalog write failed");
 		expect(manager.getProviderSettings(providerId)?.apiKey).toBe("old");
-		expect(manager.getProviderSettings("openai")?.apiKey).toBe("unrelated");
-		expect(manager.read().lastUsedProvider).toBe("openai");
+		expect(manager.getProviderSettings("openai-compatible")?.apiKey).toBe(
+			"unrelated",
+		);
+		expect(manager.read().lastUsedProvider).toBe("openai-compatible");
 	});
 
 	it("reports both catalog and rollback failures", async () => {

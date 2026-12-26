@@ -117,6 +117,9 @@ describe("missing compaction sidecar lineage recovery", () => {
 			getMessages: () => messages,
 			restore: vi.fn(),
 			shutdown: async () => {},
+			prepareProviderMessagesForApi: vi.fn(
+				async (apiMessages: unknown[]) => apiMessages,
+			),
 			messages,
 		});
 		const host = new LocalRuntimeHost({
@@ -152,6 +155,12 @@ describe("missing compaction sidecar lineage recovery", () => {
 				messages,
 				apiMessages: messages,
 				conversationId: "child",
+				abortSignal: new AbortController().signal,
+				model: {
+					id: "test",
+					provider: "openai-compatible",
+					info: { id: "test", maxInputTokens: 100_000 },
+				},
 			});
 			expect(prepared.messages).toEqual([recoveredSummary, messages[2]]);
 		} finally {

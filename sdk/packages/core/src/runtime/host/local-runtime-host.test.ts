@@ -6486,6 +6486,9 @@ describe("LocalRuntimeHost", () => {
 			restore: vi.fn(),
 			shutdown: vi.fn().mockResolvedValue(undefined),
 			getMessages: vi.fn().mockReturnValue(initialMessages),
+			prepareProviderMessagesForApi: vi.fn(
+				async (messages: MessageWithMetadata[]) => messages,
+			),
 			messages: initialMessages,
 		});
 		const manager = new RuntimeHostUnderTest({
