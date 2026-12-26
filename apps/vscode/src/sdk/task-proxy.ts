@@ -30,8 +30,6 @@ export interface TaskProxy {
 	/** Browser session — stubbed (browser automation removed in this migration) */
 	// biome-ignore lint/suspicious/noExplicitAny: typed as any for handler compatibility; browser automation removed
 	browserSession: any
-	/** Terminal manager — stub that safely no-ops for settings compatibility */
-	terminalManager: TaskProxyTerminalManager
 	/** Task state for tracking */
 	taskState: TaskProxyState
 	/** Message state handler — accumulates messages for state building */
@@ -125,17 +123,6 @@ interface TaskProxyApi {
 }
 
 /**
- * Terminal manager stub for settings compatibility.
- * The updateSettings handler calls setDefaultTerminalProfile() which
- * returns { closedCount, busyTerminals }. This stub safely no-ops.
- */
-interface TaskProxyTerminalManager {
-	setDefaultTerminalProfile: (profileId: string) => { closedCount: number; busyTerminals: never[] }
-	setShellIntegrationTimeout: (timeout: number) => void
-	setTerminalReuseEnabled: (enabled: boolean) => void
-}
-
-/**
  * Task state tracking — mirrors the subset of classic TaskState
  * that handlers reference.
  */
@@ -177,13 +164,6 @@ export function createTaskProxy(
 	// Mutable API handler — updateSettings() replaces it when switching models
 	let currentApi: TaskProxyApi = {
 		getModel: () => ({ id: "unknown" }),
-	}
-
-	// Terminal manager stub — safely no-ops for settings compatibility
-	const terminalManagerStub: TaskProxyTerminalManager = {
-		setDefaultTerminalProfile: () => ({ closedCount: 0, busyTerminals: [] }),
-		setShellIntegrationTimeout: () => {},
-		setTerminalReuseEnabled: () => {},
 	}
 
 	const proxy: TaskProxy = {
@@ -244,9 +224,6 @@ export function createTaskProxy(
 			return undefined
 		},
 
-		get terminalManager(): TaskProxyTerminalManager {
-			return terminalManagerStub
-		},
 
 		get taskState(): TaskProxyState {
 			return state

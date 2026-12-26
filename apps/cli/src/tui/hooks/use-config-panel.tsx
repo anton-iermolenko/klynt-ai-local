@@ -8,7 +8,7 @@ import type {
 	InteractiveConfigTab,
 	LoadInteractiveConfigDataOptions,
 } from "../../tui/interactive-config";
-import type { CliCompactionMode, Config } from "../../utils/types";
+import type { Config } from "../../utils/types";
 import {
 	ConfigErrorContent,
 	DeleteConfigItemConfirmContent,
@@ -27,10 +27,8 @@ export function useConfigPanel(opts: {
 	dialog: DialogActions;
 	config: Config;
 	sessionUiMode: string;
-	compactionMode: CliCompactionMode;
 	toggleMode: () => void;
 	toggleAutoApprove: () => void;
-	setCompactionMode: (mode: CliCompactionMode) => void;
 	termHeight: number;
 	loadConfigData: (
 		options?: LoadInteractiveConfigDataOptions,
@@ -93,7 +91,6 @@ export function useConfigPanel(opts: {
 							loadConfigData={opts.loadConfigData}
 							providerDisplayName={providerDisplayName}
 							currentMode={opts.sessionUiMode}
-							currentCompactionMode={opts.compactionMode}
 							initialTab={activeTab}
 							onActiveTabChange={(tab) => {
 								activeTab = tab;
@@ -102,7 +99,6 @@ export function useConfigPanel(opts: {
 							onDeleteConfigItem={opts.onDeleteConfigItem}
 							onToggleMode={opts.toggleMode}
 							onToggleAutoApprove={opts.toggleAutoApprove}
-							onSetCompactionMode={opts.setCompactionMode}
 						/>
 					),
 				});

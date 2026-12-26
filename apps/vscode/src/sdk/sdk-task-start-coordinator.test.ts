@@ -151,9 +151,9 @@ it("emits a plain chat error when session start fails (e.g. provider misconfigur
 		expect(options.postStateToWebview).toHaveBeenCalledTimes(2)
 	})
 
-	it.each([true, false])("forwards task useAutoCondense=%s into SDK session config inputs", async (useAutoCondense) => {
+	it.each([true, false])("forwards task settings into SDK session config inputs", async (subagentsEnabled) => {
 		const { coordinator, options } = makeCoordinator()
-		const taskSettings = { useAutoCondense }
+		const taskSettings = { subagentsEnabled }
 
 		await coordinator.initTask("hello", undefined, undefined, undefined, taskSettings)
 

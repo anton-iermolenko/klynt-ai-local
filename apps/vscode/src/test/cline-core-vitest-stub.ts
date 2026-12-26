@@ -86,28 +86,6 @@ export function readGlobalSettings(): ReturnType<
 	}
 }
 
-export type GlobalCompactionStrategy = "basic" | "agentic"
-
-export function readCompactionStrategyGlobally(): GlobalCompactionStrategy {
-	try {
-		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
-		return settings.compactionStrategy === "basic" ? "basic" : "agentic"
-	} catch {
-		return "agentic"
-	}
-}
-
-export function setCompactionStrategyGlobally(compactionStrategy: GlobalCompactionStrategy): void {
-	const filePath = process.env.CLINE_GLOBAL_SETTINGS_PATH
-	if (filePath) {
-		let settings = {}
-		try {
-			settings = JSON.parse(readFileSync(filePath, "utf8"))
-		} catch {}
-		writeFileSync(filePath, JSON.stringify({ ...settings, compactionStrategy }))
-	}
-}
-
 export type ModelToolName = "web_search"
 
 export function isModelToolEnabledGlobally(name: ModelToolName): boolean {
@@ -137,9 +115,7 @@ export {
 	CommandTerminationError,
 } from "../../../../sdk/packages/core/src/extensions/tools/executors/bash"
 
-export function createShellExecutor() {
-	return async () => ""
-}
+export { createShellExecutor } from "../../../../sdk/packages/core/src/extensions/tools/executors/bash"
 
 export { augmentMcpTimeoutError } from "../../../../sdk/packages/core/src/extensions/mcp/timeout"
 // The real createShellTool, so tests exercise the actual description

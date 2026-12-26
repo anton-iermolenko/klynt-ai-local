@@ -1023,121 +1023,51 @@ it("does not emit partial SAP overrides when SAP strings are absent", async () =
 		expect(config.providerConfig).not.toHaveProperty("sap")
 	})
 
-it("enables agentic SDK compaction when global useAutoCondense is true", async () => {
-		mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
-			if (key === "useAutoCondense") {
-				return true
-			}
-			if (key === "subagentsEnabled") {
-				return false
-			}
-			return undefined
-		})
+it("always enables agentic SDK compaction", async () => {
+	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
 
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+	expect(config.compaction).toEqual({
+		enabled: true,
+		strategy: "agentic",
+	})
+})
 
-		expect(config.compaction).toEqual({
-			enabled: true,
-			strategy: "agentic",
-		})
+it("ignores persisted legacy compaction settings and always uses agentic compaction", async () => {
+	writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, { compactionStrategy: "basic", compactionEnabled: false })
+	mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
+		if (key === "useAutoCondense") {
+			return false
+		}
+		return undefined
 	})
 
-	it("uses the configured SDK compaction strategy when auto condense is enabled", async () => {
-		writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, { compactionStrategy: "basic" })
-		mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
-			if (key === "useAutoCondense") {
-				return true
-			}
-			if (key === "subagentsEnabled") {
-				return false
-			}
-			return undefined
-		})
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.compaction).toEqual({
-			enabled: true,
-			strategy: "basic",
-		})
+	const legacyTaskSettings = { useAutoCondense: false }
+	const config = await buildSessionConfig({
+		cwd: "/tmp/workspace",
+		taskSettings: legacyTaskSettings as never,
 	})
 
-	it("applies the CLI's persisted full-request compaction targets", async () => {
-		writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, {
-			compaction: { targetTokens: 61000, maxTargetTokens: 94000, bufferTokens: 2048 },
-		})
-		mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) =>
-			key === "useAutoCondense" ? true : undefined,
-		)
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-		expect(config.compaction).toEqual({
-			enabled: true,
-			strategy: "agentic",
-			targetTokens: 61000,
-			maxTargetTokens: 94000,
-			bufferTokens: 2048,
-		})
+	expect(config.compaction).toEqual({
+		enabled: true,
+		strategy: "agentic",
 	})
+})
 
-	it("falls back to agentic SDK compaction for an invalid stored strategy", async () => {
-		writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, { compactionStrategy: "invalid" })
-		mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
-			if (key === "useAutoCondense") {
-				return true
-			}
-			if (key === "subagentsEnabled") {
-				return false
-			}
-			return undefined
-		})
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.compaction).toEqual({
-			enabled: true,
-			strategy: "agentic",
-		})
+it("applies the CLI's persisted full-request compaction targets", async () => {
+	writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, {
+		compaction: { targetTokens: 61000, maxTargetTokens: 94000, bufferTokens: 2048 },
 	})
-
-	it("does not enable SDK compaction when global useAutoCondense is false", async () => {
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.compaction).toBeUndefined()
+	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+	expect(config.compaction).toEqual({
+		enabled: true,
+		strategy: "agentic",
+		targetTokens: 61000,
+		maxTargetTokens: 94000,
+		bufferTokens: 2048,
 	})
+})
 
-	it("lets task useAutoCondense override the global setting", async () => {
-		let globalUseAutoCondense = true
-		mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
-			if (key === "useAutoCondense") {
-				return globalUseAutoCondense
-			}
-			if (key === "subagentsEnabled") {
-				return false
-			}
-			return undefined
-		})
-
-		// Task `false` overrides global `true`.
-		const disabledConfig = await buildSessionConfig({
-			cwd: "/tmp/workspace",
-			taskSettings: { useAutoCondense: false },
-		})
-
-		// Task `true` overrides global `false`.
-		globalUseAutoCondense = false
-		const enabledConfig = await buildSessionConfig({
-			cwd: "/tmp/workspace",
-			taskSettings: { useAutoCondense: true },
-		})
-
-		expect(disabledConfig.compaction).toBeUndefined()
-		expect(enabledConfig.compaction).toEqual({
-			enabled: true,
-			strategy: "agentic",
-		})
-	})
-
-	it("emits the shared mode-tag instructions in both act and plan system prompts", async () => {
+it("emits the shared mode-tag instructions in both act and plan system prompts", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({} as any)
 
 		const actConfig = await buildSessionConfig({ cwd: "/tmp/workspace", mode: "act" })

@@ -4,7 +4,7 @@
 // This allows the SdkController to reuse the classic state-building logic
 // without inheriting the entire classic Controller implementation.
 
-import { isModelToolEnabledGlobally, readCompactionStrategyGlobally } from "@cline/core"
+import { isModelToolEnabledGlobally } from "@cline/core"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import type { ExtensionState, Platform } from "@shared/ExtensionMessage"
 import { ExtensionRegistryInfo, HostRegistryInfo } from "@/registry"
@@ -21,7 +21,6 @@ export async function getStateToPostToWebview(controller: {
 	mcpHub?: any
 	backgroundCommandRunning?: boolean
 	backgroundCommandTaskId?: string
-	foregroundCommandRunning?: boolean
 	workspaceManager?: any
 	checkpointRestoreInput?: ExtensionState["checkpointRestoreInput"]
 }): Promise<ExtensionState> {
@@ -35,8 +34,6 @@ export async function getStateToPostToWebview(controller: {
 	const browserSettings = stateManager.getGlobalSettingsKey("browserSettings")
 	const preferredLanguage = stateManager.getGlobalSettingsKey("preferredLanguage")
 	const mode = stateManager.getGlobalSettingsKey("mode")
-	const useAutoCondense = stateManager.getGlobalSettingsKey("useAutoCondense")
-	const compactionStrategy = readCompactionStrategyGlobally()
 	const webSearchEnabled = isModelToolEnabledGlobally("web_search")
 	const subagentsEnabled = stateManager.getGlobalSettingsKey("subagentsEnabled")
 	const mcpMarketplaceEnabled = stateManager.getGlobalStateKey("mcpMarketplaceEnabled")
@@ -49,9 +46,6 @@ export async function getStateToPostToWebview(controller: {
 	const remoteWorkflowToggles = stateManager.getGlobalStateKey("remoteWorkflowToggles")
 	const globalSkillsToggles = stateManager.getGlobalStateKey("globalSkillsToggles")
 	const localSkillsToggles = stateManager.getWorkspaceStateKey("localSkillsToggles")
-	const shellIntegrationTimeout = stateManager.getGlobalSettingsKey("shellIntegrationTimeout")
-	const terminalReuseEnabled = stateManager.getGlobalStateKey("terminalReuseEnabled")
-	const vscodeTerminalExecutionMode = stateManager.getGlobalStateKey("vscodeTerminalExecutionMode")
 	const defaultTerminalProfile = stateManager.getGlobalSettingsKey("defaultTerminalProfile")
 	const isNewUser = stateManager.getGlobalStateKey("isNewUser")
 	const welcomeViewCompleted = !!stateManager.getGlobalStateKey("welcomeViewCompleted")
@@ -94,8 +88,6 @@ export async function getStateToPostToWebview(controller: {
 		browserSettings,
 		preferredLanguage,
 		mode,
-		useAutoCondense,
-		compactionStrategy,
 		webSearchEnabled,
 		subagentsEnabled,
 		mcpMarketplaceEnabled,
@@ -114,9 +106,6 @@ export async function getStateToPostToWebview(controller: {
 		globalWorkflowToggles: globalWorkflowToggles || {},
 		globalSkillsToggles: globalSkillsToggles || {},
 		localSkillsToggles: localSkillsToggles || {},
-		shellIntegrationTimeout,
-		terminalReuseEnabled,
-		vscodeTerminalExecutionMode,
 		defaultTerminalProfile,
 		isNewUser,
 		welcomeViewCompleted,
@@ -126,7 +115,6 @@ export async function getStateToPostToWebview(controller: {
 		favoritedModelIds,
 		backgroundCommandRunning: controller.backgroundCommandRunning ?? false,
 		backgroundCommandTaskId: controller.backgroundCommandTaskId,
-		foregroundCommandRunning: controller.foregroundCommandRunning ?? false,
 		workspaceRoots: controller.workspaceManager?.getRoots?.() ?? [],
 		primaryRootIndex: controller.workspaceManager?.getPrimaryIndex?.() ?? 0,
 		isMultiRootWorkspace: (controller.workspaceManager?.getRoots?.()?.length ?? 0) > 1,
@@ -139,7 +127,6 @@ export async function getStateToPostToWebview(controller: {
 			featureFlag: false,
 		},
 		hooksEnabled: getHooksEnabledSafe(stateManager.getGlobalSettingsKey("hooksEnabled")),
-		backgroundEditEnabled: stateManager.getGlobalSettingsKey("backgroundEditEnabled"),
 		showFeatureTips,
 	} as ExtensionState
 }

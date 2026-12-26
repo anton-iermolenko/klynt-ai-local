@@ -42,12 +42,6 @@ const GLOBAL_STATE_FIELDS = {
 	favoritedModelIds: { default: [] as string[] },
 	mcpMarketplaceEnabled: { default: true as boolean },
 	mcpResponsesCollapsed: { default: false as boolean },
-	terminalReuseEnabled: { default: true as boolean },
-	vscodeTerminalExecutionMode: {
-		// Defaults only apply when no value is stored, so users who previously
-		// chose either mode keep their saved preference.
-		default: "vscodeTerminal" as "vscodeTerminal" | "backgroundExec",
-	},
 	isNewUser: { default: true as boolean },
 	welcomeViewCompleted: { default: undefined as boolean | undefined },
 	mcpDisplayMode: { default: DEFAULT_MCP_DISPLAY_MODE as McpDisplayMode },
@@ -130,15 +124,12 @@ const USER_SETTINGS_FIELDS = {
 	},
 	planActSeparateModelsSetting: { default: false as boolean, isComputed: true },
 	enableCheckpointsSetting: { default: true as boolean },
-	shellIntegrationTimeout: { default: 4000 as number },
 	defaultTerminalProfile: { default: "default" as string },
 	hooksEnabled: { default: true as boolean },
-	useAutoCondense: { default: true as boolean },
 	subagentsEnabled: { default: false as boolean },
 	worktreesEnabled: { default: false as boolean },
 	preferredLanguage: { default: "English" as string },
 	mode: { default: "act" as Mode },
-	backgroundEditEnabled: { default: false as boolean },
 	showFeatureTips: { default: false as boolean },
 } satisfies FieldDefinitions
 

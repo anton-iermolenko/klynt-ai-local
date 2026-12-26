@@ -1,5 +1,5 @@
 import type { GlobalSettings } from "@cline/core";
-import type { CliAgentMode, CliCompactionMode, ParsedArgs } from "./types";
+import type { CliAgentMode, ParsedArgs } from "./types";
 
 /**
  * Resolves general settings at CLI startup with the precedence
@@ -28,21 +28,4 @@ export function resolveStartupToolAutoApprove(
 		settings.toolAutoApprove ??
 		defaultToolAutoApprove
 	);
-}
-
-/**
- * Returns undefined when neither a flag nor a persisted value exists, so
- * callers fall through to Core's compaction default.
- */
-export function resolveStartupCompactionMode(
-	args: Pick<ParsedArgs, "compactionMode">,
-	settings: GlobalSettings,
-): CliCompactionMode | undefined {
-	if (args.compactionMode) {
-		return args.compactionMode;
-	}
-	if (settings.compactionEnabled === false) {
-		return "off";
-	}
-	return settings.compactionStrategy;
 }

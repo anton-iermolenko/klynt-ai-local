@@ -31,16 +31,6 @@ interface FeatureToggle {
 	stateKey: string
 }
 
-const agentFeatures: FeatureToggle[] = [
-	{
-		id: "auto-compact",
-		label: "Auto Compact",
-		description: "Automatically compress conversation history.",
-		stateKey: "useAutoCondense",
-		settingKey: "useAutoCondense",
-	},
-]
-
 const editorFeatures: FeatureToggle[] = [
 	{
 		id: "show-feature-tips",
@@ -48,13 +38,6 @@ const editorFeatures: FeatureToggle[] = [
 		description: "Show rotating tips during the thinking phase to help you discover Klynt features.",
 		stateKey: "showFeatureTips",
 		settingKey: "showFeatureTips",
-	},
-	{
-		id: "background-edit",
-		label: "Background Edit",
-		description: "Allow edits without stealing editor focus",
-		stateKey: "backgroundEditEnabled",
-		settingKey: "backgroundEditEnabled",
 	},
 	{
 		id: "checkpoints",
@@ -147,12 +130,9 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		enableCheckpointsSetting,
 		hooksEnabled,
 		mcpDisplayMode,
-		useAutoCondense,
-		compactionStrategy,
 		webSearchEnabled,
 		subagentsEnabled,
 		worktreesEnabled,
-		backgroundEditEnabled,
 		showFeatureTips,
 	} = useExtensionState()
 
@@ -161,10 +141,8 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		showFeatureTips,
 		enableCheckpointsSetting,
 		hooksEnabled,
-		useAutoCondense,
 		subagentsEnabled,
 		worktreesEnabled: worktreesEnabled?.user,
-		backgroundEditEnabled,
 	}
 
 	// Visibility lookup for features with feature flags
@@ -183,33 +161,6 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 						<div
 							className="relative p-3 pt-0 my-3 rounded-md border border-editor-widget-border/50"
 							id="agent-features">
-							{agentFeatures.map((feature) => (
-								<FeatureRow
-									checked={featureState[feature.stateKey]}
-									description={feature.description}
-									id={feature.id}
-									isVisible={featureVisibility[feature.stateKey] ?? true}
-									key={feature.id}
-									label={feature.label}
-									onChange={(checked) => updateSetting(feature.settingKey, checked)}
-								/>
-							))}
-							<div className="space-y-2 py-3">
-								<Label className="text-sm font-medium text-foreground">Auto Compact Strategy</Label>
-								<p className="text-xs text-muted-foreground">Controls how auto compaction rewrites context.</p>
-								<Select
-									disabled={!useAutoCondense}
-									onValueChange={(value) => updateSetting("compactionStrategy", value)}
-									value={compactionStrategy ?? "agentic"}>
-									<SelectTrigger className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="basic">Basic</SelectItem>
-										<SelectItem value="agentic">Agentic</SelectItem>
-									</SelectContent>
-								</Select>
-							</div>
 							<FeatureRow
 								checked={webSearchEnabled}
 								description="Let the model search the web when the selected provider and model support it. Applies to new tasks."

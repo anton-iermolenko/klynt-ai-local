@@ -1,4 +1,4 @@
-import { setCompactionStrategyGlobally, setModelToolEnabledGlobally } from "@cline/core"
+import { setModelToolEnabledGlobally } from "@cline/core"
 import { Empty } from "@shared/proto/cline/common"
 import { PlanActMode, McpDisplayMode as ProtoMcpDisplayMode, UpdateSettingsRequest } from "@shared/proto/cline/state"
 import { convertProtoToApiProvider } from "@shared/proto-conversions/models/api-configuration-conversion"
@@ -107,25 +107,6 @@ export async function updateSettings(controller: Controller, request: UpdateSett
 			controller.stateManager.setGlobalState("preferredLanguage", request.preferredLanguage)
 		}
 
-		// Update terminal timeout setting
-		if (request.shellIntegrationTimeout !== undefined) {
-			controller.stateManager.setGlobalState("shellIntegrationTimeout", Number(request.shellIntegrationTimeout))
-			controller.terminalManager?.setShellIntegrationTimeout(Number(request.shellIntegrationTimeout))
-		}
-
-		// Update terminal reuse setting
-		if (request.terminalReuseEnabled !== undefined) {
-			controller.stateManager.setGlobalState("terminalReuseEnabled", request.terminalReuseEnabled)
-			controller.terminalManager?.setTerminalReuseEnabled(!!request.terminalReuseEnabled)
-		}
-
-		if (request.vscodeTerminalExecutionMode !== undefined && request.vscodeTerminalExecutionMode !== "") {
-			const previousMode = controller.stateManager.getGlobalStateKey("vscodeTerminalExecutionMode")
-			const nextMode = request.vscodeTerminalExecutionMode === "backgroundExec" ? "backgroundExec" : "vscodeTerminal"
-			controller.stateManager.setGlobalState("vscodeTerminalExecutionMode", nextMode)
-			controller.handleTerminalExecutionModeChanged(previousMode, nextMode)
-		}
-
 		if (request.hooksEnabled !== undefined) {
 			const wasEnabled = controller.stateManager.getGlobalSettingsKey("hooksEnabled") ?? true
 			const isEnabled = !!request.hooksEnabled
@@ -145,24 +126,9 @@ export async function updateSettings(controller: Controller, request: UpdateSett
 			controller.stateManager.setGlobalState("subagentsEnabled", isEnabled)
 		}
 
-		// Update auto-condense setting
-		if (request.useAutoCondense !== undefined) {
-			if (controller.task) {
-			}
-			controller.stateManager.setGlobalState("useAutoCondense", request.useAutoCondense)
-		}
-
 		// Update web search setting (stored in the SDK global settings file; applied when the next session is built)
 		if (request.webSearchEnabled !== undefined) {
 			setModelToolEnabledGlobally("web_search", !!request.webSearchEnabled)
-		}
-
-		if (request.compactionStrategy !== undefined) {
-			const strategy = request.compactionStrategy
-			if (strategy !== "basic" && strategy !== "agentic") {
-				throw new Error(`Invalid compaction strategy value: ${strategy}`)
-			}
-			setCompactionStrategyGlobally(strategy)
 		}
 
 		// Update browser settings
@@ -208,17 +174,9 @@ export async function updateSettings(controller: Controller, request: UpdateSett
 		// Update default terminal profile
 		if (request.defaultTerminalProfile !== undefined) {
 			controller.stateManager.setGlobalState("defaultTerminalProfile", request.defaultTerminalProfile)
-			// Update the live terminal manager so new terminals use the new profile.
-			// Existing terminals are left open — they're keyed by effective shell
-			// and reused when compatible, or skipped when not. No session rebuild
-			// is needed: the run_commands tool re-reads the profile each time a
-			// model request is built, so the description and execution both pick
-			// up the new shell at the next request boundary.
-			controller.terminalManager?.setDefaultTerminalProfile(request.defaultTerminalProfile)
-		}
-
-		if (request.backgroundEditEnabled !== undefined) {
-			controller.stateManager.setGlobalState("backgroundEditEnabled", !!request.backgroundEditEnabled)
+			// No session rebuild is needed: the run_commands tool re-reads the
+			// profile each time a model request is built, so the description and
+			// background execution both pick up the new shell at the next request boundary.
 		}
 
 		if (request.multiRootEnabled !== undefined) {

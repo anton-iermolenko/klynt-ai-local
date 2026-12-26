@@ -3,7 +3,6 @@ import {
 	getCurrentContextSize,
 	type ProviderSettings,
 	ProviderSettingsManager,
-	setCompactionModeGlobally,
 	setPlanActModeGlobally,
 	setToolAutoApproveGlobally,
 	type UserInstructionConfigService,
@@ -24,7 +23,6 @@ import {
 import { disableOpenTuiGraphicsProbe } from "../tui/opentui-env";
 import type { QueuedPromptItem, TuiStartupTarget } from "../tui/types";
 import { type ChatCommandState, chatCommandHost } from "../utils/chat-commands";
-import { applyCliCompactionMode } from "../utils/compaction-mode";
 import {
 	shouldZeroClineFreeModelCost,
 	zeroCliAgentEventCost,
@@ -738,12 +736,6 @@ export async function runInteractive(
 			setInteractiveAutoApprove(enabled);
 			setToolAutoApproveGlobally(enabled);
 			void refreshInteractiveSessionPolicies();
-		},
-		onCompactionModeChange: async (mode) => {
-			await sessionRuntime.ensureReady();
-			applyCliCompactionMode(config, mode);
-			setCompactionModeGlobally(mode);
-			await sessionRuntime.restartWithCurrentMessages();
 		},
 		onModeChange: async (mode) => {
 			if (!isInteractiveMode(mode)) return;

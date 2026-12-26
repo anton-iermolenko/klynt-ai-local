@@ -47,7 +47,6 @@ import {
 	getVscodeCommentReviewController,
 } from "./hosts/vscode/review/VscodeCommentReviewController"
 import { DIFF_VIEW_URI_SCHEME, diffContentProvider } from "./hosts/vscode/VscodeDiffContentProvider"
-import { EDIT_PREVIEW_URI_SCHEME, editPreviewContentProvider, VscodeEditPreview } from "./hosts/vscode/VscodeEditPreview"
 import { VscodeWebviewProvider } from "./hosts/vscode/VscodeWebviewProvider"
 import { exportVSCodeStorageToSharedFiles } from "./hosts/vscode/vscode-to-file-migration"
 import { ExtensionRegistryInfo } from "./registry"
@@ -147,13 +146,6 @@ export async function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(vscode.commands.registerCommand(commands.WorktreesButton, () => sendWorktreesButtonClickedEvent()))
 
 	context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(DIFF_VIEW_URI_SCHEME, diffContentProvider))
-
-	// Edit previews use a separate, mutable provider (content set programmatically and
-	// re-rendered via onDidChange) so the diff's right side can play the simulated
-	// streaming animation. See VscodeEditPreview.
-	context.subscriptions.push(
-		vscode.workspace.registerTextDocumentContentProvider(EDIT_PREVIEW_URI_SCHEME, editPreviewContentProvider),
-	)
 
 	const handleUri = async (uri: vscode.Uri) => {
 		const url = decodeURIComponent(uri.toString())
@@ -545,7 +537,6 @@ function setupHostProvider(context: ExtensionContext) {
 	outputChannel.appendLine("[Klynt] Setting up VS Code host...")
 
 	const createWebview = () => new VscodeWebviewProvider(context)
-	const createEditPreview = () => new VscodeEditPreview()
 	const createCommentReview = () => getVscodeCommentReviewController()
 
 	const getCallbackUrl = async (path: string, _preferredPort?: number) => {
@@ -565,7 +556,6 @@ function setupHostProvider(context: ExtensionContext) {
 	}
 	HostProvider.initialize(
 		createWebview,
-		createEditPreview,
 		createCommentReview,
 		vscodeHostBridgeClient,
 		() => {}, // No-op logger, logging is handled via HostProvider.env.debugLog

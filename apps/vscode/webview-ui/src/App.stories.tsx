@@ -224,7 +224,6 @@ const mockStreamingMessages: ClineMessage[] = [
 // Reusable state and decorator factories
 const createMockState = (overrides: any = {}) => ({
 	...useExtensionState(),
-	useAutoCondense: true,
 	version: "0.0.1-stories",
 	welcomeViewCompleted: true,
 	showWelcome: false,
@@ -232,7 +231,6 @@ const createMockState = (overrides: any = {}) => ({
 	taskHistory: mockTaskHistory,
 	apiConfiguration: mockApiConfiguration,
 	onboardingModels: undefined,
-	backgroundEditEnabled: false,
 	...overrides,
 })
 
@@ -713,7 +711,6 @@ export const ShellIntegrationWarningWithSuggestion: Story = {
 				createMessage(4.7, "say", "text", "I'll run the command for you."),
 				createMessage(4.5, "say", "shell_integration_warning_with_suggestion", ""),
 			],
-			vscodeTerminalExecutionMode: "integrated",
 		}),
 	],
 	parameters: {
@@ -733,7 +730,6 @@ export const ShellIntegrationWarningBackgroundEnabled: Story = {
 				createMessage(4.7, "say", "text", "I'll run the command for you."),
 				createMessage(4.5, "say", "shell_integration_warning_with_suggestion", ""),
 			],
-			vscodeTerminalExecutionMode: "backgroundExec",
 		}),
 	],
 	parameters: {
@@ -812,7 +808,7 @@ const createNewFormatMultiFileMessages = () => [
 ]
 
 export const DiffEditNewFormat: Story = {
-	decorators: [createStoryDecorator({ backgroundEditEnabled: true, clineMessages: createNewFormatMultiFileMessages() })],
+	decorators: [createStoryDecorator({ clineMessages: createNewFormatMultiFileMessages() })],
 	parameters: {
 		docs: {
 			description: {
@@ -829,7 +825,7 @@ export const DiffEditNewFormatStreaming: Story = {
 				createMessage(5, "say", "task", "Add TypeScript types to the user module"),
 				createMessage(4.7, "say", "text", "I'll add TypeScript types to improve type safety."),
 			])
-			const mockState = useMemo(() => createMockState({ backgroundEditEnabled: true, clineMessages: messages }), [messages])
+			const mockState = useMemo(() => createMockState({ clineMessages: messages }), [messages])
 
 			useEffect(() => {
 				// Simulate streaming: progressively add more content
@@ -952,7 +948,7 @@ function validateEmail(email: string): boolean {
 ]
 
 export const DiffEditReplaceDiffFormat: Story = {
-	decorators: [createStoryDecorator({ backgroundEditEnabled: true, clineMessages: createReplaceDiffFormatPatchMessages() })],
+	decorators: [createStoryDecorator({ clineMessages: createReplaceDiffFormatPatchMessages() })],
 	parameters: {
 		docs: {
 			description: {
@@ -969,7 +965,7 @@ export const DiffEditReplaceDiffFormatStreaming: Story = {
 				createMessage(5, "say", "task", "Update error handling"),
 				createMessage(4.7, "say", "text", "I'll improve the error handling in the API client."),
 			])
-			const mockState = useMemo(() => createMockState({ backgroundEditEnabled: true, clineMessages: messages }), [messages])
+			const mockState = useMemo(() => createMockState({ clineMessages: messages }), [messages])
 
 			useEffect(() => {
 				const completePatch = `------- SEARCH

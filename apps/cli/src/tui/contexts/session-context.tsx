@@ -7,8 +7,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { getCliCompactionMode } from "../../utils/compaction-mode";
-import type { CliCompactionMode } from "../../utils/types";
 import type { ChatEntry, InlineStream, TuiProps } from "../types";
 import { MAX_BUFFERED_LINES } from "../types";
 
@@ -21,7 +19,6 @@ interface SessionContextValue {
 	hasSubmitted: boolean;
 	uiMode: AgentMode;
 	autoApproveAll: boolean;
-	compactionMode: CliCompactionMode;
 	lastTotalTokens: number;
 	inputTokenSource: "prepared" | "last request";
 	setPreparedInputTokens: (tokens: number) => void;
@@ -44,7 +41,6 @@ interface SessionContextValue {
 	setUiMode: (mode: AgentMode) => void;
 	toggleMode: () => void;
 	toggleAutoApprove: () => void;
-	setCompactionMode: (mode: CliCompactionMode) => void;
 	requestExit: () => void;
 	clearEntries: () => void;
 	replaceEntries: (entries: ChatEntry[]) => void;
@@ -81,7 +77,6 @@ export function SessionProvider(props: {
 	};
 	onRunningChange: TuiProps["onRunningChange"];
 	onAutoApproveChange: TuiProps["onAutoApproveChange"];
-	onCompactionModeChange: TuiProps["onCompactionModeChange"];
 	onExit: TuiProps["onExit"];
 	children: React.ReactNode;
 }) {
@@ -91,7 +86,6 @@ export function SessionProvider(props: {
 		initialUsage,
 		onRunningChange,
 		onAutoApproveChange,
-		onCompactionModeChange,
 		onExit,
 	} = props;
 
@@ -125,9 +119,6 @@ export function SessionProvider(props: {
 	const initialAutoApproveAll = config.toolPolicies["*"]?.autoApprove !== false;
 	const autoApproveAllRef = useRef(initialAutoApproveAll);
 	const [autoApproveAll, _setAutoApproveAll] = useState(initialAutoApproveAll);
-	const [compactionMode, _setCompactionMode] = useState<CliCompactionMode>(() =>
-		getCliCompactionMode(config),
-	);
 	const [lastTotalTokens, setLastTotalTokens] = useState(
 		() => initialUsage?.totalTokens ?? 0,
 	);
@@ -223,14 +214,6 @@ export function SessionProvider(props: {
 		_setAutoApproveAll(next);
 	}, [onAutoApproveChange]);
 
-	const setCompactionMode = useCallback(
-		(mode: CliCompactionMode) => {
-			_setCompactionMode(mode);
-			void onCompactionModeChange(mode);
-		},
-		[onCompactionModeChange],
-	);
-
 	const requestExit = useCallback(() => {
 		setIsExitRequested(true);
 		setTimeout(() => onExit(), 0);
@@ -275,7 +258,6 @@ export function SessionProvider(props: {
 		hasSubmitted,
 		uiMode,
 		autoApproveAll,
-		compactionMode,
 		lastTotalTokens,
 		inputTokenSource,
 		setPreparedInputTokens,
@@ -296,7 +278,6 @@ export function SessionProvider(props: {
 		setUiMode,
 		toggleMode,
 		toggleAutoApprove,
-		setCompactionMode,
 		requestExit,
 		clearEntries,
 		replaceEntries,

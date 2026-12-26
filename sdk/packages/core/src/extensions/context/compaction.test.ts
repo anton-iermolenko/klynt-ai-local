@@ -140,10 +140,14 @@ describe.each([
 	});
 });
 
-vi.mock("@cline/llms", () => ({
-	MODEL_COLLECTIONS_BY_PROVIDER_ID: {},
-	createHandlerAsync: (config: unknown) => createHandlerMock(config),
-}));
+vi.mock("@cline/llms", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@cline/llms")>();
+	return {
+		...actual,
+		MODEL_COLLECTIONS_BY_PROVIDER_ID: {},
+		createHandlerAsync: (config: unknown) => createHandlerMock(config),
+	};
+});
 
 async function* streamChunks(chunks: FakeChunk[]): AsyncGenerator<FakeChunk> {
 	for (const chunk of chunks) {

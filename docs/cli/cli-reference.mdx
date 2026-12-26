@@ -33,7 +33,6 @@ Options:
   --auto-approve <boolean>      Set tool auto-approval for all tools (default: true). With a prompt, false runs in act mode instead of yolo.
   -c, --cwd <path>              Working directory
   --thinking <level>            Set reasoning effort: none|low|medium|high|xhigh. Bare --thinking uses medium; omitted uses the level last chosen with /model, or the provider default.
-  --compaction <mode>           Context compaction mode: agentic|basic|off (default: agentic)
   -i, --tui                     Open the terminal user interface (TUI) for interactive sessions
   --id <session-id>             Resume an existing session by ID
   -P, --provider <id>           Provider id (default: cline)
@@ -85,7 +84,6 @@ Commands:
 | `--config <path>` | Configuration directory (default: `~/.cline`) |
 | `--data-dir <path>` | Use isolated local state at this directory path (default: `~/.cline/data`) |
 | `--thinking <level>` | Set reasoning effort: `none\|low\|medium\|high\|xhigh`. Bare `--thinking` uses `medium`. Without the flag, Cline uses the level you last chose with `/model`, or else the provider's default |
-| `--compaction <mode>` | Context compaction mode: `agentic`, `basic` or `off` (default: `agentic`) |
 | `--retries <count>` | Maximum consecutive mistakes (retries) before exiting (default: `3`) |
 | `--hooks-dir <path>` | Directory path to additional hooks for runtime hook injection (default: `~/.cline/hooks`) |
 | `--acp` | Run in Agent Client Protocol (ACP) mode for [editor integration](/usage/acp) |

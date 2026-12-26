@@ -588,23 +588,27 @@ export async function prepareLocalRuntimeBootstrap(
 				})
 			: undefined,
 	]);
+	const localInference = isLocalHostingProvider(baseConfig.providerId)
+		? providerConfig.localInference
+		: undefined;
+	// Compaction is always on and always agentic; persisted legacy values and
+	// per-provider overrides can only tune its token budgets.
+	const compaction = {
+		...(localInference ? localInference.compaction : baseConfig.compaction),
+		enabled: true,
+		strategy: "agentic" as const,
+	};
 	const config: CoreSessionConfig = {
 		...baseConfig,
 		providerConfig,
-		...(isLocalHostingProvider(baseConfig.providerId) &&
-		providerConfig.localInference
+		compaction,
+		...(localInference
 			? {
-					maxTokensPerTurn: providerConfig.localInference?.maxOutputTokens,
-					temperature: providerConfig.localInference?.temperature,
-					thinking: providerConfig.localInference?.thinking,
-					thinkingBudgetTokens:
-						providerConfig.localInference?.thinkingBudgetTokens,
+					maxTokensPerTurn: localInference.maxOutputTokens,
+					temperature: localInference.temperature,
+					thinking: localInference.thinking,
+					thinkingBudgetTokens: localInference.thinkingBudgetTokens,
 					reasoningEffort: undefined,
-					compaction: {
-						enabled: baseConfig.compaction?.enabled,
-						strategy: baseConfig.compaction?.strategy,
-						...providerConfig.localInference?.compaction,
-					},
 				}
 			: {}),
 		workspaceMetadata,

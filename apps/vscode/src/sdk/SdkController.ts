@@ -35,7 +35,6 @@ import { ensureMcpServersDirectoryExists } from "@/core/storage/disk"
 import { StateManager } from "@/core/storage/StateManager"
 import { WorkspaceRootManager } from "@/core/workspace/WorkspaceRootManager"
 import { HostProvider } from "@/hosts/host-provider"
-import { VscodeTerminalManager } from "@/hosts/vscode/terminal/VscodeTerminalManager"
 import { ExtensionRegistryInfo } from "@/registry"
 import { UrlContentFetcher } from "@/services/browser/UrlContentFetcher"
 import { McpHub } from "@/services/mcp/McpHub"
@@ -60,9 +59,7 @@ import {
 	isVisibleCheckpointUserMessage,
 } from "./sdk-checkpoints"
 import { SdkCompactionCoordinator } from "./sdk-compaction-coordinator"
-import { SdkDiffEditCoordinator } from "./sdk-diff-edit-coordinator"
 import { SdkFollowupCoordinator } from "./sdk-followup-coordinator"
-import { SdkForegroundCommandCoordinator } from "./sdk-foreground-command-coordinator"
 import { SdkInteractionCoordinator } from "./sdk-interaction-coordinator"
 import { SdkMcpCoordinator } from "./sdk-mcp-coordinator"
 import { SdkMessageCoordinator, type SessionEventListener } from "./sdk-message-coordinator"
@@ -92,7 +89,6 @@ import { createTaskProxy, type TaskProxy } from "./task-proxy"
 import { TurnStateTracker } from "./turn-state-tracker"
 import { createWorkspaceFileReadExecutor } from "./vscode-file-read-executor"
 import { VscodeSessionHost } from "./vscode-session-host"
-import type { VscodeTerminalExecutionMode } from "./vscode-terminal-execution-mode"
 import { WebviewGrpcBridge } from "./webview-grpc-bridge"
 import { resolveWorkspaceManagerPaths } from "./workspace-root"
 
@@ -172,7 +168,6 @@ export class Controller {
 	private sessions: SdkSessionLifecycle
 	private sessionRebuilds: SdkSessionRebuildScheduler
 	private interactions: SdkInteractionCoordinator
-	private diffEdits: SdkDiffEditCoordinator
 	private sessionConfigBuilder: SdkSessionConfigBuilder
 	private taskHistory: SdkTaskHistory
 	private mode: SdkModeCoordinator
@@ -202,21 +197,6 @@ export class Controller {
 
 	mcpHub: McpHub
 	readonly stateManager: StateManager
-
-	// Lazy terminal manager for foreground (VS Code terminal) command execution.
-	// Created on first use; shared across all sessions in this Controller's lifetime.
-	// Only used in the `vscodeTerminal` execution mode — `backgroundExec` and the
-	// other host builds use the custom tool's SDK shell executor.
-	private _terminalManager?: VscodeTerminalManager
-
-	// Registry of in-flight foreground (VS Code terminal) command executions.
-	// Owned here — not by the session — so it survives session rebuilds, which
-	// recreate the tool set. Drives the "Proceed While Running" button.
-	private readonly foregroundCommands = new SdkForegroundCommandCoordinator({
-		onRunningChanged: () => {
-			void this.postStateToWebview()
-		},
-	})
 
 	// Private state kept for stub compatibility
 	private backgroundCommandRunning = false
@@ -311,10 +291,6 @@ export class Controller {
 			emitHookMessage: (msg) => this.messages.emitHookMessage(msg),
 			onConsecutiveMistakeLimitReached: (context) => this.interactions.handleConsecutiveMistakeLimitReached(context),
 		})
-		this.diffEdits = new SdkDiffEditCoordinator({
-			getCwd: () => this.getWorkspaceRoot(),
-			isBackgroundEditEnabled: () => !!this.stateManager.getGlobalSettingsKey("backgroundEditEnabled"),
-		})
 		this.interactions = new SdkInteractionCoordinator({
 			messages: this.messages,
 			getSessionId: () => this.sessions.getActiveSession()?.sessionId ?? "",
@@ -323,21 +299,10 @@ export class Controller {
 			// asks, ask_question, user_feedback) never collide with translator-minted ids.
 			getMinter: () => this.messageTranslatorState.getMinter(),
 			setTurnPhase: (phase, anchorTs) => this.turnStateTracker.set(phase, anchorTs),
-			// Open the diff editor preview before the approval buttons render.
-			onToolApprovalAsk: (request) =>
-				this.diffEdits.openForApproval(request.toolCallId, request.toolName, request.input, {
-					agentId: request.agentId,
-					conversationId: request.conversationId,
-					iteration: request.iteration,
-					toolCallId: request.toolCallId,
-				}),
 			recordApprovedToolMessage: (toolCallId, messageTs) =>
 				this.messageTranslatorState.recordApprovedToolMessageTs(toolCallId, messageTs),
 			recordDeniedToolApproval: (toolCallId, toolName, reason) => {
 				this.messageTranslatorState.recordDeniedToolApproval(toolCallId, toolName, reason)
-				// A denied edit's executor never runs, so close its diff preview here. Covers
-				// manual Reject and clearPending (task cancel/abort) in one place.
-				void this.diffEdits.discardPreview(toolCallId)
 			},
 			shouldAutoApproveTool: (request) => {
 				const autoApprovalSettings = this.stateManager.getGlobalSettingsKey("autoApprovalSettings")
@@ -350,8 +315,6 @@ export class Controller {
 
 			requestToolApproval: (request) => this.interactions.handleRequestToolApproval(request),
 			askQuestion: (question, options, context) => this.interactions.handleAskQuestion(question, options, context),
-			fileEditorExecutor: (tool, input, cwd, context) => this.diffEdits.executeFileEditorTool(tool, input, cwd, context),
-			applyPatchExecutor: (input, cwd, context) => this.diffEdits.executeApplyPatchTool(input, cwd, context),
 			// The SDK's built-in reader resolves relative paths against the extension
 			// host's process.cwd() (usually "/"); resolve them against the workspace instead.
 			readFileExecutor: createWorkspaceFileReadExecutor(() => this.getWorkspaceRoot()),
@@ -361,36 +324,16 @@ export class Controller {
 				})
 			},
 			onDidBecomeIdle: () => this.handleSessionBecameIdle(),
-			foregroundCommands: this.foregroundCommands,
-			getTerminalManager: () => {
-				// Guarded by getEffectiveTerminalExecutionMode() at the read sites
-				// (vscode-session-host.ts, sdk-session-config-change-coordinator.ts):
-				// this factory itself is only invoked when a caller has already
-				// resolved to "vscodeTerminal" mode on a real VS Code host, but
-				// VscodeTerminalManager's constructor still assumes
-				// vscode.window.onDidStartTerminalShellExecution exists, which a host
-				// without that API does not provide.
-				if (!this._terminalManager) {
-					this._terminalManager = new VscodeTerminalManager()
-					this.applyTerminalSettings(this._terminalManager)
-					Logger.log("[SdkController] Created VscodeTerminalManager for foreground terminal execution")
-				}
-				return this._terminalManager
-			},
 			// this.mode is assigned later in this constructor; the closure only
 			// runs at send time, long after construction completes.
 			consumeModeSwitchNotice: (sessionId) => this.mode.consumeModeSwitchNotice(sessionId),
 			onSendComplete: async () => {
-				// Normal flows close their diff sessions inline; anything left here is orphaned.
-				void this.diffEdits.discardAllPreviews("turn complete")
-
 				this.postStateToWebview().catch((err) => {
 					Logger.error("[SdkController] Failed to post state after turn:", err)
 				})
 			},
 			onSendError: async (error, sessionId) => {
 				// A turn failed — the UI shows error recovery (Retry / Sign In / Add Credits).
-				void this.diffEdits.discardAllPreviews("turn error")
 				this.turnStateTracker.set("error")
 				const errorMessage = error instanceof Error ? error.message : String(error)
 				this.messages.emitSessionEvents(
@@ -635,10 +578,6 @@ export class Controller {
 		this.providerChanges.handleApiConfigurationChanged(previous, next)
 	}
 
-	handleTerminalExecutionModeChanged(previous: VscodeTerminalExecutionMode, next: VscodeTerminalExecutionMode): void {
-		this.sessionConfigChanges.handleTerminalExecutionModeChanged(previous, next)
-	}
-
 	handleCheckpointsSettingChanged(previous: boolean, next: boolean): void {
 		this.sessionConfigChanges.handleCheckpointsSettingChanged(previous, next)
 	}
@@ -707,7 +646,6 @@ export class Controller {
 		this.messages.cancelPendingSave()
 		// Clear MCP tool list change callback before disposing McpHub
 		this.mcpHub?.clearToolListChangeCallback()
-		await this.diffEdits.discardAllPreviews("controller dispose")
 		await this.clearTask()
 		await this.sessions.dispose("SdkController.dispose")
 		await this.taskHistory.dispose()
@@ -1015,19 +953,6 @@ export class Controller {
 
 	async cancelBackgroundCommand(): Promise<void> {
 		stubWarn("cancelBackgroundCommand")
-	}
-
-	/**
-	 * "Proceed While Running": detach every in-flight foreground terminal
-	 * command. Each pending run_commands call returns its partial output plus
-	 * the log file path the remaining output is redirected to, and the agent
-	 * turn continues while the commands keep running in their terminals.
-	 */
-	async proceedWhileRunningCommand(): Promise<void> {
-		const detached = this.foregroundCommands.proceedWhileRunning()
-		if (detached === 0) {
-			Logger.warn("[SdkController] proceedWhileRunningCommand: No foreground command is running")
-		}
 	}
 
 	async cancelQueuedPrompt(promptId: string): Promise<void> {
@@ -1868,7 +1793,6 @@ export class Controller {
 				mcpHub: this.mcpHub,
 				backgroundCommandRunning: this.backgroundCommandRunning,
 				backgroundCommandTaskId: this.backgroundCommandTaskId,
-				foregroundCommandRunning: this.foregroundCommands.isRunning,
 				// Without this the webview always receives workspaceRoots: [] on the
 				// SDK path (classic Controller exposes a public workspaceManager;
 				// SdkController builds one lazily). The task-header working-directory
@@ -1964,43 +1888,6 @@ export class Controller {
 			Logger.error("[SdkController] Failed to get state for webview:", error)
 			throw error
 		}
-	}
-
-	// ---- Terminal settings ----
-
-	/**
-	 * Apply the user's terminal settings from StateManager to a terminal manager.
-	 * Called once when the lazy terminal manager is first created, and can be
-	 * called again when settings change at runtime.
-	 */
-	applyTerminalSettings(terminalManager: VscodeTerminalManager): void {
-		const shellIntegrationTimeout = this.stateManager.getGlobalSettingsKey("shellIntegrationTimeout")
-		if (shellIntegrationTimeout !== undefined) {
-			terminalManager.setShellIntegrationTimeout(Number(shellIntegrationTimeout))
-		}
-
-		const terminalReuseEnabled = this.stateManager.getGlobalStateKey("terminalReuseEnabled")
-		if (terminalReuseEnabled !== undefined) {
-			terminalManager.setTerminalReuseEnabled(!!terminalReuseEnabled)
-		}
-
-		const defaultTerminalProfile = this.stateManager.getGlobalSettingsKey("defaultTerminalProfile")
-		if (defaultTerminalProfile !== undefined && defaultTerminalProfile !== "") {
-			terminalManager.setDefaultTerminalProfile(String(defaultTerminalProfile))
-		}
-
-		Logger.log(
-			`[SdkController] Applied terminal settings: profile=${defaultTerminalProfile ?? "default"}, ` +
-				`timeout=${shellIntegrationTimeout ?? 4000}, reuse=${terminalReuseEnabled ?? true}`,
-		)
-	}
-
-	/**
-	 * Get the terminal manager instance (if created).
-	 * Used by updateSettings handlers to apply runtime changes.
-	 */
-	get terminalManager(): VscodeTerminalManager | undefined {
-		return this._terminalManager
 	}
 
 	// ---- Workspace (kept from classic) ----

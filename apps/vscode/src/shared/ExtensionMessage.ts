@@ -82,17 +82,9 @@ export interface ExtensionState {
 	/** The editor Cline runs in, as the host reports it ("Visual Studio Code", "Cursor", "PyCharm Professional"). */
 	hostName?: string
 	taskHistory: HistoryItem[]
-	shellIntegrationTimeout: number
-	terminalReuseEnabled?: boolean
 	defaultTerminalProfile?: string
-	vscodeTerminalExecutionMode: string
 	backgroundCommandRunning?: boolean
 	backgroundCommandTaskId?: string
-	/**
-	 * True while a foreground (VS Code terminal) command is awaited by a
-	 * run_commands tool call. Drives the "Proceed While Running" button.
-	 */
-	foregroundCommandRunning?: boolean
 	lastCompletedCommandTs?: number
 	version: string
 	/**
@@ -111,8 +103,6 @@ export interface ExtensionState {
 	localWindsurfRulesToggles: ClineRulesToggles
 	localAgentsRulesToggles: ClineRulesToggles
 	mcpResponsesCollapsed?: boolean
-	useAutoCondense?: boolean
-	compactionStrategy?: string
 	webSearchEnabled?: boolean
 	subagentsEnabled?: boolean
 	worktreesEnabled?: ClineFeatureSetting
@@ -125,7 +115,6 @@ export interface ExtensionState {
 	hooksEnabled?: boolean
 	globalSkillsToggles?: Record<string, boolean>
 	localSkillsToggles?: Record<string, boolean>
-	backgroundEditEnabled?: boolean
 	showFeatureTips?: boolean
 	/** Cline Cloud sessions rollout flag; shows the Settings toggle. */
 	/** Cline Cloud sessions are available and turned on in Settings. */

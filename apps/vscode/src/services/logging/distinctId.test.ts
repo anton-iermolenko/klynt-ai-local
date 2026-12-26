@@ -32,7 +32,6 @@ describe("distinctId", () => {
 			HostProvider.initialize(
 				() => null as any,
 				() => null as any,
-				() => null as any,
 				mockHostBridge,
 				() => {},
 				async () => "http://localhost",

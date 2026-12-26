@@ -9,7 +9,7 @@ import {
 	ClineSayTool,
 	COMPLETION_RESULT_CHANGES_FLAG,
 } from "@shared/ExtensionMessage"
-import { BooleanRequest, StringRequest } from "@shared/proto/cline/common"
+import { StringRequest } from "@shared/proto/cline/common"
 import { Mode } from "@shared/storage/types"
 import deepEqual from "fast-deep-equal"
 import {
@@ -26,7 +26,6 @@ import {
 	LoaderCircleIcon,
 	PencilIcon,
 	SearchIcon,
-	SettingsIcon,
 	SquareArrowOutUpRightIcon,
 	SquareMinusIcon,
 	TerminalIcon,
@@ -152,17 +151,14 @@ export const ChatRowContent = memo(
 		retryFailedRequest,
 	}: ChatRowContentProps) => {
 		const {
-			backgroundEditEnabled: backgroundEditSetting,
 			mcpServers,
-			vscodeTerminalExecutionMode,
 			clineMessages,
 			showFeatureTips,
 			enableCheckpointsSetting: checkpointsSetting,
 			turnState,
 		} = useExtensionState()
-		// Cloud tasks edit files inside the sandbox: there is no local editor to
-		// preview in, so diffs render inline, and no local workspace to checkpoint.
-		const backgroundEditEnabled = backgroundEditSetting
+		// Edits always apply in the background without stealing editor focus, so
+		// diffs render inline in the chat row.
 		const enableCheckpointsSetting = checkpointsSetting
 		const [quoteButtonState, setQuoteButtonState] = useState<QuoteButtonState>({
 			visible: false,
@@ -421,7 +417,7 @@ export const ChatRowContent = memo(
 									toolIcon("sign-out", "yellow", -90, "This file is outside of your workspace")}
 								<span style={{ fontWeight: "bold" }}>{editToolTitle}</span>
 							</div>
-							{backgroundEditEnabled && tool.path && (tool.diff || tool.content) ? (
+							{tool.path && (tool.diff || tool.content) ? (
 								<DiffEditRow
 									canOpenFile={true}
 									isLoading={message.partial}
@@ -467,7 +463,7 @@ export const ChatRowContent = memo(
 									toolIcon("sign-out", "yellow", -90, "This file is outside of your workspace")}
 								<span className="font-bold">Klynt wants to create a new file:</span>
 							</div>
-							{backgroundEditEnabled && tool.path && tool.content ? (
+							{tool.path && tool.content ? (
 								<DiffEditRow
 									canOpenFile={true}
 									patch={tool.content}
@@ -744,7 +740,6 @@ export const ChatRowContent = memo(
 			return (
 				<CommandOutputRow
 					icon={icon}
-					isBackgroundExec={vscodeTerminalExecutionMode === "backgroundExec"}
 					isCommandCompleted={isCommandCompleted}
 					isCommandExecuting={isCommandExecuting}
 					isCommandPending={isCommandPending}
@@ -1005,38 +1000,16 @@ export const ChatRowContent = memo(
 					case "subagent":
 						return <SubagentStatusRow isLast={isLast} lastModifiedMessage={lastModifiedMessage} message={message} />
 					case "shell_integration_warning_with_suggestion":
-						const isBackgroundModeEnabled = vscodeTerminalExecutionMode === "backgroundExec"
 						return (
 							<div className="p-2 bg-link/10 border border-link/30 rounded-xs">
 								<div className="flex items-center mb-1">
 									<LightbulbIcon className="mr-1.5 size-2 text-link" />
 									<span className="font-medium text-foreground">Shell integration issues</span>
 								</div>
-								<div className="text-foreground opacity-90 mb-2">
-									Since you're experiencing repeated shell integration issues, we recommend switching to
-									Background Terminal mode for better reliability.
+								<div className="text-foreground opacity-90">
+									Commands always run in the background, so shell integration issues no longer affect
+									command execution.
 								</div>
-								<button
-									className={cn(
-										"bg-button-background text-button-foreground border-0 rounded-xs py-1.5 px-3 text-[12px] flex items-center gap-1.5 cursor-pointer hover:bg-button-hover",
-										{
-											"cursor-default opacity-80 bg-success": isBackgroundModeEnabled,
-										},
-									)}
-									disabled={isBackgroundModeEnabled}
-									onClick={async () => {
-										try {
-											// Enable background terminal execution mode
-											await UiServiceClient.setTerminalExecutionMode(BooleanRequest.create({ value: true }))
-										} catch (error) {
-											console.error("Failed to enable background terminal:", error)
-										}
-									}}>
-									<SettingsIcon className="size-2" />
-									{isBackgroundModeEnabled
-										? "Background Terminal Enabled"
-										: "Enable Background Terminal (Recommended)"}
-								</button>
 							</div>
 						)
 					case "compaction":

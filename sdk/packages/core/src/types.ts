@@ -122,8 +122,6 @@ export { SubprocessSandbox } from "./runtime/tools/subprocess-sandbox";
 export type { WorkerSandboxOptions } from "./runtime/tools/worker-sandbox";
 export { WorkerSandbox } from "./runtime/tools/worker-sandbox";
 export type {
-	GlobalCompactionMode,
-	GlobalCompactionStrategy,
 	GlobalPlanActMode,
 	GlobalSettings,
 } from "./services/global-settings";
@@ -137,8 +135,6 @@ export {
 	isModelToolEnabledGlobally,
 	isPluginDisabledGlobally,
 	isToolDisabledGlobally,
-	readCompactionModeGlobally,
-	readCompactionStrategyGlobally,
 	readGlobalSettings,
 	readPlanActModeGlobally,
 	readToolAutoApproveGlobally,
@@ -147,8 +143,6 @@ export {
 	resolveDisabledToolNames,
 	resolveModelToolSettings,
 	setAutoUpdateEnabledGlobally,
-	setCompactionModeGlobally,
-	setCompactionStrategyGlobally,
 	setDisabledAgentPlugin,
 	setDisabledPlugin,
 	setDisabledTools,

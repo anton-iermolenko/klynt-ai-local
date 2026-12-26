@@ -6,10 +6,6 @@ import {
 	KLYNT_REPOSITORY_URL,
 	KLYNT_TAGLINE,
 } from "../tui/components/klynt-splash-static";
-import {
-	CLI_COMPACTION_MODE_OPTION_DESCRIPTION,
-	parseCliCompactionMode,
-} from "../utils/compaction-mode";
 import type { ParsedArgs } from "../utils/types";
 
 export { CommanderError };
@@ -46,7 +42,6 @@ export function addRootOptions(cmd: Command): Command {
 				"--thinking <level>",
 				"Set reasoning effort: none|low|medium|high|xhigh. Bare --thinking uses medium; omitted uses the level last chosen with /model, or the provider default.",
 			)
-			.option("--compaction <mode>", CLI_COMPACTION_MODE_OPTION_DESCRIPTION)
 			.option(
 				"-i, --tui",
 				"Open the terminal user interface (TUI) for interactive sessions",
@@ -199,16 +194,6 @@ export function commanderToParsedArgs(program: Command): ParsedArgs {
 			}
 		} else if (effort) {
 			result.invalidThinkingLevel = effort;
-		}
-	}
-
-	if (opts.compaction !== undefined) {
-		const mode = String(opts.compaction).trim().toLowerCase();
-		const compactionMode = parseCliCompactionMode(mode);
-		if (compactionMode) {
-			result.compactionMode = compactionMode;
-		} else if (mode) {
-			result.invalidCompactionMode = mode;
 		}
 	}
 

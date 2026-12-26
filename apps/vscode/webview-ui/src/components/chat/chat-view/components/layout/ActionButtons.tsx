@@ -31,7 +31,7 @@ interface ActionButtonsProps {
  */
 export const ActionButtons: React.FC<ActionButtonsProps> = ({ task, messages, chatState, mode, messageHandlers }) => {
 	const { getDraftSnapshot, setSendingDisabled } = chatState
-	const { turnState, foregroundCommandRunning } = useExtensionState()
+	const { turnState } = useExtensionState()
 
 	// Tracks the ask the user last acted on. Clicking a footer button latches this so the
 	// buttons disable immediately (and survive the trailing bookkeeping re-renders before the
@@ -49,8 +49,8 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({ task, messages, ch
 	// buttons immune to trailing bookkeeping messages and never disagree with the thinking
 	// indicator (RC1).
 	const buttonConfig = useMemo(() => {
-		return getButtonConfigFromState(messages, turnState, mode, foregroundCommandRunning)
-	}, [messages, turnState, mode, foregroundCommandRunning])
+		return getButtonConfigFromState(messages, turnState, mode)
+	}, [messages, turnState, mode])
 
 	// Identity of the ask that currently owns the footer buttons. The button config objects are
 	// shared singletons (e.g. BUTTON_CONFIGS.tool_approve), so two consecutive identical asks

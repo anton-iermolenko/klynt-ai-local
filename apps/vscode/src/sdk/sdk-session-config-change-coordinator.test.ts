@@ -17,7 +17,6 @@ describe("SdkSessionConfigChangeCoordinator", () => {
 	it("does nothing when a session setting did not change", () => {
 		const { coordinator, options } = makeCoordinator({ activeSession: makeActiveSession() })
 
-		coordinator.handleTerminalExecutionModeChanged("vscodeTerminal", "vscodeTerminal")
 		coordinator.handleCheckpointsSettingChanged(true, true)
 
 		expect(options.rebuilds.request).not.toHaveBeenCalled()
@@ -109,13 +108,6 @@ describe("SdkSessionConfigChangeCoordinator", () => {
 
 	it.each([
 		{
-			name: "terminal execution mode",
-			change: (coordinator: SdkSessionConfigChangeCoordinator) =>
-				coordinator.handleTerminalExecutionModeChanged("backgroundExec", "vscodeTerminal"),
-			reason: "terminalExecutionMode",
-			disposeReason: "terminalExecutionModeChange",
-		},
-		{
 			name: "checkpoint setting",
 			change: (coordinator: SdkSessionConfigChangeCoordinator) => coordinator.handleCheckpointsSettingChanged(true, false),
 			reason: "checkpoints",
@@ -126,7 +118,6 @@ describe("SdkSessionConfigChangeCoordinator", () => {
 		const { coordinator, options, runScheduledRebuild } = makeCoordinator({
 			activeSession,
 			mode: "plan",
-			terminalMode: "vscodeTerminal",
 		})
 
 		change(coordinator)
@@ -180,7 +171,6 @@ function makeCoordinator(input: Partial<MakeCoordinatorInput> = {}) {
 	const options = {
 		stateManager: {
 			getGlobalSettingsKey: vi.fn(() => input.mode ?? "act"),
-			getGlobalStateKey: vi.fn(() => input.terminalMode ?? "backgroundExec"),
 		} as unknown as StateManager,
 		sessions: {
 			getActiveSession: vi.fn(() => activeSession),
@@ -266,7 +256,6 @@ function makeActiveSession(overrides: Partial<{ isRunning: boolean }> = {}) {
 interface MakeCoordinatorInput {
 	activeSession?: ReturnType<typeof makeActiveSession>
 	mode?: "plan" | "act"
-	terminalMode?: "vscodeTerminal" | "backgroundExec"
 }
 
 async function waitFor(predicate: () => boolean): Promise<void> {

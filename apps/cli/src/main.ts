@@ -24,10 +24,6 @@ import { filterChatModels } from "./utils/chat-models";
 import { registerClineClientIdentity } from "./utils/cline-client-identity";
 import { getCliBuildInfo } from "./utils/common";
 import {
-	buildCliCompactionConfig,
-	CLI_COMPACTION_MODE_EXPECTED_TEXT,
-} from "./utils/compaction-mode";
-import {
 	configureSandboxEnvironment,
 	normalizeAutoApproveArgs,
 	resolveWorkspaceRoot,
@@ -48,7 +44,6 @@ import {
 } from "./utils/provider-auth";
 import { resolveCliReasoning } from "./utils/reasoning";
 import {
-	resolveStartupCompactionMode,
 	resolveStartupMode,
 	resolveStartupToolAutoApprove,
 } from "./utils/startup-settings";
@@ -739,13 +734,6 @@ export async function runCli(): Promise<void> {
 		process.exitCode = 1;
 		return;
 	}
-	if (args.invalidCompactionMode) {
-		writeErr(
-			`invalid compaction mode "${args.invalidCompactionMode}" (expected ${CLI_COMPACTION_MODE_EXPECTED_TEXT})`,
-		);
-		process.exitCode = 1;
-		return;
-	}
 	if (args.invalidAutoApprove) {
 		writeErr(
 			`invalid auto-approve value "${args.invalidAutoApprove}" (expected "true" or "false")`,
@@ -882,10 +870,6 @@ export async function runCli(): Promise<void> {
 	const effectiveMode = args.goal
 		? "act"
 		: resolveStartupMode(args, persistedGlobalSettings);
-	const effectiveCompactionMode = resolveStartupCompactionMode(
-		args,
-		persistedGlobalSettings,
-	);
 
 	// Register the SDK early logger as early as possible — before any
 	// provider settings reads — so the full startup sequence is captured.
@@ -1026,10 +1010,11 @@ export async function runCli(): Promise<void> {
 					args.retries ?? CLI_DEFAULT_MAX_CONSECUTIVE_MISTAKES,
 			},
 			checkpoint: CLI_DEFAULT_CHECKPOINT_CONFIG,
-			compaction: buildCliCompactionConfig(
-				effectiveCompactionMode,
-				persistedGlobalSettings.compaction,
-			),
+			compaction: {
+				...persistedGlobalSettings.compaction,
+				enabled: true,
+				strategy: "agentic" as const,
+			},
 			timeoutSeconds: args.timeoutSeconds,
 			sandbox: sandboxEnabled,
 			sandboxDataDir,

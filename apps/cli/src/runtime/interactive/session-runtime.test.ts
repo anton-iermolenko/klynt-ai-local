@@ -533,21 +533,6 @@ describe("createInteractiveSessionRuntime", () => {
 		expect(manager.updateSessionCompactionState).not.toHaveBeenCalled();
 	});
 
-	it("rejects manual compact when compaction is disabled", async () => {
-		const manager = makeManager();
-		const config = createConfig();
-		config.compaction = { enabled: false };
-		const runtime = await makeRuntime(manager, { config });
-
-		await runtime.ensureReady();
-
-		await expect(runtime.compactCurrentSession()).rejects.toThrow(
-			"compaction is off",
-		);
-		expect(compactInteractiveMessagesMock).not.toHaveBeenCalled();
-		expect(manager.updateSessionCompactionState).not.toHaveBeenCalled();
-	});
-
 	it("carries compacted working context across mode-switch restarts", async () => {
 		const firstSessionId = "sess-mode-before";
 		const secondSessionId = "sess-mode-after";

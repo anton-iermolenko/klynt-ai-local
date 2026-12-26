@@ -1,5 +1,5 @@
 import type sinon from "sinon"
-import { CommentReviewControllerCreator, EditPreviewCreator, HostProvider, WebviewProviderCreator } from "@/hosts/host-provider"
+import { CommentReviewControllerCreator, HostProvider, WebviewProviderCreator } from "@/hosts/host-provider"
 import { HostBridgeClientProvider } from "@/hosts/host-provider-types"
 import { vscodeHostBridgeClient } from "@/hosts/vscode/hostbridge/client/host-grpc-client"
 
@@ -11,7 +11,6 @@ import { vscodeHostBridgeClient } from "@/hosts/vscode/hostbridge/client/host-gr
  */
 export function setVscodeHostProviderMock(options?: {
 	webviewProviderCreator?: WebviewProviderCreator
-	editPreviewCreator?: EditPreviewCreator
 	commentReviewControllerCreator?: CommentReviewControllerCreator
 	hostBridgeClient?: HostBridgeClientProvider
 	logToChannel?: (message: string) => void
@@ -23,7 +22,6 @@ export function setVscodeHostProviderMock(options?: {
 	HostProvider.reset()
 	HostProvider.initialize(
 		options?.webviewProviderCreator ?? ((() => {}) as WebviewProviderCreator),
-		options?.editPreviewCreator ?? ((() => {}) as EditPreviewCreator),
 		options?.commentReviewControllerCreator ?? ((() => {}) as CommentReviewControllerCreator),
 		options?.hostBridgeClient ?? vscodeHostBridgeClient,
 		options?.logToChannel ?? ((_: string) => {}),

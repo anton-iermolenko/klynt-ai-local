@@ -1,11 +1,9 @@
 import { createMcpTools, type McpResourceReadResult } from "@cline/core"
+import { createVscodeRunCommandsTool } from "./vscode-run-commands-tool"
 import type { AgentTool, AgentToolContext } from "@cline/shared"
-import type { VscodeTerminalManager } from "@/hosts/vscode/terminal/VscodeTerminalManager"
 import type { McpHub } from "@/services/mcp/McpHub"
 import { resolveMcpServerTimeoutMs } from "@/services/mcp/timeout"
 import { Logger } from "@/shared/services/Logger"
-import type { SdkForegroundCommandCoordinator } from "./sdk-foreground-command-coordinator"
-import { createVscodeRunCommandsTool, VSCODE_FOREGROUND_RUN_COMMANDS_TIMEOUT_MS } from "./vscode-run-commands-tool"
 
 interface McpToolDescriptor {
 	name: string
@@ -53,16 +51,6 @@ export class McpHubToolProvider {
 
 export interface VscodeExtraToolsOptions {
 	cwd?: string
-	/**
-	 * Lazy factory for the VscodeTerminalManager.
-	 * When provided, the custom `run_commands` tool replaces the SDK's
-	 * built-in version with foreground/background terminal support.
-	 */
-	getTerminalManager?: () => VscodeTerminalManager
-	/** Current VS Code terminal execution mode, captured when the session tools are built. */
-	vscodeTerminalExecutionMode?: "vscodeTerminal" | "backgroundExec"
-	/** Registry of in-flight foreground executions for "Proceed While Running". */
-	foregroundCommands?: SdkForegroundCommandCoordinator
 }
 
 export async function createVscodeExtraTools(mcpHub: McpHub, options?: VscodeExtraToolsOptions): Promise<AgentTool[]> {
@@ -93,24 +81,11 @@ export async function createVscodeExtraTools(mcpHub: McpHub, options?: VscodeExt
 	// final text as the completion feedback row.
 	const tools: AgentTool[] = [...mcpTools.flat()]
 
-	// Add the custom run_commands tool when a terminal manager is available.
-	// This replaces the SDK's built-in run_commands, which is suppressed via
-	// tool executor capabilities in VscodeSessionHost.
-	if (options?.getTerminalManager) {
-		const executionMode = options.vscodeTerminalExecutionMode ?? "vscodeTerminal"
-		tools.push(
-			createVscodeRunCommandsTool({
-				cwd: options.cwd ?? process.cwd(),
-				getTerminalManager: options.getTerminalManager,
-				bashTimeoutMs: executionMode === "vscodeTerminal" ? VSCODE_FOREGROUND_RUN_COMMANDS_TIMEOUT_MS : undefined,
-				vscodeTerminalExecutionMode: executionMode,
-				foregroundCommands: options.foregroundCommands,
-			}),
-		)
-		Logger.log(
-			`[VscodeRuntimeTools] Added custom run_commands tool (mode=${executionMode}, timeoutMs=${executionMode === "vscodeTerminal" ? VSCODE_FOREGROUND_RUN_COMMANDS_TIMEOUT_MS : "default"})`,
-		)
-	}
+	// The custom run_commands tool always runs commands in the background; it
+	// replaces the SDK's built-in run_commands, which is suppressed via tool
+	// executor capabilities in VscodeSessionHost.
+	tools.push(createVscodeRunCommandsTool({ cwd: options?.cwd ?? process.cwd() }))
+	Logger.log("[VscodeRuntimeTools] Added background run_commands tool")
 
 	Logger.log(`[VscodeRuntimeTools] Prepared ${tools.length} VSCode extra tools`)
 	return tools

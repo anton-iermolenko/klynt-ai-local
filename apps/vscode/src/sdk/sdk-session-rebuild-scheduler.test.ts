@@ -7,7 +7,7 @@ describe("SdkSessionRebuildScheduler", () => {
 		const scheduler = makeScheduler(activeSession)
 		const rebuild = vi.fn().mockResolvedValue(undefined)
 
-		scheduler.request("terminalExecutionMode", rebuild)
+		scheduler.request("checkpoints", rebuild)
 		await Promise.resolve()
 		expect(rebuild).not.toHaveBeenCalled()
 
@@ -97,7 +97,7 @@ describe("SdkSessionRebuildScheduler", () => {
 		const second = vi.fn().mockResolvedValue(undefined)
 
 		scheduler.request("mcpTools", first)
-		scheduler.request("terminalExecutionMode", second)
+		scheduler.request("checkpoints", second)
 		await vi.waitFor(() => expect(first).toHaveBeenCalledOnce())
 		expect(second).not.toHaveBeenCalled()
 

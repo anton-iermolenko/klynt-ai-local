@@ -1,6 +1,5 @@
 import { WebviewProvider } from "@/core/webview"
 import { CommentReviewController } from "@/integrations/editor/CommentReviewController"
-import { EditPreview } from "@/integrations/editor/EditPreview"
 import { HostBridgeClientProvider } from "./host-provider-types"
 /**
  * Singleton class that manages host-specific providers for dependency injection.
@@ -11,15 +10,12 @@ import { HostBridgeClientProvider } from "./host-provider-types"
  * implementations in a platform-agnostic way.
  *
  * Usage:
- * - Initialize once: HostProvider.initialize(webviewCreator, editPreviewCreator, hostBridge)
  * - Access HostBridge services: HostProvider.window.showMessage()
- * - Access Host Provider factories: HostProvider.get().createEditPreview()
  */
 export class HostProvider {
 	private static instance: HostProvider | null = null
 
 	createWebviewProvider: WebviewProviderCreator
-	createEditPreview: EditPreviewCreator
 	createCommentReviewController: CommentReviewControllerCreator
 	hostBridge: HostBridgeClientProvider
 
@@ -48,7 +44,6 @@ export class HostProvider {
 	// Private constructor to enforce singleton pattern
 	private constructor(
 		createWebviewProvider: WebviewProviderCreator,
-		createEditPreview: EditPreviewCreator,
 		createCommentReviewController: CommentReviewControllerCreator,
 		hostBridge: HostBridgeClientProvider,
 		logToChannel: LogToChannel,
@@ -58,7 +53,6 @@ export class HostProvider {
 		globalStorageFsPath: string,
 	) {
 		this.createWebviewProvider = createWebviewProvider
-		this.createEditPreview = createEditPreview
 		this.createCommentReviewController = createCommentReviewController
 		this.hostBridge = hostBridge
 		this.logToChannel = logToChannel
@@ -70,7 +64,6 @@ export class HostProvider {
 
 	public static initialize(
 		webviewProviderCreator: WebviewProviderCreator,
-		editPreviewCreator: EditPreviewCreator,
 		commentReviewControllerCreator: CommentReviewControllerCreator,
 		hostBridgeProvider: HostBridgeClientProvider,
 		logToChannel: LogToChannel,
@@ -84,7 +77,6 @@ export class HostProvider {
 		}
 		HostProvider.instance = new HostProvider(
 			webviewProviderCreator,
-			editPreviewCreator,
 			commentReviewControllerCreator,
 			hostBridgeProvider,
 			logToChannel,
@@ -139,11 +131,6 @@ export class HostProvider {
  * A function that creates WebviewProvider instances
  */
 export type WebviewProviderCreator = () => WebviewProvider
-
-/**
- * A function that creates EditPreview instances (read-only virtual diff previews)
- */
-export type EditPreviewCreator = () => EditPreview
 
 /**
  * A function that creates CommentReviewController instances

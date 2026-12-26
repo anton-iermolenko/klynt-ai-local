@@ -874,11 +874,6 @@ export function createInteractiveSessionRuntime(input: {
 		workingContextMessagesAfter?: number;
 		compacted: boolean;
 	}> => {
-		if (input.config.compaction?.enabled === false) {
-			throw new Error(
-				"Cannot compact because compaction is off for this session.",
-			);
-		}
 		const manager = sessionManager;
 		const sourceSessionId = activeSessionId;
 		if (!manager || !sourceSessionId) {

@@ -36,9 +36,8 @@ with tempfile.TemporaryDirectory(prefix='cline-fork-verify-') as temp:
     (settings/'models.json').write_text(json.dumps({'version':1,'providers':{'openai-compatible':{'models':{'qwen-27b':model}}}}))
     env={**os.environ,'HOME':temp,'CLINE_DIR':str(root/'.cline'),'CLINE_DATA_DIR':str(data),'CLINE_NO_AUTO_UPDATE':'1'}
     # The mock returns plain text. Act mode ends the turn after that reply.
-    args=[BINARY,'--act','--data-dir',str(data),'--cwd',str(root/'workspace'),'--hooks-dir',str(root/'hooks'),'--provider','openai-compatible','--model','qwen-27b','--json','--compaction','basic','--timeout','30','Reply READY. Do not call tools.']
+    args=[BINARY,'--act','--data-dir',str(data),'--cwd',str(root/'workspace'),'--hooks-dir',str(root/'hooks'),'--provider','openai-compatible','--model','qwen-27b','--json','--timeout','30','Reply READY. Do not call tools.']
     if compaction_guard:
-        args[args.index('--compaction')+1] = 'agentic'
         args[-1] = 'Keep this full protected prompt: ' + 'x' * 60000
     if '--tui' in sys.argv:
         args.remove('--json'); args.insert(1,'--tui')

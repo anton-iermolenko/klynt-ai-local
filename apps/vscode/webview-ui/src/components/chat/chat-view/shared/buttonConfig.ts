@@ -5,7 +5,7 @@ import type { Mode } from "@shared/storage/types"
  * Button action types that determine the behavior
  */
 export type SubmittingButtonActionType = "approve" | "reject" | "proceed"
-export type ButtonActionType = SubmittingButtonActionType | "proceed_while_running" | "new_task" | "cancel" | "utility" | "retry"
+export type ButtonActionType = SubmittingButtonActionType | "new_task" | "cancel" | "utility" | "retry"
 
 /**
  * Button configuration for different message states
@@ -183,17 +183,6 @@ export const BUTTON_CONFIGS: Record<string, ButtonConfig> = {
 		secondaryAction: "cancel",
 	},
 
-	// A foreground terminal command is running (SDK path): the user can detach
-	// it and let the agent proceed with the partial output, or cancel the task.
-	foreground_command_running: {
-		sendingDisabled: true,
-		enableButtons: true,
-		primaryText: "Proceed While Running",
-		secondaryText: "Cancel",
-		primaryAction: "proceed_while_running",
-		secondaryAction: "cancel",
-	},
-
 	// Default states
 	default: {
 		sendingDisabled: false,
@@ -359,19 +348,12 @@ export function getButtonConfigForMessages(messages: ClineMessage[], mode: Mode 
  * The button SET is chosen by phase; the LABEL/variant for approvals (Save vs Approve, command
  * vs tool vs MCP vs subagents) comes from the anchored message (turnState.anchorTs).
  */
-export function buttonsForPhase(
-	turnState: TurnState,
-	anchoredMessage: ClineMessage | undefined,
-	foregroundCommandRunning = false,
-): ButtonConfig {
+export function buttonsForPhase(turnState: TurnState, anchoredMessage: ClineMessage | undefined): ButtonConfig {
 	switch (turnState.phase) {
 		case "idle":
 			return BUTTON_CONFIGS.default
 		case "streaming":
-			// A running foreground terminal command offers "Proceed While Running":
-			// detach the command (output continues to a log file) and let the
-			// agent continue with the partial output.
-			return foregroundCommandRunning ? BUTTON_CONFIGS.foreground_command_running : BUTTON_CONFIGS.partial
+			return BUTTON_CONFIGS.partial
 		case "completed":
 			return BUTTON_CONFIGS.completion_result
 		case "resumable":
@@ -405,11 +387,10 @@ export function getButtonConfigFromState(
 	messages: ClineMessage[],
 	turnState: TurnState | undefined,
 	mode: Mode = "act",
-	foregroundCommandRunning = false,
 ): ButtonConfig {
 	if (turnState) {
 		const anchored = getTurnStateMessage(messages, turnState)
-		return buttonsForPhase(turnState, anchored, foregroundCommandRunning)
+		return buttonsForPhase(turnState, anchored)
 	}
 	return getButtonConfigForMessages(messages, mode)
 }

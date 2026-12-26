@@ -39,7 +39,6 @@ export const HighUsage: Story = {
 		tokensOut: 28_000,
 		cacheWrites: 5_200,
 		cacheReads: 3_800,
-		useAutoCondense: false,
 	},
 	parameters: {
 		docs: {

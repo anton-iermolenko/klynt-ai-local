@@ -25,7 +25,6 @@ Usage: klynt [options] [command] [prompt]
 | `--auto-approve <boolean>` | `true` or `false` | `false` | Set tool auto-approval for all tools. Without it, tool calls require approval. |
 | `-c, --cwd <path>` | Directory path | Current directory | Working directory. |
 | `--thinking <level>` | `none`, `low`, `medium`, `high`, `xhigh` | Provider default / last `/model` choice | Set reasoning effort. Bare `--thinking` uses `medium`; omitting it uses the level last chosen with `/model`, or the provider default. |
-| `--compaction <mode>` | `agentic`, `basic`, `off` | `agentic` | Context compaction mode. |
 | `-i, --tui` | | | Open the terminal user interface (TUI) for interactive sessions. |
 | `--id <session-id>` | Session id | | Resume an existing session by ID. |
 | `-P, --provider <id>` | Provider id | `openai-compatible` | Provider id for the session. |

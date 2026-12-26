@@ -38,9 +38,7 @@ Schema: `GlobalSettingsSchema` in `sdk/packages/core/src/services/global-setting
 | --- | --- | --- | --- |
 | `autoUpdateEnabled` | boolean | `true` | Missing or invalid values fall back to `true`; always emitted when Klynt writes the file. |
 | `localOnlyProviders` | boolean | omitted | Deprecated compatibility key from older installations. It is accepted and preserved on load, but it no longer gates or filters providers; the provider set is fixed to local providers. |
-| `compactionStrategy` | `"basic"` or `"agentic"` | `"agentic"` when unset | Invalid values normalize to `"agentic"`. |
-| `compactionEnabled` | boolean | omitted | `false` disables compaction while preserving the chosen `compactionStrategy`; `true` re-enables it. Invalid values are ignored. |
-| `compaction` | object | omitted | Optional keys: `maxTargetTokens` (positive integer), `targetTokens` (positive integer, must be `<= maxTargetTokens` when both are present), `summaryTokens` (positive integer). An invalid block is discarded. |
+| `compaction` | object | omitted | Optional context-budget keys: `maxTargetTokens` (positive integer), `targetTokens` (positive integer, must be `<= maxTargetTokens` when both are present), `summaryTokens` (positive integer). An invalid block is discarded. Compaction itself is always enabled and always uses the agentic strategy. |
 | `planActMode` | `"plan"` or `"act"` | omitted | Invalid values are ignored. |
 | `toolAutoApprove` | boolean | omitted | Global tool auto-approval preference; invalid values are ignored. |
 | `tuiTheme` | string | omitted | Trimmed; empty or whitespace-only values are ignored. |
@@ -59,8 +57,6 @@ Example:
 ```json
 {
   "autoUpdateEnabled": true,
-  "compactionEnabled": true,
-  "compactionStrategy": "agentic",
   "compaction": {
     "maxTargetTokens": 60000,
     "targetTokens": 30000
@@ -204,8 +200,6 @@ Example:
 | `favoritedModelIds` | string array | `[]` |
 | `mcpMarketplaceEnabled` | boolean | `true` |
 | `mcpResponsesCollapsed` | boolean | `false` |
-| `terminalReuseEnabled` | boolean | `true` |
-| `vscodeTerminalExecutionMode` | `"vscodeTerminal"` or `"backgroundExec"` | `"vscodeTerminal"` |
 | `isNewUser` | boolean | `true` |
 | `welcomeViewCompleted` | boolean or null/undefined | absent |
 | `mcpDisplayMode` | `"rich"`, `"plain"` or `"markdown"` | `"plain"` |
@@ -236,16 +230,17 @@ These keys live alongside general state. Most are optional and default to `undef
 | `browserSettings` | object | see below | Stored values are merged over the defaults (top-level fields) when loaded. |
 | `planActSeparateModelsSetting` | boolean | `false` | Computed setting. |
 | `enableCheckpointsSetting` | boolean | `true` | Git checkpoint creation. |
-| `shellIntegrationTimeout` | number | `4000` | Shell integration timeout in milliseconds. |
 | `defaultTerminalProfile` | string | `"default"` | Terminal profile name. |
 | `hooksEnabled` | boolean | `true` | Runtime hooks. |
-| `useAutoCondense` | boolean | `true` | Automatic context compaction. |
 | `subagentsEnabled` | boolean | `false` | Subagent spawning. |
 | `worktreesEnabled` | boolean | `false` | Git worktree support. |
 | `preferredLanguage` | string | `"English"` | Preferred response language. |
 | `mode` | `"plan"` or `"act"` | `"act"` | Current mode. |
-| `backgroundEditEnabled` | boolean | `false` | Background file edits. |
 | `showFeatureTips` | boolean | `false` | Feature tips. |
+
+Legacy compaction keys in older files (`compactionStrategy`, `compactionEnabled`, and the extension-state `useAutoCondense`) are accepted on load and ignored: Klynt always runs automatic compaction with the agentic strategy and only the `compaction` budget above is configurable.
+
+Legacy execution-mode keys (`vscodeTerminalExecutionMode`, `shellIntegrationTimeout`, `terminalReuseEnabled`, and `backgroundEditEnabled`) are accepted on load and ignored: agent commands always run in the background and file edits always apply in the background without opening or stealing editor documents. `defaultTerminalProfile` still selects the shell used for background commands.
 
 Default `autoApprovalSettings`:
 

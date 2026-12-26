@@ -7,37 +7,24 @@ import type {
 import { formatModeSwitchNotice, type ModeSwitchNotice } from "@cline/shared"
 import type { Mode } from "@shared/storage/types"
 import { StateManager } from "@/core/storage/StateManager"
-import type { VscodeTerminalManager } from "@/hosts/vscode/terminal/VscodeTerminalManager"
 import { McpHub } from "@/services/mcp/McpHub"
 import { Logger } from "@/shared/services/Logger"
 import type { ActiveSession } from "./cline-session-factory"
-import type { SdkForegroundCommandCoordinator } from "./sdk-foreground-command-coordinator"
 import { buildToolPolicies } from "./sdk-tool-policies"
 import type { SdkSessionHost } from "./session-host"
 import { VscodeSessionHost } from "./vscode-session-host"
 
 type RequestToolApprovalHandler = NonNullable<Parameters<typeof VscodeSessionHost.create>[0]["requestToolApproval"]>
 type AskQuestionHandler = NonNullable<Parameters<typeof VscodeSessionHost.create>[0]["askQuestion"]>
-type EditorExecutorHandler = NonNullable<Parameters<typeof VscodeSessionHost.create>[0]["editorExecutor"]>
-type ApplyPatchExecutorHandler = NonNullable<Parameters<typeof VscodeSessionHost.create>[0]["applyPatchExecutor"]>
 type ReadFileExecutorHandler = NonNullable<Parameters<typeof VscodeSessionHost.create>[0]["readFileExecutor"]>
 
 export interface SdkSessionLifecycleOptions {
 	mcpHub: McpHub
 	requestToolApproval: RequestToolApprovalHandler
 	askQuestion: AskQuestionHandler
-	/** Custom `editor` executor (diff-view edit pipeline); replaces the SDK's disk writer. */
-	editorExecutor?: EditorExecutorHandler
-	fileEditorExecutor?: import("@cline/core").FileEditorExecutor
-	/** Custom `apply_patch` executor (reverts the diff preview, then applies via the SDK default). */
-	applyPatchExecutor?: ApplyPatchExecutorHandler
 	/** Custom `read_files` executor (resolves relative paths against the workspace root). */
 	readFileExecutor?: ReadFileExecutorHandler
 	onSessionEvent: (event: CoreSessionEvent) => void
-	/** Lazy factory for the VscodeTerminalManager (foreground terminal support). */
-	getTerminalManager?: () => VscodeTerminalManager
-	/** Registry of in-flight foreground executions for "Proceed While Running". */
-	foregroundCommands?: SdkForegroundCommandCoordinator
 	/** Resolves once the applicable remote config is ready for a new SDK session. */
 	beforeStartSession?: () => Promise<void>
 	/** Returns the latest prepared session-host integration, if any. */
@@ -478,12 +465,7 @@ export class SdkSessionLifecycle {
 				mcpHub: this.options.mcpHub,
 				requestToolApproval: this.options.requestToolApproval,
 				askQuestion: this.options.askQuestion,
-				editorExecutor: this.options.editorExecutor,
-				fileEditorExecutor: this.options.fileEditorExecutor,
-				applyPatchExecutor: this.options.applyPatchExecutor,
 				readFileExecutor: this.options.readFileExecutor,
-				getTerminalManager: this.options.getTerminalManager,
-				foregroundCommands: this.options.foregroundCommands,
 				beforeStartSession: this.options.beforeStartSession,
 
 			})

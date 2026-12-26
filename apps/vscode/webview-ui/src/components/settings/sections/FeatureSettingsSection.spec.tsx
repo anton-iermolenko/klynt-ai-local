@@ -9,12 +9,9 @@ const mockExtensionState = vi.hoisted(() => ({
 		hooksEnabled: false,
 		showFeatureTips: false,
 		mcpDisplayMode: "rich",
-		useAutoCondense: false,
-		compactionStrategy: "basic",
 		subagentsEnabled: false,
 		worktreesEnabled: { user: true, featureFlag: true },
 		remoteConfigSettings: {},
-		backgroundEditEnabled: false,
 	},
 }))
 
@@ -31,8 +28,6 @@ describe("FeatureSettingsSection", () => {
 		mockUpdateSetting.mockClear()
 		mockExtensionState.value = {
 			...mockExtensionState.value,
-			useAutoCondense: false,
-			compactionStrategy: "basic",
 		}
 	})
 
@@ -58,22 +53,6 @@ describe("FeatureSettingsSection", () => {
 
 		expect(editorSection?.querySelector("#show-feature-tips-setting-control")).toBeTruthy()
 		expect(agentSection?.querySelector("#show-feature-tips-setting-control")).toBeNull()
-	})
-
-	it("renders the Auto Compact Strategy setting in the Agent section", () => {
-		const { container } = render(<FeatureSettingsSection renderSectionHeader={() => null} />)
-
-		expect(screen.getByText("Auto Compact Strategy")).toBeTruthy()
-
-		const agentSection = container.querySelector("#agent-features")
-		expect(agentSection?.textContent).toContain("Basic")
-	})
-
-	it("disables Auto Compact Strategy when Auto Compact is off", () => {
-		const { container } = render(<FeatureSettingsSection renderSectionHeader={() => null} />)
-
-		const strategySelect = container.querySelector("#agent-features button[role='combobox']")
-		expect(strategySelect).toHaveAttribute("disabled")
 	})
 
 	it("calls updateSetting with hooksEnabled when toggled", () => {

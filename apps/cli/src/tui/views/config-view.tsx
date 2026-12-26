@@ -9,15 +9,11 @@ import type {
 	InteractiveConfigTab,
 	LoadInteractiveConfigDataOptions,
 } from "../../tui/interactive-config";
-import {
-	formatCliCompactionMode,
-	getNextCliCompactionMode,
-} from "../../utils/compaction-mode";
-import type { CliCompactionMode, Config } from "../../utils/types";
+import type { Config } from "../../utils/types";
 import { getMcpManagerEntryStatus } from "../components/dialogs/mcp-manager-dialog";
 import { resolveModelDisplayName } from "../components/status-bar";
 import { useDialogPalette, useThemeController } from "../hooks/use-theme";
-import { type DialogPalette, getThemeDefinition } from "../themes";
+import { getThemeDefinition } from "../themes";
 import {
 	type ConfigAction,
 	canDeleteConfigFooterRow,
@@ -120,14 +116,6 @@ function getVisibleWindow<T>(
 	return { items: items.slice(start, end), startIndex: start };
 }
 
-function getCompactionModeColor(
-	mode: CliCompactionMode,
-	palette: DialogPalette,
-): string {
-	if (mode === "agentic") return palette.success;
-	return mode === "basic" ? "yellow" : "gray";
-}
-
 export interface ConfigPanelProps extends ChoiceContext<ConfigAction> {
 	config: Config;
 	configData: InteractiveConfigData;
@@ -136,7 +124,6 @@ export interface ConfigPanelProps extends ChoiceContext<ConfigAction> {
 	) => Promise<InteractiveConfigData>;
 	providerDisplayName: string;
 	currentMode: string;
-	currentCompactionMode: CliCompactionMode;
 	initialTab?: InteractiveConfigTab;
 	onActiveTabChange?: (tab: InteractiveConfigTab) => void;
 	onToggleConfigItem?: (
@@ -149,7 +136,6 @@ export interface ConfigPanelProps extends ChoiceContext<ConfigAction> {
 	) => Promise<InteractiveConfigData | undefined>;
 	onToggleMode: () => void;
 	onToggleAutoApprove: () => void;
-	onSetCompactionMode: (mode: CliCompactionMode) => void;
 }
 
 function groupToolItems(
@@ -405,9 +391,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 		() => readGlobalSettings().autoUpdateEnabled,
 	);
 	const [verbose, setVerbose] = useState(config.verbose);
-	const [compactionMode, setCompactionMode] = useState(
-		props.currentCompactionMode,
-	);
 	const [activeTab, setActiveTab] = useState<InteractiveConfigTab>(() =>
 		resolveInitialConfigTab(props.initialTab),
 	);
@@ -480,7 +463,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 			r.push({ kind: "model" });
 			r.push({ kind: "toggle", id: "mode", label: "Mode" });
 			r.push({ kind: "toggle", id: "theme", label: "Theme" });
-			r.push({ kind: "toggle", id: "compaction", label: "Compaction" });
 			r.push({
 				kind: "toggle",
 				id: "auto-approve",
@@ -641,12 +623,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 							return next;
 						});
 						break;
-					case "compaction": {
-						const nextMode = getNextCliCompactionMode(compactionMode);
-						setCompactionMode(nextMode);
-						props.onSetCompactionMode(nextMode);
-						break;
-					}
 					case "verbose":
 						config.verbose = !verbose;
 						setVerbose(!verbose);
@@ -852,9 +828,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 						} else if (row.id === "auto-update") {
 							value = autoUpdateEnabled ? "● on" : "○ off";
 							valueColor = autoUpdateEnabled ? palette.success : "gray";
-						} else if (row.id === "compaction") {
-							value = formatCliCompactionMode(compactionMode);
-							valueColor = getCompactionModeColor(compactionMode, palette);
 						} else {
 							value = verbose ? "● on" : "○ off";
 							valueColor = verbose ? palette.success : "gray";

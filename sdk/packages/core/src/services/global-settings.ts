@@ -34,23 +34,12 @@ const GlobalSettingsStringListSchema = z
 		return normalized.length > 0 ? normalized : undefined;
 	});
 
-const GlobalCompactionStrategySchema = z
-	.enum(["basic", "agentic"])
-	.catch("agentic");
-
 const ModelToolSettingsSchema = z
 	.partialRecord(
 		z.enum(CONFIGURABLE_MODEL_TOOL_NAMES),
 		z.object({ enabled: z.boolean() }).strip(),
 	)
 	.optional();
-
-export type GlobalCompactionStrategy = z.infer<
-	typeof GlobalCompactionStrategySchema
->;
-
-/** Compaction strategy plus the "off" state surfaced by the CLI settings UI. */
-export type GlobalCompactionMode = GlobalCompactionStrategy | "off";
 
 const GlobalPlanActModeSchema = z.enum(["plan", "act"]);
 
@@ -60,8 +49,6 @@ export const GlobalSettingsSchema = z
 	.object({
 		autoUpdateEnabled: z.boolean().default(true).catch(true),
 		localOnlyProviders: z.boolean().optional().catch(undefined),
-		compactionStrategy: GlobalCompactionStrategySchema.optional(),
-		compactionEnabled: z.boolean().optional().catch(undefined),
 		compaction: z
 			.object({
 				maxTargetTokens: z.number().int().positive().optional(),
@@ -116,8 +103,6 @@ export const GlobalSettingsSchema = z
 		const normalized: {
 			autoUpdateEnabled: boolean;
 			localOnlyProviders?: boolean;
-			compactionStrategy?: GlobalCompactionStrategy;
-			compactionEnabled?: boolean;
 			compaction?: { maxTargetTokens?: number; targetTokens?: number };
 			planActMode?: GlobalPlanActMode;
 			toolAutoApprove?: boolean;
@@ -147,12 +132,6 @@ export const GlobalSettingsSchema = z
 			normalized.webPageProvider = settings.webPageProvider;
 
 		if (settings.fileEditor) normalized.fileEditor = settings.fileEditor;
-		if (settings.compactionStrategy) {
-			normalized.compactionStrategy = settings.compactionStrategy;
-		}
-		if (settings.compactionEnabled !== undefined) {
-			normalized.compactionEnabled = settings.compactionEnabled;
-		}
 		if (settings.compaction) normalized.compaction = settings.compaction;
 		if (settings.planActMode) {
 			normalized.planActMode = settings.planActMode;
@@ -303,45 +282,6 @@ export function setAutoUpdateEnabledGlobally(
 		},
 		_options,
 	);
-}
-
-export function readCompactionStrategyGlobally(): GlobalCompactionStrategy {
-	return readGlobalSettings().compactionStrategy ?? "agentic";
-}
-
-export function setCompactionStrategyGlobally(
-	compactionStrategy: GlobalCompactionStrategy,
-): void {
-	writeGlobalSettings({ ...readGlobalSettings(), compactionStrategy });
-}
-
-/**
- * Returns the persisted compaction mode including the disabled state, or
- * undefined when the user never chose one (callers apply their own default).
- */
-export function readCompactionModeGlobally(): GlobalCompactionMode | undefined {
-	const settings = readGlobalSettings();
-	if (settings.compactionEnabled === false) {
-		return "off";
-	}
-	return settings.compactionStrategy;
-}
-
-/**
- * Persists the full compaction mode. Selecting "off" keeps the previously
- * chosen strategy so re-enabling compaction restores it.
- */
-export function setCompactionModeGlobally(mode: GlobalCompactionMode): void {
-	const settings = readGlobalSettings();
-	if (mode === "off") {
-		writeGlobalSettings({ ...settings, compactionEnabled: false });
-		return;
-	}
-	writeGlobalSettings({
-		...settings,
-		compactionEnabled: true,
-		compactionStrategy: mode,
-	});
 }
 
 export function readPlanActModeGlobally(): GlobalPlanActMode | undefined {

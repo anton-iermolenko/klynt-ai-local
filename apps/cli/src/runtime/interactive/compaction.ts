@@ -85,6 +85,7 @@ export async function compactInteractiveMessages(input: {
 			compaction: {
 				...input.config.compaction,
 				enabled: true,
+				strategy: "agentic",
 			},
 			logger: input.config.logger,
 

@@ -15,7 +15,6 @@ import {
 	type CoreSessionConfig,
 	getProviderAuthHandler,
 	type ProviderSettings,
-	readCompactionStrategyGlobally,
 	readGlobalSettings,
 	resolveProviderApiKeyFromSettings,
 	type StartSessionResult,
@@ -919,12 +918,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	}
 
 	const stateManager = StateManager.get()
-	// Auto compact is on by default; keep this fallback aligned with the
-	// `useAutoCondense` default in shared/storage/state-keys.ts.
-	const globalUseAutoCondense = stateManager.getGlobalSettingsKey("useAutoCondense") ?? true
-	const compactionStrategy = readCompactionStrategyGlobally()
 	const enableCheckpoints = stateManager.getGlobalSettingsKey("enableCheckpointsSetting") ?? true
-	const useAutoCondense = input.taskSettings?.useAutoCondense ?? globalUseAutoCondense
 
 	// Core resolves providers against the SDK registry, which uses the SDK's
 	// own provider id spelling (e.g. "openai-compatible" rather than the
@@ -1002,15 +996,11 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 		},
 		enableSpawnAgent: false,
 		enableAgentTeams: false,
-		...(useAutoCondense
-			? {
-					compaction: {
-						...readGlobalSettings().compaction,
-						enabled: true,
-						strategy: compactionStrategy,
-					},
-				}
-			: {}),
+		compaction: {
+			...readGlobalSettings().compaction,
+			enabled: true,
+			strategy: "agentic" as const,
+		},
 		disableMcpSettingsTools: true,
 		mode: mode === "plan" ? "plan" : "act",
 		...reasoningConfig,
@@ -1028,9 +1018,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 						localInference: nativeSettings,
 						maxOutputTokens: nativeSettings?.maxOutputTokens,
 					},
-					...(useAutoCondense
-						? { compaction: { ...nativeSettings?.compaction, enabled: true, strategy: compactionStrategy } }
-						: {}),
+					compaction: { ...nativeSettings?.compaction, enabled: true, strategy: "agentic" as const },
 				}
 			: {}),
 		maxIterations: undefined,

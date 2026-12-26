@@ -17,7 +17,6 @@ interface ContextWindowInfoProps {
 }
 
 interface ContextWindowProgressProps extends ContextWindowInfoProps {
-	useAutoCondense: boolean
 	lastApiReqTotalTokens?: number
 	contextWindow?: number
 	maxInputTokens?: number
@@ -65,7 +64,6 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	compactTask,
 	lastApiReqTotalTokens = 0,
 	onSendMessage,
-	useAutoCondense,
 	tokensIn,
 	tokensOut,
 	cacheWrites,

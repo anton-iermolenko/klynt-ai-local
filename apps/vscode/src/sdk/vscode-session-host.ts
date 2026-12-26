@@ -5,7 +5,6 @@
 // still provides its custom McpHub-backed runtime builder.
 
 import {
-	type ApplyPatchExecutor,
 	type AskQuestionExecutor,
 	ClineCore,
 	type ClineCoreListHistoryOptions,
@@ -13,7 +12,6 @@ import {
 	type CompareCheckpointInput,
 	type CompareCheckpointResult,
 	type CoreSessionEvent,
-	type EditorExecutor,
 	type HookEventPayload,
 	type PendingPromptMutationResult,
 	type PendingPromptsDeleteInput,
@@ -33,14 +31,10 @@ import {
 	toClineCoreStartInput,
 } from "@cline/core"
 import { RUNTIME_CONFIG_EXTENSION_KINDS, type ToolApprovalRequest, type ToolApprovalResult, type ToolPolicy } from "@cline/shared"
-import { StateManager } from "@/core/storage/StateManager"
-import type { VscodeTerminalManager } from "@/hosts/vscode/terminal/VscodeTerminalManager"
 import type { McpHub } from "@/services/mcp/McpHub"
 import { Logger } from "@/shared/services/Logger"
-import type { SdkForegroundCommandCoordinator } from "./sdk-foreground-command-coordinator"
 import type { SdkSessionHost } from "./session-host"
 import { createVscodeExtraTools } from "./vscode-runtime-builder"
-import { getEffectiveTerminalExecutionMode } from "./vscode-terminal-execution-mode"
 
 export interface VscodeSessionHostOptions {
 	mcpHub: McpHub
@@ -56,17 +50,6 @@ export interface VscodeSessionHostOptions {
 	/** Executor for the SDK's built-in ask_question tool (equivalent to classic ask_followup_question). */
 	askQuestion?: AskQuestionExecutor
 	/**
-	 * Custom `editor` tool executor (diff-view edit pipeline). Fully replaces the SDK's
-	 * default disk-writing executor.
-	 */
-	editorExecutor?: EditorExecutor
-	fileEditorExecutor?: import("@cline/core").FileEditorExecutor
-	/**
-	 * Custom `apply_patch` tool executor (reverts the approval-time diff preview before
-	 * delegating to the SDK's default patch application).
-	 */
-	applyPatchExecutor?: ApplyPatchExecutor
-	/**
 	 * Custom `read_files` executor (resolves relative paths against the workspace root
 	 * instead of the extension host's process.cwd(), which is usually "/").
 	 */
@@ -76,14 +59,6 @@ export interface VscodeSessionHostOptions {
 	/** Resolves once the applicable remote config is ready for a new SDK session. */
 	beforeStartSession?: () => Promise<void>
 	/** Returns the latest prepared session-host integration, if any. */
-	/**
-	 * Lazy factory for the VscodeTerminalManager.
-	 * When provided, the SDK's built-in `run_commands` is suppressed and replaced
-	 * with a custom tool that supports foreground/background terminal execution.
-	 */
-	getTerminalManager?: () => VscodeTerminalManager
-	/** Registry of in-flight foreground executions for "Proceed While Running". */
-	foregroundCommands?: SdkForegroundCommandCoordinator
 }
 
 export class VscodeSessionHost implements SdkSessionHost {
@@ -113,35 +88,20 @@ export class VscodeSessionHost implements SdkSessionHost {
 		if (options.askQuestion) {
 			toolExecutors.askQuestion = options.askQuestion
 		}
-		if (options.fileEditorExecutor) {
-			toolExecutors.fileEditor = options.fileEditorExecutor
-		}
-		if (options.editorExecutor) {
-			toolExecutors.editor = options.editorExecutor
-		}
-		if (options.applyPatchExecutor) {
-			toolExecutors.applyPatch = options.applyPatchExecutor
-		}
 		if (options.readFileExecutor) {
 			toolExecutors.readFile = options.readFileExecutor
 		}
-		if (options.getTerminalManager) {
-			// Setting bash to undefined suppresses the SDK's createShellTool():
-			// createDefaultTools() checks `enableBash && executors.bash` — falsy
-			// bash means no built-in run_commands tool is created.
-			;(toolExecutors as Record<string, unknown>).bash = undefined
-		}
+		// Setting bash to undefined suppresses the SDK's createShellTool():
+		// createDefaultTools() checks `enableBash && executors.bash` — falsy
+		// bash means no built-in run_commands tool is created.
+		;(toolExecutors as Record<string, unknown>).bash = undefined
 
 		// Both start and checkpoint restore use the same input preparation.
 		const prepareStartSessionInput = async (input: ClineCoreStartInput): Promise<ClineCoreStartInput> => {
 			await options.beforeStartSession?.()
 			const inputWithConfig = input
-			const requestedTerminalExecutionMode = StateManager.get().getGlobalStateKey("vscodeTerminalExecutionMode")
 			const extraTools = await createVscodeExtraTools(options.mcpHub, {
 				cwd: inputWithConfig.config.cwd,
-				getTerminalManager: options.getTerminalManager,
-				vscodeTerminalExecutionMode: getEffectiveTerminalExecutionMode(requestedTerminalExecutionMode),
-				foregroundCommands: options.foregroundCommands,
 			})
 			const config: ClineCoreStartInput["config"] = {
 				...inputWithConfig.config,
@@ -179,9 +139,6 @@ export class VscodeSessionHost implements SdkSessionHost {
 		})
 
 		Logger.log("[VscodeSessionHost] Initialized with ClineCore + VSCode extra tools")
-		if (options.getTerminalManager) {
-			Logger.log("[VscodeSessionHost] SDK run_commands suppressed; using custom foreground/background terminal tool")
-		}
 		return new VscodeSessionHost(inner, prepareStartSessionInput, options)
 	}
 

@@ -121,18 +121,6 @@ describe("createTaskProxy", () => {
 		expect(proxy.api.getModel().id).toBe("unknown")
 	})
 
-	it("should expose stubs for terminal manager", () => {
-		const onAskResponse = vi.fn()
-		const onCancelTask = vi.fn()
-		const proxy = createTaskProxy("session-123", onAskResponse, onCancelTask)
-
-		expect(proxy.browserSession).toBeUndefined()
-		// terminalManager is a stub object with no-op settings methods
-		expect(proxy.terminalManager).toBeDefined()
-		expect(typeof proxy.terminalManager.setDefaultTerminalProfile).toBe("function")
-		expect(typeof proxy.terminalManager.setShellIntegrationTimeout).toBe("function")
-	})
-
 	it("should provide a messageStateHandler", () => {
 		const onAskResponse = vi.fn()
 		const onCancelTask = vi.fn()

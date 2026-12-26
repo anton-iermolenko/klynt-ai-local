@@ -36,7 +36,6 @@ export async function updateSettingsCli(controller: Controller, request: UpdateS
 			planModeApiProvider,
 			actModeApiProvider,
 			// Fields requiring special logic (merging, etc.)
-			useAutoCondense,
 			worktreesEnabled,
 			subagentsEnabled,
 			browserSettings,
@@ -105,13 +104,6 @@ export async function updateSettingsCli(controller: Controller, request: UpdateS
 			controller.task.api = createTaskApiModelShim(modelId)
 		}
 
-		// Update auto-condense setting
-		if (useAutoCondense !== undefined) {
-			if (controller.task) {
-			}
-			controller.stateManager.setGlobalState("useAutoCondense", useAutoCondense)
-		}
-
 		// Update worktrees setting
 		if (worktreesEnabled !== undefined) {
 			controller.stateManager.setGlobalState("worktreesEnabled", worktreesEnabled)
@@ -160,13 +152,9 @@ export async function updateSettingsCli(controller: Controller, request: UpdateS
 		// Update default terminal profile
 		if (defaultTerminalProfile !== undefined && defaultTerminalProfile !== "") {
 			controller.stateManager.setGlobalState("defaultTerminalProfile", defaultTerminalProfile)
-			// Update the live terminal manager so new terminals use the new profile.
-			// Existing terminals are left open — they're keyed by effective shell
-			// and reused when compatible, or skipped when not. No session rebuild
-			// is needed: the run_commands tool re-reads the profile each time a
-			// model request is built, so the description and execution both pick
-			// up the new shell at the next request boundary.
-			controller.terminalManager?.setDefaultTerminalProfile(defaultTerminalProfile)
+			// No session rebuild is needed: the run_commands tool re-reads the
+			// profile each time a model request is built, so the description and
+			// background execution both pick up the new shell at the next request boundary.
 		}
 	}
 

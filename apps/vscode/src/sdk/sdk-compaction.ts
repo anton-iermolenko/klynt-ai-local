@@ -80,12 +80,13 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 			providerConfig: input.config.providerConfig,
 			providerId: input.config.providerId,
 			modelId: input.config.modelId,
-			// Force-enable compaction for this manual request even when
-			// auto-condense is off — the user explicitly asked for it.
+			// Compaction is always enabled and agentic; manual /compact uses the
+			// same strategy and the configured budget overrides.
 			compaction: {
 				...readGlobalSettings().compaction,
 				...input.config.compaction,
 				enabled: true,
+				strategy: "agentic",
 			},
 			logger: input.config.logger,
 

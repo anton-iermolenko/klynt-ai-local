@@ -5,8 +5,6 @@
  */
 
 export * as Llms from "@cline/llms";
-export {
-} from "@cline/llms";
 // Shared contracts and path helpers re-exported for app consumers.
 export type {
 	AddProviderActionRequest,
@@ -496,8 +494,6 @@ export {
 	setActiveConnectorSupervisor,
 } from "./services/connectors/connector-supervisor";
 export type {
-	GlobalCompactionMode,
-	GlobalCompactionStrategy,
 	GlobalPlanActMode,
 	GlobalSettings,
 } from "./services/global-settings";
@@ -511,8 +507,6 @@ export {
 	isModelToolEnabledGlobally,
 	isPluginDisabledGlobally,
 	isToolDisabledGlobally,
-	readCompactionModeGlobally,
-	readCompactionStrategyGlobally,
 	readGlobalSettings,
 	readPlanActModeGlobally,
 	readToolAutoApproveGlobally,
@@ -522,8 +516,6 @@ export {
 	resolveDisabledToolNames,
 	resolveModelToolSettings,
 	setAutoUpdateEnabledGlobally,
-	setCompactionModeGlobally,
-	setCompactionStrategyGlobally,
 	setDisabledAgentPlugin,
 	setDisabledPlugin,
 	setDisabledTools,

@@ -6,15 +6,11 @@ import {
 	GlobalSettingsSchema,
 	isAgentPluginDisabledGlobally,
 	isModelToolEnabledGlobally,
-	readCompactionModeGlobally,
-	readCompactionStrategyGlobally,
 	readGlobalSettings,
 	readPlanActModeGlobally,
 	readToolAutoApproveGlobally,
 	readTuiThemeGlobally,
 	setAutoUpdateEnabledGlobally,
-	setCompactionModeGlobally,
-	setCompactionStrategyGlobally,
 	setDisabledAgentPlugin,
 	setDisabledPlugin,
 	setDisabledTools,
@@ -123,7 +119,6 @@ describe("global-settings", () => {
 			}),
 		).toEqual({
 			autoUpdateEnabled: true,
-			compactionStrategy: "agentic",
 			disabledTools: ["read_files"],
 		});
 		expect(
@@ -281,30 +276,16 @@ describe("global-settings", () => {
 		}
 	});
 
-	it("reads and writes the compaction strategy globally", async () => {
-		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
-		try {
-			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
-
-			expect(readCompactionStrategyGlobally()).toBe("agentic");
-			setCompactionStrategyGlobally("agentic");
-			expect(readCompactionStrategyGlobally()).toBe("agentic");
-		} finally {
-			await rm(root, { recursive: true, force: true });
-		}
-	});
-
-	it("normalizes the persisted general settings fields", () => {
+	it("normalizes persisted general settings and ignores legacy compaction keys", () => {
 		expect(
 			GlobalSettingsSchema.parse({
 				compactionEnabled: false,
+				compactionStrategy: "basic",
 				planActMode: "plan",
 				toolAutoApprove: false,
 			}),
 		).toEqual({
 			autoUpdateEnabled: true,
-			compactionEnabled: false,
 			planActMode: "plan",
 			toolAutoApprove: false,
 		});
@@ -312,6 +293,7 @@ describe("global-settings", () => {
 		expect(
 			GlobalSettingsSchema.parse({
 				compactionEnabled: "yes",
+				compactionStrategy: 42,
 				planActMode: "chaos",
 				toolAutoApprove: 42,
 			}),
@@ -373,39 +355,6 @@ describe("global-settings", () => {
 			// Blank values normalize to unset instead of persisting whitespace.
 			writeGlobalSettings({ tuiTheme: "  " });
 			expect(readTuiThemeGlobally()).toBeUndefined();
-		} finally {
-			await rm(root, { recursive: true, force: true });
-		}
-	});
-
-	it("round-trips the compaction mode including the off state", async () => {
-		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
-		try {
-			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
-
-			expect(readCompactionModeGlobally()).toBeUndefined();
-
-			setCompactionModeGlobally("basic");
-			expect(readCompactionModeGlobally()).toBe("basic");
-
-			// Turning compaction off retains the previous strategy on disk so
-			// re-enabling restores it.
-			setCompactionModeGlobally("off");
-			expect(readCompactionModeGlobally()).toBe("off");
-			expect(readGlobalSettings()).toEqual({
-				autoUpdateEnabled: true,
-				compactionEnabled: false,
-				compactionStrategy: "basic",
-			});
-
-			setCompactionModeGlobally("agentic");
-			expect(readCompactionModeGlobally()).toBe("agentic");
-			expect(readGlobalSettings()).toEqual({
-				autoUpdateEnabled: true,
-				compactionEnabled: true,
-				compactionStrategy: "agentic",
-			});
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}

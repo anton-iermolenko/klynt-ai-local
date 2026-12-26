@@ -11,8 +11,6 @@ option java_package = "bot.cline.proto";
 
 service StateService {
   rpc getLatestState(EmptyRequest) returns (State);
-  rpc updateTerminalConnectionTimeout(UpdateTerminalConnectionTimeoutRequest) returns (UpdateTerminalConnectionTimeoutResponse);
-  rpc updateTerminalReuseEnabled(BooleanRequest) returns (Empty);
   rpc getAvailableTerminalProfiles(EmptyRequest) returns (TerminalProfiles);
   rpc subscribeToState(EmptyRequest) returns (stream State);
   rpc toggleFavoriteModel(StringRequest) returns (Empty);
@@ -112,14 +110,14 @@ message Settings {
   optional BrowserSettings browser_settings = 132;
   optional bool plan_act_separate_models_setting = 134;
   optional bool enable_checkpoints_setting = 135;
-  optional int32 shell_integration_timeout = 136;
+  reserved 136; // was shell_integration_timeout (removed; commands always run in background)
   optional string default_terminal_profile = 137;
-  optional bool use_auto_condense = 143;
+  reserved 143; // was use_auto_condense (removed)
   optional string preferred_language = 145;
   optional PlanActMode mode = 147;
   optional bool hooks_enabled = 152;
   optional bool subagents_enabled = 153;
-  optional bool background_edit_enabled = 155;
+  reserved 155; // was background_edit_enabled (removed)
   optional bool worktrees_enabled = 172;
   map<string, string> open_ai_headers = 177;
   optional bool show_feature_tips = 182;
@@ -227,8 +225,8 @@ message UpdateSettingsRequest {
   optional bool plan_act_separate_models_setting = 4;
   optional bool enable_checkpoints_setting = 5;
   optional bool mcp_marketplace_enabled = 6;
-  optional int32 shell_integration_timeout = 8;
-  optional bool terminal_reuse_enabled = 9;
+  reserved 8; // was shell_integration_timeout (removed)
+  reserved 9; // was terminal_reuse_enabled (removed)
   optional bool mcp_responses_collapsed = 10;
   optional McpDisplayMode mcp_display_mode = 11;
   optional PlanActMode mode = 13;
@@ -236,32 +234,24 @@ message UpdateSettingsRequest {
   reserved 16; // was strict_plan_mode_enabled (removed)
   reserved 17;
   reserved "focus_chain_settings";
-  optional bool use_auto_condense = 18;
+  reserved 18; // was use_auto_condense (removed)
   optional BrowserSettingsUpdate browser_settings = 20;
   optional string default_terminal_profile = 21;
   reserved 22; // was yolo_mode_toggled (removed; migrated into auto_approval_settings)
   optional bool multi_root_enabled = 25;
   optional bool hooks_enabled = 26;
-  optional string vscode_terminal_execution_mode = 27;
+  reserved 27; // was vscode_terminal_execution_mode (removed; commands always run in background)
   reserved 28; // was max_consecutive_mistakes (removed; the SDK owns the mistake limit)
   optional bool subagents_enabled = 29;
   optional int32 subagent_terminal_output_line_limit = 30;
   optional string cline_env = 31;
   optional OnboardingModelGroup onboarding_models = 33;
-  optional bool background_edit_enabled = 36;
+  reserved 36; // was background_edit_enabled (removed)
   optional string oca_reasoning_effort = 37;
   optional bool worktrees_enabled = 40;
   optional bool show_feature_tips = 42;
-  optional string compaction_strategy = 44;
+  reserved 44; // was compaction_strategy (removed)
   optional bool web_search_enabled = 45;
-}
-
-message UpdateTerminalConnectionTimeoutRequest {
-  optional int32 timeout_ms = 1;
-}
-
-message UpdateTerminalConnectionTimeoutResponse {
-  optional int32 timeout_ms = 1;
 }
 
 message ProcessInfo {

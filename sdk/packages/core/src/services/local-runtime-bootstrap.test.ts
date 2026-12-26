@@ -898,6 +898,46 @@ describe("prepareLocalRuntimeBootstrap", () => {
 		expect(bootstrap.providerConfig.fetch).toBeUndefined();
 	});
 
+	it("normalizes legacy compaction settings to always-on agentic while keeping budgets", async () => {
+		const { prepareLocalRuntimeBootstrap } = await import(
+			"./local-runtime-bootstrap"
+		);
+		const input = createStartInput();
+		const config = input.config as typeof input.config & {
+			compaction: {
+				enabled: boolean;
+				strategy: "basic";
+				targetTokens: number;
+				maxTargetTokens: number;
+			};
+		};
+		config.compaction = {
+			enabled: false,
+			strategy: "basic",
+			targetTokens: 4321,
+			maxTargetTokens: 9876,
+		};
+
+		const bootstrap = await prepareLocalRuntimeBootstrap({
+			input,
+			sessionId: "sess-legacy-compaction",
+			providerSettingsManager: createProviderSettingsManager() as never,
+			defaultToolPolicies: undefined,
+			onPluginEvent: () => {},
+			onTeamEvent: () => {},
+			createSpawnTool,
+			readSessionMetadata: async () => undefined,
+			writeSessionMetadata: async () => {},
+		});
+
+		expect(bootstrap.config.compaction).toMatchObject({
+			enabled: true,
+			strategy: "agentic",
+			targetTokens: 4321,
+			maxTargetTokens: 9876,
+		});
+	});
+
 	it("prefers configured extensionContext.client over header-derived identity", async () => {
 		const { prepareLocalRuntimeBootstrap } = await import(
 			"./local-runtime-bootstrap"

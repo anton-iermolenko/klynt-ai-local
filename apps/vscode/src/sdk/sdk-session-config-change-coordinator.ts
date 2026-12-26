@@ -8,7 +8,6 @@ import type { SdkSessionLifecycle } from "./sdk-session-lifecycle"
 import type { SdkSessionRebuildScheduler, SessionRebuildContext, SessionRebuildReason } from "./sdk-session-rebuild-scheduler"
 import type { SdkSessionHost } from "./session-host"
 import type { VscodeSessionHost } from "./vscode-session-host"
-import { getEffectiveTerminalExecutionMode, type VscodeTerminalExecutionMode } from "./vscode-terminal-execution-mode"
 
 type StartInput = Parameters<VscodeSessionHost["start"]>[0]
 type InitialMessages = StartInput["initialMessages"]
@@ -35,18 +34,6 @@ interface RebuildDetails {
 
 export class SdkSessionConfigChangeCoordinator {
 	constructor(private readonly options: SdkSessionConfigChangeCoordinatorOptions) {}
-
-	handleTerminalExecutionModeChanged(previous: VscodeTerminalExecutionMode, next: VscodeTerminalExecutionMode): void {
-		if (previous === next) {
-			return
-		}
-		this.requestRebuild({
-			reason: "terminalExecutionMode",
-			description: `terminal execution mode ${previous} -> ${next}`,
-			disposeReason: "terminalExecutionModeChange",
-			failureMessage: "Failed to reload terminal tools. Terminal mode changes may not apply until the next task.",
-		})
-	}
 
 	handleCheckpointsSettingChanged(previous: boolean, next: boolean): void {
 		if (previous === next) {
@@ -79,10 +66,7 @@ export class SdkSessionConfigChangeCoordinator {
 		}
 
 		const { sdkHost: oldManager, sessionId: oldSessionId } = activeSession
-		const terminalMode = getEffectiveTerminalExecutionMode(
-			this.options.stateManager.getGlobalStateKey("vscodeTerminalExecutionMode"),
-		)
-		Logger.log(`[SdkController] Restarting session ${oldSessionId} for ${details.description}; terminal mode ${terminalMode}`)
+		Logger.log(`[SdkController] Restarting session ${oldSessionId} for ${details.description}`)
 
 		this.options.messages.emitSessionEvents([], {
 			type: "status",

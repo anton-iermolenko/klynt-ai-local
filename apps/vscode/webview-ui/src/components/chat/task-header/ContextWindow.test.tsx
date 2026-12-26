@@ -46,7 +46,6 @@ describe("ContextWindow compact button", () => {
 				contextWindow={153600}
 				lastApiReqTotalTokens={123500}
 				maxInputTokens={146599}
-				useAutoCondense={false}
 			/>,
 		)
 		expect(screen.getByText("146.6k")).toBeInTheDocument()
@@ -64,7 +63,6 @@ describe("ContextWindow compact button", () => {
 				contextWindow={200_000}
 				lastApiReqTotalTokens={120_000}
 				onSendMessage={onSendMessage}
-				useAutoCondense={false}
 			/>,
 		)
 
@@ -82,7 +80,6 @@ describe("ContextWindow compact button", () => {
 				compactTask={vi.fn()}
 				contextWindow={200_000}
 				lastApiReqTotalTokens={120_000}
-				useAutoCondense={false}
 			/>,
 		)
 

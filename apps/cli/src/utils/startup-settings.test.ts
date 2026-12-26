@@ -1,7 +1,6 @@
 import type { GlobalSettings } from "@cline/core";
 import { describe, expect, it } from "vitest";
 import {
-	resolveStartupCompactionMode,
 	resolveStartupMode,
 	resolveStartupToolAutoApprove,
 } from "./startup-settings";
@@ -80,38 +79,5 @@ describe("resolveStartupToolAutoApprove", () => {
 				true,
 			),
 		).toBe(false);
-	});
-});
-
-describe("resolveStartupCompactionMode", () => {
-	it("returns undefined so Core's default applies when nothing is persisted", () => {
-		expect(resolveStartupCompactionMode({}, makeSettings())).toBeUndefined();
-	});
-
-	it("restores the persisted strategy", () => {
-		expect(
-			resolveStartupCompactionMode(
-				{},
-				makeSettings({ compactionEnabled: true, compactionStrategy: "basic" }),
-			),
-		).toBe("basic");
-	});
-
-	it("restores the off state even when a strategy is retained on disk", () => {
-		expect(
-			resolveStartupCompactionMode(
-				{},
-				makeSettings({ compactionEnabled: false, compactionStrategy: "basic" }),
-			),
-		).toBe("off");
-	});
-
-	it("prefers an explicit --compaction flag over the persisted mode", () => {
-		expect(
-			resolveStartupCompactionMode(
-				{ compactionMode: "agentic" },
-				makeSettings({ compactionEnabled: false }),
-			),
-		).toBe("agentic");
 	});
 });

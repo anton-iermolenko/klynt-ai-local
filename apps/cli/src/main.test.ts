@@ -953,49 +953,12 @@ describe("runCli lightweight command dispatch", () => {
 			);
 		});
 
-		it("restores disabled compaction across restarts", async () => {
+		it("ignores persisted legacy compaction settings and always enables agentic compaction", async () => {
 			writePersistedSettings({
 				compactionEnabled: false,
 				compactionStrategy: "basic",
 			});
 			process.argv = ["bun", "src/index.ts"];
-
-			const { runCli } = await import("./main");
-
-			await expect(runCli()).resolves.toBeUndefined();
-			expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-				expect.objectContaining({
-					compaction: { enabled: false },
-				}),
-				expect.anything(),
-				undefined,
-				expect.any(Object),
-			);
-		});
-
-		it("restores the persisted compaction strategy across restarts", async () => {
-			writePersistedSettings({
-				compactionEnabled: true,
-				compactionStrategy: "basic",
-			});
-			process.argv = ["bun", "src/index.ts"];
-
-			const { runCli } = await import("./main");
-
-			await expect(runCli()).resolves.toBeUndefined();
-			expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-				expect.objectContaining({
-					compaction: { enabled: true, strategy: "basic" },
-				}),
-				expect.anything(),
-				undefined,
-				expect.any(Object),
-			);
-		});
-
-		it("prefers an explicit --compaction flag over the persisted mode", async () => {
-			writePersistedSettings({ compactionEnabled: false });
-			process.argv = ["bun", "src/index.ts", "--compaction", "agentic"];
 
 			const { runCli } = await import("./main");
 
@@ -1025,7 +988,7 @@ describe("runCli lightweight command dispatch", () => {
 			expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
 				"say hello",
 				expect.objectContaining({
-					compaction: { enabled: true, strategy: "basic" },
+					compaction: { enabled: true, strategy: "agentic" },
 					mode: "plan",
 				}),
 				expect.anything(),
@@ -1359,6 +1322,7 @@ describe("runCli lightweight command dispatch", () => {
 			expect.objectContaining({
 				compaction: {
 					enabled: true,
+					strategy: "agentic",
 				},
 				thinking: true,
 				reasoningEffort: "medium",
@@ -1445,7 +1409,7 @@ describe("runCli lightweight command dispatch", () => {
 		);
 	});
 
-	it("uses Core's agentic compaction default for prompt runs", async () => {
+it("always enables agentic compaction for prompt runs", async () => {
 		mockState.runAgentCalls = 0;
 		runtimeMocks.runAgent.mockClear();
 
@@ -1460,141 +1424,11 @@ describe("runCli lightweight command dispatch", () => {
 			expect.objectContaining({
 				compaction: {
 					enabled: true,
-				},
-			}),
-			expect.anything(),
-		);
-	});
-
-	it("supports basic truncation compaction for prompt runs", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-
-		forcePromptModeInput();
-		process.argv = [
-			"bun",
-			"src/index.ts",
-			"--compaction",
-			"basic",
-			"say hello",
-		];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
-			"say hello",
-			expect.objectContaining({
-				compaction: {
-					enabled: true,
-					strategy: "basic",
-				},
-			}),
-			expect.anything(),
-		);
-	});
-
-	it("supports agentic compaction for prompt runs", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-
-		forcePromptModeInput();
-		process.argv = [
-			"bun",
-			"src/index.ts",
-			"--compaction",
-			"agentic",
-			"say hello",
-		];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
-			"say hello",
-			expect.objectContaining({
-				compaction: {
-					enabled: true,
 					strategy: "agentic",
 				},
 			}),
 			expect.anything(),
 		);
-	});
-
-	it("rejects the removed llm compaction alias", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-
-		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "--compaction", "llm", "hello"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(process.exitCode).toBe(1);
-		expect(runtimeMocks.runAgent).not.toHaveBeenCalled();
-	});
-
-	it("rejects the removed truncation compaction alias", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-
-		forcePromptModeInput();
-		process.argv = [
-			"bun",
-			"src/index.ts",
-			"--compaction",
-			"truncation",
-			"hello",
-		];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(process.exitCode).toBe(1);
-		expect(runtimeMocks.runAgent).not.toHaveBeenCalled();
-	});
-
-	it("supports disabling compaction for prompt runs", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-
-		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "--compaction", "off", "say hello"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
-			"say hello",
-			expect.objectContaining({
-				compaction: {
-					enabled: false,
-				},
-			}),
-			expect.anything(),
-		);
-	});
-
-	it("rejects invalid compaction modes", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-
-		forcePromptModeInput();
-		process.argv = [
-			"bun",
-			"src/index.ts",
-			"--compaction",
-			"aggressive",
-			"hello",
-		];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(process.exitCode).toBe(1);
-		expect(runtimeMocks.runAgent).not.toHaveBeenCalled();
 	});
 });
 

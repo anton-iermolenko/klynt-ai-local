@@ -15,7 +15,7 @@ import type {
 } from "../runtime/session-events";
 import type { HistoryExportFormat } from "../session/history-export";
 import type { RepoStatus } from "../utils/repo-status";
-import type { CliCompactionMode, Config } from "../utils/types";
+import type { Config } from "../utils/types";
 import type {
 	InteractiveConfigData,
 	InteractiveConfigItem,
@@ -197,7 +197,6 @@ export interface TuiProps {
 	onRunningChange: (isRunning: boolean) => void;
 	onTurnErrorReported: (reported: boolean) => void;
 	onAutoApproveChange: (enabled: boolean) => void;
-	onCompactionModeChange: (mode: CliCompactionMode) => Promise<void>;
 	onModelChange: () => Promise<void>;
 	onModeChange: (mode: AgentMode) => Promise<void>;
 	onNewSession: () => Promise<void>;
