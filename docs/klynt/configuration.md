@@ -234,6 +234,9 @@ Example:
 | `mcpDisplayMode` | `"rich"`, `"plain"` or `"markdown"` | `"plain"` |
 | `multiRootEnabled` | boolean | `true` |
 | `worktreeAutoOpenPath` | string or null/undefined | absent |
+| `remoteRulesToggles` | object | `{}` | Legacy remote rule toggle map; preserved for compatibility, not fetched. |
+| `remoteWorkflowToggles` | object | `{}` | Legacy remote workflow toggle map; preserved for compatibility, not fetched. |
+| `remoteSkillsToggles` | object | `{}` | Legacy remote skill toggle map; preserved for compatibility, not fetched. |
 
 Compatibility keys for older remote-config and rule-toggle state may still exist in old files; local builds do not fetch remote configuration and ignore those values.
 
@@ -310,7 +313,7 @@ Default `browserSettings` (and the merge base for stored values):
 
 Secrets are stored in a separate JSON object in `secrets.json` with mode `0600`. Provider credentials normally live in `settings/providers.json` (or `apiKey`/`auth` fields in `providers.json`); the shared state store also recognizes these secret keys:
 
-`apiKey`, `openAiApiKey`, `ollamaApiKey`, `liteLlmApiKey`, `authNonce`, `mcpOAuthSecrets`.
+`apiKey`, `clineAccountId` and `cline:clineAccountId` (legacy compatibility keys), `openAiApiKey`, `ollamaApiKey`, `liteLlmApiKey`, `remoteLiteLlmApiKey`, `authNonce` and `mcpOAuthSecrets`.
 
 Do not commit `secrets.json` or `providers.json` with real credentials. Klynt strips invisible control/format characters from credential-bearing provider fields when saving.
 
