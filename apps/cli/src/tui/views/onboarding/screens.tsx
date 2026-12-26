@@ -12,6 +12,7 @@ import {
 import {
 	TrackedRobot,
 	type useMouseTracker,
+	useTypingActivity,
 } from "../../components/tracked-robot";
 import { useTheme } from "../../hooks/use-theme";
 import { getInputRuleColor, getUserMessageBackground } from "../../palette";
@@ -46,6 +47,7 @@ interface OnboardingFrameProps {
 	compact: boolean;
 	contentWidth: number;
 	mouse: MouseTrackerState;
+	typing?: boolean;
 }
 
 function OnboardingFrame({
@@ -53,6 +55,7 @@ function OnboardingFrame({
 	compact,
 	contentWidth,
 	mouse,
+	typing,
 }: OnboardingFrameProps) {
 	return (
 		<box
@@ -64,7 +67,11 @@ function OnboardingFrame({
 			onMouseMove={mouse.onMouseMove}
 		>
 			{!compact && (
-				<TrackedRobot cursorX={mouse.cursor.x} cursorY={mouse.cursor.y} />
+				<TrackedRobot
+					cursorX={mouse.cursor.x}
+					cursorY={mouse.cursor.y}
+					typing={typing}
+				/>
 			)}
 			<box
 				flexDirection="column"
@@ -125,19 +132,23 @@ export function OnboardingProviderConfigScreen(props: {
 }) {
 	const defaultFg = useDefaultFg();
 	const colors = useOnboardingColors();
+	const typing = useTypingActivity(
+		JSON.stringify(props.values),
+		"onboarding-provider",
+	);
 	const visibleFields = FIELD_ORDER.filter(
 		(key) => props.fields[key] !== undefined,
 	);
-	const helperCopy =
-		visibleFields.includes("baseUrl")
-			? "Enter the base URL and API key for your provider. Keys stay on this machine."
-			: "Enter the credentials for your provider. Keys stay on this machine.";
+	const helperCopy = visibleFields.includes("baseUrl")
+		? "Enter the base URL and API key for your provider. Keys stay on this machine."
+		: "Enter the credentials for your provider. Keys stay on this machine.";
 
 	return (
 		<OnboardingFrame
 			compact={props.compact}
 			contentWidth={props.contentWidth}
 			mouse={props.mouse}
+			typing={typing}
 		>
 			<box flexDirection="column" gap={1} alignItems="center">
 				<text fg={defaultFg}>
@@ -311,11 +322,13 @@ export function OnboardingCustomModelIdScreen(props: {
 	value: string;
 }) {
 	const defaultFg = useDefaultFg();
+	const typing = useTypingActivity(props.value, "onboarding-custom-model-id");
 	return (
 		<OnboardingFrame
 			compact={props.compact}
 			contentWidth={props.contentWidth}
 			mouse={props.mouse}
+			typing={typing}
 		>
 			<text fg={defaultFg} paddingX={1}>
 				{props.title}
@@ -348,9 +361,7 @@ export function OnboardingCustomModelIdScreen(props: {
 			</box>
 
 			<text fg="gray" paddingX={1}>
-				<em>
-					Enter to save, Esc to go back, Ctrl+C to exit
-				</em>
+				<em>Enter to save, Esc to go back, Ctrl+C to exit</em>
 			</text>
 		</OnboardingFrame>
 	);
@@ -443,7 +454,8 @@ export function OnboardingMainMenuScreen(props: {
 					<strong>Welcome to Klynt</strong>
 				</text>
 				<text fg="gray" marginTop={1}>
-					A local-first coding agent. Let's connect a model provider — no account or sign-in needed.
+					A local-first coding agent. Let's connect a model provider — no
+					account or sign-in needed.
 				</text>
 			</box>
 

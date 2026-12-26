@@ -1,14 +1,17 @@
 import type { SVGProps } from "react"
 
 const KlyntLogo = (props: SVGProps<SVGSVGElement>) => (
-	<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" {...props}>
+	<svg fill="none" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
 		<title>Klynt</title>
 		<path
-			d="M2 2H8V7.077L12.923 2.154H22L12.154 12L22 21.846H12.923L8 16.923V22H2Z"
-			fill="currentColor"
+			d="M5.2 3.1V20.9M5.2 12L18.9 3.1M5.2 12L18.9 20.9"
+			fill="none"
+			stroke="currentColor"
+			strokeLinecap="square"
+			strokeWidth={3}
 		/>
 		<path
-			d="M13.692 7.308Q14.385 11.308 18.385 12Q14.385 12.692 13.692 16.692Q13 12.692 9 12Q13 11.308 13.692 7.308Z"
+			d="M14.60 8.40 Q15.266 11.352 18.30 12.00 Q15.266 12.648 14.60 15.60 Q13.934 12.648 10.90 12.00 Q13.934 11.352 14.60 8.40 Z"
 			fill="currentColor"
 		/>
 	</svg>

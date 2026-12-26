@@ -32,13 +32,16 @@ const AboutSection = ({ version, extensionVariant, renderSectionHeader }: AboutS
 							</span>
 						)}
 					</h2>
+					<p className="text-sm text-description">
+						Built for Local AI. — A workflow for sustained coding and investigation.
+					</p>
 					<div className="flex justify-center my-2">
-						<img src={aboutArt} alt="Klynt artwork" className="max-w-[280px] rounded-lg" />
+						<img alt="Klynt artwork" className="max-w-[280px] rounded-lg" src={aboutArt} />
 					</div>
 					<p>
-						Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you
-						already run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an
-						account or sign-in step.
+						Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you already
+						run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or
+						sign-in step.
 					</p>
 
 					<h3 className="text-md font-semibold">Project</h3>

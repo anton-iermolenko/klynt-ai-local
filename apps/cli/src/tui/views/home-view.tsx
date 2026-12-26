@@ -11,7 +11,11 @@ import {
 	resolveModelMaxInputTokens,
 	StatusBar,
 } from "../components/status-bar";
-import { TrackedRobot, useMouseTracker } from "../components/tracked-robot";
+import {
+	TrackedRobot,
+	useMouseTracker,
+	useTypingActivity,
+} from "../components/tracked-robot";
 import { useSession } from "../contexts/session-context";
 import { useTheme } from "../hooks/use-theme";
 import {
@@ -56,6 +60,7 @@ export function HomeView(props: {
 	const session = useSession();
 	const { width, height } = useTerminalDimensions();
 	const mouse = useMouseTracker();
+	const typing = useTypingActivity(inputValue, inputKey);
 	const [inputCursor, setInputCursor] = useState<{
 		visualCol: number;
 		visualRow: number;
@@ -95,7 +100,11 @@ export function HomeView(props: {
 			justifyContent="center"
 			onMouseMove={mouse.onMouseMove}
 		>
-			<TrackedRobot cursorX={trackedCursorX} cursorY={trackedCursorY} />
+			<TrackedRobot
+				cursorX={trackedCursorX}
+				cursorY={trackedCursorY}
+				typing={typing}
+			/>
 			<box marginTop={1} marginBottom={1} flexShrink={0}>
 				<text fg={defaultFg}>
 					<strong>What can I do for you?</strong>

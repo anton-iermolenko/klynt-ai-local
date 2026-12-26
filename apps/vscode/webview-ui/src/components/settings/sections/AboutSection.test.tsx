@@ -12,9 +12,10 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 
 describe("AboutSection", () => {
 	it("renders Klynt identity, owner repository and Cline credit without Cline links", () => {
-		render(<AboutSection version="2026.12.19" renderSectionHeader={() => null} />)
+		render(<AboutSection renderSectionHeader={() => null} version="2026.12.19" />)
 
 		expect(screen.getByText(/Klynt v2026\.12\.19/)).toBeInTheDocument()
+		expect(screen.getByText(/Built for Local AI\. — A workflow for sustained coding and investigation\./)).toBeInTheDocument()
 		expect(screen.getByText(/originally created by Cline Bot Inc\. and contributors/)).toBeInTheDocument()
 
 		const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"))
@@ -22,6 +23,8 @@ describe("AboutSection", () => {
 		expect(links.filter((href) => href?.startsWith("http"))).toEqual(["https://github.com/anton-iermolenko/klynt-ai-local"])
 
 		const rendered = document.body.textContent ?? ""
-		expect(rendered).not.toMatch(/cline\.bot|app\.cline\.bot|docs\.cline\.bot|discord\.gg|discord\.com|reddit\.com|twitter\.com|x\.com|github\.com\/cline/i)
+		expect(rendered).not.toMatch(
+			/cline\.bot|app\.cline\.bot|docs\.cline\.bot|discord\.gg|discord\.com|reddit\.com|twitter\.com|x\.com|github\.com\/cline/i,
+		)
 	})
 })

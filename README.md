@@ -2,11 +2,13 @@
 # Klynt
 
 <p align="center">
-  <img src="assets/branding/klynt-banner.png" width="100%" alt="Klynt — Local-first coding agent" />
+  <img src="assets/branding/klynt-banner.png" width="100%" alt="Klynt — Built for Local AI banner" />
 </p>
 
 <p align="center">
-  <strong>Local-first coding agent.</strong>
+  <strong>Built for Local AI.</strong><br />
+  A workflow for sustained coding and investigation.<br />
+  <sub>Compaction · Execution · Autonomy</sub>
 </p>
 
 ## Install
