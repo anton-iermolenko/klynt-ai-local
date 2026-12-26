@@ -312,7 +312,13 @@ describe("migrateLegacyProviderSettings", () => {
 			apiKey: "legacy-openai-key",
 			baseUrl: "https://api.openai.com/v1",
 		});
-		expect(manager.getProviderSettings("openai")).toBeUndefined();
+		expect(manager.getProviderSettings("openai")).toEqual(
+			manager.getProviderSettings("openai-compatible"),
+		);
+		const persisted = JSON.parse(readFileSync(providersPath, "utf8")) as {
+			providers: Record<string, unknown>;
+		};
+		expect(Object.keys(persisted.providers)).toEqual(["openai-compatible"]);
 	});
 
 ;

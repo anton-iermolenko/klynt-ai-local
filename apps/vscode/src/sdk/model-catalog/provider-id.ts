@@ -24,9 +24,9 @@ const KNOWN_API_PROVIDERS: Record<string, true> = {
 
 /**
  * Spelling aliases folded into the canonical extension provider id at parse
- * time. The SDK catalog (and therefore the settings UI's provider listings)
- * uses `openai-compatible` for the OpenAI Compatible built-in, while the
- * extension's config/storage layer has always used `openai`. Normalizing here
+ * time. Older extension releases persisted `openai` for the OpenAI Compatible
+ * built-in and `ninfer` for NiNfer; current extension config/storage and the
+ * SDK catalog both use `openai-compatible` and `ninfer-all`. Normalizing here
  * keeps every gRPC entry point (commit selection, provider config reads and
  * writes, model resolution) operating on the single spelling the rest of the
  * extension is keyed by.

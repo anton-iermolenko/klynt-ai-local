@@ -204,7 +204,6 @@ describe("provider settings edits made before config loads", () => {
 		mocks.readProviderConfig.mockReturnValue(initialRead.promise)
 		render(<LiteLlmProvider currentMode="act" showModelOptions={false} />)
 
-		fireEvent.click(screen.getByRole("checkbox", { name: "Server URL" }))
 		const baseUrlInput = screen.getByPlaceholderText("http://localhost:4000/v1")
 		fireEvent.change(baseUrlInput, { target: { value: "http://typed.example:4000" } })
 		await flushDebounce()

@@ -654,6 +654,7 @@ const LOCAL_SERVER_PROVIDERS = new Set([
 	"llamacpp",
 	"qengine",
 	"ninfer",
+	"ninfer-all",
 	"seppia",
 	"omlx",
 ])

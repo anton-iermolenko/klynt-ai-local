@@ -5,7 +5,7 @@ export const LMStudioProvider = (props: { showModelOptions: boolean; isPopup?: b
 	<GenericProviderSettings
 		{...props}
 		allowsCustomIds
-		baseUrlField={{ label: "Server URL", placeholder: "http://localhost:1234/v1" }}
+		baseUrlField={{ label: "Server URL", placeholder: "http://localhost:1234/v1", defaultValue: "http://localhost:1234/v1" }}
 		providerId="lmstudio"
 		providerName="LM Studio"
 	/>

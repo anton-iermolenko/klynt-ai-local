@@ -558,7 +558,7 @@ describe("GenericProviderSettings", () => {
 		expect(write).not.toHaveBeenCalledWith({ apiKey: "lus" })
 	})
 
-	it("can render and update an optional base URL field through provider config", async () => {
+	it("renders the server URL field directly and clears it through provider config", async () => {
 		const write = vi.fn(async () => undefined)
 		vi.mocked(useProviderModels).mockReturnValue({
 			models: {
@@ -596,13 +596,14 @@ describe("GenericProviderSettings", () => {
 			/>,
 		)
 
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
 		const baseUrlInput = screen.getByPlaceholderText("Default: https://generativelanguage.googleapis.com")
 		fireEvent.input(baseUrlInput, { target: { value: "https://new.example" } })
 
 		await waitFor(() => expect(write).toHaveBeenCalledWith({ baseUrl: "https://new.example" }))
 
-		fireEvent.click(screen.getByText("Use custom base URL"))
+		fireEvent.input(baseUrlInput, { target: { value: "" } })
 
-		expect(write).toHaveBeenCalledWith({ baseUrl: "" })
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ baseUrl: "" }))
 	})
 })

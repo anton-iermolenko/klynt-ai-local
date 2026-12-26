@@ -5,7 +5,7 @@ export const OllamaProvider = (props: { showModelOptions: boolean; isPopup?: boo
 	<GenericProviderSettings
 		{...props}
 		allowsCustomIds
-		baseUrlField={{ label: "Server URL", placeholder: "http://localhost:11434" }}
+		baseUrlField={{ label: "Server URL", placeholder: "http://localhost:11434", defaultValue: "http://localhost:11434" }}
 		providerId="ollama"
 		providerName="Ollama"
 	/>

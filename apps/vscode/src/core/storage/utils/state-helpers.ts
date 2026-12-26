@@ -1,3 +1,4 @@
+import { normalizeProviderId } from "@cline/llms"
 import { ApiProvider } from "@shared/api"
 import type { ClineFileStorage } from "@shared/storage/ClineFileStorage"
 import {
@@ -91,8 +92,12 @@ export async function readGlobalStateFromStorage(store: ClineMemento): Promise<G
 async function handleComputedProperties(result: any, stateValues: Map<string, any>): Promise<void> {
 	// 1. API Provider logic - set defaults based on existing values
 	const defaultApiProvider: ApiProvider = "openai-compatible"
-	result.planModeApiProvider = result.planModeApiProvider || defaultApiProvider
-	result.actModeApiProvider = result.actModeApiProvider || defaultApiProvider
+	result.planModeApiProvider = normalizeProviderId(
+		result.planModeApiProvider || defaultApiProvider,
+	) as ApiProvider
+	result.actModeApiProvider = normalizeProviderId(
+		result.actModeApiProvider || defaultApiProvider,
+	) as ApiProvider
 
 	// 2. Plan/Act separate models setting with special logic
 	const planActSeparateModelsSettingRaw = stateValues.get("planActSeparateModelsSetting")

@@ -20,6 +20,8 @@ import { type ModelPickerSelection, ModelPickerWithManualEntry } from "./ModelPi
 interface GenericProviderBaseUrlFieldConfig {
 	label?: string
 	placeholder?: string
+	/** Provider default shown prefilled when no custom URL is saved. */
+	defaultValue?: string
 }
 
 export interface GenericProviderSettingsProps {
@@ -75,8 +77,6 @@ export const GenericProviderSettings = ({
 	}
 
 	const writeConnection = async (patch: Pick<ProviderConfigWritePatch, "apiKey" | "baseUrl">) => {
-		if (providerId === "litellm" && ((patch.baseUrl !== undefined && false) || (patch.apiKey !== undefined && false)))
-			throw new Error("This LiteLLM connection is managed by your organization")
 		await write(patch)
 		if (isLocalInference) void refresh()
 	}
@@ -88,14 +88,6 @@ export const GenericProviderSettings = ({
 	})
 	const handleBaseUrlChange = (value: string) => {
 		void writeConnection({ baseUrl: value }).catch((err) => console.error(`Failed to update ${providerName} base URL:`, err))
-	}
-	const handleBaseUrlClear = async () => {
-		try {
-			await writeConnection({ baseUrl: "" })
-		} catch (error) {
-			console.error(`Failed to clear ${providerName} base URL:`, error)
-			throw error
-		}
 	}
 
 	return (
@@ -110,10 +102,10 @@ export const GenericProviderSettings = ({
 
 			{baseUrlField && (
 				<BaseUrlField
+					defaultValue={baseUrlField.defaultValue}
 					initialValue={config?.baseUrl}
 					label={baseUrlField.label}
 					onChange={handleBaseUrlChange}
-					onClear={handleBaseUrlClear}
 					placeholder={baseUrlField.placeholder}
 				/>
 			)}

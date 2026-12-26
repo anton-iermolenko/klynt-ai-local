@@ -36,3 +36,26 @@ describe("readGlobalStateFromStorage terminal execution mode", () => {
 		expect(await readTerminalExecutionMode(storedValue)).toBe(storedValue)
 	})
 })
+
+describe("readGlobalStateFromStorage provider aliases", () => {
+	const temporaryDirectories: string[] = []
+
+	afterEach(() => {
+		for (const temporaryDirectory of temporaryDirectories.splice(0)) {
+			fs.rmSync(temporaryDirectory, { force: true, recursive: true })
+		}
+	})
+
+	it("normalizes legacy plan/act provider spellings persisted in globalState.json", async () => {
+		const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cline-provider-alias-"))
+		temporaryDirectories.push(temporaryDirectory)
+		const storage = new ClineFileStorage(path.join(temporaryDirectory, "globalState.json"))
+		await storage.update("planModeApiProvider", "ninfer")
+		await storage.update("actModeApiProvider", "openai")
+
+		const { readGlobalStateFromStorage } = await import("./state-helpers")
+		const state = await readGlobalStateFromStorage(storage)
+		expect(state.planModeApiProvider).toBe("ninfer-all")
+		expect(state.actModeApiProvider).toBe("openai-compatible")
+	})
+})

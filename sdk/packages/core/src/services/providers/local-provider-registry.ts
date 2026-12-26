@@ -33,6 +33,10 @@ import type {
 	StoredProviderSettings,
 } from "../../types/provider-settings";
 import type { ProviderSettingsManager } from "../storage/provider-settings-manager";
+import {
+	mergePreferredConfig,
+	normalizePersistedProviderId,
+} from "../storage/provider-settings-normalization";
 
 const OptionalPositiveFiniteNumberSchema = z
 	.number()
@@ -133,6 +137,26 @@ export function emptyModelsFile(): StoredModelsFile {
 	return { version: 1, providers: {} };
 }
 
+function normalizeModelsFileAliases(state: StoredModelsFile): StoredModelsFile {
+	const providers: StoredModelsFile["providers"] = {};
+	const aliases: Array<[string, StoredProviderEntry]> = [];
+	for (const [rawProviderId, entry] of Object.entries(state.providers)) {
+		const canonicalProviderId = normalizePersistedProviderId(rawProviderId);
+		if (canonicalProviderId === rawProviderId) {
+			providers[canonicalProviderId] = entry;
+		} else {
+			aliases.push([canonicalProviderId, entry]);
+		}
+	}
+	for (const [canonicalProviderId, aliasEntry] of aliases) {
+		const existing = providers[canonicalProviderId];
+		providers[canonicalProviderId] = existing
+			? (mergePreferredConfig(existing, aliasEntry) as StoredProviderEntry)
+			: aliasEntry;
+	}
+	return { version: 1, providers };
+}
+
 export function parseModelsFile(input: unknown): StoredModelsFile {
 	const result = StoredModelsFileEnvelopeSchema.safeParse(input);
 	if (!result.success) {
@@ -143,15 +167,27 @@ export function parseModelsFile(input: unknown): StoredModelsFile {
 	}
 
 	const providers: StoredModelsFile["providers"] = {};
+	const aliases: Array<[string, StoredProviderEntry]> = [];
 	for (const [providerId, entry] of Object.entries(result.data.providers)) {
 		const provider = StoredProviderEntrySchema.safeParse(entry);
 		if (provider.success) {
-			providers[providerId] = provider.data;
+			const canonicalProviderId = normalizePersistedProviderId(providerId);
+			if (canonicalProviderId === providerId) {
+				providers[canonicalProviderId] = provider.data;
+			} else {
+				aliases.push([canonicalProviderId, provider.data]);
+			}
 		} else {
 			sdkDebug(
 				`models.json: dropping invalid entry for provider=${providerId}`,
 			);
 		}
+	}
+	for (const [canonicalProviderId, aliasEntry] of aliases) {
+		const existing = providers[canonicalProviderId];
+		providers[canonicalProviderId] = existing
+			? (mergePreferredConfig(existing, aliasEntry) as StoredProviderEntry)
+			: aliasEntry;
 	}
 	return { version: 1, providers };
 }
@@ -201,7 +237,9 @@ export function writeModelsFileSync(
 	state: StoredModelsFile,
 ): void {
 	mkdirSync(dirname(filePath), { recursive: true });
-	const parsed = StoredModelsFileSchema.parse(state);
+	const parsed = normalizeModelsFileAliases(
+		StoredModelsFileSchema.parse(state),
+	);
 	const tempPath = `${filePath}.${process.pid}.tmp`;
 	try {
 		writeFileSync(tempPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
@@ -217,7 +255,9 @@ export async function writeModelsFile(
 	state: StoredModelsFile,
 ): Promise<void> {
 	await mkdir(dirname(filePath), { recursive: true });
-	const parsed = StoredModelsFileSchema.parse(state);
+	const parsed = normalizeModelsFileAliases(
+		StoredModelsFileSchema.parse(state),
+	);
 	const tempPath = `${filePath}.${process.pid}.tmp`;
 	try {
 		await writeFile(tempPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
@@ -766,7 +806,9 @@ export function applyLocalModelLimits(
 			}
 		}
 	}
-	const entries = local.providers[config.providerId]?.models ?? {};
+	const entries =
+		local.providers[normalizePersistedProviderId(config.providerId)]?.models ??
+		{};
 	const knownModels = { ...config.knownModels };
 	for (const [key, entry] of Object.entries(entries)) {
 		const id = entry.id?.trim() || key.trim();

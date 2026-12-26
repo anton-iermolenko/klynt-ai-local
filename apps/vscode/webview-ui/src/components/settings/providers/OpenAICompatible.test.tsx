@@ -105,8 +105,8 @@ vi.mock("../common/ApiKeyField", () => ({
 	),
 }))
 
-vi.mock("../common/BaseUrlField", () => ({
-	BaseUrlField: ({
+vi.mock("../common/OptionalBaseUrlField", () => ({
+	OptionalBaseUrlField: ({
 		disabled,
 		initialValue,
 		label,

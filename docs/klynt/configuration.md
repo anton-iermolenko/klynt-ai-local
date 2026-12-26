@@ -145,7 +145,7 @@ Each entry in `providers`:
 
 ### Built-in provider ids and defaults
 
-Aliases normalize to canonical ids: `openai` → `openai-compatible`, `ninfer` → `ninfer-all`. Removed-provider ids in saved files are tolerated on load and reported with a notice; they are not silently run as another provider.
+Aliases normalize to canonical ids: `openai` → `openai-compatible`, `ninfer` → `ninfer-all`. This applies on read to keys in `providers.json` and `models.json`, `lastUsedProvider`, and persisted plan/act provider selections; legacy files are left in place and a save rewrites canonical keys. If both an alias and a canonical entry exist, canonical values win and missing fields (such as an auth token or server URL) are filled from the alias without overwriting configured values. Removed-provider ids in saved files are tolerated on load and reported with a notice; they are not silently run as another provider.
 
 | Canonical id | Alias | Family/protocol | Default base URL | Default model |
 | --- | --- | --- | --- | --- |

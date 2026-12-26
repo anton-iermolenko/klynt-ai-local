@@ -93,6 +93,50 @@ describe("migrateWelcomeViewCompleted", () => {
 		expect(globalState.get("welcomeViewCompleted")).toBe(false)
 	})
 
+	it("detects an already-configured provider in providers.json, including legacy provider ids", async () => {
+		const { context, globalState } = makeContext()
+		fs.mkdirSync(path.join(dataDir, "settings"), { recursive: true })
+		fs.writeFileSync(
+			path.join(dataDir, "settings", "providers.json"),
+			JSON.stringify({
+				version: 1,
+				lastUsedProvider: "ninfer",
+				modes: {},
+				providers: {
+					ninfer: {
+						settings: {
+							provider: "ninfer",
+							apiKey: "sk-fixture-token",
+							baseUrl: "https://10.0.0.144:18081/ninfer/v1",
+							model: "fixture-model",
+						},
+						updatedAt: "2026-12-19T00:00:00.000Z",
+						tokenSource: "manual",
+					},
+				},
+			}),
+		)
+		await migrateWelcomeViewCompleted(context, dataDir)
+		expect(globalState.get("welcomeViewCompleted")).toBe(true)
+	})
+
+	it("keeps onboarding for removed-provider entries in providers.json", async () => {
+		const { context, globalState } = makeContext()
+		fs.mkdirSync(path.join(dataDir, "settings"), { recursive: true })
+		fs.writeFileSync(
+			path.join(dataDir, "settings", "providers.json"),
+			JSON.stringify({
+				version: 1,
+				modes: {},
+				providers: {
+					openrouter: { settings: { provider: "openrouter", apiKey: "sk-removed" }, tokenSource: "migration" },
+				},
+			}),
+		)
+		await migrateWelcomeViewCompleted(context, dataDir)
+		expect(globalState.get("welcomeViewCompleted")).toBe(false)
+	})
+
 	it("ignores non-kept secrets (authNonce, mcpOAuthSecrets)", async () => {
 		const { context, globalState } = makeContext()
 		writeDataFile("secrets.json", { authNonce: "nonce", mcpOAuthSecrets: "{}" })

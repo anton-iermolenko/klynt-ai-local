@@ -632,6 +632,55 @@ it("falls back to the providers.json AskSage base URL when legacy state has none
 		expect(onDisk.providers["openai-compatible"].settings.azure).toEqual({ apiVersion: "2025-01-01-preview" })
 	})
 
+	it("builds a session from a prior-release upgrade fixture with the saved ninfer token and server URL", async () => {
+		// Reproduces the owner's upgrade fixture through the real manager built from
+		// dist: providers.json still keyed by the old `ninfer` id. The active
+		// provider must resolve to `ninfer-all` and carry the stored secret + URL.
+		fs.mkdirSync(path.join(tempDir, "settings"), { recursive: true })
+		fs.writeFileSync(
+			path.join(tempDir, "settings", "providers.json"),
+			JSON.stringify({
+				version: 1,
+				lastUsedProvider: "ninfer",
+				modes: {},
+				providers: {
+					ninfer: {
+						settings: {
+							provider: "ninfer",
+							apiKey: "sk-ninfer-upgrade-fixture-token",
+							baseUrl: "https://10.0.0.144:18081/ninfer/v1",
+							model: "ninfer-upgrade-model",
+						},
+						updatedAt: "2026-12-19T00:00:00.000Z",
+						tokenSource: "manual",
+					},
+				},
+			}),
+		)
+		const { ProviderSettingsManager } = await import("../../node_modules/@cline/core/dist/index.js")
+		const realManager = new ProviderSettingsManager({
+			filePath: path.join(tempDir, "settings", "providers.json"),
+			dataDir: tempDir,
+		})
+		mocks.getProviderSettingsManager.mockReturnValue(realManager as never)
+		mocks.stateManager.getApiConfiguration.mockReturnValue({
+			actModeApiProvider: "ninfer",
+			actModeApiModelId: "ninfer-upgrade-model",
+		} as any)
+
+		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+
+		expect(config.providerId).toBe("ninfer-all")
+		expect(config.apiKey).toBe("sk-ninfer-upgrade-fixture-token")
+		expect(config.baseUrl).toBe("https://10.0.0.144:18081/ninfer/v1")
+		expect(config.providerConfig).toMatchObject({
+			providerId: "ninfer-all",
+			modelId: "ninfer-upgrade-model",
+			apiKey: "sk-ninfer-upgrade-fixture-token",
+			baseUrl: "https://10.0.0.144:18081/ninfer/v1",
+		})
+	})
+
 	it("does not rewrite providers.json when the stored Azure settings already match", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "openai-compatible") {

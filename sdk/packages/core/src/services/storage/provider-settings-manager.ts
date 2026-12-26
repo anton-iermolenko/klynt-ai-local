@@ -45,6 +45,10 @@ import {
 	registerConfiguredProvidersFromSettings,
 } from "../providers/local-provider-registry";
 import { migrateLegacyProviderSettings } from "./provider-settings-legacy-migration";
+import {
+	normalizePersistedProviderId,
+	normalizeStoredProviderSettingsAliases,
+} from "./provider-settings-normalization";
 
 function nowIso(): string {
 	return new Date().toISOString();
@@ -61,7 +65,6 @@ export interface SaveProviderSettingsOptions {
 	setLastUsed?: boolean;
 	tokenSource?: ProviderTokenSource;
 }
-
 
 /**
  * A pasted credential can carry invisible control or format characters (BOM,
@@ -215,10 +218,13 @@ export class ProviderSettingsManager {
 			const parsed = JSON.parse(raw) as unknown;
 			const result = StoredProviderSettingsSchema.safeParse(parsed);
 			if (result.success) {
-				normalizeLocalProfiles(result.data);
-				registerConfiguredProvidersFromSettings(result.data);
-				sdkDebug(`providers.read providers=[${Object.keys(result.data.providers).join(",")}] lastUsed=${result.data.lastUsedProvider ?? "none"}`);
-				return result.data;
+				const normalized = normalizeStoredProviderSettingsAliases(result.data);
+				normalizeLocalProfiles(normalized);
+				registerConfiguredProvidersFromSettings(normalized);
+				sdkDebug(
+					`providers.read providers=[${Object.keys(normalized.providers).join(",")}] lastUsed=${normalized.lastUsedProvider ?? "none"}`,
+				);
+				return normalized;
 			}
 		} catch {
 			// Invalid content falls back to a clean state.
@@ -229,7 +235,9 @@ export class ProviderSettingsManager {
 
 	write(state: StoredProviderSettings): void {
 		const normalized = normalizeLocalProfiles(
-			StoredProviderSettingsSchema.parse(state),
+			normalizeStoredProviderSettingsAliases(
+				StoredProviderSettingsSchema.parse(state),
+			),
 		);
 		const dir = dirname(this.filePath);
 		if (!existsSync(dir)) {
@@ -266,6 +274,9 @@ export class ProviderSettingsManager {
 		const validatedSettings = sanitizeCredentialFields(
 			ProviderSettingsSchema.parse(settings),
 		);
+		validatedSettings.provider = normalizePersistedProviderId(
+			validatedSettings.provider,
+		) as typeof validatedSettings.provider;
 		const previous = this.read();
 		const providerId = validatedSettings.provider;
 		const shouldSetLastUsed = options.setLastUsed !== false;
@@ -316,6 +327,7 @@ export class ProviderSettingsManager {
 								"llamacpp",
 								"qengine",
 								"ninfer",
+								"ninfer-all",
 								"seppia",
 								"omlx",
 							].includes(providerId)
@@ -398,7 +410,9 @@ export class ProviderSettingsManager {
 				: previous.lastUsedProvider,
 		};
 		this.write(next);
-		sdkDebug(`providers.save providerId=${providerId} tokenSource=${tokenSource}`);
+		sdkDebug(
+			`providers.save providerId=${providerId} tokenSource=${tokenSource}`,
+		);
 		return next;
 	}
 
@@ -406,14 +420,20 @@ export class ProviderSettingsManager {
 		state: StoredProviderSettings,
 		providerId: string,
 	): ProviderSettings | undefined {
-		const directSettings = state.providers[providerId]?.settings;
-		const authHandler = getProviderAuthHandler(providerId);
+		const normalizedProviderId = normalizePersistedProviderId(providerId);
+		const directSettings = state.providers[normalizedProviderId]?.settings;
+		const authHandler = getProviderAuthHandler(normalizedProviderId);
 		const storageProviderId = authHandler?.storageProviderId;
-		if (!storageProviderId || storageProviderId === providerId) {
+		if (
+			!storageProviderId ||
+			normalizePersistedProviderId(storageProviderId) === normalizedProviderId
+		) {
 			return directSettings;
 		}
 
-		const authSettings = state.providers[storageProviderId]?.settings;
+		const authSettings =
+			state.providers[normalizePersistedProviderId(storageProviderId)]
+				?.settings;
 		if (!authSettings) {
 			return directSettings;
 		}
@@ -423,7 +443,7 @@ export class ProviderSettingsManager {
 			...(authSettings.apiKey ? { apiKey: authSettings.apiKey } : {}),
 			...(authSettings.baseUrl ? { baseUrl: authSettings.baseUrl } : {}),
 			...(directSettings ?? {}),
-			provider: providerId,
+			provider: normalizedProviderId,
 		});
 	}
 
@@ -462,9 +482,10 @@ export class ProviderSettingsManager {
 		providerId: string,
 		modelId?: string,
 	): LocalModelProfileId {
-		const entry = this.read().providers[providerId];
+		const normalizedProviderId = normalizePersistedProviderId(providerId);
+		const entry = this.read().providers[normalizedProviderId];
 		const model = modelId ?? entry?.settings.model;
-		return entry && model && localInferenceEngine(providerId)
+		return entry && model && localInferenceEngine(normalizedProviderId)
 			? (entry.localModelProfileSlots?.[
 					localModelProfileKey(entry.settings.baseUrl, model)
 				]?.selected ?? "default")
@@ -472,7 +493,8 @@ export class ProviderSettingsManager {
 	}
 
 	hasLocalModelProfile(providerId: string, modelId: string): boolean {
-		const entry = this.read().providers[providerId];
+		const entry =
+			this.read().providers[normalizePersistedProviderId(providerId)];
 		return Boolean(
 			entry?.localModelProfiles?.[
 				localModelProfileKey(entry.settings.baseUrl, modelId)
@@ -484,8 +506,9 @@ export class ProviderSettingsManager {
 		providerId: string,
 		modelId: string,
 	): import("@cline/shared").LocalInferenceSettings | undefined {
-		const entry = this.read().providers[providerId];
-		if (!entry || !localInferenceEngine(providerId)) return undefined;
+		const normalizedProviderId = normalizePersistedProviderId(providerId);
+		const entry = this.read().providers[normalizedProviderId];
+		if (!entry || !localInferenceEngine(normalizedProviderId)) return undefined;
 		if (entry.settings.model === modelId) return entry.settings.localInference;
 		const key = localModelProfileKey(entry.settings.baseUrl, modelId);
 		const slots = entry.localModelProfileSlots?.[key];
@@ -493,7 +516,11 @@ export class ProviderSettingsManager {
 			(slots && slots.selected !== "default"
 				? slots[slots.selected]
 				: entry.localModelProfiles?.[key]) ??
-			getLocalModelDefaults(entry.settings.baseUrl, modelId, providerId)
+			getLocalModelDefaults(
+				entry.settings.baseUrl,
+				modelId,
+				normalizedProviderId,
+			)
 		);
 	}
 
@@ -536,6 +563,7 @@ export class ProviderSettingsManager {
 					"llamacpp",
 					"qengine",
 					"ninfer",
+					"ninfer-all",
 					"seppia",
 					"omlx",
 				].includes(config.providerId)
@@ -569,13 +597,18 @@ export class ProviderSettingsManager {
 		providerId: string,
 		options?: ToProviderConfigOptions,
 	): ProviderConfig | undefined {
-		const settings = this.getProviderSettings(providerId);
+		const normalizedProviderId = normalizePersistedProviderId(providerId);
+		const settings = this.getProviderSettings(normalizedProviderId);
 		if (!settings) {
 			return undefined;
 		}
 		const defaults =
-			localInferenceEngine(providerId) && settings.model
-				? getLocalModelDefaults(settings.baseUrl, settings.model, providerId)
+			localInferenceEngine(normalizedProviderId) && settings.model
+				? getLocalModelDefaults(
+						settings.baseUrl,
+						settings.model,
+						normalizedProviderId,
+					)
 				: undefined;
 		const localInference =
 			settings.localInference || defaults
@@ -589,7 +622,7 @@ export class ProviderSettingsManager {
 				: undefined;
 		const config = toProviderConfig({ ...settings, localInference }, options);
 		applyLocalModelLimits(config, this);
-		if (localInferenceEngine(providerId) && settings.model) {
+		if (localInferenceEngine(normalizedProviderId) && settings.model) {
 			const previousModel = config.knownModels?.[settings.model];
 			const local = {
 				...config.localInference,
@@ -600,9 +633,10 @@ export class ProviderSettingsManager {
 					"llamacpp",
 					"qengine",
 					"ninfer",
+					"ninfer-all",
 					"seppia",
 					"omlx",
-				].includes(providerId) &&
+				].includes(normalizedProviderId) &&
 				config.localInference?.inputTokenCounting === undefined
 					? { inputTokenCounting: false }
 					: {}),

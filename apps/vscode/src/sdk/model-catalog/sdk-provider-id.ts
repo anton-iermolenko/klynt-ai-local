@@ -6,13 +6,15 @@ import type { ProviderId } from "./contracts"
  * Extension config/storage keeps provider ids lowercased for cross-version
  * portability, while the SDK registry uses a few specific spellings:
  *
- * - `openai` → `openai-compatible`: the extension stores the OpenAI Compatible
- *   provider (user-supplied base URL + arbitrary chat-completions model) under
- *   the id `openai`, but the SDK registers that built-in as `openai-compatible`
- *   and routes it through the chat-completions client. Using the SDK id keeps
- *   the extension aligned with the CLI and lets the SDK's provider registry and
- *   model catalog resolve the provider; passing `openai` instead is rejected as
- *   an unknown provider.
+ * - `openai` → `openai-compatible`: older extension releases persisted the
+ *   OpenAI Compatible provider (user-supplied base URL + arbitrary
+ *   chat-completions model) under the id `openai`, while the SDK registers
+ *   that built-in as `openai-compatible` and routes it through the
+ *   chat-completions client. Mapping the legacy alias keeps old state aligned
+ *   with the CLI and lets the SDK's provider registry and model catalog
+ *   resolve the provider; passing `openai` directly is rejected as unknown.
+ * - `ninfer` → `ninfer-all`: older releases persisted the NiNfer alias
+ *   `ninfer`; both now resolve to the canonical SDK id `ninfer-all`.
  *
  * Any id without an entry here is passed through unchanged.
  */

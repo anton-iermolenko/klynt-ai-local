@@ -12,7 +12,7 @@ import { fromProtobufProviderModelOverrides, type ProviderModelOverrides, usePro
 import { ModelsServiceClient } from "@/services/grpc-client"
 import { getAsVar, VSC_DESCRIPTION_FOREGROUND } from "@/utils/vscStyles"
 import { ApiKeyField } from "../common/ApiKeyField"
-import { BaseUrlField } from "../common/BaseUrlField"
+import { OptionalBaseUrlField } from "../common/OptionalBaseUrlField"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import { DropdownContainer } from "../common/ModelSelector"
@@ -316,7 +316,7 @@ export const OpenAICompatibleProvider = ({
 						</div>
 						<DebouncedTextField
 							disabled={false}
-							initialValue={config?.baseUrl || ""}
+							initialValue={config?.baseUrl || "http://localhost:8000/v1"}
 							// Intentionally not gated on `config` having loaded:
 							// write() works before the initial read resolves, and a
 							// guard here would silently discard text typed right
@@ -495,7 +495,7 @@ export const OpenAICompatibleProvider = ({
 				)
 			})()}
 
-			<BaseUrlField
+			<OptionalBaseUrlField
 				initialValue={apiConfiguration?.azureApiVersion}
 				label="Set Azure API version"
 				onChange={(value) => handleFieldChange("azureApiVersion", value)}

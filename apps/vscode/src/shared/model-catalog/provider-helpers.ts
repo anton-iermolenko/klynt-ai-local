@@ -1,15 +1,15 @@
 import type { ApiProvider } from "@shared/api"
 
 /**
- * Convert SDK/catalog provider ids to the legacy `ApiProvider` spelling used
- * by `ApiConfiguration` keys. Most ids are identical; this helper remains as
- * the central boundary for any future spelling aliases.
+ * Fold historical provider-id spellings into the canonical `ApiProvider` ids
+ * used by `ApiConfiguration` keys. Most ids are identical; this helper stays
+ * the central boundary for spelling aliases.
  *
- * `openai-compatible` is the SDK's id for the OpenAI Compatible built-in,
- * which the extension has always stored as `openai`. Without this alias,
- * state written under the SDK spelling bypasses every `openai`-keyed code
- * path (`planModeOpenAiModelId` slots, session-factory model resolution,
- * the webview's model label), leaving the UI stuck on stale/default models.
+ * Older releases stored `openai` for the OpenAI Compatible built-in and
+ * `ninfer` for NiNfer; canonical extension state and storage use
+ * `openai-compatible` and `ninfer-all`. Folding both keeps legacy state on
+ * the single canonical provider id accepted by the session factory, settings
+ * UI, and SDK provider registry.
  */
 const SDK_PROVIDER_ID_TO_LEGACY_API_PROVIDER: Partial<Record<string, ApiProvider>> = {
 	openai: "openai-compatible",

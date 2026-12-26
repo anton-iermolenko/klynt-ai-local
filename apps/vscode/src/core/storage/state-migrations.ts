@@ -1,7 +1,8 @@
 import fs from "fs/promises"
 import path from "path"
 import * as vscode from "vscode"
-import { readGlobalState, readSecrets } from "@/sdk/legacy-state-reader"
+import { readGlobalState, readSecrets, resolveDataDir } from "@/sdk/legacy-state-reader"
+import { isKnownProviderId, parseProviderId } from "@/sdk/model-catalog/provider-id"
 import { Logger } from "@/shared/services/Logger"
 import { ensureRulesDirectoryExists } from "./disk"
 
@@ -98,6 +99,39 @@ export async function migrateCustomInstructionsToGlobalRules(context: vscode.Ext
 	}
 }
 
+async function hasConfiguredProviderSettingsFile(dataDir?: string): Promise<boolean> {
+	try {
+		const raw = await fs.readFile(path.join(resolveDataDir(dataDir), "settings", "providers.json"), "utf-8")
+		const parsed = JSON.parse(raw) as {
+			providers?: Record<string, { settings?: Record<string, unknown> } | undefined>
+		}
+		if (!parsed?.providers || typeof parsed.providers !== "object") {
+			return false
+		}
+		return Object.entries(parsed.providers).some(([providerId, entry]) => {
+			const canonicalId = parseProviderId(providerId)
+			if (!isKnownProviderId(canonicalId)) {
+				return false
+			}
+			const settings = entry?.settings
+			if (!settings || typeof settings !== "object") {
+				return false
+			}
+			const auth = settings.auth as Record<string, unknown> | undefined
+			return [
+				settings.apiKey,
+				settings.baseUrl,
+				settings.model,
+				auth?.apiKey,
+				auth?.accessToken,
+				auth?.refreshToken,
+			].some((value) => typeof value === "string" && value.trim().length > 0)
+		})
+	} catch {
+		return false
+	}
+}
+
 export async function migrateWelcomeViewCompleted(context: vscode.ExtensionContext, dataDir?: string) {
 	try {
 		const welcomeViewCompleted = context.globalState.get("welcomeViewCompleted")
@@ -119,6 +153,7 @@ export async function migrateWelcomeViewCompleted(context: vscode.ExtensionConte
 			const hasFileBackedConfig =
 				fileGlobalState.welcomeViewCompleted === true ||
 				KEPT_LEGACY_SECRET_KEYS.some((key) => !!fileSecrets[key]) ||
+				(await hasConfiguredProviderSettingsFile(dataDir)) ||
 				[
 					fileGlobalState.openAiBaseUrl,
 					fileGlobalState.planModeOpenAiModelId,

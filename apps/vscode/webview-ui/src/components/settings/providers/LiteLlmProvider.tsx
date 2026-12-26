@@ -5,7 +5,7 @@ export const LiteLlmProvider = (props: { showModelOptions: boolean; isPopup?: bo
 	<GenericProviderSettings
 		{...props}
 		allowsCustomIds
-		baseUrlField={{ label: "Server URL", placeholder: "http://localhost:4000/v1" }}
+		baseUrlField={{ label: "Server URL", placeholder: "http://localhost:4000/v1", defaultValue: "http://localhost:4000/v1" }}
 		providerId="litellm"
 		providerName="LiteLLM"
 	/>
