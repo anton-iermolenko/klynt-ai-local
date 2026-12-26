@@ -26,10 +26,10 @@ export const KLYNT_MASCOT_ASCII = `Klynt - local-first coding agent
            (fan)
              |
       .------+------.
-     /   .-.   .-.   \
+     /   .-.   .-.   \\
     |    |o|   |o|    |
     |    '-'   '-'    |
     |       ___       |
-          '---'     /
+     \\     '---'     /
       '-------------'
 `;
