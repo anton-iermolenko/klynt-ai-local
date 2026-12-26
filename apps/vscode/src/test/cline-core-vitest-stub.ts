@@ -456,7 +456,7 @@ export type {
 	FileEditorToolName,
 } from "../../../../sdk/packages/core/src/extensions/tools/file-editor"
 
-export { createFileEditorExecutor } from "../../../../sdk/packages/core/src/extensions/tools/file-editor"
+export { createFileEditorExecutor, createFileEditorTools } from "../../../../sdk/packages/core/src/extensions/tools/file-editor"
 
 export {
 	getLocalModelDefaults,

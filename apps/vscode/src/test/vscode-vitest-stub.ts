@@ -27,6 +27,13 @@ export const window = {
 	showWarningMessage: async () => undefined,
 	showErrorMessage: async () => undefined,
 	showTextDocument: async () => undefined,
+	createTerminal: () => ({
+		name: "mock-terminal",
+		sendText: noop,
+		show: noop,
+		hide: noop,
+		dispose: noop,
+	}),
 	createOutputChannel: () => ({
 		appendLine: noop,
 		append: noop,

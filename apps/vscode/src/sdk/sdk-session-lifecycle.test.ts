@@ -41,6 +41,19 @@ describe("SdkSessionLifecycle", () => {
 		expect(lifecycle.getActiveSession()?.isRunning).toBe(true)
 	})
 
+	it("creates the shared session host without editor executor overrides", async () => {
+		const sdkHost = makeSdkHost()
+		mockCreateSessionHost.mockResolvedValueOnce(sdkHost)
+		const lifecycle = makeLifecycle()
+		// biome-ignore lint/suspicious/noExplicitAny: focused fake for lifecycle unit test
+		await lifecycle.startNewSession({} as any)
+
+		const createOptions = mockCreateSessionHost.mock.calls[0][0] as Record<string, unknown>
+		expect(createOptions).not.toHaveProperty("editorExecutor")
+		expect(createOptions).not.toHaveProperty("fileEditorExecutor")
+		expect(createOptions).not.toHaveProperty("applyPatchExecutor")
+	})
+
 	it("does not start a host when the caller is superseded", async () => {
 		const sdkHost = makeSdkHost({ startResult: { sessionId: "session-stale" } })
 		const lifecycle = makeLifecycle()

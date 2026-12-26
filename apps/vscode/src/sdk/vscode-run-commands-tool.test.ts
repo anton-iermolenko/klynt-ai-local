@@ -50,6 +50,46 @@ describe("createVscodeRunCommandsTool", () => {
 		expect(results[0].result).toContain("background-ok")
 	})
 
+	it("does not create or show a VS Code terminal for agent commands", async () => {
+		const showTerminal = vi.fn()
+		const sendText = vi.fn()
+		const createTerminal = vi.spyOn(vscode.window, "createTerminal").mockImplementation(
+			() =>
+				({
+					name: "mock-terminal",
+					processId: Promise.resolve(1),
+					sendText,
+					show: showTerminal,
+					hide: vi.fn(),
+					dispose: vi.fn(),
+					exitStatus: undefined,
+				}) as never,
+		)
+		const showTextDocument = vi.spyOn(vscode.window, "showTextDocument")
+		const executeCommand = vi.spyOn(vscode.commands, "executeCommand")
+		try {
+			const tool = createVscodeRunCommandsTool({ cwd: process.cwd() })
+
+			const results = (await tool.execute(
+				{ commands: ["printf 'spy-background-ok\\n'"] },
+				{ agentId: "agent-1", conversationId: "conversation-1", iteration: 1 },
+			)) as Array<{ result: string; success: boolean }>
+
+			expect(results).toHaveLength(1)
+			expect(results[0].success).toBe(true)
+			expect(results[0].result).toContain("spy-background-ok")
+			expect(createTerminal).not.toHaveBeenCalled()
+			expect(showTerminal).not.toHaveBeenCalled()
+			expect(sendText).not.toHaveBeenCalled()
+			expect(showTextDocument).not.toHaveBeenCalled()
+			expect(executeCommand).not.toHaveBeenCalled()
+		} finally {
+			createTerminal.mockRestore()
+			showTextDocument.mockRestore()
+			executeCommand.mockRestore()
+		}
+	})
+
 	it("constructs a cmd tool from the stock array-valued Command Prompt profile", () => {
 		Object.defineProperty(process, "platform", { value: "win32" })
 		process.env.windir = "C:\\Windows"
