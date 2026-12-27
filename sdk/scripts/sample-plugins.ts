@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 
 /** Source files that make up the sample plugins shipped in release artifacts. */
 export const BUNDLED_SAMPLE_PLUGIN_FILES = [
-	"searxng-search.ts",
 	"deepseek-v41-tokenizer.ts",
 	"deepseek-v41-tokenizer/tokenizer.json",
 ] as const;

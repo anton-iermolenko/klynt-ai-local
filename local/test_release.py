@@ -1,8 +1,10 @@
 """Release failures must never leave fork versions in upstream source files."""
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -56,6 +58,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(identity["cliCommand"], "klynt")
         self.assertEqual(identity["artifacts"]["vsix"], f"klynt-ai-local-{config['version']}.vsix")
         self.assertEqual(identity["artifacts"]["cliArchiveAmd64"], f"klynt-ai-local-{config['version']}-linux-amd64.tar.gz")
+        self.assertNotIn("searxng", identity["artifacts"])
         surface = release.verify_packaging_surface(root)
         self.assertEqual(surface["npmLockfiles"], [])
         self.assertEqual(surface["protobufjsPin"], "7.6.6")
@@ -203,6 +206,9 @@ class ReleaseTests(unittest.TestCase):
                 self.assertTrue(all(call.args[0][1:3] == ["rev-parse", "--verify"] for call in command.call_args_list))
 
     def test_bundled_sample_plugins_are_verified_in_cli_bundle_vsix_and_binary(self):
+        self.assertNotIn("searxng-search.ts", release.BUNDLED_SAMPLE_PLUGIN_FILES)
+        self.assertNotIn(b"searxng-search", release.BUNDLED_SAMPLE_PLUGIN_MARKERS)
+        self.assertIn("deepseek-v41-tokenizer.ts", release.BUNDLED_SAMPLE_PLUGIN_FILES)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             vsix = root / "fixture.vsix"
@@ -221,9 +227,128 @@ class ReleaseTests(unittest.TestCase):
                     archive.writestr(f"extension/dist/sample-plugins/{relative}", payload)
             with zipfile.ZipFile(vsix) as archive:
                 release.verify_bundled_sample_plugins(root, archive=archive, package=package)
-                (root / "apps/cli/dist/sample-plugins/searxng-search.ts").unlink()
+                (root / "apps/cli/dist/sample-plugins/deepseek-v41-tokenizer.ts").unlink()
                 with self.assertRaisesRegex(ValueError, "CLI bundle is missing bundled sample plugin"):
                     release.verify_bundled_sample_plugins(root, archive=archive, package=package)
+
+    def test_package_release_omits_searxng_and_checksums_cli_and_vsix_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "apps/cli/dist/cli-linux-x64"
+            (package / "bin").mkdir(parents=True)
+            (package / "bin/klynt").write_bytes(b"binary")
+            for relative in ("package.json", "source-provenance.json", release.THIRD_PARTY_NOTICES):
+                (package / relative).write_text("fixture")
+            (root / "LICENSE").write_text("license")
+            vsix = root / "apps/vscode/dist/klynt-ai-local-2026.10.1.vsix"
+            vsix.parent.mkdir(parents=True)
+            vsix.write_bytes(b"vsix")
+            record = {"forkVersion": "2026.10.1", "sourceCommit": "fixture"}
+            with patch.object(release, "package_searxng", side_effect=AssertionError("must not package searxng")):
+                output = release.package_release(root, record, package, vsix, "x64")
+            self.assertEqual(
+                sorted(path.name for path in output.iterdir()),
+                sorted(["klynt-ai-local-2026.10.1-linux-amd64.tar.gz", vsix.name, "SHA256SUMS"]),
+            )
+            entries = (output / "SHA256SUMS").read_text().splitlines()
+            self.assertEqual(len(entries), 2)
+            self.assertTrue(all("searxng" not in entry for entry in entries))
+
+    def test_release_workflow_omits_searxng_from_klynt_release_but_keeps_standalone_job(self):
+        root = Path(__file__).resolve().parent.parent
+        workflow = (root / release.RELEASE_WORKFLOW).read_text()
+        release_job = workflow.split("  searxng:\n", 1)[0]
+        self.assertNotIn("klynt-searxng-$VERSION.tar.gz", release_job)
+        self.assertNotIn("Upload versioned CLI, VSIX and SearXNG plugin", release_job)
+        self.assertIn("local/release.py notes --tag", release_job)
+        self.assertIn("refs/tags/fork/*:refs/tags/fork/*", release_job)
+        self.assertIn("  searxng:\n", workflow)
+        self.assertIn("local/release.py searxng --plugin-version", workflow)
+        self.assertIn("klynt-searxng-$version.tar.gz", workflow)
+
+    def _git_fixture(self, root):
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="CI fixture", GIT_AUTHOR_EMAIL="ci@example.test",
+            GIT_COMMITTER_NAME="CI fixture", GIT_COMMITTER_EMAIL="ci@example.test",
+        )
+
+        def git(*args):
+            return subprocess.run(
+                ["git", *args], cwd=root, env=env, check=True, capture_output=True, text=True,
+            ).stdout.strip()
+
+        def commit(name, subject):
+            (root / name).write_text(subject + "\n")
+            git("add", name)
+            git("-c", "core.hooksPath=", "commit", "-m", subject)
+
+        return git, commit
+
+    def test_release_notes_group_ancestor_range_filter_noise_and_include_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git, commit = self._git_fixture(root)
+            git("init", "--initial-branch=local-main")
+            commit("base.txt", "Add base feature")
+            git("tag", "-a", "fork/2026.10.1", "-m", "Klynt 2026.10.1")
+            commit("feature.txt", "Add shiny feature")
+            commit("fix.txt", "Fix crash on startup")
+            commit("docs.txt", "docs: document shiny feature")
+            commit("chore.txt", "chore: refresh fixture noise")
+            commit("cut.txt", "Cut Klynt release version 2026.10.2 for candidate abc (F1)")
+            git("tag", "-a", "fork/2026.10.2", "-m", "Klynt 2026.10.2")
+            git("switch", "-c", "hotfix", "fork/2026.10.1")
+            commit("hotfix.txt", "Fix hotfix only branch")
+            git("tag", "-a", "fork/2026.10.3", "-m", "Klynt 2026.10.3")
+            git("switch", "local-main")
+
+            notes = release.generate_release_notes(root, "fork/2026.10.2")
+            self.assertEqual(notes, release.generate_release_notes(root, "fork/2026.10.2"))
+            self.assertIn("# Klynt 2026.10.2", notes)
+            self.assertIn("Changes since `fork/2026.10.1`:", notes)
+            self.assertIn("## Features & enhancements\n- Add shiny feature", notes)
+            self.assertIn("## Fixes\n- Fix crash on startup", notes)
+            self.assertIn("## Documentation & tooling\n- docs: document shiny feature", notes)
+            self.assertNotIn("Cut Klynt release version", notes)
+            self.assertNotIn("chore: refresh fixture noise", notes)
+            self.assertNotIn("Fix hotfix only branch", notes)
+            self.assertIn("brew install anton-iermolenko/repack/klynt", notes)
+            self.assertIn("klynt-ai-local-2026.10.2.vsix", notes)
+            with self.assertRaisesRegex(ValueError, "not an ancestor"):
+                release.generate_release_notes(root, "fork/2026.10.2", previous="fork/2026.10.3")
+
+    def test_release_notes_include_substantive_tag_annotation_body(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git, commit = self._git_fixture(root)
+            git("init", "--initial-branch=local-main")
+            commit("base.txt", "Add base feature")
+            git("tag", "-a", "fork/2026.10.1", "-m", "Klynt 2026.10.1")
+            commit("feature.txt", "Add shiny feature")
+            git("tag", "-a", "fork/2026.10.2", "-m", "Klynt 2026.10.2", "-m", "Highlights from the release owner.")
+            notes = release.generate_release_notes(root, "fork/2026.10.2")
+            self.assertIn("Highlights from the release owner.", notes)
+            self.assertIn("- Add shiny feature", notes)
+
+    def test_release_notes_single_tag_fallback_uses_annotation_and_rejects_empty(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git, commit = self._git_fixture(root)
+            git("init", "--initial-branch=local-main")
+            commit("base.txt", "Initial commit")
+            git("tag", "-a", "fork/2026.12.1", "-m", "Klynt 2026.12.1")
+            with self.assertRaisesRegex(ValueError, "No previous fork/\\* release tag"):
+                release.generate_release_notes(root, "fork/2026.12.1")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git, commit = self._git_fixture(root)
+            git("init", "--initial-branch=local-main")
+            commit("base.txt", "Initial commit")
+            git("tag", "-a", "fork/2026.12.1", "-m", "Klynt 2026.12.1", "-m", "Initial public release notes.")
+            notes = release.generate_release_notes(root, "fork/2026.12.1")
+            self.assertIn("# Klynt 2026.12.1", notes)
+            self.assertIn("Initial public release notes.", notes)
 
     def test_version_rejects_invalid_month_leading_zero_and_suffix(self):
         with tempfile.TemporaryDirectory() as directory:

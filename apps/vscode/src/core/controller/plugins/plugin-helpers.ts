@@ -12,7 +12,7 @@ import {
 import { PluginInfo, PluginListResponse, PluginToolInfo } from "@shared/proto/cline/plugins"
 import type { Controller } from ".."
 
-const SAMPLE_PLUGIN_NAMES = new Set(["searxng-search", "deepseek-v41-tokenizer"])
+const SAMPLE_PLUGIN_NAMES = new Set(["deepseek-v41-tokenizer"])
 const ANSI_ESCAPE_PATTERN = new RegExp(`${String.fromCharCode(27)}[[][0-9;]*m`, "g")
 
 export function pluginIdentity(item: CoreSettingsItem): string {

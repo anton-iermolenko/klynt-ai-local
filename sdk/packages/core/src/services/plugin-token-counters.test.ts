@@ -1,20 +1,8 @@
-import {
-	copyFileSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setHomeDir } from "@cline/shared/storage";
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	countWithPluginTokenCounter,
 	listPluginTokenCounters,
@@ -107,10 +95,6 @@ describe("sample DeepSeek v4.1 token counting plugin", () => {
 		copyFileSync(
 			join(sampleRoot, "deepseek-v41-tokenizer", "tokenizer.json"),
 			join(bundledRoot, "deepseek-v41-tokenizer", "tokenizer.json"),
-		);
-		writeFileSync(
-			join(bundledRoot, "searxng-search.ts"),
-			'export default { name: "searxng-search", setup() {} };\n',
 		);
 		process.env.CLINE_SAMPLE_PLUGINS_DIR = bundledRoot;
 		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH;

@@ -115,7 +115,6 @@ describe("Plugins Customize RPCs", () => {
 	it("lists bundled sample plugins from the packaged samples directory", async () => {
 		const bundled = join(root, "sample-plugins")
 		mkdirSync(join(bundled, "deepseek-v41-tokenizer"), { recursive: true })
-		writeMockPlugin(join(bundled, "searxng-search.ts"), "searxng-search", "web_search")
 		writeMockPlugin(join(bundled, "deepseek-v41-tokenizer.ts"), "deepseek-v41-tokenizer", "token_counter_probe")
 		writeFileSync(join(bundled, "deepseek-v41-tokenizer", "tokenizer.json"), "{}")
 		process.env.CLINE_SAMPLE_PLUGINS_DIR = bundled
@@ -124,12 +123,7 @@ describe("Plugins Customize RPCs", () => {
 		const response = await listPlugins(controller, {} as never)
 		const byName = new Map(response.plugins.map((plugin) => [plugin.name, plugin]))
 
-		expect(byName.get("searxng-search")).toMatchObject({
-			state: "needs_config",
-			source: "bundled",
-			isSample: true,
-			uninstallable: false,
-		})
+		expect(byName.has("searxng-search")).toBe(false)
 		expect(byName.get("deepseek-v41-tokenizer")).toMatchObject({
 			state: "ready",
 			source: "bundled",
@@ -137,6 +131,21 @@ describe("Plugins Customize RPCs", () => {
 			uninstallable: false,
 		})
 		expect(response.discoveryPaths).toContain(bundled)
+	})
+
+	it("treats separately installed SearXNG as a global plugin, not a bundled sample", async () => {
+		writeMockPlugin(join(pluginDir, "searxng-search.js"), "searxng-search", "web_search")
+
+		const { controller } = makeController(workspace)
+		const response = await listPlugins(controller, {} as never)
+		const searxng = response.plugins.find((plugin) => plugin.name === "searxng-search")
+
+		expect(searxng).toMatchObject({
+			state: "needs_config",
+			source: "global",
+			isSample: false,
+			uninstallable: false,
+		})
 	})
 
 	it("toggles a plugin through shared global settings and refreshes the session", async () => {

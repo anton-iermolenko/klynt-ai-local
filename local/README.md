@@ -16,7 +16,7 @@ Do not edit source concurrently with a release build. The helper locks out a sec
 
 ## Hosted release packaging
 
-The **Klynt GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions waits for successful SDK/CLI Linux/Windows checks, extension unit/integration tests and extension end-to-end tests for that exact commit on `local-main` (or an explicit manual retry on the tag). It reuses those results instead of launching a duplicate test matrix. Extension end-to-end gating runs on Ubuntu and Windows only; macOS is not in the `ext-vscode-test-e2e` matrix because GitHub does not allocate macOS runners for this repository (macOS e2e jobs sat queued ~15 minutes and were cancelled without a runner). Missing, failed or cancelled checks block publication. After validation passes, packaging fetches only the release tag, `local-main` ancestry and upstream `main`, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, and publishes the CLI archive, VSIX, SearXNG plugin and checksums to GitHub Releases. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
+The **Klynt GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions waits for successful SDK/CLI Linux/Windows checks, extension unit/integration tests and extension end-to-end tests for that exact commit on `local-main` (or an explicit manual retry on the tag). It reuses those results instead of launching a duplicate test matrix. Extension end-to-end gating runs on Ubuntu and Windows only; macOS is not in the `ext-vscode-test-e2e` matrix because GitHub does not allocate macOS runners for this repository (macOS e2e jobs sat queued ~15 minutes and were cancelled without a runner). Missing, failed or cancelled checks block publication. After validation passes, packaging fetches the release tag, `local-main` ancestry, all `fork/*` release tags and upstream `main`, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, generates the release notes from commits since the previous ancestor `fork/*` tag, and publishes the CLI archive, VSIX and checksums to GitHub Releases. The standalone SearXNG plugin is not attached to Klynt releases; it is published separately from `searxng/*` tags. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
 
 ## Optional workstation packaging
 
@@ -26,7 +26,7 @@ Requirements: Linux, Bun 1.4.2, Node >=22, Python 3 and Git. Inspect and validat
 python3 local/release.py check
 ```
 
-`check` prints the provenance record plus an `identity` block (Klynt display name, version, repository URL, `aiermolenko.klynt` extension ID, CLI command `klynt`, expected `klynt-ai-local-*`/`klynt-searxng-*` artifact names) and a `packaging` block that verifies the kept workflows, absence of retired upstream workflows/paths, bun-only lockfile policy, and the `protobufjs` 7.6.6 pins. `build` runs the same checks before compiling.
+`check` prints the provenance record plus an `identity` block (Klynt display name, version, repository URL, `aiermolenko.klynt` extension ID, CLI command `klynt`, expected `klynt-ai-local-*` release artifact names) and a `packaging` block that verifies the kept workflows, absence of retired upstream workflows/paths, bun-only lockfile policy, and the `protobufjs` 7.6.6 pins. `build` runs the same checks before compiling.
 
 Build from a clean, committed primary `local-main`:
 
@@ -42,10 +42,11 @@ Artifacts:
 - CLI bundle: `apps/cli/dist/index.js`, with its copied plugin runtime; smoke-tested with Bun, matching the repository CLI runner.
 - Extension: `apps/vscode/dist/klynt-ai-local-<version>.vsix`.
 - Build receipt: `apps/vscode/dist/release-artifacts.json`.
-- GitHub assets: `dist/klynt-release/<version>/` contains the native CLI archive, matching VSIX, optional SearXNG plugin archive and `SHA256SUMS`.
+- GitHub assets: `dist/klynt-release/<version>/` contains the native CLI archive, matching VSIX and `SHA256SUMS` (two entries; SearXNG is not packaged with Klynt).
 
-For a SearXNG-only release compatible with the current CLI, append a plugin
-revision to the fork version and build it from clean `local-main`:
+SearXNG is not bundled with Klynt. For a standalone SearXNG-only release
+compatible with the current CLI, append a plugin revision to the fork version
+and build it from clean `local-main`:
 
 ```sh
 python3 local/release.py searxng --plugin-version 2026.11.2.1
@@ -53,7 +54,8 @@ python3 local/release.py searxng --plugin-version 2026.11.2.1
 
 Test the archive with the CLI version recorded in its provenance, then push an
 annotated `searxng/<plugin-version>` tag. The fork's release workflow publishes
-the plugin archive and its SHA-256 for use in the tap.
+that standalone plugin archive and its SHA-256 separately from Klynt releases
+for use in the tap and `klynt-searxng install-plugin`.
 
 Matching `source-provenance.json` files accompany both clients and are included inside the VSIX. They record the fork version and source/tree identity, the latest common ancestor with upstream `origin/main`, original upstream manifest versions, build time and Core runtime fingerprint. Provenance contains no workstation paths or credentials. Build artifacts and dependencies remain untracked.
 
@@ -62,6 +64,22 @@ After source validation, tag the exact integrated commit for hosted packaging, f
 ```sh
 git tag -a fork/2026.10.1 -m "Klynt 2026.10.1"
 ```
+
+The tag annotation title is used as the release version; an optional multi-line
+body (`-m "Klynt 2026.10.1" -m "Highlights..."`) is included in the generated
+notes. The workflow renders the rest of the notes from commits after the
+nearest ancestor `fork/*` release tag (fixes, features/enhancements, and
+documentation/tooling), filtered to omit release-cut commits and chore/CI/test
+noise. Preview notes before tagging or retrying publication:
+
+```sh
+python3 local/release.py notes --tag fork/2026.10.1
+```
+
+Pass `--previous fork/<older>` to choose a different ancestor range or
+`--output <path>` to write the Markdown file. The helper fails clearly instead
+of publishing empty notes when no ancestor tag is available and the tag
+annotation has no body.
 
 For an explicitly requested local testing iteration at the current version, use
 `bash local/build-wsl.sh --development`. This permits new committed source after
@@ -73,7 +91,7 @@ Push the integrated `local-main` branch and the annotated release tag to the for
 
 Release attempts for the same tag are serialized; pushing newer branch work does not automatically cancel a packaging job. If branch validation was superseded, manually rerun the required workflows on the exact release tag before retrying publication.
 
-If publication fails before a release is created, retry **Klynt GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication reads the tag annotation into a notes file so the GitHub CLI can use it with an explicit repository.
+If publication fails before a release is created, retry **Klynt GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication generates the release notes file with `local/release.py notes --tag` so the GitHub CLI can use it with an explicit repository.
 
 Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
 

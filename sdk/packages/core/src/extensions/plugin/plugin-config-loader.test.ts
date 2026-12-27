@@ -46,7 +46,6 @@ describe("plugin-config-loader", () => {
 			setHomeDir(root);
 			const bundled = join(root, "sample-plugins");
 			await mkdir(bundled, { recursive: true });
-			await writeFile(join(bundled, "searxng-search.ts"), "export default {}");
 			await writeFile(
 				join(bundled, "deepseek-v41-tokenizer.ts"),
 				"export default {}",

@@ -72,6 +72,14 @@ Install the Klynt VS Code extension from the GitHub release VSIX
 The extension is published through GitHub releases rather than the VS Code
 Marketplace.
 
+### Optional SearXNG web search
+
+SearXNG is not bundled with Klynt. Install the optional plugin separately from
+the standalone `searxng/*` GitHub release (for example through the Homebrew
+formula `klynt-searxng`, or with `klynt-searxng install-plugin`); see
+[web research](docs/sdk/web-research.mdx). The bundled DeepSeek v4.1 tokenizer
+sample ships with Klynt.
+
 ## Documentation
 
 - [What makes Klynt different](docs/klynt/differences.md) — local-first providers, removed hosted services, background execution, Goals and retained compatibility identifiers.

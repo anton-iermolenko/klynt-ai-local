@@ -53,10 +53,7 @@ export function resolvePluginRuntimeDirectory(): string | undefined {
 }
 
 function isSamplePluginsDirectory(directory: string): boolean {
-	return (
-		existsSync(join(directory, "searxng-search.ts")) &&
-		existsSync(join(directory, "deepseek-v41-tokenizer.ts"))
-	);
+	return existsSync(join(directory, "deepseek-v41-tokenizer.ts"));
 }
 
 /**

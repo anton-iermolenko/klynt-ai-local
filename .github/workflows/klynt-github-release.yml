@@ -71,6 +71,7 @@ jobs:
           test "$RELEASE_TAG" = "fork/$version"
           test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
           git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
+          git fetch --quiet --no-tags origin "+refs/tags/fork/*:refs/tags/fork/*"
           git fetch --quiet --no-tags https://github.com/cline/cline.git +refs/heads/main:refs/remotes/origin/main
           git switch -C local-main
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -80,19 +81,19 @@ jobs:
           python3 -B local/release.py check
           bash local/build-wsl.sh
           bun --cwd apps/vscode run test:identity
-      - name: Upload versioned CLI, VSIX and SearXNG plugin
+      - name: Upload versioned CLI and VSIX
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          python3 -B local/release.py notes --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/klynt-release-notes.md"
+          test -s "$RUNNER_TEMP/klynt-release-notes.md"
           cd "dist/klynt-release/$VERSION"
           sha256sum -c SHA256SUMS
-          git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/klynt-release-notes.md"
-          test -s "$RUNNER_TEMP/klynt-release-notes.md"
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Klynt $VERSION" \
             --notes-file "$RUNNER_TEMP/klynt-release-notes.md" \
-            "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" "klynt-searxng-$VERSION.tar.gz" SHA256SUMS
+            "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" SHA256SUMS
 
   searxng:
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(github.ref_name, 'searxng/')

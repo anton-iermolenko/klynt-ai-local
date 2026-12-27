@@ -84,7 +84,7 @@ Goals are built around a Markdown goal file and the CLI:
 - Tool enable/disable is shared between hosts through the `disabledTools` and
   `tools.web_search.enabled` settings. VS Code exposes it under
   **Customize → Tools**, including `spawn_agent`, `teams`, and ready plugin tools
-  such as a configured `searxng-search` plugin's `web_search`; the CLI exposes
+  such as a configured, separately installed `searxng-search` plugin's `web_search`; the CLI exposes
   the same catalog in its config view. Per-tool auto-approval is not part of
   this setting.
 - The VS Code **Customize** wrench shows **Plugins** and **MCP** only: the Skills

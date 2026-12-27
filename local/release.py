@@ -86,12 +86,10 @@ RETIRED_PATHS = (
 )
 PINNED_PROTOBUFJS = "7.6.6"
 BUNDLED_SAMPLE_PLUGIN_FILES = (
-    "searxng-search.ts",
     "deepseek-v41-tokenizer.ts",
     "deepseek-v41-tokenizer/tokenizer.json",
 )
 BUNDLED_SAMPLE_PLUGIN_MARKERS = (
-    b"searxng-search",
     b"DeepSeek v4.1 Tokenizer",
     b"klynt-synthetic-deepseek-v41",
 )
@@ -120,7 +118,6 @@ def artifact_names(version):
         "cliArchiveAmd64": f"klynt-ai-local-{version}-linux-amd64.tar.gz",
         "cliArchiveArm64": f"klynt-ai-local-{version}-linux-arm64.tar.gz",
         "vsix": f"klynt-ai-local-{version}.vsix",
-        "searxng": f"klynt-searxng-{version}.tar.gz",
         "checksums": "SHA256SUMS",
     }
 
@@ -162,10 +159,14 @@ def verify_release_identity(root, release):
         f"github.repository == '{repo_slug}'",
         "klynt-ai-local-$VERSION-linux-amd64.tar.gz",
         "klynt-ai-local-$VERSION.vsix",
-        "klynt-searxng-$VERSION.tar.gz",
+        "refs/tags/fork/*:refs/tags/fork/*",
+        "local/release.py notes --tag",
+        "--notes-file",
     ):
         if expected not in workflow:
             raise ValueError(f"{RELEASE_WORKFLOW} is missing {expected}")
+    if "klynt-searxng-$VERSION.tar.gz" in workflow:
+        raise ValueError(f"{RELEASE_WORKFLOW} must not attach the standalone SearXNG plugin to the Klynt release")
     return {
         "displayName": release["displayName"],
         "version": version,
@@ -400,6 +401,117 @@ def verify_artifacts(root, record, package, vsix):
     return receipt
 
 
+FORK_TAG_PREFIX = "fork/"
+RELEASE_CUT_SUBJECT = re.compile(r"^Cut (?:Klynt|Cline / AI Local|release) release version\b", re.I)
+NOISE_SUBJECT = re.compile(r"^(?:chore|ci|build|test)(?:\([^)]*\))?!?:", re.I)
+FIX_SUBJECT = re.compile(r"\b(?:fix(?:e[sd])?|repair(?:s|ed)?|hotfix)\b", re.I)
+DOCS_SUBJECT = re.compile(r"^(?:docs?|documentation)(?:\([^)]*\))?!?:", re.I)
+NOTE_SECTIONS = ("Features & enhancements", "Fixes", "Documentation & tooling")
+
+
+def _tag_commit(root, tag):
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"],
+        cwd=root, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise ValueError(f"Unknown release tag: {tag}")
+    return result.stdout.strip()
+
+
+def _is_ancestor(root, ancestor, descendant):
+    return subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+        cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode == 0
+
+
+def _tag_annotation(root, tag):
+    output = git(root, "for-each-ref", "--format=%(contents)", "refs/tags/" + tag)
+    lines = output.splitlines()
+    subject = lines[0].strip() if lines else ""
+    body = "\n".join(lines[1:]).strip()
+    return subject, body
+
+
+def _previous_release_tag(root, tag, current_commit):
+    tags_output = git(root, "for-each-ref", "--format=%(refname:short)", "refs/tags/fork/*")
+    best = None
+    for candidate in [line.strip() for line in tags_output.splitlines() if line.strip()]:
+        if candidate == tag:
+            continue
+        try:
+            candidate_commit = _tag_commit(root, candidate)
+        except ValueError:
+            continue
+        if candidate_commit == current_commit or not _is_ancestor(root, candidate_commit, current_commit):
+            continue
+        distance = int(git(root, "rev-list", "--count", f"{candidate_commit}..{current_commit}"))
+        if distance <= 0:
+            continue
+        if best is None or distance < best[0] or (distance == best[0] and candidate > best[1]):
+            best = (distance, candidate)
+    return best[1] if best else None
+
+
+def _note_section(subject):
+    if FIX_SUBJECT.search(subject):
+        return "Fixes"
+    if DOCS_SUBJECT.match(subject):
+        return "Documentation & tooling"
+    return "Features & enhancements"
+
+
+def generate_release_notes(root, tag, *, previous=None):
+    """Render deterministic Markdown release notes from a release tag range."""
+    if not tag or not tag.startswith(FORK_TAG_PREFIX):
+        raise ValueError("Release notes require a fork/<version> tag")
+    current_commit = _tag_commit(root, tag)
+    _annotation_subject, body = _tag_annotation(root, tag)
+    version = tag.removeprefix(FORK_TAG_PREFIX)
+    if previous:
+        previous_commit = _tag_commit(root, previous)
+        if not _is_ancestor(root, previous_commit, current_commit):
+            raise ValueError(f"{previous} is not an ancestor of {tag}")
+    else:
+        previous = _previous_release_tag(root, tag, current_commit)
+        previous_commit = _tag_commit(root, previous) if previous else None
+    lines = [f"# Klynt {version}", ""]
+    if body:
+        lines.extend([body, ""])
+    if previous_commit:
+        output = git(root, "log", "--no-merges", "--reverse", "--format=%s", f"{previous_commit}..{current_commit}")
+        subjects = [line.strip() for line in output.splitlines() if line.strip()]
+        grouped = {section: [] for section in NOTE_SECTIONS}
+        for subject in subjects:
+            if RELEASE_CUT_SUBJECT.match(subject) or NOISE_SUBJECT.match(subject):
+                continue
+            grouped[_note_section(subject)].append(subject)
+        if any(grouped.values()):
+            lines.extend([f"Changes since `{previous}`:", ""])
+            for section in NOTE_SECTIONS:
+                if not grouped[section]:
+                    continue
+                lines.append(f"## {section}")
+                lines.extend(f"- {subject}" for subject in grouped[section])
+                lines.append("")
+        elif not body:
+            raise ValueError(f"No user-facing commits between {previous} and {tag} and the tag annotation has no body")
+    elif not body:
+        raise ValueError(
+            f"No previous fork/* release tag is available before {tag} and the tag annotation has no body; "
+            "fetch fork/* tags or pass --previous"
+        )
+    lines.extend([
+        "## Install",
+        "",
+        "- CLI: `brew install anton-iermolenko/repack/klynt`",
+        f"- VS Code: install `klynt-ai-local-{version}.vsix` from this release.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
 def package_searxng(root, output, version, cli_version, source_commit):
     name = f"klynt-searxng-{version}"
     output.mkdir(parents=True, exist_ok=True)
@@ -443,9 +555,8 @@ def package_release(root, record, package, vsix, arch):
         archive.add(root / "LICENSE", arcname=cli_name + "/LICENSE")
     extension = output / vsix.name
     shutil.copyfile(vsix, extension)
-    searxng = package_searxng(root, output, version, version, record["sourceCommit"])
     sums = []
-    for artifact in (cli_archive, extension, searxng):
+    for artifact in (cli_archive, extension):
         with artifact.open("rb") as stream:
             sums.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {artifact.name}\n")
     (output / "SHA256SUMS").write_text("".join(sums))
@@ -495,10 +606,22 @@ def build(root, *, development=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "build", "searxng"])
+    parser.add_argument("command", choices=["check", "build", "searxng", "notes"])
     parser.add_argument("--development", action="store_true", help="Build unpublished test artifacts at the current version without moving its release tag")
     parser.add_argument("--plugin-version", help="SearXNG-only version, formed by appending a revision to the current fork version")
+    parser.add_argument("--tag", help="Release tag for notes (fork/<version>)")
+    parser.add_argument("--previous", help="Previous release tag to diff from (defaults to nearest fork/* ancestor)")
+    parser.add_argument("--output", help="Write generated release notes to this path instead of stdout")
     args = parser.parse_args()
+    if args.command == "notes":
+        if not args.tag:
+            parser.error("notes requires --tag fork/<version>")
+        notes = generate_release_notes(ROOT, args.tag, previous=args.previous)
+        if args.output:
+            Path(args.output).write_text(notes, encoding="utf-8")
+        else:
+            print(notes, end="")
+        return
     lock_path = Path(git(ROOT, "rev-parse", "--path-format=absolute", "--git-path", "klynt-build.lock"))
     with lock_path.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
