@@ -463,7 +463,11 @@ def _note_section(subject):
 
 
 def generate_release_notes(root, tag, *, previous=None):
-    """Render deterministic Markdown release notes from a release tag range."""
+    """Render deterministic Markdown release notes body for a release titled Klynt <version>.
+
+    The release title supplies the version heading, so the body omits a duplicate
+    H1 and normalizes separators to single blank lines.
+    """
     if not tag or not tag.startswith(FORK_TAG_PREFIX):
         raise ValueError("Release notes require a fork/<version> tag")
     current_commit = _tag_commit(root, tag)
@@ -476,9 +480,9 @@ def generate_release_notes(root, tag, *, previous=None):
     else:
         previous = _previous_release_tag(root, tag, current_commit)
         previous_commit = _tag_commit(root, previous) if previous else None
-    lines = [f"# Klynt {version}", ""]
+    blocks = []
     if body:
-        lines.extend([body, ""])
+        blocks.append(body)
     if previous_commit:
         output = git(root, "log", "--no-merges", "--reverse", "--format=%s", f"{previous_commit}..{current_commit}")
         subjects = [line.strip() for line in output.splitlines() if line.strip()]
@@ -488,13 +492,14 @@ def generate_release_notes(root, tag, *, previous=None):
                 continue
             grouped[_note_section(subject)].append(subject)
         if any(grouped.values()):
-            lines.extend([f"Changes since `{previous}`:", ""])
+            changes = [f"Changes since `{previous}`:", ""]
             for section in NOTE_SECTIONS:
                 if not grouped[section]:
                     continue
-                lines.append(f"## {section}")
-                lines.extend(f"- {subject}" for subject in grouped[section])
-                lines.append("")
+                changes.append(f"## {section}")
+                changes.extend(f"- {subject}" for subject in grouped[section])
+                changes.append("")
+            blocks.append("\n".join(changes).strip())
         elif not body:
             raise ValueError(f"No user-facing commits between {previous} and {tag} and the tag annotation has no body")
     elif not body:
@@ -502,14 +507,13 @@ def generate_release_notes(root, tag, *, previous=None):
             f"No previous fork/* release tag is available before {tag} and the tag annotation has no body; "
             "fetch fork/* tags or pass --previous"
         )
-    lines.extend([
+    blocks.append("\n".join([
         "## Install",
         "",
         "- CLI: `brew install anton-iermolenko/repack/klynt`",
         f"- VS Code: install `klynt-ai-local-{version}.vsix` from this release.",
-        "",
-    ])
-    return "\n".join(lines)
+    ]))
+    return "\n\n".join(block.strip() for block in blocks if block.strip()) + "\n"
 
 
 def package_searxng(root, output, version, cli_version, source_commit):

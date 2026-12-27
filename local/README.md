@@ -65,8 +65,10 @@ After source validation, tag the exact integrated commit for hosted packaging, f
 git tag -a fork/2026.10.1 -m "Klynt 2026.10.1"
 ```
 
-The tag annotation title is used as the release version; an optional multi-line
-body (`-m "Klynt 2026.10.1" -m "Highlights..."`) is included in the generated
+The workflow publishes the release with `Klynt <version>` as its title;
+`local/release.py notes` generates the body without a duplicate version
+heading. An optional multi-line tag annotation body
+(`-m "Klynt 2026.10.1" -m "Highlights..."`) is included in the generated
 notes. The workflow renders the rest of the notes from commits after the
 nearest ancestor `fork/*` release tag (fixes, features/enhancements, and
 documentation/tooling), filtered to omit release-cut commits and chore/CI/test
