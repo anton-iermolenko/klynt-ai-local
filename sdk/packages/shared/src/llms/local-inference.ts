@@ -1,6 +1,19 @@
 import { z } from "zod";
 
 export const DEFAULT_LOCAL_OUTPUT_TOKENS = 8_000;
+/** Default normal output share of the profile context window. */
+export const DEFAULT_LOCAL_OUTPUT_RATIO = 0.05;
+export function resolveDefaultLocalOutputTokens(
+	contextWindow: number | undefined,
+): number | undefined {
+	if (
+		typeof contextWindow !== "number" ||
+		!Number.isFinite(contextWindow) ||
+		contextWindow <= 0
+	)
+		return undefined;
+	return Math.max(1, Math.floor(contextWindow * DEFAULT_LOCAL_OUTPUT_RATIO));
+}
 /** Default thinking share of normal output tokens when no explicit budget is saved. */
 export const DEFAULT_THINKING_BUDGET_RATIO = 0.65;
 export function resolveDefaultThinkingBudgetTokens(
@@ -69,6 +82,8 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"compaction.summaryTokens",
 	"compaction.maxTargetTokens",
 	"compaction.preserveRecentTokens",
+	"compaction.chunkSizeTokens",
+	"compaction.notesToMerge",
 ] as const;
 export type LocalInferenceOverrideField =
 	(typeof LOCAL_INFERENCE_OVERRIDE_FIELDS)[number];
@@ -139,6 +154,8 @@ export const LocalInferenceSettingsSchema = z
 				summaryTokens: z.number().int().positive().optional(),
 				maxTargetTokens: z.number().int().positive().optional(),
 				preserveRecentTokens: z.number().int().nonnegative().optional(),
+				chunkSizeTokens: z.number().int().positive().optional(),
+				notesToMerge: z.number().int().min(2).max(8).optional(),
 			})
 			.optional(),
 	})
@@ -301,7 +318,9 @@ export function resolveLocalInferenceSettings(
 	}
 	out.contextWindow ??= settings.serverDefaults?.contextWindow;
 	out.maxOutputTokens ??=
-		settings.serverDefaults?.maxOutputTokens ?? DEFAULT_LOCAL_OUTPUT_TOKENS;
+		settings.serverDefaults?.maxOutputTokens ??
+		resolveDefaultLocalOutputTokens(out.contextWindow) ??
+		DEFAULT_LOCAL_OUTPUT_TOKENS;
 	return out.profileId === COMPACTION_MODEL_PROFILE_ID
 		? applyLocalModelProfile(out, COMPACTION_MODEL_PROFILE_ID)
 		: out;

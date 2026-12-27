@@ -181,6 +181,10 @@ export interface CoreCompactionConfig {
 	strategy?: CoreCompactionStrategy;
 	/** Optional recent-history limit. Defaults to the preferred target minus summary, protected prompt and request overhead. Tool-pair boundaries remain intact. */
 	preserveRecentTokens?: number;
+	/** Maximum source-token budget for one summarization batch. Defaults to max(12,000, 10% of context). */
+	chunkSizeTokens?: number;
+	/** Adjacent note group size used for balanced summary reductions. Defaults to 3. */
+	notesToMerge?: number;
 	summarizer?: CoreCompactionSummarizerConfig;
 	compact?: (
 		context: CoreCompactionContext,

@@ -2,6 +2,7 @@ import {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
+	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	type ExecutionModelProfileId,
 	ExecutionModelProfileIdSchema,
@@ -11,6 +12,7 @@ import {
 	type LocalModelProfileId,
 	LocalModelProfileIdSchema,
 	localInferenceUserOverrides,
+	resolveDefaultCompactionChunkSizeTokens,
 	resolveDefaultThinkingBudgetTokens,
 	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
@@ -47,67 +49,26 @@ const inputStyle: CSSProperties = {
 const hint: CSSProperties = { color: "var(--vscode-descriptionForeground)", fontSize: 12, margin: "6px 0 12px" }
 const format = (value: number) => Math.floor(value).toLocaleString()
 
-function ContextBreakdown({ budget }: { budget: LocalModelBudget }) {
-	const parts = [
-		{ label: "Tools & instructions (estimate)", tokens: budget.overheadTokens, color: "#64748b" },
-		{ label: "Summarized history (output allowance)", tokens: budget.summaryTokens, color: "#a78bfa" },
-		{ label: "Raw recent history (estimate)", tokens: budget.recentTokens, color: "#2dd4bf" },
-		{ label: "Next normal output (including thinking)", tokens: budget.maxOutputTokens, color: "#fb923c" },
-		{ label: "Counting margin + boundary", tokens: budget.marginTokens + budget.boundaryTokens, color: "#f472b6" },
-		{ label: "Minimum iteration reserve", tokens: budget.iterationReserveTokens, color: "#2563eb" },
-		{ label: "Additional iteration space", tokens: budget.growthTokens - budget.iterationReserveTokens, color: "#60a5fa" },
-	]
-	return (
-		<section aria-label="Context budget breakdown" style={{ marginTop: 16 }}>
-			<h4 style={{ marginBottom: 8 }}>Context budget breakdown</h4>
-			<div
-				aria-label="Estimated allocation of maximum context"
-				role="img"
-				style={{ display: "flex", height: 12, overflow: "hidden", borderRadius: 3, marginBottom: 10 }}>
-				{parts.map((part) => (
-					<div
-						key={part.label}
-						style={{ width: `${(part.tokens / budget.contextWindow) * 100}%`, background: part.color }}
-						title={`${part.label}: ${format(part.tokens)} tokens`}
-					/>
-				))}
-			</div>
-			<dl style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "5px 12px", margin: 0 }}>
-				{parts.map((part) => (
-					<div key={part.label} style={{ display: "contents" }}>
-						<dt>{part.label}</dt>
-						<dd style={{ margin: 0, fontVariantNumeric: "tabular-nums" }}>{format(part.tokens)}</dd>
-					</div>
-				))}
-				<div style={{ display: "contents", fontWeight: 600 }}>
-					<dt>Compaction target subtotal</dt>
-					<dd style={{ margin: 0 }}>{format(budget.targetTokens)}</dd>
-				</div>
-				<div style={{ display: "contents", fontWeight: 600 }}>
-					<dt>Total iteration space</dt>
-					<dd style={{ margin: 0 }}>{format(budget.growthTokens)}</dd>
-				</div>
-				<div style={{ display: "contents", fontWeight: 600 }}>
-					<dt>Compaction trigger (input)</dt>
-					<dd style={{ margin: 0 }}>{format(budget.inputCapTokens)}</dd>
-				</div>
-				<div style={{ display: "contents", fontWeight: 600 }}>
-					<dt>Hard compaction cap</dt>
-					<dd style={{ margin: 0 }}>{format(budget.hardCapTokens)}</dd>
-				</div>
-				<div style={{ display: "contents", fontWeight: 600 }}>
-					<dt>Maximum context size</dt>
-					<dd style={{ margin: 0 }}>{format(budget.contextWindow)}</dd>
-				</div>
-			</dl>
-			{budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
-				<p role="status">
-					This target leaves no raw recent history under the 10K overhead estimate. Increase the target or reduce the
-					summary budget.
-				</p>
-			)}
-		</section>
-	)
+function describeThinkingOffParameters(providerId: string | undefined): string {
+	switch (providerId) {
+		case "vllm":
+			return "thinking_token_budget: 0, enable_thinking: false"
+		case "llamacpp":
+			return "reasoning_budget_tokens: 0"
+		case "ninfer":
+		case "ninfer-all":
+			return 'thinking: { type: "disabled" }'
+		case "qengine":
+			return "thinking_budget: 0"
+		case "seppia":
+		case "omlx":
+		case "anthropic-compatible":
+			return 'thinking: { type: "disabled" }'
+		case "ollama":
+			return "think: false"
+		default:
+			return 'enable_thinking: false, reasoning_effort: "none"'
+	}
 }
 
 export function LocalInferenceSettingsForm({
@@ -412,24 +373,47 @@ export function LocalInferenceSettingsForm({
 				</button>
 			</div>
 			<p style={hint}>
-				Compaction runs automatically with thinking off. Use Compaction settings to edit its budget and sampling; it is
-				not selectable as an execution profile.
+				Compaction runs automatically with thinking off. Use Compaction settings to edit chunk size, notes to merge,
+				sampling and thinking-off behavior; it is not selectable as an execution profile.
 			</p>
 			{editingCompaction && (
 				<p style={hint}>
-					Compaction (Non-Thinking): thinking is always off and the summary output is read-only while editing these
-					settings.
+					Compaction (Non-Thinking): thinking is always off and the summary output is fixed to the selected profile's
+					history summary size while editing these settings.
 				</p>
 			)}
 			<p style={hint}>Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.</p>
 			<div style={grid}>
 				{numeric("contextWindow", "Maximum context size (tokens)", effective.contextWindow)}
-				{numeric(
-					"maxOutputTokens",
-					editingCompaction
-						? "Compaction summary output tokens (read-only)"
-						: "Normal output tokens (including thinking)",
-					effective.maxOutputTokens,
+				{editingCompaction ? (
+					<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+						<input
+							aria-label="Compaction summary output tokens (read-only)"
+							disabled
+							readOnly
+							style={{ ...inputStyle, fontStyle: "normal" }}
+							type="number"
+							value={budget?.summaryTokens ?? ""}
+						/>
+						<span>Compaction summary output tokens (read-only)</span>
+					</label>
+				) : (
+					numeric("maxOutputTokens", "Normal output tokens (including thinking)", effective.maxOutputTokens)
+				)}
+				{editingCompaction && (
+					<>
+						{numeric(
+							"compaction.chunkSizeTokens",
+							"Compaction chunk size (tokens)",
+							effective.compaction?.chunkSizeTokens ??
+								resolveDefaultCompactionChunkSizeTokens(effective.contextWindow),
+						)}
+						{numeric(
+							"compaction.notesToMerge",
+							"Notes to merge (2-8)",
+							effective.compaction?.notesToMerge ?? DEFAULT_COMPACTION_NOTES_TO_MERGE,
+						)}
+					</>
 				)}
 				{config?.providerId !== "ollama" && effective.supportsReasoning !== false && (
 					<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
@@ -478,18 +462,22 @@ export function LocalInferenceSettingsForm({
 						)}
 					</label>
 				)}
-				{numeric(
-					"compaction.targetTokens",
-					"Compaction: Target Tokens",
-					effective.compaction?.targetTokens ?? budget?.targetTokens,
-				)}
-				{numeric(
-					"compaction.summaryTokens",
-					"Compaction: Summarized History Budget",
-					effective.compaction?.summaryTokens ?? budget?.summaryTokens,
-				)}
 			</div>
-			{budget && <ContextBreakdown budget={budget} />}
+			{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
+				<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+					Compaction target subtotal is smaller than the instruction allowance plus summarized history budget.
+				</p>
+			)}
+			{editingCompaction && (
+				<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 12 }}>
+					<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
+					<code style={{ fontSize: 12 }}>{describeThinkingOffParameters(config?.providerId)}</code>
+					<p style={hint}>
+						Compaction always sends this engine-defined thinking-off form and never lets thinking consume the summary
+						budget.
+					</p>
+				</section>
+			)}
 			<details style={{ marginTop: 16 }}>
 				<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
 				{effective.supportsReasoning !== false && (

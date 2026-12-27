@@ -38,7 +38,7 @@ Schema: `GlobalSettingsSchema` in `sdk/packages/core/src/services/global-setting
 | --- | --- | --- | --- |
 | `autoUpdateEnabled` | boolean | `true` | Missing or invalid values fall back to `true`; always emitted when Klynt writes the file. |
 | `localOnlyProviders` | boolean | omitted | Deprecated compatibility key from older installations. It is accepted and preserved on load, but it no longer gates or filters providers; the provider set is fixed to local providers. |
-| `compaction` | object | omitted | Optional context-budget keys: `maxTargetTokens` (positive integer), `targetTokens` (positive integer, must be `<= maxTargetTokens` when both are present), `summaryTokens` (positive integer). An invalid block is discarded. Compaction itself is always enabled and always uses the agentic strategy. |
+| `compaction` | object | omitted | Optional context-budget keys: `maxTargetTokens` (positive integer), `targetTokens` (positive integer, must be `<= maxTargetTokens` when both are present), `summaryTokens` (positive integer), `bufferTokens` (integer `>= 0`), `chunkSizeTokens` (positive integer), `notesToMerge` (integer 2–8). Missing fields use the computed defaults; stored overrides are preserved. An invalid block is discarded. Compaction itself is always enabled and always uses the agentic strategy. |
 | `planActMode` | `"plan"` or `"act"` | omitted | Invalid values are ignored. |
 | `toolAutoApprove` | boolean | omitted | Global tool auto-approval preference; invalid values are ignored. |
 | `tuiTheme` | string | omitted | Trimmed; empty or whitespace-only values are ignored. |
@@ -59,7 +59,9 @@ Example:
   "autoUpdateEnabled": true,
   "compaction": {
     "maxTargetTokens": 60000,
-    "targetTokens": 30000
+    "targetTokens": 30000,
+    "chunkSizeTokens": 18000,
+    "notesToMerge": 3
   },
   "planActMode": "act",
   "toolAutoApprove": true,
@@ -161,12 +163,12 @@ Each entry in `providers`:
 `localInference` is a strict object: unknown keys are rejected. Its optional fields are:
 
 - `profileId`: `"default"`, `"p1"` or `"p2"`.
-- `userOverrides`, `disabledOverrides`: arrays (maximum 32 entries) of override names: `"supportsVision"`, `"supportsTools"`, `"supportsReasoning"`, `"contextWindow"`, `"maxInputTokens"`, `"maxOutputTokens"`, `"temperature"`, `"topP"`, `"topK"`, `"minP"`, `"presencePenalty"`, `"frequencyPenalty"`, `"repeatPenalty"`, `"thinking"`, `"reasoningEffort"`, `"thinkingBudgetTokens"`, `"preserveThinking"`, `"useServerTokenCounter"`, `"reasoningFormat"`, `"thinkingBudgetField"`, `"compaction.bufferTokens"`, `"compaction.targetTokens"`, `"compaction.summaryTokens"`, `"compaction.maxTargetTokens"`, `"compaction.preserveRecentTokens"`.
+- `userOverrides`, `disabledOverrides`: arrays (maximum 32 entries) of override names: `"supportsVision"`, `"supportsTools"`, `"supportsReasoning"`, `"contextWindow"`, `"maxInputTokens"`, `"maxOutputTokens"`, `"temperature"`, `"topP"`, `"topK"`, `"minP"`, `"presencePenalty"`, `"frequencyPenalty"`, `"repeatPenalty"`, `"thinking"`, `"reasoningEffort"`, `"thinkingBudgetTokens"`, `"preserveThinking"`, `"useServerTokenCounter"`, `"reasoningFormat"`, `"thinkingBudgetField"`, `"compaction.bufferTokens"`, `"compaction.targetTokens"`, `"compaction.summaryTokens"`, `"compaction.maxTargetTokens"`, `"compaction.preserveRecentTokens"`, `"compaction.chunkSizeTokens"`, `"compaction.notesToMerge"`.
 - `serverDefaults`: `{"contextWindow"?: positive integer, "maxOutputTokens"?: positive integer}`.
 - Capability booleans: `supportsVision`, `supportsTools`, `supportsReasoning`, `thinking`, `preserveThinking`, `useServerTokenCounter`, `inputTokenCounting`.
 - Limits and sampling: `contextWindow`, `maxInputTokens`, `maxOutputTokens` (positive integers); `temperature` (`0`–`2`); `topP` and `minP` (`0`–`1`); `topK` (integer `>= 0`); `presencePenalty` and `frequencyPenalty` (`-2`–`2`); `repeatPenalty` (`> 0`).
-- Reasoning: `reasoningFormat` (`"chat-template"`, `"thinking"`, `"reasoning-effort"`, `"reasoning-max-tokens"`, `"none"`); `thinkingBudgetField` (`"thinking_budget"`, `"thinking_token_budget"`, `"reasoning_budget_tokens"`, `"none"`); `reasoningEffort` (1–64 characters); `thinkingBudgetTokens` (integer `>= 0`). In the VS Code engine/model settings the **Thinking token budget** field sits at the top level next to the context/output fields, while the thinking on/off control stays under **Advanced settings**. When thinking is off the field is disabled and displays `0`, and the effective stored value is `0`; when thinking is on an unset budget derives `floor(0.65 × maxOutputTokens)` (for example 6,760 at 208,000 output tokens) and is shown as a derived default until edited. The CLI has no budget input widget; edit the same `localInference.thinkingBudgetTokens` JSON key or profile value directly (or leave it unset to use the 65% default). Compaction always forces thinking off with `thinkingBudgetTokens: 0`.
-- `compaction`: object with `bufferTokens` (`>= 0`), `targetTokens` (`> 0`), `summaryTokens` (`> 0`), `maxTargetTokens` (`> 0`), `preserveRecentTokens` (`>= 0`).
+- Reasoning: `reasoningFormat` (`"chat-template"`, `"thinking"`, `"reasoning-effort"`, `"reasoning-max-tokens"`, `"none"`); `thinkingBudgetField` (`"thinking_budget"`, `"thinking_token_budget"`, `"reasoning_budget_tokens"`, `"none"`); `reasoningEffort` (1–64 characters); `thinkingBudgetTokens` (integer `>= 0`). In the VS Code engine/model settings the **Thinking token budget** field sits at the top level next to the context/output fields, while the thinking on/off control stays under **Advanced settings**. When thinking is off the field is disabled and displays `0`, and the effective stored value is `0`; when thinking is on an unset budget derives `floor(0.65 × maxOutputTokens)` (for example 6,760 at the 208K context default of 10,400 output tokens) and is shown as a derived default until edited. The CLI has no budget input widget; edit the same `localInference.thinkingBudgetTokens` JSON key or profile value directly (or leave it unset to use the 65% default). Compaction always forces thinking off with `thinkingBudgetTokens: 0`.
+- `compaction`: object with `bufferTokens` (`>= 0`), `targetTokens` (`> 0`), `summaryTokens` (`> 0`), `maxTargetTokens` (`> 0`), `preserveRecentTokens` (`>= 0`), `chunkSizeTokens` (`> 0`), `notesToMerge` (`2`–`8`). When absent, defaults derive from the profile's context window: summarized history `max(1, floor(0.075 × C))`, recent suffix `max(0, floor(0.30 × C))`, target subtotal `10,000 + history budget`, normal output `max(1, floor(0.05 × C))`, chunk size `max(12,000, floor(0.10 × C))`, notes to merge `3`. Stored explicit values remain overrides; reading never rewrites them. The VS Code Compaction settings panel edits chunk size and notes to merge, shows the selected profile's 7.5%-context summary output allowance read-only, removes the old target/summary-size inputs and context breakdown, keeps sampling editable and lists thinking-off forcing parameters read-only. The CLI edits the same JSON keys directly.
 
 ### Built-in provider ids and defaults
 

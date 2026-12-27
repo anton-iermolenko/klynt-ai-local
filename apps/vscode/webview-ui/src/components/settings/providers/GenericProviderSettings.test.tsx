@@ -100,7 +100,9 @@ describe("GenericProviderSettings", () => {
 		rerender(form())
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toHaveValue(153_600)
-		expect(screen.getByLabelText("Estimated allocation of maximum context")).toBeInTheDocument()
+		expect(screen.queryByLabelText("Estimated allocation of maximum context")).not.toBeInTheDocument()
+		expect(screen.queryByRole("region", { name: "Context budget breakdown" })).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(7680)
 	})
 
 	it("refreshes native discovery after saving the key and URL", async () => {

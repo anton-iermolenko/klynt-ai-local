@@ -60,33 +60,58 @@ shared budget calculation:
 - **Iteration reserve:** `ceil(context window × 2 / 15)`, leaving room for
   follow-up tool iterations after a checkpoint. At 100K this is 13,334 tokens.
 - **Hard compaction cap:** input allowance minus the iteration reserve. At 100K
-  with a 10K output allowance and native counting this is 76,537 tokens.
+  with the default 5% output allowance (5,000 tokens) and native counting this
+  is 81,537 tokens.
 - **Preferred checkpoint:** estimated instruction and tool overhead (10K
-  preview) plus the summarized-history allowance and recent suffix. At the 100K
-  default anchor this is 45,000 tokens (`10,000 + 10,000 + 25,000`), bounded by
-  the hard cap unless explicitly configured within it.
+  preview) plus the history budget (`7.5%` summarized history plus `30%`
+  recent suffix, inclusive, i.e. `37.5%` of context). At 100K this is 47,500
+  tokens (`10,000 + 7,500 + 30,000`), bounded by the hard cap unless explicitly
+  configured within it. This additive value is the **compaction target
+  subtotal** (68.75% of context at 32K, 42.3% at 208K; the 10,000 instruction
+  preview is additive, not a percentage of the context window). The old
+  context breakdown and editable target/summary fields are no longer shown in
+  the VS Code panel; a small-context warning still reports when the subtotal
+  is smaller than the instruction allowance plus summarized history.
 - **Growth after a checkpoint:** the input trigger minus the preferred target;
   this already includes the iteration reserve rather than adding it again.
 
-Default summary and recent-history allowances scale continuously with context
-capacity rather than by counting conversation pairs:
+Default allowances for local model profiles (Default and Profile 1) are linear
+percentages of the profile context window `C`, rounded with integer `floor`,
+with no anchor interpolation. Non-local cloud providers keep their existing
+automatic compaction target curve unless a target is explicitly configured:
 
-| Context window | Summarized history | Recent suffix |
-| --- | --- | --- |
-| 40K | 4K | 10K |
-| 64K | 8K | 14K |
-| 100K | 10K | 25K |
-| 150K | 14K | 40K |
-| 200K | 16K | 60K |
+- summarized history: `max(1, floor(0.075 × C))`
+- recent suffix: `max(0, floor(0.30 × C))`
+- history budget: summarized history + recent suffix (37.5% of `C` inclusive)
+- target subtotal: estimated instruction/tool overhead (10,000) + history budget
+- default normal output: `max(1, floor(0.05 × C))`; thinking cap stays 65% of
+  that normal output when thinking is enabled
+- default chunk size: `max(12,000, floor(0.10 × C))` (used only when chunk size
+  is not explicitly configured)
+- default notes-to-merge group size: 3 (accepted range 2–8)
 
-Between anchors the values interpolate linearly; below 40K they scale down with
-the context window. For local model profiles, the trigger is the input
-allowance with no additional 90% factor, because the counting margin and
-iteration reserve already reserve headroom. Generic estimated endpoints use a
-90% trigger of the input allowance when no pre-request measurement is
-available; with a measurement, the trigger is the measured allowance minus the
-counting margin. Explicit configuration, provider limits, actual request
-overhead and whole-exchange boundaries can change the final allocation.
+| Context window | Summarized history | Recent suffix | History budget | Target subtotal | Normal output | Thinking cap |
+| --- | --- | --- | --- | --- | --- | --- |
+| 32K | 2,400 | 9,600 | 12,000 | 22,000 | 1,600 | 1,040 |
+| 64K | 4,800 | 19,200 | 24,000 | 34,000 | 3,200 | 2,080 |
+| 100K | 7,500 | 30,000 | 37,500 | 47,500 | 5,000 | 3,250 |
+| 128K | 9,600 | 38,400 | 48,000 | 58,000 | 6,400 | 4,160 |
+| 150K | 11,250 | 45,000 | 56,250 | 66,250 | 7,500 | 4,875 |
+| 200K | 15,000 | 60,000 | 75,000 | 85,000 | 10,000 | 6,500 |
+| 208K | 15,600 | 62,400 | 78,000 | 88,000 | 10,400 | 6,760 |
+| 256K | 19,200 | 76,800 | 96,000 | 106,000 | 12,800 | 8,320 |
+
+At tiny context windows the existing clamps still apply: summarized history
+stays below the target and the hard cap bounds the target; the 65% thinking
+cap stays below normal output. Explicit overrides for target, summarized
+history, normal output and thinking budget are preserved. For local model
+profiles, the trigger is the input allowance with no additional 90% factor,
+because the counting margin and iteration reserve already reserve headroom.
+Generic estimated endpoints use a 90% trigger of the input allowance when no
+pre-request measurement is available; with a measurement, the trigger is the
+measured allowance minus the counting margin. Explicit configuration, provider
+limits, actual request overhead and whole-exchange boundaries can change the
+final allocation.
 
 ## Incremental windows and balanced consolidation
 
@@ -159,16 +184,27 @@ raw transcript if that summary cannot be produced.
 
 ## Configuration
 
-Only the budget and summary allowance are configurable:
+Defaults are derived from the selected model profile's context window; stored
+explicit values remain overrides.
 
 - In `~/.cline/data/settings/global-settings.json`, the optional `compaction`
-  block accepts `maxTargetTokens`, `targetTokens` and `summaryTokens` (positive
-  integers; `targetTokens` must not exceed `maxTargetTokens`). Invalid blocks
-  are discarded.
+  block accepts `maxTargetTokens`, `targetTokens`, `summaryTokens` and
+  `bufferTokens` (positive integers except `bufferTokens >= 0`),
+  `chunkSizeTokens` (positive integer) and `notesToMerge` (integer 2–8).
+  `targetTokens` must not exceed `maxTargetTokens` when both are present.
+  Invalid blocks are discarded. Missing fields receive the computed defaults;
+  stored fields are never rewritten merely by reading the file.
 - Local model profiles can set `localInference.compaction` values
-  (`bufferTokens`, `targetTokens`, `summaryTokens`, `maxTargetTokens` and
-  `preserveRecentTokens`). VS Code exposes the profile budget under the local
-  model's advanced settings; the counting margin is `bufferTokens`.
+  (`bufferTokens`, `targetTokens`, `summaryTokens`, `maxTargetTokens`,
+  `preserveRecentTokens`, `chunkSizeTokens` and `notesToMerge`). VS Code's
+  **Compaction settings** panel opens the shared `p2` slot without changing the
+  active execution profile. It shows the history summary output allowance as
+  read-only (fixed to `7.5%` of the selected profile's context), exposes chunk
+  size (default `max(12,000, 10% × C)`) and notes to merge (default 3), keeps
+  sampling parameters editable, and lists the provider-specific thinking-off
+  forcing parameters read-only. The misleading target/summarized-history input
+  fields and the context breakdown were removed; the counting margin is
+  `bufferTokens`.
 - The task header's context-window display shows current usage and, when
   reported, the auto-compaction threshold. It is a display, not an on/off
   switch.
@@ -185,7 +221,7 @@ rules, and [CLI flags](cli-flags.md) for the `/compact` command surfaces.
 - `sdk/packages/core/src/extensions/context/measured-summary.ts` — measured
   windows and factual note prompts.
 - `sdk/packages/shared/src/llms/local-model-budget.ts` — shared context budget
-  and default anchors.
+  and linear default ratios.
 - `sdk/packages/core/src/session/services/context-recovery.ts` — history
   resources and continuity metadata.
 - `sdk/packages/core/src/session/models/session-compaction.ts` — sidecar

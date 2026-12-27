@@ -204,6 +204,8 @@ const BUILTIN_COMPACTION_STRATEGIES = {
 			providerConfig,
 			summarizer: compaction?.summarizer,
 			preserveRecentTokens: compaction?.preserveRecentTokens,
+			chunkSizeTokens: compaction?.chunkSizeTokens,
+			notesToMerge: compaction?.notesToMerge,
 			estimateMessageTokens,
 			logger,
 		}),
@@ -295,6 +297,35 @@ export function createContextCompactionPrepareTurn(
 				),
 			})
 		: undefined;
+	// Global config compaction overrides are already merged into userCompaction
+	// ahead of the profile's localInference.compaction values and request
+	// options, so apply that same merged result to local profile budgets.
+	const localCompaction = localSettings
+		? {
+				...localSettings.compaction,
+				...(userCompaction.bufferTokens !== undefined
+					? { bufferTokens: userCompaction.bufferTokens }
+					: {}),
+				...(userCompaction.targetTokens !== undefined
+					? { targetTokens: userCompaction.targetTokens }
+					: {}),
+				...(userCompaction.summaryTokens !== undefined
+					? { summaryTokens: userCompaction.summaryTokens }
+					: {}),
+				...(userCompaction.maxTargetTokens !== undefined
+					? { maxTargetTokens: userCompaction.maxTargetTokens }
+					: {}),
+				...(userCompaction.preserveRecentTokens !== undefined
+					? { preserveRecentTokens: userCompaction.preserveRecentTokens }
+					: {}),
+				...(userCompaction.chunkSizeTokens !== undefined
+					? { chunkSizeTokens: userCompaction.chunkSizeTokens }
+					: {}),
+				...(userCompaction.notesToMerge !== undefined
+					? { notesToMerge: userCompaction.notesToMerge }
+					: {}),
+			}
+		: undefined;
 	const isLocal =
 		isLocalHostingProvider(providerId) &&
 		(localSettings !== undefined ||
@@ -379,9 +410,7 @@ export function createContextCompactionPrepareTurn(
 		const requestInputTokens =
 			beforeMeasurement?.inputTokens ?? estimatedRequestTokens;
 		const buffer =
-			(isLocal
-				? localSettings?.compaction?.bufferTokens
-				: userCompaction.bufferTokens) ??
+			(isLocal ? localCompaction?.bufferTokens : userCompaction.bufferTokens) ??
 			beforeMeasurement?.compactionBufferTokens ??
 			DEFAULT_COMPACTION_BUFFER_TOKENS;
 		if (!Number.isSafeInteger(buffer) || buffer < 0)
@@ -443,7 +472,7 @@ export function createContextCompactionPrepareTurn(
 						{
 							...localSettings,
 							inputTokenCounting: beforeMeasurement?.source === "tokenized",
-							compaction: { ...localSettings.compaction, bufferTokens: buffer },
+							compaction: { ...localCompaction, bufferTokens: buffer },
 						},
 						{
 							contextWindow: beforeMeasurement?.contextWindow,
@@ -487,10 +516,20 @@ export function createContextCompactionPrepareTurn(
 			maxTargetTokens:
 				localBudget?.hardCapTokens ?? userCompaction.maxTargetTokens,
 			targetTokens: userCompaction.targetTokens,
+			chunkSizeTokens: userCompaction.chunkSizeTokens,
 		})) {
 			if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0))
 				throw new Error(`Compaction ${name} must be a positive integer`);
 		}
+		if (
+			userCompaction.notesToMerge !== undefined &&
+			(!Number.isSafeInteger(userCompaction.notesToMerge) ||
+				userCompaction.notesToMerge < 2 ||
+				userCompaction.notesToMerge > 8)
+		)
+			throw new Error(
+				"Compaction notesToMerge must be a whole number from 2 to 8",
+			);
 		if (
 			!isLocal &&
 			userCompaction.maxTargetTokens !== undefined &&

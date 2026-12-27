@@ -1,6 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	resolveLocalInferenceSettings,
+	resolveLocalModelBudget,
+} from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProviderSettingsManager } from "../storage/provider-settings-manager";
 import {
@@ -61,6 +65,53 @@ describe("native local model profiles", () => {
 			fresh.getProviderConfig(provider)?.localInference?.compaction
 				?.bufferTokens,
 		).toBe(4096);
+	});
+	it("keeps stored legacy compaction overrides and applies new defaults only when absent", () => {
+		const store = manager();
+		store.saveProviderSettings({
+			provider: "vllm",
+			model: "legacy",
+			baseUrl: "http://fixture/v1",
+			localInference: {
+				contextWindow: 150000,
+				maxOutputTokens: 8000,
+				compaction: { summaryTokens: 14000 },
+			},
+		});
+		const fresh = new ProviderSettingsManager({
+			filePath: store.getFilePath(),
+		});
+		const settings = fresh.getProviderConfig("vllm")?.localInference;
+		expect(settings?.maxOutputTokens).toBe(8000);
+		expect(settings?.compaction).toEqual({ summaryTokens: 14000 });
+		expect(settings?.compaction?.chunkSizeTokens).toBeUndefined();
+		expect(settings?.compaction?.notesToMerge).toBeUndefined();
+		expect(resolveLocalModelBudget(settings ?? {})).toMatchObject({
+			maxOutputTokens: 8000,
+			summaryTokens: 14000,
+			targetTokens: 66250,
+			recentTokens: 42250,
+		});
+		const raw = JSON.parse(readFileSync(store.getFilePath(), "utf8"));
+		expect(raw.providers.vllm.settings.localInference.compaction).toEqual({
+			summaryTokens: 14000,
+		});
+		const newStore = manager();
+		newStore.saveProviderSettings({
+			provider: "vllm",
+			model: "fresh",
+			baseUrl: "http://fixture/v1",
+			localInference: { contextWindow: 200000 },
+		});
+		const freshSettings = newStore.getProviderConfig("vllm")?.localInference;
+		expect(freshSettings?.maxOutputTokens).toBe(10000);
+		expect(
+			resolveLocalInferenceSettings(freshSettings ?? {}).maxOutputTokens,
+		).toBe(10000);
+		const freshRaw = JSON.parse(readFileSync(newStore.getFilePath(), "utf8"));
+		expect(
+			freshRaw.providers.vllm.settings.localInference.maxOutputTokens,
+		).toBeUndefined();
 	});
 	it("restores a complete profile after A -> B -> A and never copies credentials", () => {
 		const store = manager();

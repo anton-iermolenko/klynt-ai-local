@@ -4790,8 +4790,8 @@ describe("independent local summary allocation", () => {
 		];
 		const compact = vi.fn((context: CoreCompactionContext) => {
 			expect(context.budget.request).toMatchObject({
-				targetTokens: 64000,
-				summaryTokens: 14000,
+				targetTokens: 66250,
+				summaryTokens: 11250,
 				hardCapTokens: 121871,
 				triggerTokens: 141871,
 			});

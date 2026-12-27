@@ -11,7 +11,6 @@ vi.mock("@/services/grpc-client", () => ({
 	},
 }))
 
-const summaryLabel = "Compaction: Summarized History Budget"
 const defaults = {
 	contextWindow: 150000,
 	maxOutputTokens: 8000,
@@ -60,22 +59,19 @@ describe("native model controls", () => {
 		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Reasoning effort")).toBeEnabled()
 	})
-	it("shows directly editable defaults, no override checkboxes and the complete allocation", () => {
+	it("shows editable execution defaults without the removed compaction breakdown", () => {
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
 		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(8000)
-		expect(screen.getByLabelText("Compaction: Target Tokens")).toHaveValue(64000)
-		expect(screen.getByLabelText(summaryLabel)).toHaveValue(14000)
-		expect(screen.getByLabelText(summaryLabel)).toHaveStyle({ fontStyle: "italic" })
-		expect(screen.getByLabelText(summaryLabel)).toBeEnabled()
+		expect(screen.queryByLabelText("Compaction: Target Tokens")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Compaction: Summarized History Budget")).not.toBeInTheDocument()
+		expect(screen.queryByRole("region", { name: "Context budget breakdown" })).not.toBeInTheDocument()
+		expect(screen.queryByText("Compaction target subtotal")).not.toBeInTheDocument()
+		expect(screen.queryByText("Hard compaction cap")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Compaction chunk size (tokens)")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Notes to merge (2-8)")).not.toBeInTheDocument()
 		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Tool calling")).toBeEnabled()
-		expect(screen.getByText("Minimum iteration reserve").nextElementSibling).toHaveTextContent("20,000")
-		expect(screen.getByText("Additional iteration space").nextElementSibling).toHaveTextContent("57,871")
-		expect(screen.getByText("Total iteration space").nextElementSibling).toHaveTextContent("77,871")
-		expect(screen.getByText("Counting margin + boundary").nextElementSibling).toHaveTextContent("129")
-		expect(screen.getByText("Hard compaction cap").nextElementSibling).toHaveTextContent("121,871")
-		expect(screen.queryByText(/This is a planning allocation/)).not.toBeInTheDocument()
 		expect(screen.getByText("Advanced settings").closest("details")).not.toHaveAttribute("open")
 		const budget = screen.getByLabelText("Thinking token budget")
 		expect(budget).toBeEnabled()
@@ -85,8 +81,8 @@ describe("native model controls", () => {
 	it("does not save unchanged fields when moving focus", () => {
 		const write = vi.fn()
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		fireEvent.blur(screen.getByLabelText("Compaction: Target Tokens"))
-		fireEvent.blur(screen.getByLabelText(summaryLabel))
+		fireEvent.blur(screen.getByLabelText("Maximum context size (tokens)"))
+		fireEvent.blur(screen.getByLabelText("Normal output tokens (including thinking)"))
 		fireEvent.blur(screen.getByLabelText("Reasoning effort"))
 		expect(write).not.toHaveBeenCalled()
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
@@ -105,55 +101,55 @@ describe("native model controls", () => {
 		await waitFor(() => expect(acknowledgeLocalInferenceP2Migration).toHaveBeenCalledTimes(1))
 		await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument())
 	})
-	it("clears an override to its default without deleting the saved budget and permits a new edit", async () => {
+	it("clears an override to its default without deleting the saved value and permits a new edit", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		render(
 			<LocalInferenceSettingsForm
 				config={config("A", {
 					...defaults,
-					compaction: { targetTokens: 61000 },
-					userOverrides: ["compaction.targetTokens"],
+					maxOutputTokens: 16000,
+					userOverrides: ["maxOutputTokens"],
 				})}
 				selectedModelId="A"
 				write={write}
 			/>,
 		)
-		const target = screen.getByLabelText("Compaction: Target Tokens")
-		expect(target).toHaveStyle({ fontStyle: "normal" })
-		fireEvent.change(target, { target: { value: "" } })
-		expect(target).toHaveValue(null)
-		fireEvent.blur(target)
+		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		expect(output).toHaveStyle({ fontStyle: "normal" })
+		fireEvent.change(output, { target: { value: "" } })
+		expect(output).toHaveValue(null)
+		fireEvent.blur(output)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		const inactive = parse(write.mock.calls[0][0])
-		expect(inactive.compaction.targetTokens).toBe(61000)
-		expect(inactive.disabledOverrides).toContain("compaction.targetTokens")
-		expect(inactive.userOverrides).not.toContain("compaction.targetTokens")
-		expect(target).toHaveValue(64000)
-		expect(target).toHaveStyle({ fontStyle: "italic" })
-		await waitFor(() => expect(target).toBeEnabled())
-		fireEvent.change(target, { target: { value: "50000" } })
-		fireEvent.blur(target)
+		expect(inactive.maxOutputTokens).toBe(16000)
+		expect(inactive.disabledOverrides).toContain("maxOutputTokens")
+		expect(inactive.userOverrides).not.toContain("maxOutputTokens")
+		expect(output).toHaveValue(8000)
+		expect(output).toHaveStyle({ fontStyle: "italic" })
+		await waitFor(() => expect(output).toBeEnabled())
+		fireEvent.change(output, { target: { value: "12000" } })
+		fireEvent.blur(output)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
-		expect(parse(write.mock.calls[1][0]).disabledOverrides).not.toContain("compaction.targetTokens")
-		expect(target).toHaveValue(50000)
-		expect(target).toHaveStyle({ fontStyle: "normal" })
+		expect(parse(write.mock.calls[1][0]).disabledOverrides).not.toContain("maxOutputTokens")
+		expect(output).toHaveValue(12000)
+		expect(output).toHaveStyle({ fontStyle: "normal" })
 	})
-	it("keeps normal output and summary allowance independent", async () => {
+	it("shows the 5% normal output default when no explicit output override is stored", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
-		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
+		render(
+			<LocalInferenceSettingsForm
+				config={config("A", { contextWindow: 200000, serverDefaults: { contextWindow: 200000 } })}
+				selectedModelId="A"
+				write={write}
+			/>,
+		)
 		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		expect(output).toHaveValue(10000)
+		expect(output).toHaveStyle({ fontStyle: "italic" })
 		fireEvent.change(output, { target: { value: "16000" } })
 		fireEvent.blur(output)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
-		expect(screen.getByLabelText(summaryLabel)).toHaveValue(14000)
-		expect(screen.getByLabelText("Compaction: Target Tokens")).toHaveValue(64000)
-		const summary = screen.getByLabelText(summaryLabel)
-		await waitFor(() => expect(summary).toBeEnabled())
-		fireEvent.change(summary, { target: { value: "10000" } })
-		fireEvent.blur(summary)
-		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
-		expect(parse(write.mock.calls[1][0])).toMatchObject({ maxOutputTokens: 16000, compaction: { summaryTokens: 10000 } })
-		expect(screen.getByRole("region", { name: "Context budget breakdown" })).toHaveTextContent("44,000")
+		expect(parse(write.mock.calls[0][0]).maxOutputTokens).toBe(16000)
 	})
 	it("requires a missing server capacity to be entered and never saves invalid budgets", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
@@ -167,35 +163,39 @@ describe("native model controls", () => {
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0]).contextWindow).toBe(100000)
 	})
-	it("activates new edits to inactive values across model changes and scopes writes", async () => {
+	it("activates new compaction edits across model changes and scopes writes", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
-		const a = {
-			...defaults,
-			compaction: { summaryTokens: 12000 },
-			userOverrides: ["compaction.summaryTokens"],
-			disabledOverrides: ["compaction.summaryTokens"],
-		}
-		const view = render(<LocalInferenceSettingsForm config={config("A", a)} selectedModelId="A" write={write} />)
-		view.rerender(
-			<LocalInferenceSettingsForm
-				config={config("B", {
-					...defaults,
-					contextWindow: 200000,
-					serverDefaults: { contextWindow: 200000, maxOutputTokens: 8000 },
-				})}
-				selectedModelId="B"
-				write={write}
-			/>,
-		)
-		expect(screen.getByLabelText(summaryLabel)).toHaveValue(16000)
-		view.rerender(<LocalInferenceSettingsForm config={config("A", a)} selectedModelId="A" write={write} />)
-		const summary = screen.getByLabelText(summaryLabel)
-		expect(summary).toHaveValue(14000)
-		fireEvent.change(summary, { target: { value: "13000" } })
-		fireEvent.blur(summary)
+		const compaction = (contextWindow: number, maxOutputTokens = 8000) => ({
+			contextWindow,
+			serverDefaults: { contextWindow, maxOutputTokens },
+			compaction: { chunkSizeTokens: 13000 },
+			userOverrides: ["compaction.chunkSizeTokens"],
+			disabledOverrides: ["compaction.chunkSizeTokens"],
+		})
+		const configA = ProviderConfigResponse.create({
+			...config("A"),
+			localInferenceCompactionJson: JSON.stringify(compaction(150000)),
+		})
+		const configB = ProviderConfigResponse.create({
+			...config("B"),
+			localInferenceCompactionJson: JSON.stringify(compaction(200000)),
+		})
+		const view = render(<LocalInferenceSettingsForm config={configA} selectedModelId="A" write={write} />)
+		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
+		expect(screen.getByLabelText("Compaction chunk size (tokens)")).toHaveValue(15000)
+		expect(screen.getByLabelText("Compaction summary output tokens (read-only)")).toHaveValue(11250)
+		view.rerender(<LocalInferenceSettingsForm config={configB} selectedModelId="B" write={write} />)
+		expect(screen.getByLabelText("Compaction chunk size (tokens)")).toHaveValue(20000)
+		expect(screen.getByLabelText("Compaction summary output tokens (read-only)")).toHaveValue(15000)
+		view.rerender(<LocalInferenceSettingsForm config={configA} selectedModelId="A" write={write} />)
+		expect(screen.getByLabelText("Compaction summary output tokens (read-only)")).toHaveValue(11250)
+		const chunk = screen.getByLabelText("Compaction chunk size (tokens)")
+		expect(chunk).toHaveValue(15000)
+		fireEvent.change(chunk, { target: { value: "12000" } })
+		fireEvent.blur(chunk)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
-		expect(parse(write.mock.calls[0][0]).compaction.summaryTokens).toBe(13000)
-		expect(parse(write.mock.calls[0][0]).disabledOverrides).not.toContain("compaction.summaryTokens")
+		expect(parse(write.mock.calls[0][0]).compaction.chunkSizeTokens).toBe(12000)
+		expect(parse(write.mock.calls[0][0]).disabledOverrides).not.toContain("compaction.chunkSizeTokens")
 		expect(write.mock.calls[0][0]).toMatchObject({ localInferenceModelId: "A", localInferenceScope: "fixture-scope" })
 	})
 	it("disables a mismatched model and reports write failures", async () => {
@@ -285,7 +285,20 @@ describe("model profile buttons", () => {
 		expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute("aria-pressed", "true")
 		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
 		expect(screen.getByRole("button", { name: "Compaction settings" })).toHaveAttribute("aria-pressed", "true")
-		expect(screen.getByLabelText("Compaction summary output tokens (read-only)")).toBeDisabled()
+		const summaryOutput = screen.getByLabelText("Compaction summary output tokens (read-only)")
+		expect(summaryOutput).toBeDisabled()
+		expect(summaryOutput).toHaveAttribute("readonly")
+		expect(summaryOutput).toHaveValue(11250)
+		expect(screen.getByLabelText("Compaction chunk size (tokens)")).toBeEnabled()
+		expect(screen.getByLabelText("Compaction chunk size (tokens)")).toHaveValue(15000)
+		expect(screen.getByLabelText("Notes to merge (2-8)")).toBeEnabled()
+		expect(screen.getByLabelText("Notes to merge (2-8)")).toHaveValue(3)
+		expect(screen.queryByRole("region", { name: "Context budget breakdown" })).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Compaction: Target Tokens")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Compaction: Summarized History Budget")).not.toBeInTheDocument()
+		expect(screen.getByText("thinking_token_budget: 0, enable_thinking: false")).toBeInTheDocument()
+		expect(screen.getByText(/never lets thinking consume the summary/)).toBeInTheDocument()
+		expect(screen.getByLabelText("Temperature")).toBeEnabled()
 		expect(screen.getByLabelText("Thinking")).toBeDisabled()
 		expect(screen.getByLabelText("Thinking")).toHaveValue("false")
 		expect(screen.getByLabelText("Thinking token budget")).toBeDisabled()
@@ -302,6 +315,29 @@ describe("model profile buttons", () => {
 			reasoningEffort: "none",
 			thinkingBudgetTokens: 0,
 		})
+	})
+	it("edits compaction chunk size and notes to merge without storing defaults", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		const saved = ProviderConfigResponse.create({
+			...config("A"),
+			localInferenceCompactionJson: JSON.stringify(defaults),
+		})
+		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
+		const chunk = screen.getByLabelText("Compaction chunk size (tokens)")
+		fireEvent.change(chunk, { target: { value: "18000" } })
+		fireEvent.blur(chunk)
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		const first = parse(write.mock.calls[0][0])
+		expect(first.compaction).toMatchObject({ chunkSizeTokens: 18000 })
+		expect(first.compaction.notesToMerge).toBeUndefined()
+		const notes = screen.getByLabelText("Notes to merge (2-8)")
+		fireEvent.change(notes, { target: { value: "4" } })
+		fireEvent.blur(notes)
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+		const second = parse(write.mock.calls[1][0])
+		expect(second.compaction).toMatchObject({ chunkSizeTokens: 18000, notesToMerge: 4 })
+		expect(second.profileId).toBe("p2")
 	})
 	it("activates a saved slot only after acknowledgement and tags subsequent edits with its identity", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)

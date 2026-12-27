@@ -86,6 +86,8 @@ export async function runAgenticCompaction(options: {
 	providerConfig: ProviderConfig;
 	summarizer?: CoreCompactionSummarizerConfig;
 	preserveRecentTokens?: number;
+	chunkSizeTokens?: number;
+	notesToMerge?: number;
 	estimateMessageTokens: EstimateMessageTokens;
 	logger?: BasicLogger;
 }): Promise<CoreCompactionResult | undefined> {
@@ -248,6 +250,8 @@ export async function runAgenticCompaction(options: {
 			messages: newMessagesToFold,
 			previousSummary,
 			summaryTokens: summaryReserveTokens,
+			chunkSizeTokens: options.chunkSizeTokens,
+			notesToMerge: options.notesToMerge,
 			inputEstimationFactor:
 				options.context.budget.request.inputEstimationFactor,
 			fileOps,

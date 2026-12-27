@@ -651,6 +651,65 @@ describe("measured summary checkpoints", () => {
 				Math.max(12000, contextWindow / 10),
 			);
 	});
+	it("honors custom chunkSizeTokens instead of the 10 percent default", async () => {
+		const messages = Array.from({ length: 4 }, (_, i) => ({
+			role: "assistant" as const,
+			content: `Evidence ${i}: `.padEnd(5800, "x"),
+		}));
+		const large = summaryInput([], 16000);
+		large.messages = messages;
+		await summarizeMeasuredChunks({ ...large, chunkSizeTokens: 30000 });
+		expect(generationRequests()).toHaveLength(1);
+		for (const request of generationRequests())
+			expect(source(request)?.length).toBeLessThanOrEqual(30000);
+
+		mocks.generate.mockClear();
+		const small = summaryInput([], 16000);
+		small.messages = messages;
+		await summarizeMeasuredChunks({ ...small, chunkSizeTokens: 6000 });
+		expect(generationRequests()).toHaveLength(4);
+		for (const request of generationRequests())
+			expect(source(request)?.length).toBeLessThanOrEqual(6000);
+	});
+	it("honors custom notesToMerge group sizes during balanced reductions", async () => {
+		mocks.generate.mockImplementation(async function* (_system, messages) {
+			const request = messages[0].content;
+			yield {
+				type: "text",
+				text: request.startsWith("Merge these adjacent")
+					? "- MERGED old facts " + "m".repeat(100)
+					: "- NEW e",
+			};
+			yield { type: "done", success: true };
+		});
+		const blocks = Array.from(
+			{ length: 4 },
+			(_, i) => `- OLD-${i} ` + "x".repeat(1300),
+		);
+
+		const triple = summaryInput(blocks, 3000);
+		await summarizeMeasuredChunks(triple);
+		const tripleEdits = generationRequests().filter((r) =>
+			r.startsWith("Merge these adjacent"),
+		);
+		expect(tripleEdits[0]).toContain("OLD-0");
+		expect(tripleEdits[0]).toContain("OLD-2");
+		expect(tripleEdits[0]).not.toContain("OLD-3");
+
+		mocks.generate.mockClear();
+		const pairs = summaryInput(blocks, 3000);
+		await summarizeMeasuredChunks({ ...pairs, notesToMerge: 2 });
+		const pairEdits = generationRequests().filter((r) =>
+			r.startsWith("Merge these adjacent"),
+		);
+		expect(pairEdits.length).toBeGreaterThan(0);
+		expect(pairEdits[0]).toContain("OLD-0");
+		expect(pairEdits[0]).toContain("OLD-1");
+		expect(pairEdits[0]).not.toContain("OLD-2");
+		await expect(
+			summarizeMeasuredChunks({ ...pairs, notesToMerge: 1 }),
+		).rejects.toThrow("notes to merge");
+	});
 	it.each([
 		"window",
 		"merge",
@@ -845,7 +904,9 @@ describe("measured summary checkpoints", () => {
 			requests.filter(
 				(messages) =>
 					messages.length === 1 &&
-					messages[0].content.startsWith("Reduce this chronological memory section"),
+					messages[0].content.startsWith(
+						"Reduce this chronological memory section",
+					),
 			),
 		).toHaveLength(6);
 		expect(JSON.stringify(options)).toBe(original);

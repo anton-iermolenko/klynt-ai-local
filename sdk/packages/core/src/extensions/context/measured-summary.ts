@@ -1,8 +1,12 @@
 import type { BasicLogger, MessageWithMetadata } from "@cline/shared";
 import {
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
+	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	estimateRequestInputTokens,
 	hasLocalInferenceTokenCounter,
+	MAX_COMPACTION_NOTES_TO_MERGE,
+	MIN_COMPACTION_NOTES_TO_MERGE,
+	resolveDefaultCompactionChunkSizeTokens,
 } from "@cline/shared";
 import { createAgentModelFromConfig } from "../../services/llms/handler-factory";
 import type { ProviderConfig } from "../../types/provider-settings";
@@ -23,12 +27,15 @@ import { buildSummaryMessages, generateSummary } from "./summary-generation";
 
 const MAX_FINAL_SECTION_REDUCTIONS = 6;
 
-/** Finish the oldest available triple at the lowest equal level before revisiting it. */
-function findMergeGroup(notes: HistoryNotes[]): {
+/** Finish the oldest available equal-level group before revisiting it. */
+function findMergeGroup(
+	notes: HistoryNotes[],
+	notesToMerge: number,
+): {
 	index: number;
 	count: number;
 } {
-	const count = Math.min(3, notes.length);
+	const count = Math.min(notesToMerge, notes.length);
 	let equal = -1;
 	for (let i = 0; i <= notes.length - count; i++) {
 		if (
@@ -88,6 +95,8 @@ export async function summarizeMeasuredChunks(options: {
 	messages: MessageWithMetadata[];
 	fileOps: FileOperationSummary;
 	summaryTokens: number;
+	chunkSizeTokens?: number;
+	notesToMerge?: number;
 	inputEstimationFactor?: number;
 	previousSummary?: string;
 	signal: AbortSignal;
@@ -210,7 +219,22 @@ export async function summarizeMeasuredChunks(options: {
 		base.localInference?.contextWindow ??
 		model?.contextWindow ??
 		empty.maxInputTokens + cap;
-	const preference = Math.max(12_000, Math.floor(contextWindow * 0.1));
+	const chunkSizeTokens =
+		options.chunkSizeTokens ??
+		resolveDefaultCompactionChunkSizeTokens(contextWindow);
+	if (!Number.isSafeInteger(chunkSizeTokens) || chunkSizeTokens <= 0)
+		throw new Error("Compaction chunk size must be a positive whole number.");
+	const notesToMerge =
+		options.notesToMerge ?? DEFAULT_COMPACTION_NOTES_TO_MERGE;
+	if (
+		!Number.isSafeInteger(notesToMerge) ||
+		notesToMerge < MIN_COMPACTION_NOTES_TO_MERGE ||
+		notesToMerge > MAX_COMPACTION_NOTES_TO_MERGE
+	)
+		throw new Error(
+			`Compaction notes to merge must be a whole number from ${MIN_COMPACTION_NOTES_TO_MERGE} to ${MAX_COMPACTION_NOTES_TO_MERGE}.`,
+		);
+	const preference = chunkSizeTokens;
 	const targetFor = (sourceTokens: number) =>
 		Math.max(1, Math.min(cap, Math.floor(sourceTokens * 0.6)));
 	let calls = 0,
@@ -416,7 +440,10 @@ export async function summarizeMeasuredChunks(options: {
 				throw new Error(
 					"Summary could not fit its token quota after bounded balanced-group reductions; original context was preserved",
 				);
-			const { index, count: sectionCount } = findMergeGroup(leaves);
+			const { index, count: sectionCount } = findMergeGroup(
+				leaves,
+				notesToMerge,
+			);
 			if (
 				sectionCount === 1 &&
 				++finalSectionReductions > MAX_FINAL_SECTION_REDUCTIONS

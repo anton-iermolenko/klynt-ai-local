@@ -54,6 +54,9 @@ export const GlobalSettingsSchema = z
 				maxTargetTokens: z.number().int().positive().optional(),
 				targetTokens: z.number().int().positive().optional(),
 				summaryTokens: z.number().int().positive().optional(),
+				bufferTokens: z.number().int().nonnegative().optional(),
+				chunkSizeTokens: z.number().int().positive().optional(),
+				notesToMerge: z.number().int().min(2).max(8).optional(),
 			})
 			.refine(
 				(budget) =>
@@ -103,7 +106,14 @@ export const GlobalSettingsSchema = z
 		const normalized: {
 			autoUpdateEnabled: boolean;
 			localOnlyProviders?: boolean;
-			compaction?: { maxTargetTokens?: number; targetTokens?: number };
+			compaction?: {
+				maxTargetTokens?: number;
+				targetTokens?: number;
+				summaryTokens?: number;
+				bufferTokens?: number;
+				chunkSizeTokens?: number;
+				notesToMerge?: number;
+			};
 			planActMode?: GlobalPlanActMode;
 			toolAutoApprove?: boolean;
 			tuiTheme?: string;
@@ -264,8 +274,6 @@ export function writeGlobalSettings(
 	writeFileSync(filePath, `${JSON.stringify(normalized, null, 2)}\n`, "utf8");
 	invalidateSettingsCache();
 }
-
-
 
 export function isAutoUpdateEnabledGlobally(): boolean {
 	return readGlobalSettings().autoUpdateEnabled;
