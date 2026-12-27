@@ -180,7 +180,7 @@ export interface CronRunnerOptions {
 	) => void;
 	/** Default runtime workspace for the hub/daemon process. */
 	workspaceRoot: string;
-	/** Cron spec source/report location. Defaults to global `~/.cline/cron`. */
+	/** Cron spec source/report location. Defaults to global `~/.klynt/cron`. */
 	specs?: ResolveCronSpecsDirOptions;
 	logger?: BasicLogger;
 	pollIntervalMs?: number;

@@ -34,13 +34,13 @@ function asMs(value: unknown): number | undefined {
 }
 
 /** opencode provider ids that differ from Cline's for the same vendor. */
-const OPENCODE_TO_CLINE_PROVIDER: Record<string, string> = {
+const OPENCODE_TO_KLYNT_PROVIDER: Record<string, string> = {
 	openai: "openai-compatible",
 	google: "openai-compatible",
 };
 
 function toClineProviderId(providerId: string): string {
-	return OPENCODE_TO_CLINE_PROVIDER[providerId] ?? providerId;
+	return OPENCODE_TO_KLYNT_PROVIDER[providerId] ?? providerId;
 }
 
 export interface OpencodeAdapterOptions {

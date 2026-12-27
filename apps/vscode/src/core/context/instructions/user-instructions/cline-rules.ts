@@ -17,18 +17,18 @@ import { hasRequestedEnabledState, readSdkEnabledState, updateUserInstructionMar
 const RULE_FILE_EXTENSIONS = new Set([".md", ".markdown", ".txt"])
 
 /**
- * Sub-directories of `.clinerules` that hold non-rule config and must not be
- * surfaced as rules.
+ * Standard config sub-directories that hold non-rule config and must not be
+ * surfaced as rules when they appear inside a workspace rules directory.
  */
 const CLINERULES_EXCLUDED_SUBDIRECTORIES: string[][] = [
-	[".clinerules", "workflows"],
-	[".clinerules", "hooks"],
-	[".clinerules", "skills"],
+	[".klynt", "rules", "workflows"],
+	[".klynt", "rules", "hooks"],
+	[".klynt", "rules", "skills"],
 ]
 
 /**
  * The SDK loader reads only the files directly inside a rules directory (or
- * the root itself when it is the single legacy `.clinerules` file); nested
+ * the root itself when a single-file rule path is given); nested
  * files never reach the model, so they are never written either.
  */
 function isRuleFileOfRoot(rootPath: string, filePath: string): boolean {
@@ -38,7 +38,7 @@ function isRuleFileOfRoot(rootPath: string, filePath: string): boolean {
 /**
  * Every global location a rule may live in: the Documents-based directory the
  * Rules tab creates files in, plus the locations the shared SDK resolver loads
- * from (e.g. ~/.cline/rules).
+ * from (e.g. ~/.klynt/rules).
  */
 async function resolveGlobalRuleDirectories(): Promise<string[]> {
 	return [...new Set([await ensureRulesDirectoryExists(), ...resolveGlobalRulesConfigPaths()])]
@@ -208,29 +208,28 @@ export async function refreshClineRulesToggles(
 	// Global toggles: the Documents-based directory the Rules tab creates files
 	// in (resolved through the OS, so it follows redirected Documents folders),
 	// plus every global location the shared SDK resolver loads rules from
-	// (e.g. ~/.cline/rules), so the panel shows what actually reaches the model.
-	const globalClineRulesToggles = controller.stateManager.getGlobalSettingsKey("globalClineRulesToggles")
+	// (e.g. ~/.klynt/rules), so the panel shows what actually reaches the model.
+	const globalKlyntRulesToggles = controller.stateManager.getGlobalSettingsKey("globalKlyntRulesToggles")
 	const globalRuleDirectories = await resolveGlobalRuleDirectories()
 	const updatedGlobalToggles = await syncRuleTogglesFromFrontmatter(
-		await synchronizeRuleTogglesAcrossDirectories(globalRuleDirectories, globalClineRulesToggles),
+		await synchronizeRuleTogglesAcrossDirectories(globalRuleDirectories, globalKlyntRulesToggles),
 		globalRuleDirectories,
 	)
-	controller.stateManager.setGlobalState("globalClineRulesToggles", updatedGlobalToggles)
+	controller.stateManager.setGlobalState("globalKlyntRulesToggles", updatedGlobalToggles)
 
-	// Local toggles: both supported workspace layouts — the legacy
-	// `.clinerules` directory (or single file) and `.cline/rules` — via the
-	// same shared resolver the SDK runtime loads rules with (cline/cline#14186).
-	const localClineRulesToggles = controller.stateManager.getWorkspaceStateKey("localClineRulesToggles")
+	// Local toggles: the `.klynt/rules` workspace rules location, via the same
+	// shared resolver the SDK runtime loads rules with.
+	const localKlyntRulesToggles = controller.stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 	const localRuleDirectories = resolveWorkspaceRulesConfigPaths(workingDirectory)
 	const updatedLocalToggles = await syncRuleTogglesFromFrontmatter(
 		await synchronizeRuleTogglesAcrossDirectories(
 			localRuleDirectories,
-			localClineRulesToggles,
+			localKlyntRulesToggles,
 			CLINERULES_EXCLUDED_SUBDIRECTORIES,
 		),
 		localRuleDirectories,
 	)
-	controller.stateManager.setWorkspaceState("localClineRulesToggles", updatedLocalToggles)
+	controller.stateManager.setWorkspaceState("localKlyntRulesToggles", updatedLocalToggles)
 
 	return {
 		globalToggles: updatedGlobalToggles,

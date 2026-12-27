@@ -19,12 +19,12 @@ const {
 	probeHubServer,
 	requestHubShutdown,
 	readHubDiscovery,
-	resolveClineDataDir,
+	resolveKlyntDataDir,
 	resolveHubBuildId,
 	resolveHubBuildIdentity,
 	withHubStartupLock,
 	writeHubDiscovery,
-	CLINE_RUN_AS_HUB_DAEMON_ENV,
+	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 } = vi.hoisted(() => ({
 	spawn: vi.fn(() => ({ unref: vi.fn() })),
 	closeSync: vi.fn(),
@@ -88,7 +88,7 @@ const {
 	probeHubServer: vi.fn(),
 	requestHubShutdown: vi.fn(async () => true),
 	readHubDiscovery: vi.fn(),
-	resolveClineDataDir: vi.fn(() => "/tmp/cline-data"),
+	resolveKlyntDataDir: vi.fn(() => "/tmp/cline-data"),
 	resolveHubBuildId: vi.fn(() => "current-build"),
 	resolveHubBuildIdentity: vi.fn(() => ({
 		buildId: "current-build",
@@ -99,11 +99,11 @@ const {
 			await callback(),
 	),
 	writeHubDiscovery: vi.fn(),
-	CLINE_RUN_AS_HUB_DAEMON_ENV: "CLINE_RUN_AS_HUB_DAEMON",
+	KLYNT_RUN_AS_HUB_DAEMON_ENV: "KLYNT_RUN_AS_HUB_DAEMON",
 }));
 
-const originalRunAsHubDaemon = process.env[CLINE_RUN_AS_HUB_DAEMON_ENV];
-const originalConnectorCliLaunch = process.env.CLINE_CONNECTOR_CLI_LAUNCH;
+const originalRunAsHubDaemon = process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV];
+const originalConnectorCliLaunch = process.env.KLYNT_CONNECTOR_CLI_LAUNCH;
 
 vi.mock("node:child_process", () => ({
 	spawn,
@@ -116,14 +116,14 @@ vi.mock("node:fs", () => ({
 }));
 
 vi.mock("@cline/shared", () => ({
-	CLINE_RUN_AS_HUB_DAEMON_ENV,
-	CLINE_HUB_PORT: 25463,
-	CLINE_HUB_DEV_PORT: 25466,
+	KLYNT_RUN_AS_HUB_DAEMON_ENV,
+	KLYNT_HUB_PORT: 25463,
+	KLYNT_HUB_DEV_PORT: 25466,
 	isHubProtocolCompatible: (record: { protocolVersion?: string }) => ({
 		compatible: record.protocolVersion === "v1",
 	}),
 	isHubDaemonProcess: (env: NodeJS.ProcessEnv = process.env) =>
-		env[CLINE_RUN_AS_HUB_DAEMON_ENV] === "1",
+		env[KLYNT_RUN_AS_HUB_DAEMON_ENV] === "1",
 	// Mirrors the real helper: POSIX and Windows bunfs spellings.
 	isBunEmbeddedModulePath: (path?: string) => {
 		const trimmed = path?.trim() ?? "";
@@ -139,15 +139,15 @@ vi.mock("@cline/shared", () => ({
 		env: NodeJS.ProcessEnv,
 		identity?: { client: string; version?: string; transport?: string },
 	) =>
-		env.CLINE_HUB_LAUNCHER_CLIENT || !identity
+		env.KLYNT_HUB_LAUNCHER_CLIENT || !identity
 			? env
 			: {
 					...env,
-					CLINE_HUB_LAUNCHER_CLIENT: identity.client,
+					KLYNT_HUB_LAUNCHER_CLIENT: identity.client,
 					...(identity.version
-						? { CLINE_HUB_LAUNCHER_VERSION: identity.version }
+						? { KLYNT_HUB_LAUNCHER_VERSION: identity.version }
 						: {}),
-					CLINE_HUB_LAUNCHER_TRANSPORT: identity.transport ?? "local",
+					KLYNT_HUB_LAUNCHER_TRANSPORT: identity.transport ?? "local",
 				},
 }));
 
@@ -172,7 +172,7 @@ vi.mock("../discovery", () => ({
 	isManagedHubReusable,
 	probeHubServer,
 	readHubDiscovery,
-	resolveClineDataDir,
+	resolveKlyntDataDir,
 	resolveHubBuildId,
 	resolveHubBuildIdentity,
 	withHubStartupLock,
@@ -187,7 +187,7 @@ describe("ensureDetachedHubServer", () => {
 		// cases all retire the same URL.
 		const { __test__ } = await import(".");
 		__test__.resetRetireAttempts();
-		delete process.env[CLINE_RUN_AS_HUB_DAEMON_ENV];
+		delete process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV];
 		spawn.mockReset();
 		spawn.mockImplementation(() => ({ unref: vi.fn() }));
 		closeSync.mockReset();
@@ -218,14 +218,14 @@ describe("ensureDetachedHubServer", () => {
 		vi.clearAllMocks();
 		vi.unstubAllGlobals();
 		if (originalRunAsHubDaemon === undefined) {
-			delete process.env[CLINE_RUN_AS_HUB_DAEMON_ENV];
+			delete process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV];
 		} else {
-			process.env[CLINE_RUN_AS_HUB_DAEMON_ENV] = originalRunAsHubDaemon;
+			process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV] = originalRunAsHubDaemon;
 		}
 		if (originalConnectorCliLaunch === undefined) {
-			delete process.env.CLINE_CONNECTOR_CLI_LAUNCH;
+			delete process.env.KLYNT_CONNECTOR_CLI_LAUNCH;
 		} else {
-			process.env.CLINE_CONNECTOR_CLI_LAUNCH = originalConnectorCliLaunch;
+			process.env.KLYNT_CONNECTOR_CLI_LAUNCH = originalConnectorCliLaunch;
 		}
 	});
 
@@ -233,7 +233,7 @@ describe("ensureDetachedHubServer", () => {
 		true,
 		false,
 	])("preserves production startup options with manageConnectors=%s", async (manageConnectors) => {
-		process.env.CLINE_CONNECTOR_CLI_LAUNCH = JSON.stringify({
+		process.env.KLYNT_CONNECTOR_CLI_LAUNCH = JSON.stringify({
 			launcher: "bun",
 			connectArgsPrefix: ["/workspace/apps/cli/src/index.ts", "connect"],
 			cwd: "/workspace",
@@ -280,9 +280,9 @@ describe("ensureDetachedHubServer", () => {
 		expect(spawnArgs).toContain("25463");
 		expect(spawnArgs).not.toContain("0");
 		expect(spawnArgs?.includes("--no-connectors")).toBe(!manageConnectors);
-		expect(spawnOptions?.env?.[CLINE_RUN_AS_HUB_DAEMON_ENV]).toBe("1");
-		expect(spawnOptions?.env?.CLINE_CONNECTOR_CLI_LAUNCH).toBe(
-			process.env.CLINE_CONNECTOR_CLI_LAUNCH,
+		expect(spawnOptions?.env?.[KLYNT_RUN_AS_HUB_DAEMON_ENV]).toBe("1");
+		expect(spawnOptions?.env?.KLYNT_CONNECTOR_CLI_LAUNCH).toBe(
+			process.env.KLYNT_CONNECTOR_CLI_LAUNCH,
 		);
 	});
 
@@ -338,7 +338,7 @@ describe("ensureDetachedHubServer", () => {
 	});
 
 	it("does not spawn another detached daemon from inside the hub daemon process", async () => {
-		process.env[CLINE_RUN_AS_HUB_DAEMON_ENV] = "1";
+		process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV] = "1";
 
 		const { spawnDetachedHubServer } = await import(".");
 		spawnDetachedHubServer("/workspace");
@@ -348,7 +348,7 @@ describe("ensureDetachedHubServer", () => {
 	});
 
 	it("does not prewarm another detached daemon from inside the hub daemon process", async () => {
-		process.env[CLINE_RUN_AS_HUB_DAEMON_ENV] = "1";
+		process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV] = "1";
 
 		const { prewarmDetachedHubServer } = await import(".");
 		prewarmDetachedHubServer("/workspace");
@@ -968,7 +968,7 @@ describe("upgradeManagedHub", () => {
 	beforeEach(async () => {
 		const { __test__ } = await import(".");
 		__test__.resetRetireAttempts();
-		delete process.env[CLINE_RUN_AS_HUB_DAEMON_ENV];
+		delete process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV];
 		spawn.mockReset();
 		spawn.mockImplementation(() => ({ unref: vi.fn() }));
 		rememberRecoverableLocalHubUrl.mockReset();
@@ -995,9 +995,9 @@ describe("upgradeManagedHub", () => {
 		vi.clearAllMocks();
 		vi.unstubAllGlobals();
 		if (originalRunAsHubDaemon === undefined) {
-			delete process.env[CLINE_RUN_AS_HUB_DAEMON_ENV];
+			delete process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV];
 		} else {
-			process.env[CLINE_RUN_AS_HUB_DAEMON_ENV] = originalRunAsHubDaemon;
+			process.env[KLYNT_RUN_AS_HUB_DAEMON_ENV] = originalRunAsHubDaemon;
 		}
 	});
 
@@ -1415,7 +1415,7 @@ describe("setHubDaemonLauncher", () => {
 			"0",
 			"--no-connectors",
 		]);
-		expect(command.env.CLINE_RUN_AS_HUB_DAEMON).toBe("1");
+		expect(command.env.KLYNT_RUN_AS_HUB_DAEMON).toBe("1");
 	});
 
 	it("restores the current runtime when cleared", async () => {

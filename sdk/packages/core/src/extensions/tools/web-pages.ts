@@ -54,7 +54,7 @@ export interface WebPageOptions {
 
 function resolveWorker(configured?: string): string {
 	const dir = dirname(fileURLToPath(import.meta.url));
-	const candidates = [configured, process.env.CLINE_WEB_PAGE_WORKER_PATH];
+	const candidates = [configured, process.env.KLYNT_WEB_PAGE_WORKER_PATH];
 	const runtime = resolvePluginRuntimeDirectory();
 	if (runtime) candidates.push(join(runtime, "web-page-worker.mjs"));
 	for (const base of [
@@ -78,7 +78,7 @@ function resolveWorker(configured?: string): string {
 	);
 	if (!worker)
 		throw new Error(
-			"This build is missing web-page-worker.mjs. Rebuild the SDK and include its extensions directory, or set CLINE_WEB_PAGE_WORKER_PATH.",
+			"This build is missing web-page-worker.mjs. Rebuild the SDK and include its extensions directory, or set KLYNT_WEB_PAGE_WORKER_PATH.",
 		);
 	return worker;
 }

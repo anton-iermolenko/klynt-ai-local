@@ -7,7 +7,7 @@ programmatic access to:
 - **Webview debugging** (Chrome): breakpoints, evaluate via CDP
 - **UI automation**: click, type, screenshot, open sidebar via Playwright
 - **Sourcemap resolution**: set breakpoints by original source file + line
-- **Data isolation**: separate `~/.cline2` profile so debugee doesn't interfere with debugger
+- **Data isolation**: separate `~/.klynt2` profile so debugee doesn't interfere with debugger
 - **OAuth testing**: browser URL capture, token inspection, callback simulation
 
 Designed to be driven from an agentic loop via `curl` commands.
@@ -35,7 +35,7 @@ Options:
   --auto-launch       Automatically launch VSCode on startup
   --workspace PATH    Workspace directory to open (default: /tmp/cline-debug-workspace)
   --port PORT         Server port (default: 19229)
-  --cline-dir PATH    Override the debugee's CLINE_DIR (default: ~/.cline2)
+  --klynt-dir PATH    Override the debugee's KLYNT_DIR (default: ~/.klynt2)
 ```
 
 ## Full Build + Launch (first time)
@@ -48,29 +48,29 @@ node src/dev/debug-harness/server.ts --auto-launch
 
 ## Data Isolation
 
-The debugee runs with `CLINE_DIR=~/.cline2` by default, keeping its data
-separate from your real `~/.cline`. This prevents:
+The debugee runs with `KLYNT_DIR=~/.klynt2` by default, keeping its data
+separate from your real `~/.klynt`. This prevents:
 
 - Logging out of the debugger when the debugee logs out
 - Task history, API keys, and settings leaking between instances
 - State corruption from shared secrets.json
 
-The isolated CLINE_DIR is reported in `status()` and `launch()` responses:
+The isolated KLYNT_DIR is reported in `status()` and `launch()` responses:
 
 ```bash
 curl localhost:19229/api -d '{"method":"status"}'
-# → { "clineDir": "/Users/you/.cline2", ... }
+# → { "klyntDir": "/Users/you/.klynt2", ... }
 ```
 
-To use a different directory: `--cline-dir /tmp/test-cline-dir`
+To use a different directory: `--klynt-dir /tmp/test-klynt-dir`
 
 ## Browser Capture & OAuth Testing
 
-When the debug harness launches VSCode, it sets `CLINE_CAPTURE_BROWSER=1`
+When the debug harness launches VSCode, it sets `KLYNT_CAPTURE_BROWSER=1`
 which intercepts all `openExternal()` calls in the debugee. Instead of
 opening a real browser, URLs are:
 
-1. **Logged to disk** at `$CLINE_DIR/data/debug-captured-urls.jsonl`
+1. **Logged to disk** at `$KLYNT_DIR/data/debug-captured-urls.jsonl`
 2. **POSTed in real-time** to the debug harness server at `/captured-url`
 3. **Queryable** via the `oauth.captured_urls` API method
 
@@ -116,7 +116,7 @@ curl "http://127.0.0.1:PORT/auth/callback?code=TEST_CODE" 2>/dev/null
 
 # 4. Verify the token was stored
 curl localhost:19229/api -d '{"method":"oauth.read_stored_token"}'
-# → { "found": true, "hasAccountId": true, "keys": ["cline:clineAccountId"] }
+# → { "found": true, "hasAccountId": true, "keys": ["klyntAccountId"] }
 
 # 5. Take a screenshot to verify the UI shows authenticated state
 curl localhost:19229/api -d '{"method":"ui.screenshot"}'
@@ -159,7 +159,7 @@ curl localhost:19229/api -d '{"method":"oauth.read_stored_token"}'
 
 > **`globalThis.__clineHandleUri(url)` — debug-only URI delivery hook.**
 > Registered in `src/extension.ts` during activation, **only** when
-> `CLINE_CAPTURE_BROWSER` is set (which the harness always sets), so it never
+> `KLYNT_CAPTURE_BROWSER` is set (which the harness always sets), so it never
 > ships in production. It calls the same `SharedUriHandler.handleUri(url)` that
 > VSCode's real `registerUriHandler` invokes, returning a `Promise<boolean>`
 > (pass `awaitPromise: true`). Use it for any `vscode://` callback — MCP,
@@ -237,7 +237,7 @@ curl localhost:19229/api -d '{"method":"launch","params":{"skipBuild":true}}'
 curl localhost:19229/api -d '{"method":"ui.open_sidebar"}'
 curl localhost:19229/api -d '{"method":"web.evaluate","params":{"expression":"document.querySelectorAll(\".sr-only\").forEach(el => el.parentElement?.click())"}}'
 
-# 3. Check status (verify CLINE_DIR, browser capture, etc.)
+# 3. Check status (verify KLYNT_DIR, browser capture, etc.)
 curl localhost:19229/api -d '{"method":"status"}'
 
 # 4. Navigate to the view you need
@@ -338,7 +338,7 @@ To actually **deliver** a `vscode://` callback to the extension, call the
 debug-only hook via `ext.evaluate` (with `awaitPromise: true`):
 `globalThis.__clineHandleUri("vscode://saoudrizwan.claude-dev/...?code=...&state=...")`.
 It invokes the same `SharedUriHandler.handleUri` as VSCode's real URI handler
-and is registered only when `CLINE_CAPTURE_BROWSER` is set (never in prod). See
+and is registered only when `KLYNT_CAPTURE_BROWSER` is set (never in prod). See
 "Testing MCP OAuth" above.
 
 ### Combined
@@ -398,15 +398,15 @@ curl localhost:19229/api -d '{"method":"ui.screenshot"}'
    `_electron.launch()` to start it with `--inspect-extensions=9230` for Node.js inspector
    access and `--extensionDevelopmentPath` to load our extension.
 
-3. **Data Isolation**: Sets `CLINE_DIR=~/.cline2` in the debugee's environment, ensuring
-   the debugee uses a completely separate data directory from the user's real `~/.cline`.
+3. **Data Isolation**: Sets `KLYNT_DIR=~/.klynt2` in the debugee's environment, ensuring
+   the debugee uses a completely separate data directory from the user's real `~/.klynt`.
    The `createStorageContext()` function in `src/shared/storage/storage-context.ts` reads
    this environment variable to determine where to store globalState.json, secrets.json,
    task history, and workspace state.
 
-4. **Browser Capture**: Sets `CLINE_CAPTURE_BROWSER=1` and `CLINE_DEBUG_HARNESS_PORT=19229`
+4. **Browser Capture**: Sets `KLYNT_CAPTURE_BROWSER=1` and `KLYNT_DEBUG_HARNESS_PORT=19229`
    in the debugee's environment. When `openExternal()` is called in `src/utils/env.ts`, it
-   checks for `CLINE_CAPTURE_BROWSER` and, if set, logs the URL to a JSONL file and POSTs
+   checks for `KLYNT_CAPTURE_BROWSER` and, if set, logs the URL to a JSONL file and POSTs
    it to the debug harness server instead of opening a real browser. This is essential for
    testing OAuth flows without a visible browser.
 
@@ -426,8 +426,8 @@ curl localhost:19229/api -d '{"method":"ui.screenshot"}'
 
 ## Caveats
 
-**⚠️ Data Isolation**: The debugee uses `~/.cline2` by default. If you need to test with
-existing data from your real `~/.cline`, copy it: `cp -r ~/.cline ~/.cline2`. Be aware that
+**⚠️ Data Isolation**: The debugee uses `~/.klynt2` by default. If you need to test with
+existing data from your real `~/.klynt`, copy it: `cp -r ~/.klynt ~/.klynt2`. Be aware that
 secrets (API keys, auth tokens) will be shared if you do this.
 
 **⚠️ "Introducing Cline Kanban" overlay**: On fresh launches, a full-screen promo overlay may
@@ -467,6 +467,6 @@ then use `ext.set_breakpoint_raw` with a `urlRegex` pattern.
 
 **Screenshots directory**: Saved to `/tmp/cline-debug/` (configurable via SCREENSHOT_DIR).
 
-**Debugee still uses ~/.cline**: Check that `CLINE_DIR` appears in the `status()` response.
+**Debugee still uses ~/.klynt**: Check that `KLYNT_DIR` appears in the `status()` response.
 If it's missing, the debugee may have been launched before the harness set the env var.
 Shutdown and relaunch.

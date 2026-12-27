@@ -8,8 +8,6 @@ function makeDeps(overrides: Partial<Record<string, unknown>> = {}) {
 		stateManager: { getGlobalSettingsKey: vi.fn(() => "act") } as unknown as StateManager,
 		taskHistory: {
 			findHistoryItem: vi.fn().mockResolvedValue(undefined),
-			isLegacyTask: vi.fn().mockResolvedValue(false),
-			getLegacyResumeInitialMessages: vi.fn(async (_taskId: string, fallback?: unknown[]) => fallback),
 		},
 		sessionConfigBuilder: {
 			build: vi.fn().mockResolvedValue({ modelId: "claude", sessionId: undefined as string | undefined }),
@@ -21,8 +19,6 @@ function makeDeps(overrides: Partial<Record<string, unknown>> = {}) {
 	} as unknown as PrepareTaskResumeStartDeps & {
 		taskHistory: {
 			findHistoryItem: ReturnType<typeof vi.fn>
-			isLegacyTask: ReturnType<typeof vi.fn>
-			getLegacyResumeInitialMessages: ReturnType<typeof vi.fn>
 		}
 		loadInitialMessages: ReturnType<typeof vi.fn>
 	}
@@ -37,22 +33,8 @@ describe("prepareTaskResumeStartInput", () => {
 
 		expect(result.config.sessionId).toBe("task-1")
 		expect(result.initialMessages).toEqual([{ role: "user", content: "sdk" }])
-		expect(deps.taskHistory.getLegacyResumeInitialMessages).not.toHaveBeenCalled()
 		// The transient reader host is always disposed.
 		expect(tempHost.dispose).toHaveBeenCalledWith("readMessages")
-	})
-
-	it("converts a legacy task's transcript through the legacy resume path", async () => {
-		const { deps } = makeDeps()
-		deps.taskHistory.isLegacyTask.mockResolvedValueOnce(true)
-		deps.taskHistory.getLegacyResumeInitialMessages.mockResolvedValueOnce([{ role: "user", content: "legacy" }])
-
-		const result = await prepareTaskResumeStartInput(deps, "legacy-task")
-
-		expect(deps.taskHistory.getLegacyResumeInitialMessages).toHaveBeenCalledWith("legacy-task", [
-			{ role: "user", content: "sdk" },
-		])
-		expect(result.initialMessages).toEqual([{ role: "user", content: "legacy" }])
 	})
 
 	it("disposes the reader host even when reading messages throws", async () => {

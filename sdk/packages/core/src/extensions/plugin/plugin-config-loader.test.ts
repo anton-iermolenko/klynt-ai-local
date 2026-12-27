@@ -16,25 +16,25 @@ import {
 describe("plugin-config-loader", () => {
 	const envSnapshot = {
 		HOME: process.env.HOME,
-		CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
-		CLINE_PLUGIN_MODE: process.env.CLINE_PLUGIN_MODE,
-		CLINE_SAMPLE_PLUGINS_DIR: process.env.CLINE_SAMPLE_PLUGINS_DIR,
+		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
+		KLYNT_PLUGIN_MODE: process.env.KLYNT_PLUGIN_MODE,
+		KLYNT_SAMPLE_PLUGINS_DIR: process.env.KLYNT_SAMPLE_PLUGINS_DIR,
 	};
 
 	afterEach(() => {
 		process.env.HOME = envSnapshot.HOME;
-		if (envSnapshot.CLINE_PLUGIN_MODE === undefined) {
-			delete process.env.CLINE_PLUGIN_MODE;
+		if (envSnapshot.KLYNT_PLUGIN_MODE === undefined) {
+			delete process.env.KLYNT_PLUGIN_MODE;
 		} else {
-			process.env.CLINE_PLUGIN_MODE = envSnapshot.CLINE_PLUGIN_MODE;
+			process.env.KLYNT_PLUGIN_MODE = envSnapshot.KLYNT_PLUGIN_MODE;
 		}
-		process.env.CLINE_GLOBAL_SETTINGS_PATH =
-			envSnapshot.CLINE_GLOBAL_SETTINGS_PATH;
-		if (envSnapshot.CLINE_SAMPLE_PLUGINS_DIR === undefined) {
-			delete process.env.CLINE_SAMPLE_PLUGINS_DIR;
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH =
+			envSnapshot.KLYNT_GLOBAL_SETTINGS_PATH;
+		if (envSnapshot.KLYNT_SAMPLE_PLUGINS_DIR === undefined) {
+			delete process.env.KLYNT_SAMPLE_PLUGINS_DIR;
 		} else {
-			process.env.CLINE_SAMPLE_PLUGINS_DIR =
-				envSnapshot.CLINE_SAMPLE_PLUGINS_DIR;
+			process.env.KLYNT_SAMPLE_PLUGINS_DIR =
+				envSnapshot.KLYNT_SAMPLE_PLUGINS_DIR;
 		}
 		setHomeDir(envSnapshot.HOME ?? "~");
 	});
@@ -50,7 +50,7 @@ describe("plugin-config-loader", () => {
 				join(bundled, "deepseek-v41-tokenizer.ts"),
 				"export default {}",
 			);
-			process.env.CLINE_SAMPLE_PLUGINS_DIR = bundled;
+			process.env.KLYNT_SAMPLE_PLUGINS_DIR = bundled;
 			const paths = resolvePluginConfigSearchPaths(join(root, "workspace"));
 			expect(paths.at(-1)).toBe(bundled);
 			expect(paths.filter((path) => path === bundled)).toHaveLength(1);
@@ -67,7 +67,7 @@ describe("plugin-config-loader", () => {
 			await writeFile(join(root, "a.js"), "export default {}", "utf8");
 			await writeFile(join(nested, "b.ts"), "export default {}", "utf8");
 			await writeFile(
-				join(root, ".a.js.cline-plugin.js"),
+				join(root, ".a.js.klynt-plugin.js"),
 				"export default {}",
 				"utf8",
 			);
@@ -119,7 +119,7 @@ describe("plugin-config-loader", () => {
 				JSON.stringify({
 					name: "plugin-package",
 					private: true,
-					cline: {
+					klynt: {
 						plugins: [
 							{
 								paths: ["./src/index.ts"],
@@ -161,7 +161,7 @@ describe("plugin-config-loader", () => {
 				JSON.stringify({
 					name: "plugin-package",
 					private: true,
-					cline: {
+					klynt: {
 						plugins: [
 							{
 								paths: ["./src/index.ts"],
@@ -206,7 +206,7 @@ describe("plugin-config-loader", () => {
 				JSON.stringify({
 					name: "plugin-package",
 					private: true,
-					cline: {
+					klynt: {
 						plugins: [
 							{
 								paths: ["./src/index.ts"],
@@ -249,7 +249,7 @@ describe("plugin-config-loader", () => {
 				JSON.stringify({
 					name: "plugin-package",
 					private: true,
-					cline: {
+					klynt: {
 						plugins: [{ paths: ["./src/index.ts"] }],
 					},
 				}),
@@ -312,7 +312,7 @@ describe("plugin-config-loader", () => {
 			setHomeDir(home);
 			const installRoot = join(
 				workspace,
-				".cline",
+				".klynt",
 				"plugins",
 				"_installed",
 				"local",
@@ -326,7 +326,7 @@ describe("plugin-config-loader", () => {
 				JSON.stringify({
 					name: "cline-installed-plugin-demo",
 					private: true,
-					cline: {
+					klynt: {
 						plugins: [{ paths: ["./package/index.ts"] }],
 					},
 				}),
@@ -362,14 +362,14 @@ describe("plugin-config-loader", () => {
 		const workspace = await mkdtemp(
 			join(tmpdir(), "core-plugin-config-loader-workspace-"),
 		);
-		const previousClineDir = process.env.CLINE_DIR;
+		const previousClineDir = process.env.KLYNT_DIR;
 		try {
 			process.env.HOME = home;
-			process.env.CLINE_DIR = join(home, ".cline");
+			process.env.KLYNT_DIR = join(home, ".klynt");
 			setHomeDir(home);
-			const workspacePlugins = join(workspace, ".cline", "plugins");
-			const userPlugins = join(home, ".cline", "plugins");
-			const documentsPlugins = join(home, "Documents", "Cline", "Plugins");
+			const workspacePlugins = join(workspace, ".klynt", "plugins");
+			const userPlugins = join(home, ".klynt", "plugins");
+			const documentsPlugins = join(home, "Documents", "Klynt", "Plugins");
 			await mkdir(workspacePlugins, { recursive: true });
 			await mkdir(userPlugins, { recursive: true });
 			await mkdir(documentsPlugins, { recursive: true });
@@ -391,8 +391,8 @@ describe("plugin-config-loader", () => {
 			expect(resolved).toContain(userPlugin);
 			expect(resolved).toContain(documentsPlugin);
 		} finally {
-			if (previousClineDir === undefined) delete process.env.CLINE_DIR;
-			else process.env.CLINE_DIR = previousClineDir;
+			if (previousClineDir === undefined) delete process.env.KLYNT_DIR;
+			else process.env.KLYNT_DIR = previousClineDir;
 			await rm(home, { recursive: true, force: true });
 			await rm(workspace, { recursive: true, force: true });
 		}
@@ -406,7 +406,7 @@ describe("plugin-config-loader", () => {
 			const enabledPlugin = join(root, "enabled.js");
 			const disabledPlugin = join(root, "disabled.js");
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 			await writeFile(enabledPlugin, "export default {}", "utf8");
 			await writeFile(disabledPlugin, "export default {}", "utf8");
 			await writeFile(
@@ -523,16 +523,16 @@ describe("plugin-config-loader", () => {
 	});
 
 	it("runs plugins in workers by default and keeps the sandbox opt-in", () => {
-		delete process.env.CLINE_PLUGIN_MODE;
+		delete process.env.KLYNT_PLUGIN_MODE;
 		expect(resolvePluginExecutionMode()).toBe("worker");
 		expect(resolvePluginExecutionMode("sandbox")).toBe("sandbox");
-		process.env.CLINE_PLUGIN_MODE = "sandbox";
+		process.env.KLYNT_PLUGIN_MODE = "sandbox";
 		expect(resolvePluginExecutionMode()).toBe("sandbox");
 		// The removed in-process mode is not honoured: plugin code never runs
 		// on the host's main thread.
-		process.env.CLINE_PLUGIN_MODE = "in_process";
+		process.env.KLYNT_PLUGIN_MODE = "in_process";
 		expect(resolvePluginExecutionMode()).toBe("worker");
-		process.env.CLINE_PLUGIN_MODE = "unknown";
+		process.env.KLYNT_PLUGIN_MODE = "unknown";
 		expect(resolvePluginExecutionMode()).toBe("worker");
 	});
 

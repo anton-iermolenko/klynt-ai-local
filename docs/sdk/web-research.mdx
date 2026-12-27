@@ -26,7 +26,7 @@ There is no Python runtime or separate web MCP server required for this workflow
 ## Select a search backend
 
 In Cline's shared `global-settings.json` (normally
-`~/.cline/data/settings/global-settings.json`), merge these fields into the existing
+`~/.klynt/data/settings/global-settings.json`), merge these fields into the existing
 settings. Preserve unrelated settings:
 
 ```json
@@ -70,7 +70,7 @@ For development, install the plugin from the source checkout:
 cline plugin install ./sdk/examples/plugins/searxng-search.ts
 ```
 
-Create `~/.cline/searxng.json`, or point `CLINE_SEARXNG_CONFIG` at another trusted
+Create `~/.klynt/searxng.json`, or point `KLYNT_SEARXNG_CONFIG` at another trusted
 local settings file:
 
 ```json

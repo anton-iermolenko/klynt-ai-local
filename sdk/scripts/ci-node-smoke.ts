@@ -129,7 +129,7 @@ async function main(): Promise<void> {
 			nodeMajor >= 24
 				? `
 					const { SqliteSessionStore } = await import("@cline/core");
-					const store = new SqliteSessionStore({ sessionsDir: process.env.CLINE_DATA_DIR });
+					const store = new SqliteSessionStore({ sessionsDir: process.env.KLYNT_DATA_DIR });
 					try {
 						store.init();
 						console.log("SQLite smoke test passed");
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
 			cwd: smokeDir,
 			env: {
 				...npmEnv,
-				CLINE_DATA_DIR: sessionsDir,
+				KLYNT_DATA_DIR: sessionsDir,
 			},
 			timeoutMs: 2 * 60_000,
 		});

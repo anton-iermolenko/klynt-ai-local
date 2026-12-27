@@ -1,14 +1,14 @@
 # Storage Architecture
 
-Global settings, secrets and workspace state are stored in **file-backed JSON stores** under `~/.cline/data/`. This is the shared storage layer used by the VS Code extension and CLI.
+Global settings, secrets and workspace state are stored in **file-backed JSON stores** under `~/.klynt/data/`. This is the shared storage layer used by the VS Code extension and CLI.
 
 ## Key Abstractions
 
 ### `StorageContext` (src/shared/storage/storage-context.ts)
 The entry point. Created via `createStorageContext()` and passed to `StateManager.initialize()`. Contains three `ClineFileStorage` instances:
-- `globalState` → `~/.cline/data/globalState.json`
-- `secrets` → `~/.cline/data/secrets.json` (mode 0o600)
-- `workspaceState` → `~/.cline/data/workspaces/<hash>/workspaceState.json`
+- `globalState` → `~/.klynt/data/globalState.json`
+- `secrets` → `~/.klynt/data/secrets.json` (mode 0o600)
+- `workspaceState` → `~/.klynt/data/workspaces/<hash>/workspaceState.json`
 
 ### `ClineFileStorage` (src/shared/storage/ClineFileStorage.ts)
 Synchronous JSON key-value store backed by a single file. Supports `get()`, `set()`, `setBatch()`, `delete()`. Writes are atomic (write-then-rename).
@@ -35,13 +35,9 @@ StateManager.get().setWorkspaceState("myWsKey", value)
 
 Remember that your data may be read by a different client than the one that wrote it. For example, a value written by the VS Code extension may be read by the CLI.
 
-## VSCode Migration (src/hosts/vscode/vscode-to-file-migration.ts)
+## Storage schema migrations (src/core/storage/migration-registry.ts)
 
-On VSCode startup, a migration copies data from VSCode's `ExtensionContext` storage into the file-backed stores. This runs in `src/common.ts` before `StateManager.initialize()`.
-
-- **Sentinel**: `__vscodeMigrationVersion` key in global state and workspace state — prevents re-migration.
-- **Merge strategy**: File store wins. Existing values are never overwritten.
-- **Safe downgrade**: VSCode storage is NOT cleared, so older extension versions still work.
+Klynt starts clean on the current storage schema: old Cline/Cline AI Local layouts and VSCode `ExtensionContext` storage are not migrated. Forward-only in-product migrations are registered as `StorageMigration` entries in `STORAGE_MIGRATIONS` and run once from `StateManager.initialize()` before state is loaded, in ascending `version` order; the applied version is recorded under `storageSchemaVersion` in global state. The registry is intentionally empty at the Klynt baseline (its no-op behavior is covered by `migration-registry.test.ts`). Never add migrations for pre-Klynt layouts.
 
 ## Adding New Storage Keys
 
@@ -52,7 +48,7 @@ On VSCode startup, a migration copies data from VSCode's `ExtensionContext` stor
 ## File Layout
 
 ```
-~/.cline/
+~/.klynt/
   data/
     globalState.json          # Global settings & state
     secrets.json              # API keys (mode 0o600)

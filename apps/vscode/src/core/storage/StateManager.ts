@@ -19,6 +19,7 @@ import { FSWatcher } from "chokidar"
 import { initializeDistinctId } from "@/services/logging/distinctId"
 import { Logger } from "@/shared/services/Logger"
 import { readTaskSettingsFromStorage, writeTaskSettingsToStorage } from "./disk"
+import { runStorageMigrations } from "./migration-registry"
 import { STATE_MANAGER_NOT_INITIALIZED } from "./error-messages"
 import { readGlobalStateFromStorage, readSecretsFromStorage, readWorkspaceStateFromStorage } from "./utils/state-helpers"
 export interface PersistenceErrorEvent {
@@ -94,6 +95,7 @@ export class StateManager {
 		}
 
 		try {
+			await runStorageMigrations(storage)
 			await initializeDistinctId(storage)
 
 			// Load all extension state from file-backed stores

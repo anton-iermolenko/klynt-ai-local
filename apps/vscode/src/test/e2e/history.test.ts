@@ -5,16 +5,16 @@ import { E2ETestHelper, e2e } from "./utils/helpers"
 
 /**
  * Seeds an SDK session history record the way a completed task persists it
- * (~/.cline/data/sessions/<id>/<id>.json, snake_case on disk). `provider` is
+ * (~/.klynt/data/sessions/<id>/<id>.json, snake_case on disk). `provider` is
  * the field the cost-display suppression keys on.
  */
 function seedSessionRecord(
-	clineDir: string,
+	klyntDir: string,
 	options: { id: string; provider: string; title: string; totalCost: number; ts: number },
 ): void {
 	const { id, provider, title, totalCost, ts } = options
 	const startedAt = new Date(ts).toISOString()
-	const sessionDir = path.join(clineDir, "data", "sessions", id)
+	const sessionDir = path.join(klyntDir, "data", "sessions", id)
 	mkdirSync(sessionDir, { recursive: true })
 	writeFileSync(
 		path.join(sessionDir, `${id}.json`),
@@ -57,19 +57,19 @@ function seedSessionRecord(
 e2e("History - shows recent tasks and cost estimates for local providers", async ({ app, page, helper, server: _server }) => {
 	// Seed history BEFORE the webview loads so its first state fetch sees the
 	// records (the extension caches history metadata for ~10s).
-	const clineDir = await app.evaluate(() => process.env.CLINE_DIR)
-	expect(clineDir).toBeTruthy()
+	const klyntDir = await app.evaluate(() => process.env.KLYNT_DIR)
+	expect(klyntDir).toBeTruthy()
 
 	const now = Date.now()
 	// Kept local providers default to showing estimated usage costs.
-	seedSessionRecord(clineDir as string, {
+	seedSessionRecord(klyntDir as string, {
 		id: `${now - 1000}_localtask`,
 		provider: "openai-compatible",
 		title: "Local endpoint e2e task",
 		totalCost: 0.4242,
 		ts: now - 1000,
 	})
-	seedSessionRecord(clineDir as string, {
+	seedSessionRecord(klyntDir as string, {
 		id: `${now - 2000}_ollamatask`,
 		provider: "ollama",
 		title: "Ollama e2e task",

@@ -104,7 +104,7 @@ function App(props: TuiProps) {
 		string | null
 	>(null);
 	const [appView, setAppView] = useState<AppView>(() => {
-		if (process.env.CLINE_FORCE_ONBOARDING === "1") return "onboarding";
+		if (process.env.KLYNT_FORCE_ONBOARDING === "1") return "onboarding";
 		if (!isProviderConfigured(props.config)) return "onboarding";
 		return isChatBackedStartupTarget(props.startupTarget) ||
 			session.entries.length > 0

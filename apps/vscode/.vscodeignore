@@ -5,7 +5,7 @@
 # Agent tooling, never shipped in the VSIX
 .agents/**
 .claude/**
-.cline/**
+.klynt/**
 .codex/**
 CLAUDE.local.md
 out/

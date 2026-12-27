@@ -1,7 +1,7 @@
 import { refreshLocalModelDefaults } from "@cline/core"
 import { isLocalHostingProvider } from "@cline/shared"
 import { toSdkProviderId } from "@/sdk/model-catalog/sdk-provider-id"
-import { getProviderSettingsManager } from "@/sdk/provider-migration"
+import { getProviderSettingsManager } from "@/sdk/provider-settings"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
 import { Empty } from "@/shared/proto/cline/common"
 import { CommitModelSelectionRequest } from "@/shared/proto/cline/models"

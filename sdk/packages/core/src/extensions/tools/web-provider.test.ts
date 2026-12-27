@@ -24,7 +24,7 @@ afterEach(() => {
 function settings(value: Record<string, unknown>) {
 	const dir = mkdtempSync(join(tmpdir(), "cline-search-routing-"));
 	dirs.push(dir);
-	vi.stubEnv("CLINE_GLOBAL_SETTINGS_PATH", join(dir, "settings.json"));
+	vi.stubEnv("KLYNT_GLOBAL_SETTINGS_PATH", join(dir, "settings.json"));
 	writeFileSync(join(dir, "settings.json"), JSON.stringify(value));
 }
 async function tools(

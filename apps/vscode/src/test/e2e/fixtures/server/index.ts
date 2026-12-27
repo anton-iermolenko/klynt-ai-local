@@ -4,8 +4,8 @@ import { v4 as uuidv4 } from "uuid"
 import type { BalanceResponse, OrganizationBalanceResponse, UserResponse } from "../../../../shared/ClineAccount"
 import {
 	E2E_MOCK_API_RESPONSES,
-	E2E_MOCK_CLINE_MODELS,
-	E2E_MOCK_CLINE_RECOMMENDED_MODELS,
+	E2E_MOCK_KLYNT_MODELS,
+	E2E_MOCK_KLYNT_RECOMMENDED_MODELS,
 	E2E_MOCK_EDITOR_TOOL_CALL,
 	E2E_MOCK_POWERSHELL_TOOL_CALL,
 	E2E_REGISTERED_MOCK_ENDPOINTS,
@@ -14,9 +14,9 @@ import { ClineDataMock } from "./data"
 
 const E2E_API_SERVER_PORT = 7777
 
-export const MOCK_CLINE_API_SERVER_URL = `http://localhost:${E2E_API_SERVER_PORT}`
+export const MOCK_KLYNT_API_SERVER_URL = `http://localhost:${E2E_API_SERVER_PORT}`
 
-const useVerboseLogging = process.env.CLINE_E2E_TESTS_VERBOSE === "true"
+const useVerboseLogging = process.env.KLYNT_E2E_TESTS_VERBOSE === "true"
 function log(...args: unknown[]) {
 	if (useVerboseLogging) {
 		console.log("[ClineApiServerMock]", ...args)
@@ -154,7 +154,7 @@ export class ClineApiServerMock {
 		log("Starting global server...")
 		const server = createServer((req: IncomingMessage, res: ServerResponse) => {
 			// Parse URL and method
-			const parsedUrl = new URL(req.url || "/", MOCK_CLINE_API_SERVER_URL)
+			const parsedUrl = new URL(req.url || "/", MOCK_KLYNT_API_SERVER_URL)
 			const path = parsedUrl.pathname
 			const query = Object.fromEntries(parsedUrl.searchParams.entries())
 			const method = req.method || "GET"
@@ -244,11 +244,11 @@ export class ClineApiServerMock {
 				// API v1 endpoints
 				if (baseRoute === "/api/v1" || baseRoute === "/v1") {
 					if (endpoint === "/ai/cline/recommended-models" && method === "GET") {
-						return sendJson(E2E_MOCK_CLINE_RECOMMENDED_MODELS)
+						return sendJson(E2E_MOCK_KLYNT_RECOMMENDED_MODELS)
 					}
 
 					if (endpoint === "/ai/cline/models" && method === "GET") {
-						return sendJson({ data: E2E_MOCK_CLINE_MODELS })
+						return sendJson({ data: E2E_MOCK_KLYNT_MODELS })
 					}
 
 					// User endpoints

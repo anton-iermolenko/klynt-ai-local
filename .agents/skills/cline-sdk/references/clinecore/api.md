@@ -96,7 +96,7 @@ interface CoreSessionConfig {
 }
 ```
 
-`extensions` passes plugin objects directly. `pluginPaths` points to directories with `package.json` containing a `cline.plugins` field. Set `extensionContext.workspace` so plugins receive `ctx.workspaceInfo` in their `setup()` call -- without it, `ctx.workspaceInfo` is undefined.
+`extensions` passes plugin objects directly. `pluginPaths` points to directories with `package.json` containing a `klynt.plugins` field. Set `extensionContext.workspace` so plugins receive `ctx.workspaceInfo` in their `setup()` call -- without it, `ctx.workspaceInfo` is undefined.
 
 ## Follow-Up Messages
 

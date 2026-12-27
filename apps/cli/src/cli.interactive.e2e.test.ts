@@ -64,17 +64,17 @@ function createCliEnv(): NodeJS.ProcessEnv {
 	return {
 		...process.env,
 		HOME: homeDir,
-		CLINE_DATA_DIR: dataDir,
-		CLINE_DB_DATA_DIR: path.join(dataDir, "db"),
-		CLINE_SESSION_DATA_DIR: sessionDir,
-		CLINE_TEAM_DATA_DIR: teamDir,
-		CLINE_SESSION_BACKEND_MODE: "local",
-		CLINE_PROVIDER_SETTINGS_PATH: path.join(
+		KLYNT_DATA_DIR: dataDir,
+		KLYNT_DB_DATA_DIR: path.join(dataDir, "db"),
+		KLYNT_SESSION_DATA_DIR: sessionDir,
+		KLYNT_TEAM_DATA_DIR: teamDir,
+		KLYNT_SESSION_BACKEND_MODE: "local",
+		KLYNT_PROVIDER_SETTINGS_PATH: path.join(
 			dataDir,
 			"settings",
 			"providers.json",
 		),
-		CLINE_HOOKS_LOG_PATH: path.join(dataDir, "logs", "hooks.jsonl"),
+		KLYNT_HOOKS_LOG_PATH: path.join(dataDir, "logs", "hooks.jsonl"),
 	};
 }
 

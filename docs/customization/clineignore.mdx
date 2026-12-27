@@ -1,47 +1,47 @@
 ---
-title: ".clineignore (deprecate soon)"
-sidebarTitle: ".clineignore (deprecate soon)"
+title: ".klyntignore (deprecate soon)"
+sidebarTitle: ".klyntignore (deprecate soon)"
 description: "Control which files and directories Cline can access in your project. This feature will be deprecated soon."
 ---
 
 <Warning>
-  **`.clineignore` will be deprecated soon.**
+  **`.klyntignore` will be deprecated soon.**
 
-  `.clineignore` filters what Cline loads automatically, but it is not a security or access-control boundary — ignored files can still be read via explicit `@` mentions or shell commands. We're moving away from it as a supported feature.
+  `.klyntignore` filters what Cline loads automatically, but it is not a security or access-control boundary — ignored files can still be read via explicit `@` mentions or shell commands. We're moving away from it as a supported feature.
 </Warning>
 
-## Enforcing .clineignore with a Hook
+## Enforcing .klyntignore with a Hook
 
-While `.clineignore` is being phased out as a built-in feature, you can keep using the same file — and get a **stronger, enforced** restriction than the original ever provided — with a `PreToolUse` hook. The original `.clineignore` only filtered automatic context loading; the hook script below actively **blocks** the tool call whenever a file read (`read_files`), edit (`editor`, `apply_patch`), or shell command (`run_commands`) targets a file matching a `.clineignore` pattern.
+While `.klyntignore` is being phased out as a built-in feature, you can keep using the same file — and get a **stronger, enforced** restriction than the original ever provided — with a `PreToolUse` hook. The original `.klyntignore` only filtered automatic context loading; the hook script below actively **blocks** the tool call whenever a file read (`read_files`), edit (`editor`, `apply_patch`), or shell command (`run_commands`) targets a file matching a `.klyntignore` pattern.
 
 ### Install in the VS Code extension
 
-Hooks in the extension live in `.clinerules/hooks/` (workspace) or `~/Documents/Cline/Hooks/` (global), must be named exactly after their event with no file extension, and need a shebang and the executable bit:
+Hooks in the extension live in `.klynt/hooks/` (workspace) or `~/Documents/Klynt/Hooks/` (global), must be named exactly after their event with no file extension, and need a shebang and the executable bit:
 
 ```bash
-mkdir -p .clinerules/hooks
-curl -o .clinerules/hooks/PreToolUse https://raw.githubusercontent.com/cline/cline/main/sdk/examples/hooks/PreToolUse_ClineignoreGuard.sh
-chmod +x .clinerules/hooks/PreToolUse
+mkdir -p .klynt/hooks
+curl -o .klynt/hooks/PreToolUse https://raw.githubusercontent.com/cline/cline/main/sdk/examples/hooks/PreToolUse_ClineignoreGuard.sh
+chmod +x .klynt/hooks/PreToolUse
 ```
 
 Then check **Enable Hooks** in Cline's feature settings.
 
 ### Install in the CLI
 
-The CLI discovers hooks from `.cline/hooks/` in the workspace (or `~/.cline/hooks/` globally, or a custom `--hooks-dir`):
+The CLI discovers hooks from `.klynt/hooks/` in the workspace (or `~/.klynt/hooks/` globally, or a custom `--hooks-dir`):
 
 ```bash
-mkdir -p .cline/hooks
-curl -o .cline/hooks/PreToolUse.sh https://raw.githubusercontent.com/cline/cline/main/sdk/examples/hooks/PreToolUse_ClineignoreGuard.sh
-chmod +x .cline/hooks/PreToolUse.sh
+mkdir -p .klynt/hooks
+curl -o .klynt/hooks/PreToolUse.sh https://raw.githubusercontent.com/cline/cline/main/sdk/examples/hooks/PreToolUse_ClineignoreGuard.sh
+chmod +x .klynt/hooks/PreToolUse.sh
 ```
 
 ### List the files to protect
 
-Add a `.clineignore` file at your workspace root. Patterns use `.gitignore` syntax — directories, globs, and `!` negations all work:
+Add a `.klyntignore` file at your workspace root. Patterns use `.gitignore` syntax — directories, globs, and `!` negations all work:
 
 ```text
-# .clineignore
+# .klyntignore
 .env
 .env.*
 secrets/
@@ -55,39 +55,39 @@ The hook records the block reason in its output:
 ```json
 {
   "cancel": true,
-  "errorMessage": "Blocked read_files: .env matched a .clineignore pattern, so Cline may not access it. Update .clineignore if access should be allowed."
+  "errorMessage": "Blocked read_files: .env matched a .klyntignore pattern, so Cline may not access it. Update .klyntignore if access should be allowed."
 }
 ```
 
 ### The hook script
 
-The script handles both hook payload shapes (the extension's `preToolUse.parameters` and the CLI's `tool_call.input`), evaluates paths with real gitignore semantics via `git check-ignore` scoped to `.clineignore` alone, and also blocks attempts to modify `.clineignore` itself so the agent cannot un-ignore files. It requires `jq` and `git` — though `git` is used purely as a pattern matcher, so your workspace does not need to be a git repository.
+The script handles both hook payload shapes (the extension's `preToolUse.parameters` and the CLI's `tool_call.input`), evaluates paths with real gitignore semantics via `git check-ignore` scoped to `.klyntignore` alone, and also blocks attempts to modify `.klyntignore` itself so the agent cannot un-ignore files. It requires `jq` and `git` — though `git` is used purely as a pattern matcher, so your workspace does not need to be a git repository.
 
 <Accordion title="PreToolUse_ClineignoreGuard.sh (full script)">
 ```bash
 #!/usr/bin/env bash
-# Cline Hook: PreToolUse (.clineignore guard)
+# Cline Hook: PreToolUse (.klyntignore guard)
 # Blocks file reads, edits, and shell commands whose paths match
-# gitignore-style patterns listed in <workspace>/.clineignore.
+# gitignore-style patterns listed in <workspace>/.klyntignore.
 #
 # Works with both file-hook payload shapes:
-#   - VS Code extension hooks (.clinerules/hooks/PreToolUse):
+#   - VS Code extension hooks (.klynt/hooks/PreToolUse):
 #     .preToolUse.toolName + .preToolUse.parameters (values JSON-stringified)
-#   - CLI / SDK file hooks (.cline/hooks/PreToolUse.sh):
+#   - CLI / SDK file hooks (.klynt/hooks/PreToolUse.sh):
 #     .tool_call.name + .tool_call.input
 #
 # Install (VS Code extension — name must be exactly "PreToolUse"):
-#   mkdir -p .clinerules/hooks
-#   cp PreToolUse_ClineignoreGuard.sh .clinerules/hooks/PreToolUse
-#   chmod +x .clinerules/hooks/PreToolUse
+#   mkdir -p .klynt/hooks
+#   cp PreToolUse_ClineignoreGuard.sh .klynt/hooks/PreToolUse
+#   chmod +x .klynt/hooks/PreToolUse
 #   ...and check "Enable Hooks" in Cline's feature settings.
 #
 # Install (CLI):
-#   mkdir -p .cline/hooks
-#   cp PreToolUse_ClineignoreGuard.sh .cline/hooks/PreToolUse.sh
-#   chmod +x .cline/hooks/PreToolUse.sh
+#   mkdir -p .klynt/hooks
+#   cp PreToolUse_ClineignoreGuard.sh .klynt/hooks/PreToolUse.sh
+#   chmod +x .klynt/hooks/PreToolUse.sh
 #
-# Then list the files to protect in a .clineignore file at your workspace
+# Then list the files to protect in a .klyntignore file at your workspace
 # root using .gitignore syntax (directories, globs, and ! negations work).
 #
 # Requires: jq, git (used only as a pattern matcher; the workspace does not
@@ -107,7 +107,7 @@ esac
 
 root=$(echo "$input" | jq -r '.workspaceRoots[0] // empty')
 [ -n "$root" ] || root="$PWD"
-ignore_file="$root/.clineignore"
+ignore_file="$root/.klyntignore"
 if [ ! -f "$ignore_file" ]; then
   echo '{"cancel": false}'
   exit 0
@@ -172,7 +172,7 @@ case "$tool" in
 esac
 
 # Lexically collapse ".", "..", and empty segments of an absolute path, so
-# noncanonical forms like ./.clineignore or secrets/../.env cannot slip
+# noncanonical forms like ./.klyntignore or secrets/../.env cannot slip
 # past the checks below.
 normalize_abs() {
   local out="" seg rest="$1/"
@@ -189,7 +189,7 @@ normalize_abs() {
 }
 
 # Make paths canonical and workspace-relative. Paths that resolve outside
-# the workspace are not covered by .clineignore, so they pass through.
+# the workspace are not covered by .klyntignore, so they pass through.
 root=$(normalize_abs "$root")
 rel_paths=""
 while IFS= read -r p; do
@@ -210,16 +210,16 @@ if [ -z "$rel_paths" ]; then
 fi
 
 # The guard is only as strong as the ignore file itself: protect
-# .clineignore from modification so the agent cannot un-ignore files.
-if [ "$tool" != "read_files" ] && printf '%s' "$rel_paths" | grep -qx '\.clineignore'; then
+# .klyntignore from modification so the agent cannot un-ignore files.
+if [ "$tool" != "read_files" ] && printf '%s' "$rel_paths" | grep -qx '\.klyntignore'; then
   jq -n --arg tool "$tool" \
-    '{cancel: true, errorMessage: "Blocked \($tool): modifying .clineignore is not allowed. Update it yourself if a file should be un-ignored."}'
+    '{cancel: true, errorMessage: "Blocked \($tool): modifying .klyntignore is not allowed. Update it yourself if a file should be un-ignored."}'
   exit 0
 fi
 
-# Evaluate the paths against .clineignore with real gitignore semantics via
+# Evaluate the paths against .klyntignore with real gitignore semantics via
 # `git check-ignore`. Running it inside an empty scratch repo scopes the
-# check to .clineignore alone -- the workspace's own .gitignore files are
+# check to .klyntignore alone -- the workspace's own .gitignore files are
 # never consulted, and this works even outside a git repository.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -231,7 +231,7 @@ blocked=$(printf '%s' "$rel_paths" \
 
 if [ -n "$blocked" ]; then
   jq -n --arg tool "$tool" --arg files "$blocked" \
-    '{cancel: true, errorMessage: "Blocked \($tool): \($files) matched a .clineignore pattern, so Cline may not access it. Update .clineignore if access should be allowed."}'
+    '{cancel: true, errorMessage: "Blocked \($tool): \($files) matched a .klyntignore pattern, so Cline may not access it. Update .klyntignore if access should be allowed."}'
 else
   echo '{"cancel": false}'
 fi
@@ -241,32 +241,32 @@ fi
 The source lives at [`sdk/examples/hooks/PreToolUse_ClineignoreGuard.sh`](https://github.com/cline/cline/blob/main/sdk/examples/hooks/PreToolUse_ClineignoreGuard.sh).
 
 <Note>
-This hook covers only part of what `.clineignore` did — and enforces more than it ever did:
-- It **blocks file reads, edits, and shell commands** — it does **not** filter search or file-listing results, so it is an access-control boundary rather than a context-reduction tool (the original `.clineignore` was the reverse).
+This hook covers only part of what `.klyntignore` did — and enforces more than it ever did:
+- It **blocks file reads, edits, and shell commands** — it does **not** filter search or file-listing results, so it is an access-control boundary rather than a context-reduction tool (the original `.klyntignore` was the reverse).
 - A cancelled tool call stops the current task run with the reason shown; send a follow-up message to continue the conversation.
-- The shell guard is a conservative token check, not a full shell parser: it catches straightforward access like `cat .env`, but a sufficiently creative command could still slip through. Paths are canonicalized lexically, but symlinks are not resolved — a pre-existing symlink aliasing an ignored file is not caught, so add such aliases to `.clineignore` too.
+- The shell guard is a conservative token check, not a full shell parser: it catches straightforward access like `cat .env`, but a sufficiently creative command could still slip through. Paths are canonicalized lexically, but symlinks are not resolved — a pre-existing symlink aliasing an ignored file is not caught, so add such aliases to `.klyntignore` too.
 - In the CLI, hooks are disabled in `--yolo` mode; use `--act` or `--plan`.
 </Note>
 
 ---
 
 <Info>
-  The rest of this page is the original `.clineignore` reference, retained for existing users while the feature is phased out.
+  The rest of this page is the original `.klyntignore` reference, retained for existing users while the feature is phased out.
 </Info>
 
-The `.clineignore` file tells Cline which files and directories to skip when analyzing your codebase. It works like `.gitignore`: create a file named `.clineignore` in your project root, add patterns for files you want excluded, and Cline will ignore them.
+The `.klyntignore` file tells Cline which files and directories to skip when analyzing your codebase. It works like `.gitignore`: create a file named `.klyntignore` in your project root, add patterns for files you want excluded, and Cline will ignore them.
 
 
 
 ## Why It Matters
 
-Without a `.clineignore`, Cline may load your entire project into context, including dependencies, build artifacts, and generated files. This wastes tokens, increases costs, and can push useful context out of the window.
+Without a `.klyntignore`, Cline may load your entire project into context, including dependencies, build artifacts, and generated files. This wastes tokens, increases costs, and can push useful context out of the window.
 
-Adding a `.clineignore` can cut your starting context from 200k+ tokens to under 50k. That means faster responses, lower costs, and the ability to use smaller, cheaper models effectively.
+Adding a `.klyntignore` can cut your starting context from 200k+ tokens to under 50k. That means faster responses, lower costs, and the ability to use smaller, cheaper models effectively.
 
-## Creating a .clineignore
+## Creating a .klyntignore
 
-Create a file named `.clineignore` in your project root:
+Create a file named `.klyntignore` in your project root:
 
 ```text
 # Dependencies
@@ -298,7 +298,7 @@ node_modules/
 
 ## Pattern Syntax
 
-`.clineignore` uses the same pattern syntax as `.gitignore`:
+`.klyntignore` uses the same pattern syntax as `.gitignore`:
 
 | Pattern | Matches |
 |---------|---------|
@@ -335,7 +335,7 @@ Start with these categories and adjust for your project:
 
 ## How It Works
 
-When Cline scans your project to build context, it checks each file path against your `.clineignore` patterns. Matching files are excluded from:
+When Cline scans your project to build context, it checks each file path against your `.klyntignore` patterns. Matching files are excluded from:
 
 - The file listing Cline sees when starting a task
 - Automatic context gathering during conversations
@@ -344,14 +344,14 @@ When Cline scans your project to build context, it checks each file path against
 As noted above, explicit [@ mentions](/core-workflows/working-with-files) still bypass these rules — for example, `@/node_modules/some-package/index.js` reads that file even though `node_modules/` is ignored. Ignore rules control automatic loading, not explicit access.
 
 <Note>
-`.clineignore` is separate from `.gitignore`. Files tracked by Git but irrelevant to Cline (like large test fixtures or data files) should go in `.clineignore` even if they're not in `.gitignore`.
+`.klyntignore` is separate from `.gitignore`. Files tracked by Git but irrelevant to Cline (like large test fixtures or data files) should go in `.klyntignore` even if they're not in `.gitignore`.
 </Note>
 
 ## Tips
 
-- Check your token usage in the task header after adding a `.clineignore`. The difference is often dramatic.
+- Check your token usage in the task header after adding a `.klyntignore`. The difference is often dramatic.
 - If Cline seems to be missing context about a file, check whether it's being excluded by your ignore patterns.
-- For monorepos or multi-root workspaces, each workspace root can have its own `.clineignore`. See [Multi-Root Workspaces](/features/multiroot-workspace) for details.
+- For monorepos or multi-root workspaces, each workspace root can have its own `.klyntignore`. See [Multi-Root Workspaces](/features/multiroot-workspace) for details.
 
 ## Related
 

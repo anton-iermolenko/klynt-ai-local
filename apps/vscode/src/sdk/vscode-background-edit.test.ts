@@ -10,7 +10,7 @@ const dirs: string[] = []
 async function workspace(): Promise<string> {
 	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "vscode-background-edit-"))
 	dirs.push(dir)
-	vi.stubEnv("CLINE_GLOBAL_SETTINGS_PATH", path.join(dir, "global-settings.json"))
+	vi.stubEnv("KLYNT_GLOBAL_SETTINGS_PATH", path.join(dir, "global-settings.json"))
 	return dir
 }
 

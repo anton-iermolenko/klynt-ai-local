@@ -83,7 +83,7 @@ When `enableAgentTeams` is true, the coordinator agent gets:
 Teams store shared state in:
 
 ```
-~/.cline/data/teams/[team-name]/
+~/.klynt/data/teams/[team-name]/
   task-board.json    # task assignments and status
   mailbox.json       # inter-agent messages
   mission-log.json   # coordination log

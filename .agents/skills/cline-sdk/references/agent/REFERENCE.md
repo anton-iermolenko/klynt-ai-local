@@ -8,7 +8,7 @@ The `Agent` class (also exported as `AgentRuntime`) is the lightweight, stateles
 |---|---|
 | You want a simple agent with custom tools | You need built-in tools (bash, editor, etc.) |
 | You want minimal dependencies | You need session persistence |
-| You need browser compatibility | You need config discovery from `.cline/` |
+| You need browser compatibility | You need config discovery from `.klynt/` |
 | You're building a stateless worker | You need multi-process session sharing |
 | You want full control over the runtime | You want batteries-included setup |
 

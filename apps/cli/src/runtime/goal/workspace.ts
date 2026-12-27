@@ -279,9 +279,9 @@ export async function roleEnvironment(
 	const npm = join(tools, "npm");
 	await mkdir(bin, { recursive: true });
 	return {
-		CLINE_GOAL_TOOLS: tools,
-		CLINE_GOAL_ARTIFACTS: artifacts,
-		CLINE_GOAL_DOWNLOADS: downloads,
+		KLYNT_GOAL_TOOLS: tools,
+		KLYNT_GOAL_ARTIFACTS: artifacts,
+		KLYNT_GOAL_DOWNLOADS: downloads,
 		npm_config_prefix: npm,
 		npm_config_cache: join(tools, "npm-cache"),
 		PIP_CACHE_DIR: join(tools, "pip-cache"),

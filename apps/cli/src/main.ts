@@ -88,7 +88,7 @@ async function loadInteractiveRuntimeModule() {
 
 /**
  * Two-pass approach for --config: a quick scan of process.argv extracts the
- * config directory before commander parses, because setClineDir() must run
+ * config directory before commander parses, because setKlyntDir() must run
  * before any code that reads the home/config directory.
  *
  * Recognizes both Commander spellings:
@@ -139,9 +139,9 @@ export async function runCli(): Promise<void> {
 	const isFullTTY =
 		process.stdin.isTTY === true && process.stdout.isTTY === true;
 	const configDir = resolveConfigDirArg(cliArgs);
-	const { setClineDir, setHomeDir } = await import("@cline/shared/storage");
+	const { setKlyntDir, setHomeDir } = await import("@cline/shared/storage");
 	if (configDir) {
-		setClineDir(configDir);
+		setKlyntDir(configDir);
 	}
 	setHomeDir(homedir());
 
@@ -178,7 +178,7 @@ export async function runCli(): Promise<void> {
 		.option("-c, --cwd <path>", "Working directory")
 		.option(
 			"--data-dir <dir>",
-			"Use isolated local state at <dir> instead of ~/.cline (enables sandbox mode)",
+			"Use isolated local state at <dir> instead of ~/.klynt (enables sandbox mode)",
 		)
 		.option("-v, --verbose", "Show verbose output")
 		.action(async (positionalProvider: string | undefined) => {
@@ -193,19 +193,19 @@ export async function runCli(): Promise<void> {
 				verbose?: boolean;
 			}>();
 			// Honor --config inside the action as a defense-in-depth measure.
-			// The early pre-pass in runCli() also calls setClineDir(), but only
+			// The early pre-pass in runCli() also calls setKlyntDir(), but only
 			// for argv tokens it can spot before commander runs. Reapplying
 			// here ensures opts.config (parsed by commander, including the
 			// --config=<dir> form) is always respected before any provider
-			// settings manager is constructed against ~/.cline.
+			// settings manager is constructed against ~/.klynt.
 			if (opts.config?.trim()) {
-				const { setClineDir } = await import("@cline/shared/storage");
-				setClineDir(opts.config.trim());
+				const { setKlyntDir } = await import("@cline/shared/storage");
+				setKlyntDir(opts.config.trim());
 			}
 			// Honor --data-dir before constructing the provider settings manager
-			// so writes land under the chosen data dir instead of ~/.cline.
+			// so writes land under the chosen data dir instead of ~/.klynt.
 			configureSandboxEnvironment({
-				enabled: !!opts.dataDir || process.env.CLINE_SANDBOX?.trim() === "1",
+				enabled: !!opts.dataDir || process.env.KLYNT_SANDBOX?.trim() === "1",
 				cwd: opts.cwd ?? process.cwd(),
 				explicitDir: opts.dataDir,
 			});
@@ -279,7 +279,7 @@ export async function runCli(): Promise<void> {
 		.option("--git", "Treat source as a git repository")
 		.option("--force", "Replace an existing install for the same source")
 		.option("--json", "Output as JSON")
-		.option("--cwd <path>", "Install to <path>/.cline/plugins")
+		.option("--cwd <path>", "Install to <path>/.klynt/plugins")
 		.action(async (source: string) => {
 			const opts = pluginInstallCmd.opts<{
 				npm?: boolean;
@@ -316,7 +316,7 @@ export async function runCli(): Promise<void> {
 		.option("--json", "Output as JSON")
 		.option(
 			"--cwd <path>",
-			"Search <path>/.cline/plugins before global plugins",
+			"Search <path>/.klynt/plugins before global plugins",
 		)
 		.action(async (name: string) => {
 			const opts = pluginUninstallCmd.opts<{
@@ -448,7 +448,7 @@ export async function runCli(): Promise<void> {
 				ctx.exitCode = await runMcpWizard();
 			} else {
 				writeln(
-					"MCP wizard requires a TTY. Use cline config mcp to list servers.",
+					"MCP wizard requires a TTY. Use klynt config mcp to list servers.",
 				);
 			}
 		});
@@ -718,9 +718,9 @@ export async function runCli(): Promise<void> {
 		}
 		resumeSessionId = sessionId;
 		startupTarget = "chat";
-		process.env.CLINE_HOOK_AGENT_RESUME = "1";
+		process.env.KLYNT_HOOK_AGENT_RESUME = "1";
 	} else {
-		delete process.env.CLINE_HOOK_AGENT_RESUME;
+		delete process.env.KLYNT_HOOK_AGENT_RESUME;
 	}
 	if (startupTarget) {
 		args = {
@@ -757,7 +757,7 @@ export async function runCli(): Promise<void> {
 		);
 	}
 	if (args.hooksDir?.trim()) {
-		process.env.CLINE_HOOKS_DIR = args.hooksDir.trim();
+		process.env.KLYNT_HOOKS_DIR = args.hooksDir.trim();
 	}
 	if (args.prompt && !args.interactive) {
 		if (program.args.length > 1 || !promptArgLooksQuoted(program.args[0])) {
@@ -834,10 +834,10 @@ export async function runCli(): Promise<void> {
 	const cwd = args.cwd ?? process.cwd();
 	const workspaceRoot = resolveWorkspaceRoot(cwd);
 	// Sandbox mode is enabled implicitly whenever --data-dir is provided, or
-	// when CLINE_SANDBOX=1 is set in the environment (in which case the data
-	// dir falls back to $CLINE_SANDBOX_DATA_DIR or /tmp/cline-sandbox).
+	// when KLYNT_SANDBOX=1 is set in the environment (in which case the data
+	// dir falls back to $KLYNT_SANDBOX_DATA_DIR or /tmp/cline-sandbox).
 	const sandboxEnabled =
-		!!args.dataDir || process.env.CLINE_SANDBOX?.trim() === "1";
+		!!args.dataDir || process.env.KLYNT_SANDBOX?.trim() === "1";
 	const sandboxDataDir = configureSandboxEnvironment({
 		enabled: sandboxEnabled,
 		cwd,

@@ -1,9 +1,9 @@
+import { resolveKlyntDir } from "@cline/shared/storage"
 import os from "os"
 import * as path from "path"
 
 const SKILL_DIRECTORY_NAMES = {
-	clineruleSkillsDir: ".clinerules/skills",
-	clineSkillsDir: ".cline/skills",
+	klyntSkillsDir: ".klynt/skills",
 	claudeSkillsDir: ".claude/skills",
 	agentsSkillsDir: ".agents/skills",
 } as const
@@ -13,12 +13,12 @@ export type SkillsScanDirectory = {
 	source: "project" | "global"
 }
 
-function getClineHomePath(): string {
-	return path.join(os.homedir(), ".cline")
+function getKlyntHomePath(): string {
+	return resolveKlyntDir()
 }
 
-function getClineSkillsDirectoryPath(): string {
-	return path.join(getClineHomePath(), "skills")
+function getKlyntSkillsDirectoryPath(): string {
+	return path.join(getKlyntHomePath(), "skills")
 }
 
 function getAgentSkillsDirectoryPath(): string {
@@ -31,11 +31,10 @@ function getAgentSkillsDirectoryPath(): string {
  */
 export function getSkillsDirectoriesForScan(cwd: string): SkillsScanDirectory[] {
 	return [
-		{ path: path.join(cwd, SKILL_DIRECTORY_NAMES.clineruleSkillsDir), source: "project" },
-		{ path: path.join(cwd, SKILL_DIRECTORY_NAMES.clineSkillsDir), source: "project" },
+		{ path: path.join(cwd, SKILL_DIRECTORY_NAMES.klyntSkillsDir), source: "project" },
 		{ path: path.join(cwd, SKILL_DIRECTORY_NAMES.claudeSkillsDir), source: "project" },
 		{ path: path.join(cwd, SKILL_DIRECTORY_NAMES.agentsSkillsDir), source: "project" },
-		{ path: getClineSkillsDirectoryPath(), source: "global" },
+		{ path: getKlyntSkillsDirectoryPath(), source: "global" },
 		{ path: getAgentSkillsDirectoryPath(), source: "global" },
 	]
 }

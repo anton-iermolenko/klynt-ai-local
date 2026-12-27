@@ -55,7 +55,7 @@ function inspection(
 	prefix = "",
 ): RemoteCommandResult {
 	return success(
-		`${prefix}\0CLINE_REMOTE_INSPECT_V1\0${platform}\0${arch}\0${home}\0`,
+		`${prefix}\0KLYNT_REMOTE_INSPECT_V1\0${platform}\0${arch}\0${home}\0`,
 	);
 }
 
@@ -316,8 +316,8 @@ describe("RemoteEnvironmentService", () => {
 		});
 		const profile = await service.upsert({ name: "Old", host: "old-host" });
 		const legacyHelper =
-			"/home/dev/.cline/remote/cline-remote-helper-linux-x64-0123456789abcdef";
-		const discoveryPath = "/home/dev/.cline/data/remote/owner.json";
+			"/home/dev/.klynt/remote/cline-remote-helper-linux-x64-0123456789abcdef";
+		const discoveryPath = "/home/dev/.klynt/data/remote/owner.json";
 		await mkdir(`${profilesPath}.cleanup`, { recursive: true });
 		await writeFile(
 			join(`${profilesPath}.cleanup`, "legacy.json"),
@@ -547,10 +547,10 @@ describe("RemoteEnvironmentService", () => {
 		);
 		expect(ensure?.args.at(-1)).toContain("'/home/dev'");
 		expect(ensure?.args.at(-1)).toMatch(
-			/\/home\/dev\/\.cline\/data\/remote\/[a-f0-9-]+\.json/,
+			/\/home\/dev\/\.klynt\/data\/remote\/[a-f0-9-]+\.json/,
 		);
 		expect(ensure?.args.at(-1)).toContain(
-			"exec 'env' 'CLINE_NO_AUTO_UPDATE=1' 'CLINE_HUB_LAUNCHER_CLIENT=cline' 'CLINE_HUB_LAUNCHER_TRANSPORT=ssh' '/home/dev/.cline/remote/cline-linux-arm64-abcdef0123456789' 'hub' 'ensure' '--json' '--allow-port-fallback' '--no-connectors' '--login-shell-path' '--cwd' '/home/dev' '--host' '127.0.0.1' '--port' '0' '--pathname' '/hub' '--discovery-path' ",
+			"exec 'env' 'KLYNT_NO_AUTO_UPDATE=1' 'KLYNT_HUB_LAUNCHER_CLIENT=cline' 'KLYNT_HUB_LAUNCHER_TRANSPORT=ssh' '/home/dev/.klynt/remote/cline-linux-arm64-abcdef0123456789' 'hub' 'ensure' '--json' '--allow-port-fallback' '--no-connectors' '--login-shell-path' '--cwd' '/home/dev' '--host' '127.0.0.1' '--port' '0' '--pathname' '/hub' '--discovery-path' ",
 		);
 		expect(spawnTunnel).toHaveBeenCalledWith(
 			"ssh",

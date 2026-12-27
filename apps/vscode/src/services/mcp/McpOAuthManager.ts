@@ -1,5 +1,5 @@
 // MCP OAuth state is stored in the shared MCP settings file
-// (~/.cline/data/settings/cline_mcp_settings.json) under each server's `oauth`
+// (~/.klynt/data/settings/klynt_mcp_settings.json) under each server's `oauth`
 // key, in the format @cline/core (CLI) reads and writes:
 //
 //   { "mcpServers": { "linear": { "transport": {...}, "oauth": { "tokens": {...}, ... } } } }

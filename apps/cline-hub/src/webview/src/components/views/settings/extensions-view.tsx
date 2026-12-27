@@ -735,7 +735,7 @@ export function CustomizationSectionView({
 			if (
 				normalizedRoot &&
 				normalized.startsWith(`${normalizedRoot}/`) &&
-				normalized.includes("/.clinerules/")
+				normalized.includes("/.klynt/rules/")
 			) {
 				project.push(rule);
 			} else {
@@ -754,7 +754,7 @@ export function CustomizationSectionView({
 			if (
 				normalizedRoot &&
 				normalized.startsWith(`${normalizedRoot}/`) &&
-				normalized.includes("/.clinerules/hooks")
+				normalized.includes("/.klynt/hooks")
 			) {
 				project.push(hook);
 			} else {
@@ -773,7 +773,7 @@ export function CustomizationSectionView({
 			if (
 				normalizedRoot &&
 				normalized.startsWith(`${normalizedRoot}/`) &&
-				normalized.includes("/.cline/plugins")
+				normalized.includes("/.klynt/plugins")
 			) {
 				project.push(plugin);
 			} else {

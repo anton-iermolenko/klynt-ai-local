@@ -174,7 +174,7 @@ function hashSource(source: string): string {
 }
 
 function resolveClineHome(): string {
-	return process.env.CLINE_DIR?.trim() || join(homedir(), ".cline")
+	return process.env.KLYNT_DIR?.trim() || join(homedir(), ".klynt")
 }
 
 function sanitizeSegment(value: string): string {

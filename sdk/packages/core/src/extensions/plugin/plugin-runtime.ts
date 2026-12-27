@@ -3,8 +3,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SubprocessSandboxLauncher } from "../../runtime/tools/subprocess-sandbox";
 
-export const CLINE_PLUGIN_RUNTIME_DIR_ENV = "CLINE_PLUGIN_RUNTIME_DIR";
-export const CLINE_SAMPLE_PLUGINS_DIR_ENV = "CLINE_SAMPLE_PLUGINS_DIR";
+export const KLYNT_PLUGIN_RUNTIME_DIR_ENV = "KLYNT_PLUGIN_RUNTIME_DIR";
+export const KLYNT_SAMPLE_PLUGINS_DIR_ENV = "KLYNT_SAMPLE_PLUGINS_DIR";
 declare const __CLINE_PLUGIN_RUNTIME_DIR__: string | undefined;
 declare const __CLINE_SAMPLE_PLUGINS_DIR__: string | undefined;
 let searched = false;
@@ -21,12 +21,12 @@ function isPluginRuntime(directory: string): boolean {
 
 /** Core owns the bootstrap and SDK as one artifact for every host and transport. */
 export function resolvePluginRuntimeDirectory(): string | undefined {
-	const configured = process.env[CLINE_PLUGIN_RUNTIME_DIR_ENV]?.trim();
+	const configured = process.env[KLYNT_PLUGIN_RUNTIME_DIR_ENV]?.trim();
 	if (configured) {
 		const resolved = resolve(configured);
 		if (!isPluginRuntime(resolved))
 			throw new Error(
-				`${CLINE_PLUGIN_RUNTIME_DIR_ENV} does not contain a complete plugin runtime: ${configured}`,
+				`${KLYNT_PLUGIN_RUNTIME_DIR_ENV} does not contain a complete plugin runtime: ${configured}`,
 			);
 		return resolved;
 	}
@@ -63,12 +63,12 @@ function isSamplePluginsDirectory(directory: string): boolean {
  * folder return undefined and keep their existing plugin discovery.
  */
 export function resolveBundledSamplePluginsDirectory(): string | undefined {
-	const configured = process.env[CLINE_SAMPLE_PLUGINS_DIR_ENV]?.trim();
+	const configured = process.env[KLYNT_SAMPLE_PLUGINS_DIR_ENV]?.trim();
 	if (configured) {
 		const resolved = resolve(configured);
 		if (!isSamplePluginsDirectory(resolved))
 			throw new Error(
-				`${CLINE_SAMPLE_PLUGINS_DIR_ENV} does not contain bundled sample plugins: ${configured}`,
+				`${KLYNT_SAMPLE_PLUGINS_DIR_ENV} does not contain bundled sample plugins: ${configured}`,
 			);
 		return resolved;
 	}

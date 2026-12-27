@@ -18,7 +18,7 @@ schema, see [CLI flags](cli-flags.md) and [Configuration](configuration.md).
 - The default provider is `openai-compatible`. Point it at any local or remote
   OpenAI chat-completions endpoint (for example Ollama, LM Studio, llama.cpp,
   vLLM or LiteLLM) and set its base URL and model; no account is created.
-- Provider settings live in `~/.cline/data/settings/providers.json` and are
+- Provider settings live in `~/.klynt/data/settings/providers.json` and are
   shared by the CLI and the VS Code extension. Aliases normalize to canonical
   ids on read, and legacy provider ids that are no longer supported load with a
   one-line notice instead of crashing or silently running as another provider.
@@ -107,8 +107,8 @@ Klynt keeps several internal identifiers for compatibility with existing
 installations and integrations:
 
 - Shared packages use the `@cline/*` scope, environment variables use the
-  `CLINE_*` prefix (for example `CLINE_DIR`), and the default config and data
-  directories remain `~/.cline` and `~/.cline/data`.
+  `KLYNT_*` prefix (for example `KLYNT_DIR`), and the default config and data
+  directories remain `~/.klynt` and `~/.klynt/data`.
 - Some VS Code view and storage identifiers remain internal strings; the
   extension's published identity is Klynt (`aiermolenko.klynt`) and its UI is
   branded Klynt.

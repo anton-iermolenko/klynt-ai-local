@@ -49,7 +49,7 @@ describe("SqliteAgendaTaskStore", () => {
 			availableAt: "2035-01-01T00:00:00.000Z",
 			expiresAt: "2035-01-10T00:00:00.000Z",
 			createdBy: AGENT,
-			specPath: join(WORKSPACE_ROOT, ".cline", "tasks", `${taskId}.task.md`),
+			specPath: join(WORKSPACE_ROOT, ".klynt", "tasks", `${taskId}.task.md`),
 		};
 	}
 
@@ -132,7 +132,7 @@ describe("SqliteAgendaTaskStore", () => {
 			workspaceRoot: OTHER_WORKSPACE_ROOT,
 			specPath: join(
 				OTHER_WORKSPACE_ROOT,
-				".cline",
+				".klynt",
 				"tasks",
 				"other-workspace.task.md",
 			),
@@ -182,7 +182,7 @@ describe("SqliteAgendaTaskStore", () => {
 			workspaceRoot: join(canonicalOther, "nested", ".."),
 			specPath: join(
 				canonicalOther,
-				".cline",
+				".klynt",
 				"tasks",
 				"workspace-archived.task.md",
 			),
@@ -192,7 +192,7 @@ describe("SqliteAgendaTaskStore", () => {
 			workspaceRoot: canonicalOther,
 			specPath: join(
 				canonicalOther,
-				".cline",
+				".klynt",
 				"tasks",
 				"workspace-duplicate.task.md",
 			),

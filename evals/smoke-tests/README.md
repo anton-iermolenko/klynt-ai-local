@@ -50,7 +50,7 @@ cline auth
 ### With API key (for automation)
 
 ```bash
-cline auth -p cline -k "$CLINE_API_KEY" -m anthropic/claude-sonnet-4.5
+cline auth -p cline -k "$KLYNT_API_KEY" -m anthropic/claude-sonnet-4.5
 ```
 
 ## Scenarios
@@ -111,7 +111,7 @@ Smoke test CI is temporarily disabled while the build step is repointed at the S
 
 ### Required Secrets
 
-- `CLINE_API_KEY` - Cline API key, needed when CI is re-enabled
+- `KLYNT_API_KEY` - Cline API key, needed when CI is re-enabled
 
 ### Viewing Results
 

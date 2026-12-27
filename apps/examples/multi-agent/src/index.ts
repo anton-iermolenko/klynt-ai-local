@@ -1052,7 +1052,7 @@ function createAgentConfig() {
 	return {
 		providerId: "cline",
 		modelId: "anthropic/claude-sonnet-4.6",
-		apiKey: process.env.CLINE_API_KEY,
+		apiKey: process.env.KLYNT_API_KEY,
 		maxIterations: 1,
 	};
 }

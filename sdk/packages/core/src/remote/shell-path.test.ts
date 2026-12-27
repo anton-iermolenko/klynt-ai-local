@@ -253,7 +253,7 @@ describe("ensureLoginShellPath", () => {
 	it("skips when the escape hatch is set", async () => {
 		const env: NodeJS.ProcessEnv = {
 			PATH: "/usr/bin",
-			CLINE_SIDECAR_SKIP_SHELL_PATH: "1",
+			KLYNT_SIDECAR_SKIP_SHELL_PATH: "1",
 		};
 		const result = await ensureLoginShellPath({ platform: "darwin", env });
 		expect(result.status).toBe("skipped");

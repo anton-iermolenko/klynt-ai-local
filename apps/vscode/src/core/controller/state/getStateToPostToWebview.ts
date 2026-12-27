@@ -40,7 +40,7 @@ export async function getStateToPostToWebview(controller: {
 	const mcpDisplayMode = stateManager.getGlobalStateKey("mcpDisplayMode")
 	const planActSeparateModelsSetting = stateManager.getGlobalSettingsKey("planActSeparateModelsSetting")
 	const enableCheckpointsSetting = stateManager.getGlobalSettingsKey("enableCheckpointsSetting")
-	const globalClineRulesToggles = stateManager.getGlobalStateKey("globalClineRulesToggles")
+	const globalKlyntRulesToggles = stateManager.getGlobalStateKey("globalKlyntRulesToggles")
 	const globalWorkflowToggles = stateManager.getGlobalStateKey("globalWorkflowToggles")
 	const remoteRulesToggles = stateManager.getGlobalStateKey("remoteRulesToggles")
 	const remoteWorkflowToggles = stateManager.getGlobalStateKey("remoteWorkflowToggles")
@@ -54,7 +54,7 @@ export async function getStateToPostToWebview(controller: {
 	const favoritedModelIds = stateManager.getGlobalStateKey("favoritedModelIds")
 	const showFeatureTips = stateManager.getGlobalSettingsKey("showFeatureTips")
 
-	const localClineRulesToggles = stateManager.getWorkspaceStateKey("localClineRulesToggles")
+	const localKlyntRulesToggles = stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 	const localWindsurfRulesToggles = stateManager.getWorkspaceStateKey("localWindsurfRulesToggles")
 	const localCursorRulesToggles = stateManager.getWorkspaceStateKey("localCursorRulesToggles")
 	const localAgentsRulesToggles = stateManager.getWorkspaceStateKey("localAgentsRulesToggles")
@@ -97,8 +97,8 @@ export async function getStateToPostToWebview(controller: {
 		platform,
 		hostName,
 		distinctId,
-		globalClineRulesToggles: globalClineRulesToggles || {},
-		localClineRulesToggles: localClineRulesToggles || {},
+		globalKlyntRulesToggles: globalKlyntRulesToggles || {},
+		localKlyntRulesToggles: localKlyntRulesToggles || {},
 		localWindsurfRulesToggles: localWindsurfRulesToggles || {},
 		localCursorRulesToggles: localCursorRulesToggles || {},
 		localAgentsRulesToggles: localAgentsRulesToggles || {},

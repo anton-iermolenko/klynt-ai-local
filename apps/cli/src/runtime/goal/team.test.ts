@@ -308,8 +308,8 @@ test("continues named workers, routes mail, and resets only the requested role",
 test("goal role sessions supply processWait and allow routed apply_patch", async () => {
 	const repo = await mkdtemp(join(tmpdir(), "cline-goal-team-tools-"));
 	const settings = await mkdtemp(join(tmpdir(), "cline-goal-settings-"));
-	const previousSettings = process.env.CLINE_GLOBAL_SETTINGS_PATH;
-	process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+	const previousSettings = process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 		settings,
 		"global-settings.json",
 	);
@@ -406,7 +406,7 @@ test("goal role sessions supply processWait and allow routed apply_patch", async
 		expect(claudeTools).not.toContain("apply_patch");
 		const codexStart = starts[0];
 		const roleCheckout = codexStart.config.cwd;
-		expect(roleCheckout).toContain(".cline-goals");
+		expect(roleCheckout).toContain(".klynt-goals");
 		expect(roleCheckout).not.toBe(repo);
 		const roleRuntime = await new DefaultRuntimeBuilder().build({
 			config: codexStart.config as unknown as CoreSessionConfig,
@@ -443,9 +443,9 @@ test("goal role sessions supply processWait and allow routed apply_patch", async
 		team?.close();
 		team = undefined;
 		if (previousSettings === undefined) {
-			delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+			delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = previousSettings;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousSettings;
 		}
 		await rm(repo, { recursive: true, force: true });
 		await rm(settings, { recursive: true, force: true });

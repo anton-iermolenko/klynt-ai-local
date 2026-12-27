@@ -22,7 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "@microsoft/tui-test";
 import {
-	CLINE_BIN,
+	KLYNT_BIN,
 	EXIT_CODE_SUCCESS,
 	TERMINAL_WIDE,
 } from "../helpers/constants.js";
@@ -54,13 +54,13 @@ test.describe("per-turn metrics in messages.json — multi-iteration @live", () 
 	const sessionDataDir = mkdtempSync(join(tmpdir(), "cline-per-turn-metrics-"));
 	test.use({
 		program: {
-			file: CLINE_BIN,
+			file: KLYNT_BIN,
 			args: ["--act", "--json", "run echo hello then summarize"],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/per-turn-metrics.json",
-			CLINE_SESSION_DATA_DIR: sessionDataDir,
+			KLYNT_VCR_CASSETTE: "./fixtures/per-turn-metrics.json",
+			KLYNT_SESSION_DATA_DIR: sessionDataDir,
 		}),
 	});
 

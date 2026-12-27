@@ -26,7 +26,7 @@ describe("global-settings", () => {
 	it("preserves the independent draft chunk limit across unrelated settings updates", async () => {
 		const root = await mkdtemp(join(tmpdir(), "core-editor-settings-"));
 		try {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
 			writeGlobalSettings({
 				fileEditor: { maxChars: 100, draftChunkChars: 12000 },
 			});
@@ -47,7 +47,7 @@ describe("global-settings", () => {
 	it("persists moving compaction targets through other settings updates", async () => {
 		const root = await mkdtemp(join(tmpdir(), "core-compaction-settings-"));
 		try {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 				root,
 				"global-settings.json",
 			);
@@ -84,10 +84,10 @@ describe("global-settings", () => {
 			GlobalSettingsSchema.parse({ compaction: { targetTokens: -1 } }),
 		).not.toHaveProperty("compaction");
 	});
-	const previousGlobalSettingsPath = process.env.CLINE_GLOBAL_SETTINGS_PATH;
+	const previousGlobalSettingsPath = process.env.KLYNT_GLOBAL_SETTINGS_PATH;
 
 	afterEach(() => {
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = previousGlobalSettingsPath;
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousGlobalSettingsPath;
 	});
 
 	it("defines the global settings file schema", () => {
@@ -142,7 +142,7 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 			writeGlobalSettings({
 				disabledTools: [" editor ", "read_files", "editor"],
@@ -189,7 +189,7 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 			setDisabledPlugin("/plugins/example.js", true);
 			setDisabledAgentPlugin("portable-review", true);
@@ -220,7 +220,7 @@ describe("global-settings", () => {
 	it("stores provider-executed tool preferences in the scalable tools map", async () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 				root,
 				"global-settings.json",
 			);
@@ -245,11 +245,11 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const malformedSettingsPath = join(root, "malformed.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = malformedSettingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = malformedSettingsPath;
 			await writeFile(malformedSettingsPath, "{not json");
 			expect(isModelToolEnabledGlobally("web_search")).toBe(false);
 
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = root;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = root;
 			expect(isModelToolEnabledGlobally("web_search")).toBe(false);
 		} finally {
 			await rm(root, { recursive: true, force: true });
@@ -260,7 +260,7 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 			writeGlobalSettings({
 				disabledTools: ["editor"],
@@ -306,7 +306,7 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 			expect(readPlanActModeGlobally()).toBeUndefined();
 			setPlanActModeGlobally("plan");
@@ -326,7 +326,7 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 			expect(readToolAutoApproveGlobally()).toBeUndefined();
 			setToolAutoApproveGlobally(false);
@@ -342,7 +342,7 @@ describe("global-settings", () => {
 		const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 		try {
 			const settingsPath = join(root, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 			expect(readTuiThemeGlobally()).toBeUndefined();
 			setTuiThemeGlobally("tokyo-night");
@@ -365,7 +365,7 @@ describe("global-settings", () => {
 			const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 			try {
 				const settingsPath = join(root, "global-settings.json");
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 				writeGlobalSettings({ disabledTools: ["editor"] });
 				readGlobalSettings();
 
@@ -384,7 +384,7 @@ describe("global-settings", () => {
 			const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 			try {
 				const settingsPath = join(root, "global-settings.json");
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 				writeGlobalSettings({ disabledTools: ["editor"] });
 				readGlobalSettings();
 
@@ -409,21 +409,21 @@ describe("global-settings", () => {
 				const pathA = join(rootA, "global-settings.json");
 				const pathB = join(rootB, "global-settings.json");
 
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = pathA;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = pathA;
 				writeGlobalSettings({ disabledTools: ["editor"] });
 				expect(readGlobalSettings()).toEqual({
 					autoUpdateEnabled: true,
 					disabledTools: ["editor"],
 				});
 
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = pathB;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = pathB;
 				writeGlobalSettings({ disabledTools: ["read_files"] });
 				expect(readGlobalSettings()).toEqual({
 					autoUpdateEnabled: true,
 					disabledTools: ["read_files"],
 				});
 
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = pathA;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = pathA;
 				expect(readGlobalSettings()).toEqual({
 					autoUpdateEnabled: true,
 					disabledTools: ["editor"],
@@ -438,7 +438,7 @@ describe("global-settings", () => {
 			const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 			try {
 				const settingsPath = join(root, "missing-global-settings.json");
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 				expect(readGlobalSettings()).toEqual({
 					autoUpdateEnabled: true,
@@ -455,7 +455,7 @@ describe("global-settings", () => {
 			const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 			try {
 				const settingsPath = join(root, "global-settings.json");
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 				writeGlobalSettings({
 					disabledAgentPlugins: ["portable-review"],
 					disabledTools: ["editor"],
@@ -481,7 +481,7 @@ describe("global-settings", () => {
 			const root = await mkdtemp(join(tmpdir(), "core-global-settings-"));
 			try {
 				const settingsPath = join(root, "global-settings.json");
-				process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+				process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 
 				expect(readGlobalSettings()).toEqual({
 					autoUpdateEnabled: true,

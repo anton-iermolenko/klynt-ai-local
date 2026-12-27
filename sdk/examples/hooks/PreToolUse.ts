@@ -2,7 +2,7 @@
 /**
  * Cline Hook: PreToolUse (TypeScript)
  * Logs and filters tool calls with type safety.
- * Copy to ~/.cline/hooks/PreToolUse.ts and chmod +x
+ * Copy to ~/.klynt/hooks/PreToolUse.ts and chmod +x
  */
 
 interface ToolCall {

@@ -5,7 +5,7 @@ import * as LlmsModels from "@cline/llms";
 import { CLINE_DEFAULT_MODEL_ID } from "@cline/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	FALLBACK_CLINE_RECOMMENDED_MODELS,
+	FALLBACK_KLYNT_RECOMMENDED_MODELS,
 	getCachedClineRecommendedModels,
 	idSlug,
 	resetClineRecommendedModelsCacheForTests,

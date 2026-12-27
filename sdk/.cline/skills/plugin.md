@@ -93,7 +93,7 @@ manifest: {
 | Field          | When to use                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------- |
 | `capabilities` | Always. Lists what the plugin contributes; gates the corresponding `api.register*` methods.             |
-| `paths`        | Only inside a `package.json` `cline.plugins` entry — when one package exposes multiple plugin entry points. |
+| `paths`        | Only inside a `package.json` `klynt.plugins` entry — when one package exposes multiple plugin entry points. |
 | `providerIds`  | When `capabilities` includes `"providers"` — declares which provider IDs you register.                  |
 | `modelIds`     | When you contribute models tied to specific IDs.                                                        |
 
@@ -292,7 +292,7 @@ afterRun({ result }) {
 
 The runtime supports two hook systems:
 
-- **File hooks** — external scripts in `.cline/hooks/` invoked with serialized JSON. Right for user/workspace-specific scripts that don't ship with code.
+- **File hooks** — external scripts in `.klynt/hooks/` invoked with serialized JSON. Right for user/workspace-specific scripts that don't ship with code.
 - **Plugin runtime hooks** — typed in-process callbacks. Right when the behavior belongs to a reusable extension and needs typed access to the runtime.
 
 Core adapts file hooks onto the runtime hook layer, so you don't need both. If you're shipping a plugin, write it as runtime hooks.
@@ -362,15 +362,15 @@ There are three ways a plugin gets into a session:
 
 The CLI scans these directories on startup:
 
-- `<workspace>/.cline/plugins/` — project-scoped plugins (committed or gitignored).
-- `~/.cline/plugins/` — user-scoped plugins.
+- `<workspace>/.klynt/plugins/` — project-scoped plugins (committed or gitignored).
+- `~/.klynt/plugins/` — user-scoped plugins.
 - The system "Plugins" folder — host-managed installs.
 
 Drop a `.ts` or `.js` file in, run `cline`, done:
 
 ```bash
-mkdir -p .cline/plugins
-cp my-plugin.ts .cline/plugins/
+mkdir -p .klynt/plugins
+cp my-plugin.ts .klynt/plugins/
 cline -i "do the thing my plugin enables"
 ```
 
@@ -404,7 +404,7 @@ await host.start({
 
 ### 9.3 `pluginPaths: [...]` for directory-based plugins
 
-When the plugin is a directory with `package.json`, point `pluginPaths` at the directory. The loader reads `package.json` and finds entry points from the `cline.plugins` field:
+When the plugin is a directory with `package.json`, point `pluginPaths` at the directory. The loader reads `package.json` and finds entry points from the `klynt.plugins` field:
 
 ```ts
 config: {
@@ -425,7 +425,7 @@ cline plugin install --git github.com/owner/repo  # from git
 
 ## 10. Single-file plugin — full template
 
-This is the full shape for a single-file plugin. Save as `my-plugin.ts`, drop in `.cline/plugins/`.
+This is the full shape for a single-file plugin. Save as `my-plugin.ts`, drop in `.klynt/plugins/`.
 
 ```ts
 /**
@@ -434,8 +434,8 @@ This is the full shape for a single-file plugin. Save as `my-plugin.ts`, drop in
  * What it does: <one paragraph, written for users>.
  *
  * CLI usage:
- *   mkdir -p .cline/plugins
- *   cp my-plugin.ts .cline/plugins/
+ *   mkdir -p .klynt/plugins
+ *   cp my-plugin.ts .klynt/plugins/
  *   cline -i "trigger something the plugin enables"
  *
  * Direct demo:
@@ -530,7 +530,7 @@ A **plugin package** is a directory with a `package.json`. Use it when you need 
 - bundled assets (markdown templates, agent definitions, schemas, fixtures)
 - a way to ship and version the plugin via npm or git
 
-The package is still just a normal npm package — what makes it a plugin is the `cline.plugins` field in `package.json`.
+The package is still just a normal npm package — what makes it a plugin is the `klynt.plugins` field in `package.json`.
 
 ### 11.1 Layout
 
@@ -582,7 +582,7 @@ my-cline-plugin/
   "exports": {
     ".": "./index.ts"
   },
-  "cline": {
+  "klynt": {
     "plugins": [
       {
         "paths": ["./index.ts"],
@@ -606,7 +606,7 @@ Field-by-field:
 
 - **`type: "module"`** — required. Cline plugins are ES modules.
 - **`exports`** — points npm consumers at the entry. For TypeScript-source plugins loaded by Cline at runtime, you can export `./index.ts` directly; the loader handles TS.
-- **`cline.plugins`** — the discovery contract. An array of entries, each with:
+- **`klynt.plugins`** — the discovery contract. An array of entries, each with:
   - `paths` — entry files relative to the package root. For multiple plugin objects from one package, list all entries.
   - `capabilities` — pre-declared capabilities, validated by the loader before importing the entry.
 - **`peerDependencies` for `@cline/core`** — the host already provides `@cline/core`. Marking it a peer dep avoids version drift; marking it optional lets users typecheck the plugin in isolation without forcing a `@cline/core` install.
@@ -703,8 +703,8 @@ This is the only place `import.meta.url` is appropriate in a plugin — locating
 A package can ship default assets and let users override them with their own. The convention used across Cline plugins is a three-tier lookup, last write wins by `name`:
 
 1. **bundled** — files inside the plugin package (defaults shipped with the plugin).
-2. **global** — files under `~/.cline/data/settings/<kind>/` (user overrides).
-3. **project** — files under `<workspace>/.cline/<kind>/` (project overrides).
+2. **global** — files under `~/.klynt/data/settings/<kind>/` (user overrides).
+3. **project** — files under `<workspace>/.klynt/<kind>/` (project overrides).
 
 Example: a plugin that supports user-defined "presets" via markdown files with YAML frontmatter:
 
@@ -718,15 +718,15 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const BUNDLED_DIR = join(MODULE_DIR, "presets");
 
 function resolveDataDir(): string {
-  return process.env.CLINE_DATA_DIR ??
-    join(process.env.HOME ?? "~", ".cline", "data");
+  return process.env.KLYNT_DATA_DIR ??
+    join(process.env.HOME ?? "~", ".klynt", "data");
 }
 
 function readPresets(workspaceRoot: string) {
   const sources = [
     { dir: BUNDLED_DIR, source: "bundled" as const },
     { dir: join(resolveDataDir(), "settings", "presets"), source: "global" as const },
-    { dir: join(workspaceRoot, ".cline", "presets"), source: "project" as const },
+    { dir: join(workspaceRoot, ".klynt", "presets"), source: "project" as const },
   ];
   const presets = new Map<string, { name: string; body: string; source: string }>();
   for (const { dir, source } of sources) {
@@ -749,15 +749,15 @@ function readPresets(workspaceRoot: string) {
 This pattern lets users:
 
 - Use the plugin out of the box (bundled defaults).
-- Customize globally for all projects (drop a file in `~/.cline/data/settings/<kind>/`).
-- Override per-project (drop a file in `<workspace>/.cline/<kind>/`).
+- Customize globally for all projects (drop a file in `~/.klynt/data/settings/<kind>/`).
+- Override per-project (drop a file in `<workspace>/.klynt/<kind>/`).
 
 ### 11.7 Multiple plugin entries in one package
 
-If your package exposes more than one plugin, list each in `cline.plugins`:
+If your package exposes more than one plugin, list each in `klynt.plugins`:
 
 ```json
-"cline": {
+"klynt": {
   "plugins": [
     { "paths": ["./tools-plugin.ts"], "capabilities": ["tools"] },
     { "paths": ["./hooks-plugin.ts"], "capabilities": ["hooks"] }
@@ -777,7 +777,7 @@ cline plugin install @scope/my-cline-plugin          # npm
 cline plugin install --git github.com/owner/repo     # git
 ```
 
-The CLI installs into `<workspace>/.cline/plugins/.installs/` (or `~/.cline/plugins/.installs/`) and auto-discovers it on the next session.
+The CLI installs into `<workspace>/.klynt/plugins/.installs/` (or `~/.klynt/plugins/.installs/`) and auto-discovers it on the next session.
 
 For SDK consumers, point `pluginPaths` at the package directory directly (see §9.3).
 
@@ -823,8 +823,8 @@ This is the fastest way to verify the plugin works end-to-end.
 ### 12.3 CLI smoke test
 
 ```bash
-mkdir -p .cline/plugins
-cp my-plugin.ts .cline/plugins/
+mkdir -p .klynt/plugins
+cp my-plugin.ts .klynt/plugins/
 cline -i "trigger something that exercises the plugin"
 ```
 
@@ -887,8 +887,8 @@ If the plugin fails validation or setup, the CLI prints a clear error and contin
 - [ ] Tool inputs have JSON Schema with `required` set.
 - [ ] `afterRun` handlers gate on `result.status === "completed"` if they only want successes.
 - [ ] State that must not leak between concurrent sessions is keyed by `ctx.session?.sessionId`.
-- [ ] (Package) `package.json` has `type: "module"`, `cline.plugins`, and `@cline/core` as an optional peer dep.
+- [ ] (Package) `package.json` has `type: "module"`, `klynt.plugins`, and `@cline/core` as an optional peer dep.
 - [ ] (Package) Bundled assets resolved via `import.meta.url`, not `process.cwd()`.
-- [ ] Smoke test: drop the plugin into `.cline/plugins/` (or `cline plugin install`), run `cline -i "..."`, watch it work.
+- [ ] Smoke test: drop the plugin into `.klynt/plugins/` (or `cline plugin install`), run `cline -i "..."`, watch it work.
 
 When in doubt, write a tiny tool, get it to fire end-to-end, then grow it.

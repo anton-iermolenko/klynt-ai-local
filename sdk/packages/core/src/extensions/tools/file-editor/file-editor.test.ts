@@ -192,7 +192,7 @@ describe("native file editor family", () => {
 	});
 	it("uses configured chunk limits independently of inline limits and recovers without losing accepted content", async () => {
 		const dir = await workspace();
-		vi.stubEnv("CLINE_GLOBAL_SETTINGS_PATH", join(dir, "settings.json"));
+		vi.stubEnv("KLYNT_GLOBAL_SETTINGS_PATH", join(dir, "settings.json"));
 		await writeFile(
 			join(dir, "settings.json"),
 			JSON.stringify({
@@ -326,7 +326,7 @@ describe("native file editor family", () => {
 	});
 	it("honors the grammar workaround without disabling runtime size checks", async () => {
 		const dir = await workspace();
-		vi.stubEnv("CLINE_GLOBAL_SETTINGS_PATH", join(dir, "settings.json"));
+		vi.stubEnv("KLYNT_GLOBAL_SETTINGS_PATH", join(dir, "settings.json"));
 		await writeFile(
 			join(dir, "settings.json"),
 			JSON.stringify({

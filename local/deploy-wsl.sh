@@ -39,7 +39,7 @@ ln -s "releases/$release" "$base/current.new"
 mv -Tf "$base/current.new" "$base/current"
 cat > /usr/local/bin/klynt.local-new <<'WRAPPER'
 #!/bin/sh
-export CLINE_NO_AUTO_UPDATE=1
+export KLYNT_NO_AUTO_UPDATE=1
 exec /opt/klynt-local/current/bin/klynt "$@"
 WRAPPER
 chmod 755 /usr/local/bin/klynt.local-new

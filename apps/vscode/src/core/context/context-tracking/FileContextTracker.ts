@@ -81,7 +81,7 @@ export class FileContextTracker {
 	 * Tracks a file operation in metadata and sets up a watcher for the file
 	 * This is the main entry point for FileContextTracker and is called when a file is passed to Cline via a tool, mention, or edit.
 	 */
-	async trackFileContext(filePath: string, operation: "read_tool" | "user_edited" | "cline_edited" | "file_mentioned") {
+	async trackFileContext(filePath: string, operation: "read_tool" | "user_edited" | "klynt_edited" | "file_mentioned") {
 		try {
 			const cwd = await getCwd()
 			if (!cwd) {
@@ -129,8 +129,8 @@ export class FileContextTracker {
 				path: filePath,
 				record_state: "active",
 				record_source: source,
-				cline_read_date: getLatestDateForField(filePath, "cline_read_date"),
-				cline_edit_date: getLatestDateForField(filePath, "cline_edit_date"),
+				klynt_read_date: getLatestDateForField(filePath, "klynt_read_date"),
+				klynt_edit_date: getLatestDateForField(filePath, "klynt_edit_date"),
 				user_edit_date: getLatestDateForField(filePath, "user_edit_date"),
 			}
 
@@ -141,16 +141,16 @@ export class FileContextTracker {
 					this.recentlyModifiedFiles.add(filePath)
 					break
 
-				// cline_edited: Cline has edited the file
-				case "cline_edited":
-					newEntry.cline_read_date = now
-					newEntry.cline_edit_date = now
+				// klynt_edited: Cline has edited the file
+				case "klynt_edited":
+					newEntry.klynt_read_date = now
+					newEntry.klynt_edit_date = now
 					break
 
 				// read_tool/file_mentioned: Cline has read the file via a tool or file mention
 				case "read_tool":
 				case "file_mentioned":
-					newEntry.cline_read_date = now
+					newEntry.klynt_read_date = now
 					break
 			}
 
@@ -199,7 +199,7 @@ export class FileContextTracker {
 
 			if (taskMetadata?.files_in_context) {
 				for (const fileEntry of taskMetadata.files_in_context) {
-					const clineEditedAfter = fileEntry.cline_edit_date && fileEntry.cline_edit_date > messageTs
+					const clineEditedAfter = fileEntry.klynt_edit_date && fileEntry.klynt_edit_date > messageTs
 					const userEditedAfter = fileEntry.user_edit_date && fileEntry.user_edit_date > messageTs
 
 					if (clineEditedAfter || userEditedAfter) {

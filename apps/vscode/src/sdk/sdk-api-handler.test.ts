@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => {
 	}
 })
 
-vi.mock("./provider-migration", () => ({
+vi.mock("./provider-settings", () => ({
 	getProviderSettingsManager: mocks.getProviderSettingsManager,
 }))
 

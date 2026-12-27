@@ -96,13 +96,13 @@ export function parseSearxngSettings(value: unknown): SearxngSettings {
 /** Reads trusted local settings on each call; changing a backend does not require editing plugin code. */
 export async function readSearxngSettings(): Promise<SearxngSettings> {
 	const path =
-		process.env.CLINE_SEARXNG_CONFIG?.trim() ||
-		join(process.env.CLINE_DIR?.trim() || join(homedir(), ".cline"), "searxng.json");
+		process.env.KLYNT_SEARXNG_CONFIG?.trim() ||
+		join(process.env.KLYNT_DIR?.trim() || join(homedir(), ".klynt"), "searxng.json");
 	try {
 		return parseSearxngSettings(JSON.parse(await readFile(path, "utf8")));
 	} catch {
 		throw new Error(
-			"SearXNG search requires a valid searxng.json with baseUrl. Set it in the Cline directory (default ~/.cline/searxng.json) or point CLINE_SEARXNG_CONFIG at the file.",
+			"SearXNG search requires a valid searxng.json with baseUrl. Set it in the Cline directory (default ~/.klynt/searxng.json) or point KLYNT_SEARXNG_CONFIG at the file.",
 		);
 	}
 }

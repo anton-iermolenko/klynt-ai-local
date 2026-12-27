@@ -10,7 +10,7 @@ export const LOCK_TEXT_SYMBOL = "\u{1F512}"
 /**
  * Controls LLM access to files by enforcing ignore patterns.
  * Designed to be instantiated once in Cline.ts and passed to file manipulation services.
- * Uses the 'ignore' library to support standard .gitignore syntax in .clineignore files.
+ * Uses the 'ignore' library to support standard .gitignore syntax in .klyntignore files.
  */
 export class ClineIgnoreController {
 	private cwd: string
@@ -29,16 +29,16 @@ export class ClineIgnoreController {
 	 * Must be called after construction and before using the controller
 	 */
 	async initialize(): Promise<void> {
-		// Set up file watcher for .clineignore
+		// Set up file watcher for .klyntignore
 		this.setupFileWatcher()
 		await this.loadClineIgnore()
 	}
 
 	/**
-	 * Set up the file watcher for .clineignore changes
+	 * Set up the file watcher for .klyntignore changes
 	 */
 	private setupFileWatcher(): void {
-		const ignorePath = path.join(this.cwd, ".clineignore")
+		const ignorePath = path.join(this.cwd, ".klyntignore")
 
 		this.fileWatcher = chokidar.watch(ignorePath, {
 			persistent: true, // Keep the process running as long as files are being watched
@@ -65,30 +65,30 @@ export class ClineIgnoreController {
 		})
 
 		this.fileWatcher.on("error", (error) => {
-			Logger.error("Error watching .clineignore file:", error)
+			Logger.error("Error watching .klyntignore file:", error)
 		})
 	}
 
 	/**
-	 * Load custom patterns from .clineignore if it exists.
+	 * Load custom patterns from .klyntignore if it exists.
 	 * Supports "!include <filename>" to load additional ignore patterns from other files.
 	 */
 	private async loadClineIgnore(): Promise<void> {
 		try {
 			// Reset ignore instance to prevent duplicate patterns
 			this.ignoreInstance = ignore()
-			const ignorePath = path.join(this.cwd, ".clineignore")
+			const ignorePath = path.join(this.cwd, ".klyntignore")
 			if (await fileExistsAtPath(ignorePath)) {
 				const content = await fs.readFile(ignorePath, "utf8")
 				this.clineIgnoreContent = content
 				await this.processIgnoreContent(content)
-				this.ignoreInstance.add(".clineignore")
+				this.ignoreInstance.add(".klyntignore")
 			} else {
 				this.clineIgnoreContent = undefined
 			}
 		} catch (error) {
 			// Should never happen: reading file failed even though it exists
-			Logger.error("Unexpected error loading .clineignore:", error)
+			Logger.error("Unexpected error loading .klyntignore:", error)
 		}
 	}
 
@@ -153,7 +153,7 @@ export class ClineIgnoreController {
 	 * @returns true if file is accessible, false if ignored
 	 */
 	validateAccess(filePath: string): boolean {
-		// Always allow access if .clineignore does not exist
+		// Always allow access if .klyntignore does not exist
 		if (!this.clineIgnoreContent) {
 			return true
 		}
@@ -177,7 +177,7 @@ export class ClineIgnoreController {
 	 * @returns path of file that is being accessed if it is being accessed, undefined if command is allowed
 	 */
 	validateCommand(command: string): string | undefined {
-		// Always allow if no .clineignore exists
+		// Always allow if no .klyntignore exists
 		if (!this.clineIgnoreContent) {
 			return undefined
 		}

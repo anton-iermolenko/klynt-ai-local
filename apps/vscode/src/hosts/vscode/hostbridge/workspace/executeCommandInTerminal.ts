@@ -17,7 +17,7 @@ export async function executeCommandInTerminal(
 			name: "Klynt",
 			iconPath: new vscode.ThemeIcon(ExtensionRegistryInfo.iconId),
 			env: {
-				CLINE_ACTIVE: "true",
+				KLYNT_ACTIVE: "true",
 			},
 		}
 

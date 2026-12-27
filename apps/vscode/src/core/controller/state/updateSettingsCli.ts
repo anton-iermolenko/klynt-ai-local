@@ -45,7 +45,9 @@ export async function updateSettingsCli(controller: Controller, request: UpdateS
 
 		// Batch update for simple pass-through fields
 		const filteredSettings: Partial<Settings> = Object.fromEntries(
-			Object.entries(simpleSettings).filter(([key, value]) => key !== "openaiReasoningEffort" && value !== undefined),
+			Object.entries(simpleSettings)
+				.filter(([key, value]) => key !== "openaiReasoningEffort" && value !== undefined)
+				.map(([key, value]) => [key === "globalClineRulesToggles" ? "globalKlyntRulesToggles" : key, value]),
 		)
 
 		controller.stateManager.setGlobalStateBatch(filteredSettings)

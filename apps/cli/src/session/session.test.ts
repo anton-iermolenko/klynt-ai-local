@@ -29,9 +29,9 @@ vi.mock("@cline/core", async () => {
 describe("createCliCore", () => {
 	let sessionModule: typeof import("./session");
 	const envSnapshot = {
-		CLINE_RPC_ADDRESS: process.env.CLINE_RPC_ADDRESS,
-		CLINE_SESSION_BACKEND_MODE: process.env.CLINE_SESSION_BACKEND_MODE,
-		CLINE_VCR: process.env.CLINE_VCR,
+		KLYNT_RPC_ADDRESS: process.env.KLYNT_RPC_ADDRESS,
+		KLYNT_SESSION_BACKEND_MODE: process.env.KLYNT_SESSION_BACKEND_MODE,
+		KLYNT_VCR: process.env.KLYNT_VCR,
 	};
 
 	// Cold SDK source imports can exceed the default hook budget on CI.
@@ -62,20 +62,20 @@ describe("createCliCore", () => {
 			subscribe: vi.fn(),
 			updateSessionModel: vi.fn(),
 		});
-		delete process.env.CLINE_RPC_ADDRESS;
-		delete process.env.CLINE_SESSION_BACKEND_MODE;
-		delete process.env.CLINE_VCR;
+		delete process.env.KLYNT_RPC_ADDRESS;
+		delete process.env.KLYNT_SESSION_BACKEND_MODE;
+		delete process.env.KLYNT_VCR;
 	});
 
 	afterEach(() => {
-		process.env.CLINE_RPC_ADDRESS = envSnapshot.CLINE_RPC_ADDRESS;
-		process.env.CLINE_SESSION_BACKEND_MODE =
-			envSnapshot.CLINE_SESSION_BACKEND_MODE;
-		process.env.CLINE_VCR = envSnapshot.CLINE_VCR;
+		process.env.KLYNT_RPC_ADDRESS = envSnapshot.KLYNT_RPC_ADDRESS;
+		process.env.KLYNT_SESSION_BACKEND_MODE =
+			envSnapshot.KLYNT_SESSION_BACKEND_MODE;
+		process.env.KLYNT_VCR = envSnapshot.KLYNT_VCR;
 	});
 
 	it("passes hub client metadata through without forcing hub mode", async () => {
-		process.env.CLINE_RPC_ADDRESS = "127.0.0.1:5001";
+		process.env.KLYNT_RPC_ADDRESS = "127.0.0.1:5001";
 
 		await sessionModule.createCliCore();
 
@@ -175,7 +175,7 @@ describe("createCliCore", () => {
 	});
 
 	it("passes env-managed routing through to core when local is requested via env", async () => {
-		process.env.CLINE_SESSION_BACKEND_MODE = "local";
+		process.env.KLYNT_SESSION_BACKEND_MODE = "local";
 
 		await sessionModule.createCliCore();
 
@@ -187,7 +187,7 @@ describe("createCliCore", () => {
 	});
 
 	it("passes env-managed routing through to core when vcr is enabled", async () => {
-		process.env.CLINE_VCR = "1";
+		process.env.KLYNT_VCR = "1";
 
 		await sessionModule.createCliCore();
 

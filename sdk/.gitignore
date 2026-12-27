@@ -11,7 +11,7 @@ tmp
 
 pnpm-lock.yaml
 
-.clineignore
+.klyntignore
 .venv
 .actrc
 CLAUDE.local.md
@@ -58,10 +58,10 @@ tests/**/cache
 
 
 # SDK Session files / User data
-.cline/data
-.cline/tmp
+.klynt/data
+.klynt/tmp
 *.db
 *.db-shm
 *.db-wal
-.cline/**/managed.json
-.cline/**/bundle.json
+.klynt/**/managed.json
+.klynt/**/bundle.json

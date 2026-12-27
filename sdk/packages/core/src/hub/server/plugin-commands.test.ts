@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HubCommandEnvelope } from "@cline/shared";
-import { setClineDir, setHomeDir } from "@cline/shared/storage";
+import { setKlyntDir, setHomeDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalRuntimeHost } from "../../runtime/host/local-runtime-host";
 import { splitCoreSessionConfig } from "../../runtime/host/runtime-host";
@@ -16,13 +16,13 @@ let root: string;
 let runtime: LocalRuntimeHost;
 let transport: HubServerTransport;
 let transportStopped = false;
-const originalClineDir = process.env.CLINE_DIR;
+const originalClineDir = process.env.KLYNT_DIR;
 const originalHome = process.env.HOME;
 beforeEach(async () => {
 	transportStopped = false;
 	root = await mkdtemp(join(tmpdir(), "hub-plugin-command-test-"));
 	setHomeDir(root);
-	setClineDir(join(root, ".cline"));
+	setKlyntDir(join(root, ".klynt"));
 	runtime = new LocalRuntimeHost({
 		sessionService: new FileSessionService(join(root, "sessions")),
 	});
@@ -34,7 +34,7 @@ beforeEach(async () => {
 		sessionSearchOptions: { dbPath: ":memory:" },
 		runtimeHandlers: createLocalHubScheduleRuntimeHandlers(),
 	});
-	const directory = join(root, ".cline", "plugins");
+	const directory = join(root, ".klynt", "plugins");
 	await mkdir(directory, { recursive: true });
 	await writeFile(
 		join(directory, "counter.js"),
@@ -49,7 +49,7 @@ beforeEach(async () => {
 afterEach(async () => {
 	if (!transportStopped) await transport?.stop();
 	setHomeDir(originalHome ?? "~");
-	setClineDir(originalClineDir ?? join(originalHome ?? "~", ".cline"));
+	setKlyntDir(originalClineDir ?? join(originalHome ?? "~", ".klynt"));
 	await rm(root, { recursive: true, force: true });
 });
 function command(
@@ -114,7 +114,7 @@ describe("hub-owned plugin commands", () => {
 	});
 
 	it("keeps healthy commands available while a sibling plugin fails", async () => {
-		const broken = join(root, ".cline", "plugins", "broken.js");
+		const broken = join(root, ".klynt", "plugins", "broken.js");
 		await writeFile(
 			broken,
 			`export default {name:'broken',manifest:{capabilities:['commands']},setup(){throw new Error('broken setup');}};`,
@@ -143,7 +143,7 @@ describe("hub-owned plugin commands", () => {
 		});
 		await api.list({ workspacePath: root });
 		await writeFile(
-			join(root, ".cline", "plugins", "extra.js"),
+			join(root, ".klynt", "plugins", "extra.js"),
 			`export default {name:'extra',manifest:{capabilities:['commands']},setup(api){api.registerCommand({name:'extra',handler:()=> 'new command'});}};`,
 		);
 		expect((await api.list({ workspacePath: root })).commands).toEqual(
@@ -270,8 +270,8 @@ describe("hub-owned plugin commands", () => {
 		);
 	});
 	it("exposes session plugin commands loaded in subprocess mode", async () => {
-		const previousMode = process.env.CLINE_PLUGIN_MODE;
-		process.env.CLINE_PLUGIN_MODE = "sandbox";
+		const previousMode = process.env.KLYNT_PLUGIN_MODE;
+		process.env.KLYNT_PLUGIN_MODE = "sandbox";
 		try {
 			const session = await runtime.startSession({
 				...splitCoreSessionConfig({
@@ -295,12 +295,12 @@ describe("hub-owned plugin commands", () => {
 				await runtime.pluginCommands.run({ ...target, prompt: "/counter x" }),
 			).toMatchObject({ reply: `${session.sessionId}:1:x` });
 		} finally {
-			if (previousMode === undefined) delete process.env.CLINE_PLUGIN_MODE;
-			else process.env.CLINE_PLUGIN_MODE = previousMode;
+			if (previousMode === undefined) delete process.env.KLYNT_PLUGIN_MODE;
+			else process.env.KLYNT_PLUGIN_MODE = previousMode;
 		}
 	});
 	it("does not expose session skills as plugin commands", async () => {
-		const skill = join(root, ".cline", "skills", "hello-skill");
+		const skill = join(root, ".klynt", "skills", "hello-skill");
 		await mkdir(skill, { recursive: true });
 		await writeFile(
 			join(skill, "SKILL.md"),

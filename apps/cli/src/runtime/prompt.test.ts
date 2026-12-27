@@ -58,8 +58,8 @@ describe("shouldExpandSkillSlashCommands", () => {
 		const dir = mkdtempSync(join(tmpdir(), "cli-prompt-settings-"));
 		workspaceDirectories.push(dir);
 		const settingsPath = join(dir, "global-settings.json");
-		const previous = process.env.CLINE_GLOBAL_SETTINGS_PATH;
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = settingsPath;
+		const previous = process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = settingsPath;
 		try {
 			// With the skills tool enabled, typed /skill commands pass through to the tool.
 			writeFileSync(settingsPath, JSON.stringify({ disabledTools: ["web_pages"] }));
@@ -69,8 +69,8 @@ describe("shouldExpandSkillSlashCommands", () => {
 			writeFileSync(settingsPath, JSON.stringify({ disabledTools: ["skills"] }));
 			expect(shouldExpandSkillSlashCommands("act")).toBe(true);
 		} finally {
-			if (previous === undefined) delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
-			else process.env.CLINE_GLOBAL_SETTINGS_PATH = previous;
+			if (previous === undefined) delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+			else process.env.KLYNT_GLOBAL_SETTINGS_PATH = previous;
 		}
 	});
 });

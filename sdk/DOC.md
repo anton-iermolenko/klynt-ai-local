@@ -303,13 +303,13 @@ Connect/disconnect/profile mutations are serialized; concurrent connects reuse
 one tunnel. Dispose the `ClineCore` runtime before disconnecting its environment.
 Do not expose the connection's authentication token to a browser or logs.
 
-Profiles default to `~/.cline/data/settings/remote-environments.json`, written
+Profiles default to `~/.klynt/data/settings/remote-environments.json`, written
 atomically with mode 0600. They contain identity-file paths, never private keys.
 Options include `profilesPath`, `sshPath`, `knownHostsPath`, process timeouts,
 `helperBinaryPath`, and `helperBinaryDirectory`. The corresponding helper/SSH
-configuration variables are `CLINE_REMOTE_HELPER_BINARY`,
-`CLINE_REMOTE_HELPER_DIRECTORY`, `CLINE_SSH_PATH`, and
-`CLINE_SSH_KNOWN_HOSTS_FILE`.
+configuration variables are `KLYNT_REMOTE_HELPER_BINARY`,
+`KLYNT_REMOTE_HELPER_DIRECTORY`, `KLYNT_SSH_PATH`, and
+`KLYNT_SSH_KNOWN_HOSTS_FILE`.
 
 Remote Hubs are CLI-managed. Clients package the self-contained Cline CLI
 binary (`apps/cli`, compiled with Bun) for each remote OS and architecture; the
@@ -692,7 +692,7 @@ the MCP request. Expert state normalization is internal to validation.
 
 ## MCP file downloads (experimental)
 
-The shared MCP transport implements an additive download-only backport of the initial `io.modelcontextprotocol/files` draft. It negotiates through optional `server/discover`, declares per-request download capabilities, consumes private result targets and streams verified files to `CLINE_DIR/mcp-downloads`. Model-facing results contain local file receipts; targets and bytes are removed before history/cache projection. Upload support is not advertised. The existing SDK protocol handshake is preserved.
+The shared MCP transport implements an additive download-only backport of the initial `io.modelcontextprotocol/files` draft. It negotiates through optional `server/discover`, declares per-request download capabilities, consumes private result targets and streams verified files to `KLYNT_DIR/mcp-downloads`. Model-facing results contain local file receipts; targets and bytes are removed before history/cache projection. Upload support is not advertised. The existing SDK protocol handshake is preserved.
 
 `DefaultMcpServerClientFactoryOptions.fileDownloads` accepts a host-controlled `directory` and explicit `allowedOrigins`. See [the complete policy and limits](../docs/sdk/mcp-files.mdx), including gateway requirements. Registered Selkie execution waits/cancellations are recognized by descriptor metadata and avoid the per-server call lock while using the shared verified-wait contract.
 
@@ -789,7 +789,7 @@ executor. A self-contained `web-page-worker.mjs` performs bounded download, PDF
 extraction, regex execution and file-backed document operations. CLI, extension
 and desktop packaging ship the worker in the shared runtime tree, including
 standalone binaries; a custom bundler can set
-`CLINE_WEB_PAGE_WORKER_PATH`. Persistent handles are scoped to the data directory
+`KLYNT_WEB_PAGE_WORKER_PATH`. Persistent handles are scoped to the data directory
 and workspace, with shared source provenance, TTL, eviction and output limits.
 
 Search discovery is independent of page research. `webSearchProvider` selects

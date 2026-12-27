@@ -27,7 +27,7 @@ Cline automation supports two types of specs:
 1. **Recurring specs** (`.cron.md`) — Run on a schedule
 2. **Event-driven specs** (`.event.md`) — Run when an event occurs
 
-Both can be enabled in `.cline/cron/` to be picked up by the hub or SDK.
+Both can be enabled in `.klynt/cron/` to be picked up by the hub or SDK.
 
 ## 🔄 Recurring Specs
 
@@ -45,14 +45,14 @@ A production-ready example that runs a code review automation on weekday morning
 
 **Usage:**
 ```bash
-mkdir -p ~/.cline/cron
-cp examples/cron/daily-code-review.cron.md ~/.cline/cron/
+mkdir -p ~/.klynt/cron
+cp examples/cron/daily-code-review.cron.md ~/.klynt/cron/
 # Edit the spec: set workspaceRoot, model, etc.
 # Spec is reconciled on startup; next run enqueued automatically
 ```
 
 **One-off specs:**
-For one-time tasks, save as `.cline/cron/<name>.md` (no `.cron` infix) and omit the `schedule` field.
+For one-time tasks, save as `.klynt/cron/<name>.md` (no `.cron` infix) and omit the `schedule` field.
 
 ### Additional Recurring Spec Examples
 
@@ -130,7 +130,7 @@ Runs every Friday at 5 PM. Collects a week's worth of data: commits, test covera
 
 ## 🎯 Event-Driven Specs
 
-Event-driven specs live in `.cline/cron/events/` and trigger when normalized events are ingested.
+Event-driven specs live in `.klynt/cron/events/` and trigger when normalized events are ingested.
 
 ### [`events/pr-review.event.md`](./events/pr-review.event.md)
 
@@ -146,8 +146,8 @@ Runs a pull request review whenever a new PR opens on the `main` branch.
 
 **Usage:**
 ```bash
-mkdir -p ~/.cline/cron/events
-cp examples/cron/events/pr-review.event.md ~/.cline/cron/events/
+mkdir -p ~/.klynt/cron/events
+cp examples/cron/events/pr-review.event.md ~/.klynt/cron/events/
 # Configure your repository, branch, and workspace
 # Wire up GitHub App or webhook to ingest events
 ```
@@ -171,8 +171,8 @@ Local test spec for verifying event-driven automation without external services.
 
 **Usage:**
 ```bash
-mkdir -p ~/.cline/cron/events
-cp examples/cron/events/local-manual-test.event.md ~/.cline/cron/events/
+mkdir -p ~/.klynt/cron/events
+cp examples/cron/events/local-manual-test.event.md ~/.klynt/cron/events/
 
 # Start the hub with automation enabled
 # In another shell, ingest a test event
@@ -219,8 +219,8 @@ Triggers when a PR is opened or updated. Runs test coverage against the PR branc
 
 **Usage:**
 ```bash
-mkdir -p ~/.cline/cron/events
-cp examples/cron/events/local-plugin-event.event.md ~/.cline/cron/events/
+mkdir -p ~/.klynt/cron/events
+cp examples/cron/events/local-plugin-event.event.md ~/.klynt/cron/events/
 
 # Load the plugin that emits these events
 cline plugin install https://github.com/cline/cline/blob/main/sdk/examples/plugins/automation-events.ts
@@ -234,7 +234,7 @@ cline --enable-automation -i "Test automation events"
 ### 1. Set up the spec directory
 
 ```bash
-mkdir -p ~/.cline/cron/events
+mkdir -p ~/.klynt/cron/events
 ```
 
 ### 2. Copy a template
@@ -277,7 +277,7 @@ cline --enable-automation
 
 ### 5. Monitor runs
 
-Completed and failed runs are reported to `.cline/cron/reports/<run-id>.md` with:
+Completed and failed runs are reported to `.klynt/cron/reports/<run-id>.md` with:
 - YAML frontmatter (run ID, status, timing, token usage)
 - Summary of work performed
 - Tool calls and results

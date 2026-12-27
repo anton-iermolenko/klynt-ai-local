@@ -4,10 +4,10 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	AGENT_CONFIG_DIRECTORY_NAME,
-	CLINE_CHAT_WORKSPACE_DIRECTORY_NAME,
-	CLINE_CONNECTOR_SETTINGS_FILE_NAME,
-	CLINE_MCP_SETTINGS_FILE_NAME,
-	CLINE_WORKSPACES_DIRECTORY_NAME,
+	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
+	KLYNT_CONNECTOR_SETTINGS_FILE_NAME,
+	KLYNT_MCP_SETTINGS_FILE_NAME,
+	KLYNT_WORKSPACES_DIRECTORY_NAME,
 	discoverPluginModulePaths,
 	getPluginDisplayName,
 	HOOKS_CONFIG_DIRECTORY_NAME,
@@ -17,7 +17,7 @@ import {
 	resolveAgentPluginSearchPaths,
 	resolveAgentsConfigDirPath,
 	resolveChatWorkspacePath,
-	resolveClineDataDir,
+	resolveKlyntDataDir,
 	resolveConfiguredPluginModulePaths,
 	resolveConnectorDataDir,
 	resolveConnectorSettingsPath,
@@ -38,46 +38,46 @@ import {
 } from "./paths";
 
 type EnvSnapshot = {
-	CLINE_DIR: string | undefined;
-	CLINE_DATA_DIR: string | undefined;
-	CLINE_CONNECTOR_DATA_DIR: string | undefined;
-	CLINE_CONNECTOR_SETTINGS_PATH: string | undefined;
-	CLINE_DB_DATA_DIR: string | undefined;
-	CLINE_GLOBAL_SETTINGS_PATH: string | undefined;
-	CLINE_MCP_SETTINGS_PATH: string | undefined;
-	CLINE_PROVIDER_SETTINGS_PATH: string | undefined;
-	CLINE_SESSION_DATA_DIR: string | undefined;
-	CLINE_TEAM_DATA_DIR: string | undefined;
+	KLYNT_DIR: string | undefined;
+	KLYNT_DATA_DIR: string | undefined;
+	KLYNT_CONNECTOR_DATA_DIR: string | undefined;
+	KLYNT_CONNECTOR_SETTINGS_PATH: string | undefined;
+	KLYNT_DB_DATA_DIR: string | undefined;
+	KLYNT_GLOBAL_SETTINGS_PATH: string | undefined;
+	KLYNT_MCP_SETTINGS_PATH: string | undefined;
+	KLYNT_PROVIDER_SETTINGS_PATH: string | undefined;
+	KLYNT_SESSION_DATA_DIR: string | undefined;
+	KLYNT_TEAM_DATA_DIR: string | undefined;
 };
 
 function captureEnv(): EnvSnapshot {
 	return {
-		CLINE_DIR: process.env.CLINE_DIR,
-		CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
-		CLINE_CONNECTOR_DATA_DIR: process.env.CLINE_CONNECTOR_DATA_DIR,
-		CLINE_CONNECTOR_SETTINGS_PATH: process.env.CLINE_CONNECTOR_SETTINGS_PATH,
-		CLINE_DB_DATA_DIR: process.env.CLINE_DB_DATA_DIR,
-		CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
-		CLINE_MCP_SETTINGS_PATH: process.env.CLINE_MCP_SETTINGS_PATH,
-		CLINE_PROVIDER_SETTINGS_PATH: process.env.CLINE_PROVIDER_SETTINGS_PATH,
-		CLINE_SESSION_DATA_DIR: process.env.CLINE_SESSION_DATA_DIR,
-		CLINE_TEAM_DATA_DIR: process.env.CLINE_TEAM_DATA_DIR,
+		KLYNT_DIR: process.env.KLYNT_DIR,
+		KLYNT_DATA_DIR: process.env.KLYNT_DATA_DIR,
+		KLYNT_CONNECTOR_DATA_DIR: process.env.KLYNT_CONNECTOR_DATA_DIR,
+		KLYNT_CONNECTOR_SETTINGS_PATH: process.env.KLYNT_CONNECTOR_SETTINGS_PATH,
+		KLYNT_DB_DATA_DIR: process.env.KLYNT_DB_DATA_DIR,
+		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
+		KLYNT_MCP_SETTINGS_PATH: process.env.KLYNT_MCP_SETTINGS_PATH,
+		KLYNT_PROVIDER_SETTINGS_PATH: process.env.KLYNT_PROVIDER_SETTINGS_PATH,
+		KLYNT_SESSION_DATA_DIR: process.env.KLYNT_SESSION_DATA_DIR,
+		KLYNT_TEAM_DATA_DIR: process.env.KLYNT_TEAM_DATA_DIR,
 	};
 }
 
 function restoreEnv(snapshot: EnvSnapshot): void {
-	process.env.CLINE_DATA_DIR = snapshot.CLINE_DATA_DIR;
-	process.env.CLINE_CONNECTOR_DATA_DIR = snapshot.CLINE_CONNECTOR_DATA_DIR;
-	process.env.CLINE_CONNECTOR_SETTINGS_PATH =
-		snapshot.CLINE_CONNECTOR_SETTINGS_PATH;
-	process.env.CLINE_DIR = snapshot.CLINE_DIR;
-	process.env.CLINE_DB_DATA_DIR = snapshot.CLINE_DB_DATA_DIR;
-	process.env.CLINE_GLOBAL_SETTINGS_PATH = snapshot.CLINE_GLOBAL_SETTINGS_PATH;
-	process.env.CLINE_MCP_SETTINGS_PATH = snapshot.CLINE_MCP_SETTINGS_PATH;
-	process.env.CLINE_PROVIDER_SETTINGS_PATH =
-		snapshot.CLINE_PROVIDER_SETTINGS_PATH;
-	process.env.CLINE_SESSION_DATA_DIR = snapshot.CLINE_SESSION_DATA_DIR;
-	process.env.CLINE_TEAM_DATA_DIR = snapshot.CLINE_TEAM_DATA_DIR;
+	process.env.KLYNT_DATA_DIR = snapshot.KLYNT_DATA_DIR;
+	process.env.KLYNT_CONNECTOR_DATA_DIR = snapshot.KLYNT_CONNECTOR_DATA_DIR;
+	process.env.KLYNT_CONNECTOR_SETTINGS_PATH =
+		snapshot.KLYNT_CONNECTOR_SETTINGS_PATH;
+	process.env.KLYNT_DIR = snapshot.KLYNT_DIR;
+	process.env.KLYNT_DB_DATA_DIR = snapshot.KLYNT_DB_DATA_DIR;
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH = snapshot.KLYNT_GLOBAL_SETTINGS_PATH;
+	process.env.KLYNT_MCP_SETTINGS_PATH = snapshot.KLYNT_MCP_SETTINGS_PATH;
+	process.env.KLYNT_PROVIDER_SETTINGS_PATH =
+		snapshot.KLYNT_PROVIDER_SETTINGS_PATH;
+	process.env.KLYNT_SESSION_DATA_DIR = snapshot.KLYNT_SESSION_DATA_DIR;
+	process.env.KLYNT_TEAM_DATA_DIR = snapshot.KLYNT_TEAM_DATA_DIR;
 }
 
 describe("storage path resolution", () => {
@@ -85,6 +85,25 @@ describe("storage path resolution", () => {
 
 	afterEach(() => {
 		restoreEnv(snapshot);
+	});
+
+	it("ignores legacy CLINE_DIR and ~/.cline and defaults to ~/.klynt/data", () => {
+		const homeRoot = mkdtempSync(join(tmpdir(), "klynt-legacy-ignore-"));
+		const previousHome = process.env.HOME ?? "~";
+		const previousLegacyDir = process.env.CLINE_DIR;
+		try {
+			mkdirSync(join(homeRoot, ".cline", "data"), { recursive: true });
+			setHomeDir(homeRoot);
+			delete process.env.KLYNT_DIR;
+			delete process.env.KLYNT_DATA_DIR;
+			process.env.CLINE_DIR = join(homeRoot, "legacy-cline-dir");
+			expect(resolveKlyntDataDir()).toBe(join(homeRoot, ".klynt", "data"));
+		} finally {
+			setHomeDir(previousHome);
+			if (previousLegacyDir === undefined) delete process.env.CLINE_DIR;
+			else process.env.CLINE_DIR = previousLegacyDir;
+			rmSync(homeRoot, { recursive: true, force: true });
+		}
 	});
 
 	it("only auto-discovers Agent Plugins from the user home", () => {
@@ -101,53 +120,53 @@ describe("storage path resolution", () => {
 		}
 	});
 
-	it("uses CLINE_DATA_DIR as-is when set", () => {
+	it("uses KLYNT_DATA_DIR as-is when set", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
-		expect(resolveClineDataDir()).toBe("/tmp/cline-data");
+		expect(resolveKlyntDataDir()).toBe("/tmp/klynt-data");
 	});
 
-	it("falls back to CLINE_DATA_DIR/sessions for session storage", () => {
+	it("falls back to KLYNT_DATA_DIR/sessions for session storage", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_SESSION_DATA_DIR;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_SESSION_DATA_DIR;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
-		expect(resolveSessionDataDir()).toBe(join("/tmp/cline-data", "sessions"));
+		expect(resolveSessionDataDir()).toBe(join("/tmp/klynt-data", "sessions"));
 	});
 
-	it("falls back to CLINE_DATA_DIR/teams for team storage", () => {
+	it("falls back to KLYNT_DATA_DIR/teams for team storage", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_TEAM_DATA_DIR;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_TEAM_DATA_DIR;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
-		expect(resolveTeamDataDir()).toBe(join("/tmp/cline-data", "teams"));
+		expect(resolveTeamDataDir()).toBe(join("/tmp/klynt-data", "teams"));
 	});
 
-	it("falls back to CLINE_DATA_DIR/connectors for connector storage", () => {
+	it("falls back to KLYNT_DATA_DIR/connectors for connector storage", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_CONNECTOR_DATA_DIR;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_CONNECTOR_DATA_DIR;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
 		expect(resolveConnectorDataDir()).toBe(
-			join("/tmp/cline-data", "connectors"),
+			join("/tmp/klynt-data", "connectors"),
 		);
 	});
 
-	it("falls back to CLINE_DATA_DIR/connectors/settings.json for connector settings", () => {
+	it("falls back to KLYNT_DATA_DIR/connectors/settings.json for connector settings", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_CONNECTOR_DATA_DIR;
-		delete process.env.CLINE_CONNECTOR_SETTINGS_PATH;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_CONNECTOR_DATA_DIR;
+		delete process.env.KLYNT_CONNECTOR_SETTINGS_PATH;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
 		expect(resolveConnectorSettingsPath()).toBe(
-			join("/tmp/cline-data", "connectors", CLINE_CONNECTOR_SETTINGS_FILE_NAME),
+			join("/tmp/klynt-data", "connectors", KLYNT_CONNECTOR_SETTINGS_FILE_NAME),
 		);
 	});
 
-	it("uses CLINE_CONNECTOR_SETTINGS_PATH as-is when set", () => {
+	it("uses KLYNT_CONNECTOR_SETTINGS_PATH as-is when set", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_CONNECTOR_SETTINGS_PATH =
+		process.env.KLYNT_CONNECTOR_SETTINGS_PATH =
 			"/tmp/cline-connectors/custom-settings.json";
 
 		expect(resolveConnectorSettingsPath()).toBe(
@@ -155,96 +174,95 @@ describe("storage path resolution", () => {
 		);
 	});
 
-	it("falls back to CLINE_DATA_DIR/db for sqlite storage", () => {
+	it("falls back to KLYNT_DATA_DIR/db for sqlite storage", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_DB_DATA_DIR;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_DB_DATA_DIR;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
-		expect(resolveDbDataDir()).toBe(join("/tmp/cline-data", "db"));
+		expect(resolveDbDataDir()).toBe(join("/tmp/klynt-data", "db"));
 	});
 
-	it("falls back to CLINE_DATA_DIR/settings/providers.json for provider settings", () => {
+	it("falls back to KLYNT_DATA_DIR/settings/providers.json for provider settings", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_PROVIDER_SETTINGS_PATH;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_PROVIDER_SETTINGS_PATH;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
 		expect(resolveProviderSettingsPath()).toBe(
-			join("/tmp/cline-data", "settings", "providers.json"),
+			join("/tmp/klynt-data", "settings", "providers.json"),
 		);
 	});
 
-	it("falls back to CLINE_DATA_DIR/settings/global-settings.json for global settings", () => {
+	it("falls back to KLYNT_DATA_DIR/settings/global-settings.json for global settings", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
 		expect(resolveGlobalSettingsPath()).toBe(
-			join("/tmp/cline-data", "settings", "global-settings.json"),
+			join("/tmp/klynt-data", "settings", "global-settings.json"),
 		);
 	});
 
-	it("falls back to CLINE_DATA_DIR/settings/cline_mcp_settings.json for MCP settings", () => {
+	it("falls back to KLYNT_DATA_DIR/settings/klynt_mcp_settings.json for MCP settings", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_MCP_SETTINGS_PATH;
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		delete process.env.KLYNT_MCP_SETTINGS_PATH;
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
 		expect(resolveMcpSettingsPath()).toBe(
-			join("/tmp/cline-data", "settings", CLINE_MCP_SETTINGS_FILE_NAME),
+			join("/tmp/klynt-data", "settings", KLYNT_MCP_SETTINGS_FILE_NAME),
 		);
 	});
 
-	it("falls back to ~/.cline/.agents for agent configs", () => {
+	it("falls back to ~/.klynt/.agents for agent configs", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_DIR = "/tmp/home/.cline";
+		process.env.KLYNT_DIR = "/tmp/home/.klynt";
 
 		expect(resolveAgentsConfigDirPath()).toBe(
-			join("/tmp/home", ".cline", AGENT_CONFIG_DIRECTORY_NAME),
+			join("/tmp/home", ".klynt", AGENT_CONFIG_DIRECTORY_NAME),
 		);
 	});
 
-	it("resolves global hooks from ~/.cline", () => {
+	it("resolves global hooks from ~/.klynt", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_DIR = "/tmp/home/.cline";
-		process.env.CLINE_DATA_DIR = "/tmp/home/.cline/data";
+		process.env.KLYNT_DIR = "/tmp/home/.klynt";
+		process.env.KLYNT_DATA_DIR = "/tmp/home/.klynt/data";
 
 		expect(resolveHooksConfigSearchPaths()).toEqual(
 			expect.arrayContaining([
-				join("/tmp/home", ".cline", HOOKS_CONFIG_DIRECTORY_NAME),
+				join("/tmp/home", ".klynt", HOOKS_CONFIG_DIRECTORY_NAME),
 			]),
 		);
 		expect(resolveHooksConfigSearchPaths()).not.toContain(
-			join("/tmp/home", ".cline", "data", HOOKS_CONFIG_DIRECTORY_NAME),
+			join("/tmp/home", ".klynt", "data", HOOKS_CONFIG_DIRECTORY_NAME),
 		);
 	});
 
-	it("resolves global rules from ~/.cline", () => {
+	it("resolves global rules from ~/.klynt", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_DIR = "/tmp/home/.cline";
-		process.env.CLINE_DATA_DIR = "/tmp/home/.cline/data";
+		process.env.KLYNT_DIR = "/tmp/home/.klynt";
+		process.env.KLYNT_DATA_DIR = "/tmp/home/.klynt/data";
 
 		expect(resolveRulesConfigSearchPaths()).toEqual(
 			expect.arrayContaining([
 				resolveGlobalAgentsRulesPath(),
-				join("/tmp/home", ".cline", RULES_CONFIG_DIRECTORY_NAME),
+				join("/tmp/home", ".klynt", RULES_CONFIG_DIRECTORY_NAME),
 				// xdg-user-dir's unconfigured Documents fallback (cline/cline#13542)
 				join(
 					dirname(dirname(resolveGlobalAgentsRulesPath())),
-					"Cline",
+					"Klynt",
 					"Rules",
 				),
 			]),
 		);
 		expect(resolveRulesConfigSearchPaths()).not.toContain(
-			join("/tmp/home", ".cline", "data", RULES_CONFIG_DIRECTORY_NAME),
+			join("/tmp/home", ".klynt", "data", RULES_CONFIG_DIRECTORY_NAME),
 		);
 	});
 
-	it("resolves both workspace rule layouts (.clinerules and .cline/rules)", () => {
+	it("resolves the workspace rules directory", () => {
 		const workspacePath = join("/repo", "demo");
 
 		expect(resolveWorkspaceRulesConfigPaths(workspacePath)).toEqual([
-			join(workspacePath, ".clinerules"),
-			join(workspacePath, ".cline", RULES_CONFIG_DIRECTORY_NAME),
+			join(workspacePath, ".klynt", RULES_CONFIG_DIRECTORY_NAME),
 		]);
 		expect(resolveRulesConfigSearchPaths(workspacePath)).toEqual(
 			expect.arrayContaining(resolveWorkspaceRulesConfigPaths(workspacePath)),
@@ -265,11 +283,11 @@ describe("storage path resolution", () => {
 				globalPaths.filter(
 					(candidate) =>
 						candidate ===
-						join("/tmp", "user", "OneDrive", "Documents", "Cline", "Rules"),
+						join("/tmp", "user", "OneDrive", "Documents", "Klynt", "Rules"),
 				),
 			).toHaveLength(1);
 			expect(resolveRulesConfigSearchPaths("/repo/demo")).toContain(
-				join("/tmp", "user", "OneDrive", "Documents", "Cline", "Rules"),
+				join("/tmp", "user", "OneDrive", "Documents", "Klynt", "Rules"),
 			);
 		} finally {
 			process.env.OneDrive = previousOneDrive;
@@ -296,18 +314,17 @@ describe("storage path resolution", () => {
 		}
 	});
 
-	it("resolves legacy and new workflow paths, with .cline paths later for duplicate-name precedence", () => {
+	it("resolves workspace, Documents, and global workflow paths", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_DIR = "/tmp/home/.cline";
+		process.env.KLYNT_DIR = "/tmp/home/.klynt";
 		const workspacePath = "/repo/demo";
 
 		const paths = resolveWorkflowsConfigSearchPaths(workspacePath);
 
 		expect(paths).toEqual([
-			join(workspacePath, ".clinerules", "workflows"),
-			expect.stringContaining(join("Documents", "Cline", "Workflows")),
-			join("/tmp/home", ".cline", "workflows"),
-			join(workspacePath, ".cline", "workflows"),
+			join(workspacePath, ".klynt", "workflows"),
+			expect.stringContaining(join("Documents", "Klynt", "Workflows")),
+			join("/tmp/home", ".klynt", "workflows"),
 		]);
 	});
 });
@@ -320,48 +337,48 @@ describe("chat workspace paths", () => {
 	});
 
 	it("exports the canonical path segments", () => {
-		expect(CLINE_WORKSPACES_DIRECTORY_NAME).toBe("workspaces");
-		expect(CLINE_CHAT_WORKSPACE_DIRECTORY_NAME).toBe("chat");
+		expect(KLYNT_WORKSPACES_DIRECTORY_NAME).toBe("workspaces");
+		expect(KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME).toBe("chat");
 	});
 
-	it("resolves the shared chat workspace under the cline data dir", () => {
+	it("resolves the shared chat workspace under the klynt data dir", () => {
 		snapshot = captureEnv();
-		delete process.env.CLINE_DATA_DIR;
-		process.env.CLINE_DIR = "/tmp/home/.cline";
+		delete process.env.KLYNT_DATA_DIR;
+		process.env.KLYNT_DIR = "/tmp/home/.klynt";
 
 		expect(resolveChatWorkspacePath()).toBe(
-			join("/tmp/home/.cline", "data", "workspaces", "chat"),
+			join("/tmp/home/.klynt", "data", "workspaces", "chat"),
 		);
 	});
 
-	it("honors the CLINE_DATA_DIR override", () => {
+	it("honors the KLYNT_DATA_DIR override", () => {
 		snapshot = captureEnv();
-		process.env.CLINE_DATA_DIR = "/tmp/cline-data";
+		process.env.KLYNT_DATA_DIR = "/tmp/klynt-data";
 
 		expect(resolveChatWorkspacePath()).toBe(
-			join("/tmp/cline-data", "workspaces", "chat"),
+			join("/tmp/klynt-data", "workspaces", "chat"),
 		);
 	});
 
 	it.each([
-		"/home/user/.cline/data/workspaces/chat",
-		"//home//user//.cline//data//workspaces//chat//",
-		"C:\\Users\\dev\\.cline\\data\\workspaces\\chat\\",
-		"\\\\server\\share\\.cline\\data\\workspaces\\chat",
+		"/home/user/.klynt/data/workspaces/chat",
+		"//home//user//.klynt//data//workspaces//chat//",
+		"C:\\Users\\dev\\.klynt\\data\\workspaces\\chat\\",
+		"\\\\server\\share\\.klynt\\data\\workspaces\\chat",
 	])("recognizes chat workspace root %s", (path) => {
 		expect(isChatWorkspacePath(path)).toBe(true);
 	});
 
 	it.each([
-		".cline/data/workspaces/chat",
+		".klynt/data/workspaces/chat",
 		"/tmp/chat",
 		"/tmp/cline/sessions/session-a1b2c3-temp/project",
 		"/home/user/cline/data/workspaces/chat",
-		"/home/user/.cline/workspaces/chat",
-		"/home/user/.cline/data/other/chat",
-		"/home/user/.cline/data/workspaces/Chat",
-		"/home/user/.cline/data/workspaces/chat/my-app",
-		"/home/user/.cline/data/workspaces",
+		"/home/user/.klynt/workspaces/chat",
+		"/home/user/.klynt/data/other/chat",
+		"/home/user/.klynt/data/workspaces/Chat",
+		"/home/user/.klynt/data/workspaces/chat/my-app",
+		"/home/user/.klynt/data/workspaces",
 	])("rejects non-chat workspace path %s", (path) => {
 		expect(isChatWorkspacePath(path)).toBe(false);
 	});
@@ -575,7 +592,7 @@ describe("Cline plugin discovery boundary", () => {
 		const packageDir = join(root, "declared");
 		writeFile(
 			join(packageDir, "package.json"),
-			JSON.stringify({ cline: { plugins: [{ paths: ["entry.ts"] }] } }),
+			JSON.stringify({ klynt: { plugins: [{ paths: ["entry.ts"] }] } }),
 		);
 		const entryPath = writeFile(
 			join(packageDir, "entry.ts"),

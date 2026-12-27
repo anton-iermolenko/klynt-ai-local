@@ -14,7 +14,7 @@ import { $ } from "bun";
 import { resolveSdkRuntimeBuildId } from "../../sdk/packages/core/scripts/runtime-build-id";
 import { copyBundledSamplePlugins } from "../../sdk/scripts/sample-plugins";
 
-const sourcemap = Bun.env.CLINE_SOURCEMAPS === "1" ? "linked" : "none";
+const sourcemap = Bun.env.KLYNT_SOURCEMAPS === "1" ? "linked" : "none";
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(rootDir, "../../");
 const hubWebviewSourcePath = join(repoRoot, "apps/cline-hub/src/webview");

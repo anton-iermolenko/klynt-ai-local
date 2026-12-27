@@ -8,7 +8,7 @@
 |---|---|
 | You need built-in tools (bash, editor, etc.) | You only need custom tools |
 | You want session persistence to disk | Stateless is fine |
-| You need config discovery from `.cline/` dirs | You handle config yourself |
+| You need config discovery from `.klynt/` dirs | You handle config yourself |
 | You want scheduled/automated agents | You don't need scheduling |
 | You need multi-client session sharing | Single-process is fine |
 | You're building a full application | You want minimal dependencies |
@@ -56,7 +56,7 @@ ClineCore provides these tools automatically when `enableTools: true`:
 
 ### Config Discovery
 
-ClineCore watches `.cline/` directories for:
+ClineCore watches `.klynt/` directories for:
 - Rules (system prompt additions)
 - Skills (domain knowledge)
 - Workflows (multi-step procedures)
@@ -116,7 +116,7 @@ ClineCore results use `AgentResult` with `.text` (not `.outputText` like the sta
 
 Sessions are stored at:
 ```
-~/.cline/data/sessions/
+~/.klynt/data/sessions/
   sessions.db       # SQLite database
   [session-id].json # Message history
 ```

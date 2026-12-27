@@ -19,20 +19,19 @@ import {
 } from "node:path";
 import type { PluginManifest } from "..";
 import {
-	CLINE_CHAT_WORKSPACE_DIRECTORY_NAME,
-	CLINE_WORKSPACES_DIRECTORY_NAME,
+	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
+	KLYNT_WORKSPACES_DIRECTORY_NAME,
 } from "./chat-workspace-paths";
 
 // Keep the structural pieces browser-safe while exposing them through the
 // canonical Node storage-path module alongside the data-dir resolver.
 export {
-	CLINE_CHAT_WORKSPACE_DIRECTORY_NAME,
-	CLINE_WORKSPACES_DIRECTORY_NAME,
+	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
+	KLYNT_WORKSPACES_DIRECTORY_NAME,
 	isChatWorkspacePath,
 } from "./chat-workspace-paths";
 
-const DEPRECATED_CONFIG_DIR = ".clinerules";
-const CLINE_CONFIG_DIR = ".cline";
+const KLYNT_CONFIG_DIR = ".klynt";
 /**
  * Claude Code's project directory. Skills authored for Claude Code live in
  * `.claude/skills`, which is documented as a supported project skill location,
@@ -62,7 +61,7 @@ export const AGENTS_RULES_FILE_NAME = "AGENTS.md";
  * it the discriminator between the two package lanes:
  *
  * - Agent plugin  -> `<root>/plugin.json`, discovered under `.agents/plugins`
- * - Cline plugin  -> a JS/TS module, discovered under `.cline/plugins`
+ * - Cline plugin  -> a JS/TS module, discovered under `.klynt/plugins`
  *
  * Cline plugin discovery treats it as a hard stop: a directory carrying this
  * file is never scanned for Cline plugin modules, so a plugin authored for
@@ -79,14 +78,14 @@ export const AGENT_PLUGIN_MANIFEST_FILE_NAME = "plugin.json";
  */
 export function resolveChatWorkspacePath(): string {
 	return join(
-		resolveClineDataDir(),
-		CLINE_WORKSPACES_DIRECTORY_NAME,
-		CLINE_CHAT_WORKSPACE_DIRECTORY_NAME,
+		resolveKlyntDataDir(),
+		KLYNT_WORKSPACES_DIRECTORY_NAME,
+		KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
 	);
 }
 
-export const CLINE_MCP_SETTINGS_FILE_NAME = "cline_mcp_settings.json";
-export const CLINE_CONNECTOR_SETTINGS_FILE_NAME = "settings.json";
+export const KLYNT_MCP_SETTINGS_FILE_NAME = "klynt_mcp_settings.json";
+export const KLYNT_CONNECTOR_SETTINGS_FILE_NAME = "settings.json";
 
 function resolveDefaultHomeDir(): string {
 	const envHome = process?.env?.HOME?.trim();
@@ -132,42 +131,42 @@ export function setHomeDirIfUnset(dir: string) {
 	HOME_DIR = trimmed;
 }
 
-let CLINE_DIR: string | undefined;
-let CLINE_DIR_SET_EXPLICITLY = false;
+let KLYNT_DIR: string | undefined;
+let KLYNT_DIR_SET_EXPLICITLY = false;
 
-export function setClineDir(dir: string): void {
+export function setKlyntDir(dir: string): void {
 	const trimmed = dir.trim();
 	if (!trimmed) {
 		return;
 	}
-	CLINE_DIR = trimmed;
-	CLINE_DIR_SET_EXPLICITLY = true;
+	KLYNT_DIR = trimmed;
+	KLYNT_DIR_SET_EXPLICITLY = true;
 }
 
-export function setClineDirIfUnset(dir: string): void {
-	if (CLINE_DIR_SET_EXPLICITLY) {
+export function setKlyntDirIfUnset(dir: string): void {
+	if (KLYNT_DIR_SET_EXPLICITLY) {
 		return;
 	}
 	const trimmed = dir.trim();
 	if (!trimmed) {
 		return;
 	}
-	CLINE_DIR = trimmed;
+	KLYNT_DIR = trimmed;
 }
 
-export function resolveClineDir(): string {
-	if (CLINE_DIR) {
-		return CLINE_DIR;
+export function resolveKlyntDir(): string {
+	if (KLYNT_DIR) {
+		return KLYNT_DIR;
 	}
-	const envDir = process.env.CLINE_DIR?.trim();
+	const envDir = process.env.KLYNT_DIR?.trim();
 	if (envDir) {
 		return envDir;
 	}
-	return join(HOME_DIR, ".cline");
+	return join(HOME_DIR, ".klynt");
 }
 
-export function resolveDocumentsClineDirectoryPath(): string {
-	return join(HOME_DIR, "Documents", "Cline");
+export function resolveDocumentsKlyntDirectoryPath(): string {
+	return join(HOME_DIR, "Documents", "Klynt");
 }
 
 type DocumentsExtensionName =
@@ -180,39 +179,39 @@ type DocumentsExtensionName =
 export function resolveDocumentsExtensionPath(
 	name: DocumentsExtensionName,
 ): string {
-	return join(resolveDocumentsClineDirectoryPath(), name);
+	return join(resolveDocumentsKlyntDirectoryPath(), name);
 }
 
-export function resolveClineDataDir(): string {
-	const explicitDir = process.env.CLINE_DATA_DIR?.trim();
+export function resolveKlyntDataDir(): string {
+	const explicitDir = process.env.KLYNT_DATA_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveClineDir(), "data");
+	return join(resolveKlyntDir(), "data");
 }
 
 export function resolveSessionDataDir(): string {
-	const explicitDir = process.env.CLINE_SESSION_DATA_DIR?.trim();
+	const explicitDir = process.env.KLYNT_SESSION_DATA_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveClineDataDir(), "sessions");
+	return join(resolveKlyntDataDir(), "sessions");
 }
 
 export function resolveTeamDataDir(): string {
-	const explicitDir = process.env.CLINE_TEAM_DATA_DIR?.trim();
+	const explicitDir = process.env.KLYNT_TEAM_DATA_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveClineDataDir(), "teams");
+	return join(resolveKlyntDataDir(), "teams");
 }
 
 export function resolveConnectorDataDir(): string {
-	const explicitDir = process.env.CLINE_CONNECTOR_DATA_DIR?.trim();
+	const explicitDir = process.env.KLYNT_CONNECTOR_DATA_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveClineDataDir(), "connectors");
+	return join(resolveKlyntDataDir(), "connectors");
 }
 
 /**
@@ -228,7 +227,7 @@ export function resolveConnectorLogPath(
 	const safeChannel = channel.replace(/[^a-zA-Z0-9._-]+/g, "_");
 	const safeKey = instanceKey.replace(/[^a-zA-Z0-9._-]+/g, "_");
 	return join(
-		resolveClineDataDir(),
+		resolveKlyntDataDir(),
 		"logs",
 		"connectors",
 		safeChannel,
@@ -237,19 +236,19 @@ export function resolveConnectorLogPath(
 }
 
 export function resolveConnectorSettingsPath(): string {
-	const explicitPath = process.env.CLINE_CONNECTOR_SETTINGS_PATH?.trim();
+	const explicitPath = process.env.KLYNT_CONNECTOR_SETTINGS_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
-	return join(resolveConnectorDataDir(), CLINE_CONNECTOR_SETTINGS_FILE_NAME);
+	return join(resolveConnectorDataDir(), KLYNT_CONNECTOR_SETTINGS_FILE_NAME);
 }
 
 export function resolveDbDataDir(): string {
-	const explicitDir = process.env.CLINE_DB_DATA_DIR?.trim();
+	const explicitDir = process.env.KLYNT_DB_DATA_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveClineDataDir(), "db");
+	return join(resolveKlyntDataDir(), "db");
 }
 
 /**
@@ -258,7 +257,7 @@ export function resolveDbDataDir(): string {
  * credentials/config stay decoupled from session storage.
  */
 export function resolveConnectorsDbPath(): string {
-	const explicitPath = process.env.CLINE_CONNECTORS_DB_PATH?.trim();
+	const explicitPath = process.env.KLYNT_CONNECTORS_DB_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
@@ -271,7 +270,7 @@ export function resolveConnectorsDbPath(): string {
  * retention, and query patterns stay decoupled from session storage.
  */
 export function resolveCronDbPath(): string {
-	const explicitPath = process.env.CLINE_CRON_DB_PATH?.trim();
+	const explicitPath = process.env.KLYNT_CRON_DB_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
@@ -280,7 +279,7 @@ export function resolveCronDbPath(): string {
 
 /** Path to the dedicated agenda task queue database. */
 export function resolveTasksDbPath(): string {
-	const explicitPath = process.env.CLINE_TASKS_DB_PATH?.trim();
+	const explicitPath = process.env.KLYNT_TASKS_DB_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
@@ -298,27 +297,27 @@ export interface ResolveTaskSpecsDirOptions {
 }
 
 /**
- * Home workspace for agent-created schedules: `~/.cline/schedules/`.
+ * Home workspace for agent-created schedules: `~/.klynt/schedules/`.
  * Agent-created schedules are user-level routines, so they anchor here (and
  * their unattended sessions run here) instead of inheriting whichever chat
  * workspace happened to create them.
  */
 export function resolveAgentSchedulesDir(): string {
-	return join(resolveClineDir(), "schedules");
+	return join(resolveKlyntDir(), "schedules");
 }
 
-/** Global file-backed agenda tasks: `~/.cline/tasks/`. */
+/** Global file-backed agenda tasks: `~/.klynt/tasks/`. */
 export function resolveGlobalTaskSpecsDir(): string {
-	return join(resolveClineDir(), "tasks");
+	return join(resolveKlyntDir(), "tasks");
 }
 
-/** Workspace file-backed agenda tasks: `<workspace>/.cline/tasks/`. */
+/** Workspace file-backed agenda tasks: `<workspace>/.klynt/tasks/`. */
 export function resolveWorkspaceTaskSpecsDir(workspaceRoot: string): string {
 	const normalized = workspaceRoot.trim();
 	if (!normalized) {
 		throw new Error("workspaceRoot is required for workspace task scope");
 	}
-	return join(normalized, ".cline", "tasks");
+	return join(normalized, ".klynt", "tasks");
 }
 
 export function resolveTaskSpecsDir(
@@ -342,7 +341,7 @@ export interface ResolveCronSpecsDirOptions {
 	 * to provide their own merged/global/workspace cron source root.
 	 */
 	cronSpecsDir?: string;
-	/** Defaults to `global`, i.e. `~/.cline/cron`. */
+	/** Defaults to `global`, i.e. `~/.klynt/cron`. */
 	scope?: CronSpecsScope;
 	/** Required when `scope` is `workspace`. */
 	workspaceRoot?: string;
@@ -350,25 +349,25 @@ export interface ResolveCronSpecsDirOptions {
 
 /**
  * Global file-based cron spec authoring directory:
- *   `~/.cline/cron/`
+ *   `~/.klynt/cron/`
  */
 export function resolveGlobalCronSpecsDir(): string {
-	return join(resolveClineDir(), "cron");
+	return join(resolveKlyntDir(), "cron");
 }
 
 /**
  * Workspace file-based cron spec authoring directory reserved for future
  * workspace-scoped automation support:
- *   `${workspaceRoot}/.cline/cron/`
+ *   `${workspaceRoot}/.klynt/cron/`
  */
 export function resolveWorkspaceCronSpecsDir(workspaceRoot: string): string {
-	return join(workspaceRoot, ".cline", "cron");
+	return join(workspaceRoot, ".klynt", "cron");
 }
 
 /**
  * Directory containing file-based cron spec authoring.
  *
- * Default: global `~/.cline/cron/`.
+ * Default: global `~/.klynt/cron/`.
  * One-off: `*.md`
  * Recurring: `*.cron.md`
  * Event-driven: `events/*.event.md`
@@ -429,27 +428,27 @@ export function resolveCronEventsDir(
 }
 
 export function resolveProviderSettingsPath(): string {
-	const explicitPath = process.env.CLINE_PROVIDER_SETTINGS_PATH?.trim();
+	const explicitPath = process.env.KLYNT_PROVIDER_SETTINGS_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
-	return join(resolveClineDataDir(), "settings", "providers.json");
+	return join(resolveKlyntDataDir(), "settings", "providers.json");
 }
 
 export function resolveGlobalSettingsPath(): string {
-	const explicitPath = process.env.CLINE_GLOBAL_SETTINGS_PATH?.trim();
+	const explicitPath = process.env.KLYNT_GLOBAL_SETTINGS_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
-	return join(resolveClineDataDir(), "settings", "global-settings.json");
+	return join(resolveKlyntDataDir(), "settings", "global-settings.json");
 }
 
 export function resolveMcpSettingsPath(): string {
-	const explicitPath = process.env.CLINE_MCP_SETTINGS_PATH?.trim();
+	const explicitPath = process.env.KLYNT_MCP_SETTINGS_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
 	}
-	return join(resolveClineDataDir(), "settings", CLINE_MCP_SETTINGS_FILE_NAME);
+	return join(resolveKlyntDataDir(), "settings", KLYNT_MCP_SETTINGS_FILE_NAME);
 }
 
 function dedupePaths(paths: ReadonlyArray<string>): string[] {
@@ -470,15 +469,14 @@ function getWorkspaceSkillDirectories(workspacePath?: string): string[] {
 		return [];
 	}
 	return [
-		DEPRECATED_CONFIG_DIR,
-		CLINE_CONFIG_DIR,
+		KLYNT_CONFIG_DIR,
 		CLAUDE_CONFIG_DIR,
 		LEGACY_AGENT_SKILLS_CONFIG_DIR,
 	].map((dir) => join(workspacePath, dir, SKILLS_CONFIG_DIRECTORY_NAME));
 }
 
 export function resolveAgentsConfigDirPath(): string {
-	return join(resolveClineDir(), AGENT_CONFIG_DIRECTORY_NAME);
+	return join(resolveKlyntDir(), AGENT_CONFIG_DIRECTORY_NAME);
 }
 
 export function resolveAgentConfigSearchPaths(
@@ -486,7 +484,7 @@ export function resolveAgentConfigSearchPaths(
 ): string[] {
 	return dedupePaths([
 		workspacePath
-			? join(workspacePath, CLINE_CONFIG_DIR, AGENT_CONFIG_DIRECTORY_NAME)
+			? join(workspacePath, KLYNT_CONFIG_DIR, AGENT_CONFIG_DIRECTORY_NAME)
 			: "",
 		resolveAgentsConfigDirPath(),
 	]);
@@ -497,13 +495,10 @@ export function resolveHooksConfigSearchPaths(
 ): string[] {
 	const hooks = [
 		resolveDocumentsExtensionPath("Hooks"),
-		join(resolveClineDir(), HOOKS_CONFIG_DIRECTORY_NAME),
+		join(resolveKlyntDir(), HOOKS_CONFIG_DIRECTORY_NAME),
 	];
 	if (workspacePath) {
-		hooks.push(
-			join(workspacePath, DEPRECATED_CONFIG_DIR, HOOKS_CONFIG_DIRECTORY_NAME),
-			join(workspacePath, CLINE_CONFIG_DIR, HOOKS_CONFIG_DIRECTORY_NAME),
-		);
+		hooks.push(join(workspacePath, KLYNT_CONFIG_DIR, HOOKS_CONFIG_DIRECTORY_NAME));
 	}
 	return dedupePaths(hooks);
 }
@@ -513,7 +508,7 @@ export function resolveSkillsConfigSearchPaths(
 ): string[] {
 	return dedupePaths([
 		...getWorkspaceSkillDirectories(workspacePath),
-		join(resolveClineDir(), SKILLS_CONFIG_DIRECTORY_NAME),
+		join(resolveKlyntDir(), SKILLS_CONFIG_DIRECTORY_NAME),
 		join(
 			HOME_DIR,
 			LEGACY_AGENT_SKILLS_CONFIG_DIR,
@@ -527,19 +522,13 @@ export function resolveGlobalAgentsRulesPath(): string {
 }
 
 /**
- * The workspace-local directories rule files may live in: the legacy
- * `<workspace>/.clinerules` layout and the current
- * `<workspace>/.cline/rules` layout. Every Cline surface (CLI and VS Code
- * extension) must honor both — hosts that hardcode one of them
- * silently drop the other's rules (cline/cline#14186).
+ * Workspace-local rules configuration directory: `<workspace>/.klynt/rules`.
+ * Every Klynt surface (CLI and VS Code extension) resolves rules here.
  */
 export function resolveWorkspaceRulesConfigPaths(
 	workspacePath: string,
 ): string[] {
-	return [
-		join(workspacePath, DEPRECATED_CONFIG_DIR),
-		join(workspacePath, CLINE_CONFIG_DIR, RULES_CONFIG_DIRECTORY_NAME),
-	];
+	return [join(workspacePath, KLYNT_CONFIG_DIR, RULES_CONFIG_DIRECTORY_NAME)];
 }
 
 /**
@@ -570,15 +559,15 @@ function resolveRedirectedDocumentsPaths(): string[] {
  */
 export function resolveGlobalRulesConfigPaths(): string[] {
 	return dedupePaths([
-		join(resolveClineDir(), RULES_CONFIG_DIRECTORY_NAME),
+		join(resolveKlyntDir(), RULES_CONFIG_DIRECTORY_NAME),
 		// The VS Code Rules tab resolves Documents via `xdg-user-dir DOCUMENTS`,
 		// which prints bare $HOME when unconfigured (WSL/headless), putting
-		// global rules at ~/Cline/Rules instead of ~/Documents/Cline/Rules
+		// global rules at ~/Klynt/Rules instead of ~/Documents/Klynt/Rules
 		// (cline/cline#13542).
-		join(HOME_DIR, "Cline", "Rules"),
+		join(HOME_DIR, "Klynt", "Rules"),
 		resolveDocumentsExtensionPath("Rules"),
 		...resolveRedirectedDocumentsPaths().map((documentsPath) =>
-			join(documentsPath, "Cline", "Rules"),
+			join(documentsPath, "Klynt", "Rules"),
 		),
 	]);
 }
@@ -605,13 +594,10 @@ export function resolveWorkflowsConfigSearchPaths(
 ): string[] {
 	return dedupePaths([
 		workspacePath
-			? join(workspacePath, ".clinerules", WORKFLOWS_CONFIG_DIRECTORY_NAME)
+			? join(workspacePath, KLYNT_CONFIG_DIR, WORKFLOWS_CONFIG_DIRECTORY_NAME)
 			: "",
 		resolveDocumentsExtensionPath("Workflows"),
-		join(resolveClineDir(), WORKFLOWS_CONFIG_DIRECTORY_NAME),
-		workspacePath
-			? join(workspacePath, ".cline", WORKFLOWS_CONFIG_DIRECTORY_NAME)
-			: "",
+		join(resolveKlyntDir(), WORKFLOWS_CONFIG_DIRECTORY_NAME),
 	]);
 }
 
@@ -619,8 +605,8 @@ export function resolvePluginConfigSearchPaths(
 	workspacePath?: string,
 ): string[] {
 	return dedupePaths([
-		workspacePath ? join(workspacePath, ".cline", PLUGINS_DIRECTORY_NAME) : "",
-		join(resolveClineDir(), PLUGINS_DIRECTORY_NAME),
+		workspacePath ? join(workspacePath, KLYNT_CONFIG_DIR, PLUGINS_DIRECTORY_NAME) : "",
+		join(resolveKlyntDir(), PLUGINS_DIRECTORY_NAME),
 		resolveDocumentsExtensionPath("Plugins"),
 	]);
 }
@@ -685,12 +671,12 @@ function readPluginPackageManifest(
 ): PluginPackageManifest | null {
 	try {
 		const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8")) as {
-			cline?: PluginPackageManifest;
+			klynt?: PluginPackageManifest;
 		};
-		if (!packageJson.cline || typeof packageJson.cline !== "object") {
+		if (!packageJson.klynt || typeof packageJson.klynt !== "object") {
 			return null;
 		}
-		return packageJson.cline;
+		return packageJson.klynt;
 	} catch {
 		return null;
 	}
@@ -770,7 +756,7 @@ function isPathWithin(parentPath: string, childPath: string): boolean {
 
 /**
  * Human-readable name for a plugin module entry. Package-backed plugins
- * (e.g. `~/.cline/plugins/_installed/<id>/package/index.ts`) are named after
+ * (e.g. `~/.klynt/plugins/_installed/<id>/package/index.ts`) are named after
  * the `name` in the nearest ancestor `package.json` within `searchRoot`, so
  * every install doesn't surface as "index". Bare module files fall back to
  * the file basename.
@@ -920,7 +906,7 @@ export function ensureHookLogDir(filePath?: string): string {
 		ensureParentDir(filePath);
 		return dirname(filePath);
 	}
-	const dir = join(resolveClineDataDir(), "logs");
+	const dir = join(resolveKlyntDataDir(), "logs");
 	if (!existsSync(dir)) {
 		mkdirSync(dir, { recursive: true });
 	}

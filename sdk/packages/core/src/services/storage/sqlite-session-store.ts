@@ -50,7 +50,7 @@ export class SqliteSessionStore implements SessionStore {
 			return this.db;
 		}
 		const db = loadSqliteDb(this.sessionDbPath());
-		ensureSessionSchema(db, { includeLegacyMigrations: true });
+		ensureSessionSchema(db);
 
 		this.db = db;
 		return db;

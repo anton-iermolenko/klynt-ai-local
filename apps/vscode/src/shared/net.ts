@@ -56,7 +56,7 @@
  * VSCode transparently pulls trusted certificates from the operating system
  * and configures node trust.
  *
- * The CLI's npm wrapper (bin/cline) does the same automatically: it harvests
+ * The CLI's npm wrapper (bin/klynt) does the same automatically: it harvests
  * the OS trust store and points the child's NODE_EXTRA_CA_CERTS at a managed
  * bundle, because the Bun runtime does not read the OS store on its own. A
  * user-set NODE_EXTRA_CA_CERTS is merged in rather than replaced.
@@ -73,9 +73,9 @@
  *
  * 1. Verify proxy env vars: `echo $http_proxy $https_proxy`
  * 2. Check certificates: `echo $NODE_EXTRA_CA_CERTS` (should point to PEM file)
- * 3. View logs: check for network-related failures in ~/.cline/data/logs/cline.log
- *    (CLI, override with CLINE_LOG_PATH). If the hub is involved, also check
- *    ~/.cline/data/logs/hub-daemon.log.
+ * 3. View logs: check for network-related failures in ~/.klynt/data/logs/Klynt.log
+ *    (CLI, override with KLYNT_LOG_PATH). If the hub is involved, also check
+ *    ~/.klynt/data/logs/hub-daemon.log.
  * 4. Test connection: Use `curl -x host:port` etc. to isolate proxy
  *    configuration versus client issues.
  *

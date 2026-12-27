@@ -33,7 +33,7 @@ describe("expandSlashCommands", () => {
 
 	it("resolves a typed filename to a frontmatter-renamed workflow via records", () => {
 		const renamed = [workflow("ship-it", "Ship it carefully.")]
-		const records = [{ name: "ship-it", filePath: "/repo/.clinerules/workflows/release.md" }]
+		const records = [{ name: "ship-it", filePath: "/repo/.klynt/workflows/release.md" }]
 		expect(expandSlashCommands("/release.md", renamed, { workflowRecords: records })).toBe("Ship it carefully.")
 		// The renamed command stays governed by its file's toggle.
 		expect(
@@ -51,7 +51,7 @@ describe("expandSlashCommands", () => {
 		const renamed: AvailableRuntimeCommand[] = [
 			{ id: "ship it", name: "ship-it", instructions: "Ship it carefully.", kind: "workflow" },
 		]
-		const records = [{ id: "ship it", name: "Ship It", filePath: "/repo/.clinerules/workflows/release.md" }]
+		const records = [{ id: "ship it", name: "Ship It", filePath: "/repo/.klynt/workflows/release.md" }]
 		expect(expandSlashCommands("/release.md", renamed, { workflowRecords: records })).toBe("Ship it carefully.")
 		// The renamed command stays governed by its file's toggle.
 		expect(
@@ -119,14 +119,14 @@ describe("buildDisabledWorkflowNames", () => {
 	it("disables records whose file toggle is off, by exact command name", () => {
 		const disabled = buildDisabledWorkflowNames({
 			records: [
-				{ name: "Release", filePath: "/home/user/Documents/Cline/Workflows/Release.md" },
-				{ name: "notes", filePath: "/home/user/Documents/Cline/Workflows/notes.txt" },
-				{ name: "keep", filePath: "/home/user/Documents/Cline/Workflows/keep.md" },
+				{ name: "Release", filePath: "/home/user/Documents/Klynt/Workflows/Release.md" },
+				{ name: "notes", filePath: "/home/user/Documents/Klynt/Workflows/notes.txt" },
+				{ name: "keep", filePath: "/home/user/Documents/Klynt/Workflows/keep.md" },
 			],
 			globalToggles: {
-				"/home/user/Documents/Cline/Workflows/Release.md": false,
-				"/home/user/Documents/Cline/Workflows/notes.txt": false,
-				"/home/user/Documents/Cline/Workflows/keep.md": true,
+				"/home/user/Documents/Klynt/Workflows/Release.md": false,
+				"/home/user/Documents/Klynt/Workflows/notes.txt": false,
+				"/home/user/Documents/Klynt/Workflows/keep.md": true,
 			},
 		})
 		expect(disabled).toEqual(new Set(["Release", "notes"]))
@@ -134,8 +134,8 @@ describe("buildDisabledWorkflowNames", () => {
 
 	it("matches the toggle by file basename even when frontmatter renames the command", () => {
 		const disabled = buildDisabledWorkflowNames({
-			records: [{ name: "ship-it", filePath: "/repo/.clinerules/workflows/release.md" }],
-			workspaceToggles: { "/repo/.clinerules/workflows/release.md": false },
+			records: [{ name: "ship-it", filePath: "/repo/.klynt/workflows/release.md" }],
+			workspaceToggles: { "/repo/.klynt/workflows/release.md": false },
 		})
 		expect(disabled).toEqual(new Set(["ship-it"]))
 	})
@@ -143,19 +143,19 @@ describe("buildDisabledWorkflowNames", () => {
 	it("keeps a name enabled when any scope has it enabled", () => {
 		// Legacy expansion searched enabled workflows across scopes, so a
 		// disabled workspace file must not shadow an enabled global one.
-		const records = [{ name: "release", filePath: "/repo/.clinerules/workflows/release.md" }]
+		const records = [{ name: "release", filePath: "/repo/.klynt/workflows/release.md" }]
 		expect(
 			buildDisabledWorkflowNames({
 				records,
 				globalToggles: { "/global/dir/release.md": true },
-				workspaceToggles: { "/repo/.clinerules/workflows/release.md": false },
+				workspaceToggles: { "/repo/.klynt/workflows/release.md": false },
 			}),
 		).toEqual(new Set())
 		expect(
 			buildDisabledWorkflowNames({
 				records,
 				globalToggles: { "/global/dir/release.md": false },
-				workspaceToggles: { "/repo/.clinerules/workflows/release.md": true },
+				workspaceToggles: { "/repo/.klynt/workflows/release.md": true },
 			}),
 		).toEqual(new Set())
 	})
@@ -165,10 +165,10 @@ describe("buildDisabledWorkflowNames", () => {
 			records: [
 				{ name: "deploy", filePath: "/global/dir/deploy.md" },
 				{ name: "keep", filePath: "/global/dir/keep.md" },
-				{ name: "hotfix", filePath: "C:\\repo\\.clinerules\\workflows\\hotfix.md" },
+				{ name: "hotfix", filePath: "C:\\repo\\.klynt\\workflows\\hotfix.md" },
 			],
 			globalToggles: { "/global/dir/deploy.md": false, "/global/dir/keep.md": true },
-			workspaceToggles: { "C:\\repo\\.clinerules\\workflows\\hotfix.md": false },
+			workspaceToggles: { "C:\\repo\\.klynt\\workflows\\hotfix.md": false },
 		})
 		expect(disabled).toEqual(new Set(["deploy", "hotfix"]))
 	})

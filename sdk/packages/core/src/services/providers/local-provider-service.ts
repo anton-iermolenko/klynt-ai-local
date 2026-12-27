@@ -61,7 +61,7 @@ import { isProviderSettingsUsable } from "./provider-readiness";
 
 export { ensureCustomProvidersLoaded } from "./local-provider-registry";
 
-const CLINE_PROVIDER_ID = "cline";
+const KLYNT_PROVIDER_ID = "cline";
 
 export interface UpdateLocalProviderRequest {
 	providerId: string;
@@ -1071,7 +1071,7 @@ export async function getLocalProviderModels(
 	const id = providerId.trim();
 	const modelMap = await resolveProviderModelMap(id, config, options);
 	let models = toSortedProviderModels(modelMap);
-	if (id === CLINE_PROVIDER_ID) {
+	if (id === KLYNT_PROVIDER_ID) {
 		// Stamp the recommended-feed tiers onto the list so every client's
 		// picker gets Recommended/Free/Subscribed data without fetching and
 		// joining the feed itself. A miss only means models without tier

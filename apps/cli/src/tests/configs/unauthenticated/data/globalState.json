@@ -28,7 +28,6 @@
 	"liteLlmBaseUrl": null,
 	"liteLlmApiKey": null,
 	"liteLlmModelId": null,
-	"clineApiKey": null,
 	"taskHistory": [],
 	"remoteRulesToggles": {},
 	"remoteWorkflowToggles": {},

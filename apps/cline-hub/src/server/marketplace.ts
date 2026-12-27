@@ -26,7 +26,7 @@ import {
 	uninstallMarketplaceEntry as uninstallCoreMarketplaceEntry,
 	uninstallPlugin as uninstallLocalPlugin,
 } from "@cline/core";
-import { resolveClineDir } from "@cline/shared/storage";
+import { resolveKlyntDir } from "@cline/shared/storage";
 import { deleteMcpServer, readMcpServersResponse } from "./mcp";
 import type { JsonRecord } from "./types";
 
@@ -444,7 +444,7 @@ export function buildMarketplaceMcpInput(args: string[]): JsonRecord {
 }
 
 function resolveClineInvocation(): { command: string; argsPrefix: string[] } {
-	const wrapperPath = process.env.CLINE_WRAPPER_PATH?.trim();
+	const wrapperPath = process.env.KLYNT_WRAPPER_PATH?.trim();
 	if (wrapperPath) {
 		return { command: wrapperPath, argsPrefix: [] };
 	}
@@ -578,7 +578,7 @@ function getOfficialPluginInstallPath(source: string): string | undefined {
 	if (!isOfficialPluginSlug(slug)) return undefined;
 	const sourceKey = `official:#plugins/${slug}`;
 	return join(
-		resolveClineDir(),
+		resolveKlyntDir(),
 		"plugins",
 		"_installed",
 		"official",
@@ -635,7 +635,7 @@ function getSkillInstallCandidates(entry: MarketplaceInstallInput): string[] {
 
 function getGlobalSkillPaths(skillName: string): string[] {
 	return [
-		join(resolveClineDir(), "skills", skillName, "SKILL.md"),
+		join(resolveKlyntDir(), "skills", skillName, "SKILL.md"),
 		join(resolveHomeDir(), ".agents", "skills", skillName, "SKILL.md"),
 	].filter((path, index, paths) => paths.indexOf(path) === index);
 }

@@ -1,0 +1,25 @@
+# task_0112 remaining `cline` occurrence allowlist (A5-2/A5-3)
+
+Scope: user-visible path roots, env vars and stored/user-visible JSON keys were moved to `.klynt` / `.klynt-goals` / `KLYNT_*` / `Klynt` (see `docs/klynt/configuration.md`). This file records intentional `cline` occurrences left after A5-2/A5-3; any other `.cline` / `.clinerules` / `CLINE_*` / old storage-key hit is a regression.
+
+## Allowed categories
+
+1. **Workspace package names and imports** — `@cline/*` package scope, workspace directory `sdk/packages/*`, imports, lockfile and build scripts. Package names are intentionally unchanged (Q4). `apps/cline-hub` directory/package also keeps its `@cline/cline-hub` package name.
+2. **Protobuf / gRPC / wire compatibility** — `apps/vscode/proto/cline/**` package path and `java_package = "bot.cline.proto"`; proto/gRPC service and message names; existing wire field names such as `cline_version`, `cline_account_id`, `global_cline_rules_toggles`, `local_cline_rules_toggles`, `ClineRulesToggles`; generated files under `src/generated/**` and `sdk/**/dist/**`. Internal TS keys were renamed (`klyntVersion`, `klyntAccountId`, `globalKlyntRulesToggles`, `localKlyntRulesToggles`); boundary converters keep the old wire names (`apps/vscode/scripts/generate-state-proto.mjs`, `updateSettingsCli.ts`, `updateTaskSettings.ts`, `api-configuration-conversion.ts`, `refreshRules.ts`, `toggleClineRule.ts`).
+3. **Hook / host-bridge wire contracts** — hook payload protobuf field `cline_version` (`proto/cline/hooks.proto`) is translated to JSON `klyntVersion` before user hook scripts run; `HostBridge` env payload field `clineVersion` (`proto/host/env.proto`, `getHostVersion.ts`) stays for the host bridge wire contract; webhook SQL provenance column `cline_version` stays.
+4. **Provider / model / product provenance** — API provider id `"cline"` / `"cline-pass"` (Cline API provider), model catalog system provider, removed-provider fixture `apps/cli/src/tests/configs/removed-provider/data/settings/providers.json`, `sdk/packages/llms/src/tests/live-providers.example.json`; upstream attribution/links (`github.com/cline/cline`, `docs.cline.bot`, `api.cline.bot` in historical docs/comments), MCP meta key `io.cline/files-download`, upstream issue/PR references.
+5. **VS Code identity / command IDs** — `cline.*` command/configuration/view IDs, `saoudrizwan.cline-nightly` launch configs, `apps/vscode/src/registry.ts` `claude-dev -> cline` fallback, VS Code example contribution in `apps/examples/vscode/package.json`; VS Code extension identity migration is tracked outside A5-2/A5-3.
+6. **Internal class/file names and test fixtures** — `ClineFileStorage`, `ClineRulesToggles` TS type (wire-shape compatibility), `ClineTempManager`, `ClineClientIdentity`, `@cline/core`/`@cline/shared` identifiers, `cli.e2e`/provider tests and e2e fixture strings that exercise upstream provider behavior. CSS/DOM prefixes `cline-ui-*`, `cline-chat-*`, `cline-markdown`, hub theme ids `cline-hub-theme*`, `tmpdir()` prefixes and Git stash message markers (`cline checkpoint ...`) are internal compatibility identifiers, not storage roots or user JSON keys.
+7. **Repository authoring docs** — tracked `.clinerules/*` development guidance (e.g. `.clinerules/general.md`, `.clinerules/overview.md`, `.clinerules/hooks/README.md`), `.github/copilot-instructions.md` link, `sdk-api-handler.ts` comment referencing `.clinerules/network.md`, and `apps/vscode/.vscodeignore` excluding the dev-only `.clinerules/` directory; these are repo docs, not runtime rule discovery.
+8. **Cross-tool / external CLI compatibility ids** — `.claude` / `.agents` / `AGENTS.md` lanes unchanged per disposition; `npx skills` still receives `--agent cline` (the installed skills CLI has no `klynt` agent and maps `cline` to `.agents/skills/`, which Klynt scans); connector adapter persisted instance ids (`cline-slack`, `cline-discord`, `cline-gchat`, `cline_bot`), ACP client names (`cline-acp`, `cline-cli`, `cline-cli-zen`), hub daemon flags/paths (`--cline-hub-daemon`), and internal prompt/default env names (`CLINE_RULES`, `CLINE_METADATA`, `CLINE_DEFAULT_MODEL_ID`, `CLINE_ENVIRONMENTS`).
+9. **Regression tests that intentionally prove legacy data is ignored** — `sdk/packages/shared/src/storage/paths.test.ts` (`CLINE_DIR` and `~/.cline` ignored), `sdk/packages/core/src/extensions/config/user-instruction-config-loader.test.ts` (`.clinerules` ignored), `provider-settings-manager.test.ts` / `provider-settings-normalization.test.ts` (no legacy globalState/secrets migration), `migration-registry.test.ts` (empty migration registry is a no-op).
+
+## Suggested audit command
+
+```bash
+# Old path roots, legacy env vars, old stored keys (excluding this allowlist / changelogs / generated code)
+git grep -n -I -E '(\.cline([^a-zA-Z0-9_-]|$)|\.clinerules|\.clineignore|\.cline-goals|\bCLINE_[A-Z0-9_]+|clineVersion|clineAccountId|cline_mcp_settings\.json)' -- \
+  ':!**/CHANGELOG.md' ':!**/generated/**' ':!local/notes/task_0112-rebrand-allowlist.md'
+```
+
+Expected results are only the categories above (and test fixtures intentionally named in category 9).

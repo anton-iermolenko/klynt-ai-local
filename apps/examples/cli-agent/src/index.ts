@@ -5,7 +5,7 @@ import { z } from "zod";
 const agent = new Agent({
 	providerId: "cline",
 	modelId: "anthropic/claude-sonnet-4.6",
-	apiKey: process.env.CLINE_API_KEY,
+	apiKey: process.env.KLYNT_API_KEY,
 	systemPrompt: "You are a helpful assistant in a terminal chat. Be concise.",
 	maxIterations: 10,
 	tools: [

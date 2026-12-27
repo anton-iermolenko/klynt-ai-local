@@ -58,33 +58,33 @@ function resolveDefaultHomeDir(): string {
 	return "~";
 }
 
-function resolveClineDirPath(): string {
-	const explicitDir = process.env.CLINE_DIR?.trim();
+function resolveKlyntDirPath(): string {
+	const explicitDir = process.env.KLYNT_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveDefaultHomeDir(), ".cline");
+	return join(resolveDefaultHomeDir(), ".klynt");
 }
 
-function resolveClineDataDirPath(): string {
-	const explicitDir = process.env.CLINE_DATA_DIR?.trim();
+function resolveKlyntDataDirPath(): string {
+	const explicitDir = process.env.KLYNT_DATA_DIR?.trim();
 	if (explicitDir) {
 		return explicitDir;
 	}
-	return join(resolveClineDirPath(), "data");
+	return join(resolveKlyntDirPath(), "data");
 }
 
 function resolveGlobalAgentsDirPath(): string {
-	return join(resolveClineDataDirPath(), "settings", "agents");
+	return join(resolveKlyntDataDirPath(), "settings", "agents");
 }
 
 const HANDOFFS_DIR = join(
-	resolveClineDataDirPath(),
+	resolveKlyntDataDirPath(),
 	"plugins",
 	"subagents",
 	"handoffs",
 );
-const GLOBAL_SKILLS_DIR = join(resolveClineDataDirPath(), "settings", "skills");
+const GLOBAL_SKILLS_DIR = join(resolveKlyntDataDirPath(), "settings", "skills");
 
 // Agent and skill definitions live in the `agents/` and `skills/`
 // directories alongside this file. They are loaded at runtime from disk.
@@ -97,15 +97,15 @@ const HANDOFF_PATH_MAX_LENGTH = 240;
 const envOr = (key: string, fallback: string): string =>
 	process.env[key]?.trim() || fallback;
 
-const DEFAULT_PROVIDER_ID = envOr("CLINE_SUBAGENT_PROVIDER_ID", "cline");
+const DEFAULT_PROVIDER_ID = envOr("KLYNT_SUBAGENT_PROVIDER_ID", "cline");
 const DEFAULT_MODEL_ID = envOr(
-	"CLINE_SUBAGENT_MODEL_ID",
+	"KLYNT_SUBAGENT_MODEL_ID",
 	"anthropic/claude-sonnet-4.6",
 );
 type SubagentBackendMode = "auto" | "hub" | "local";
 
-const DEFAULT_BACKEND_MODE = envOr("CLINE_SUBAGENTS_BACKEND_MODE", "auto");
-const DEFAULT_AGENT_PRESET = envOr("CLINE_SUBAGENT_DEFAULT_PRESET", "phantom");
+const DEFAULT_BACKEND_MODE = envOr("KLYNT_SUBAGENTS_BACKEND_MODE", "auto");
+const DEFAULT_AGENT_PRESET = envOr("KLYNT_SUBAGENT_DEFAULT_PRESET", "phantom");
 
 // ---------------------------------------------------------------------------
 // Agent & Skill Definitions
@@ -236,7 +236,7 @@ function readAgentDefinitions(baseCwd: string): AgentDefinition[] {
 	const dirs: Array<{ path: string; source: AgentDefinition["source"] }> = [
 		{ path: BUNDLED_AGENTS_DIR, source: "bundled" },
 		{ path: resolveGlobalAgentsDirPath(), source: "global" },
-		{ path: join(baseCwd, ".cline", "agents"), source: "project" },
+		{ path: join(baseCwd, ".klynt", "agents"), source: "project" },
 	];
 	const defs = new Map<string, AgentDefinition>();
 	for (const { path, source } of dirs) {
@@ -260,7 +260,7 @@ function readSkillDefinitions(baseCwd: string): SkillDefinition[] {
 	const dirs: Array<{ path: string; source: SkillDefinition["source"] }> = [
 		{ path: BUNDLED_SKILLS_DIR, source: "bundled" },
 		{ path: GLOBAL_SKILLS_DIR, source: "global" },
-		{ path: join(baseCwd, ".cline", "skills"), source: "project" },
+		{ path: join(baseCwd, ".klynt", "skills"), source: "project" },
 	];
 	const defs = new Map<string, SkillDefinition>();
 	for (const { path, source } of dirs) {
@@ -599,7 +599,7 @@ const plugin: AgentPlugin = {
 					retryable: false,
 					async execute(input, ctx) {
 						const mgr = await getSessionManager();
-						const baseCwd = envOr("CLINE_SUBAGENT_CWD", process.cwd());
+						const baseCwd = envOr("KLYNT_SUBAGENT_CWD", process.cwd());
 						const defs = readAgentDefinitions(baseCwd);
 						const presetName = input.preset ?? DEFAULT_AGENT_PRESET;
 						const def = defs.find((d) => d.name === presetName);
@@ -691,7 +691,7 @@ const plugin: AgentPlugin = {
 						"List the available subagent presets, including bundled, global, and project-level definitions.",
 					inputSchema: z.object({}).strict(),
 					async execute(_input, _ctx) {
-						const baseCwd = envOr("CLINE_SUBAGENT_CWD", process.cwd());
+						const baseCwd = envOr("KLYNT_SUBAGENT_CWD", process.cwd());
 						const agents = readAgentDefinitions(baseCwd).map((a) => ({
 							name: a.name,
 							description: a.description,
@@ -851,7 +851,7 @@ const plugin: AgentPlugin = {
 						"List the available skill definitions from bundled, global, and project-level directories.",
 					inputSchema: z.object({}).strict(),
 					async execute(_input, _ctx) {
-						const baseCwd = envOr("CLINE_SUBAGENT_CWD", process.cwd());
+						const baseCwd = envOr("KLYNT_SUBAGENT_CWD", process.cwd());
 						const skills = readSkillDefinitions(baseCwd);
 						return {
 							skills: skills.map((s) => ({
@@ -882,7 +882,7 @@ const plugin: AgentPlugin = {
 						"Get a skill by name, including the instructions that should be followed for that specialization.",
 					inputSchema: GetSkillInput,
 					async execute(input, _ctx) {
-						const baseCwd = envOr("CLINE_SUBAGENT_CWD", process.cwd());
+						const baseCwd = envOr("KLYNT_SUBAGENT_CWD", process.cwd());
 						const skills = readSkillDefinitions(baseCwd);
 						const skill = skills.find((s) => s.name === input.name);
 						if (!skill) {

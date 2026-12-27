@@ -184,7 +184,7 @@ The hub health endpoint includes its `hubId`. Restart callers compare this insta
 2. `@cline/core` selects `HubRuntimeHost` or `RemoteRuntimeHost` through `packages/core/src/runtime/host.ts`.
 3. When no compatible local hub is already discovered, `@cline/core` can spawn a detached hub daemon and reconnect through discovery. The spawner waits up to 15s for the daemon to publish a usable discovery record (cold starts of the compiled binary on Windows regularly need more than the previous 8s). If the daemon still fails to come up, the runtime host's `No compatible hub runtime is available` error carries the underlying reason, and the daemon reports its own startup failure to telemetry (`hub.daemon.startup`) before exiting.
 4. Hosts attach and detach from shared sessions without stopping the authority runtime, so another client can keep streaming or resume the same session later.
-   One daemon serves every Cline client on the machine, and a hub-hosted session's telemetry carries only its own client (`clientName`/`clientVersion`), so the daemon also records *whose build started it*. The spawner stamps `CLINE_HUB_LAUNCHER_CLIENT`, `CLINE_HUB_LAUNCHER_VERSION`, and `CLINE_HUB_LAUNCHER_TRANSPORT` on the daemon environment (`withHubLauncherIdentity` in `@cline/shared`), defaulting to the spawning process's `ClineClientIdentity` and `local`. An embedding host that starts the hub through the CLI stamps itself first, and a stamp already present is kept as a whole, so the CLI that performs the spawn never records its own name or fills in its version next to the host's name. SSH remote hubs are stamped by the client over the `env` prefix of the remote `hub ensure` command with `transport=ssh`. The daemon claims the stamp out of its environment at startup (`claimHubLauncherIdentity`, same hazard as the daemon sentinel: hosted sessions spawn processes that inherit the environment, and a hub one of them starts must record itself) and publishes it with its build id and executable name as OTel resource attributes: `cline.hub.launcher.client`, `cline.hub.launcher.version`, `cline.hub.launcher.transport`, `cline.hub.build_id`, `cline.hub.runtime`. Collectors and Langfuse surface these as `resourceAttributes.*`, so a hosted session whose hub was started by the CLI is attributable to that CLI build.
+   One daemon serves every Cline client on the machine, and a hub-hosted session's telemetry carries only its own client (`clientName`/`clientVersion`), so the daemon also records *whose build started it*. The spawner stamps `KLYNT_HUB_LAUNCHER_CLIENT`, `KLYNT_HUB_LAUNCHER_VERSION`, and `KLYNT_HUB_LAUNCHER_TRANSPORT` on the daemon environment (`withHubLauncherIdentity` in `@cline/shared`), defaulting to the spawning process's `ClineClientIdentity` and `local`. An embedding host that starts the hub through the CLI stamps itself first, and a stamp already present is kept as a whole, so the CLI that performs the spawn never records its own name or fills in its version next to the host's name. SSH remote hubs are stamped by the client over the `env` prefix of the remote `hub ensure` command with `transport=ssh`. The daemon claims the stamp out of its environment at startup (`claimHubLauncherIdentity`, same hazard as the daemon sentinel: hosted sessions spawn processes that inherit the environment, and a hub one of them starts must record itself) and publishes it with its build id and executable name as OTel resource attributes: `cline.hub.launcher.client`, `cline.hub.launcher.version`, `cline.hub.launcher.transport`, `cline.hub.build_id`, `cline.hub.runtime`. Collectors and Langfuse surface these as `resourceAttributes.*`, so a hosted session whose hub was started by the CLI is attributable to that CLI build.
 5. The hub-hosted runtime executes the agent loop using `@cline/agents` and `@cline/llms`.
 6. `@cline/core` hub services broker sessions, events, approvals, schedules, and client-owned runtime capabilities such as session-local tool executors.
 7. Hub event forwarding preserves structured streaming lifecycle boundaries: text/reasoning deltas, final text/reasoning completion, tool start/update/finish, and agent done events are translated across the hub transport so host UIs can reliably close loading/streaming state. `run.started` is emitted only after the target session is resolved and carries the originating command's `requestId` and `clientId`, allowing multi-client hosts to correlate delivery acknowledgments.
@@ -362,7 +362,7 @@ clients preserve an omitted `cwd` and `workspaceRoot` across the transport so
 the hub-side execution host can place the session in the shared chat
 workspace on its own filesystem at
 `<cline-data-dir>/workspaces/chat` (by default
-`~/.cline/data/workspaces/chat`). The chat workspace is seeded with an
+`~/.klynt/data/workspaces/chat`). The chat workspace is seeded with an
 `AGENTS.md` rules file that tells the agent to treat the session as a chat
 and to create a named project folder only when the user asks for one.
 The resolved paths are returned in the session snapshot and are the source of
@@ -456,7 +456,7 @@ Cache eviction releases cache-owned text only; original output remains under ord
 
 1. A host or core wrapper fetches a normalized `RemoteConfigBundle`.
 2. `@cline/shared/remote-config` caches the bundle when configured.
-3. Shared remote-config materializes managed rules/workflows/skills under workspace-local `.cline/<plugin>/`.
+3. Shared remote-config materializes managed rules/workflows/skills under workspace-local `.klynt/<plugin>/`.
 4. Shared remote-config derives generic OpenTelemetry config and session blob upload metadata from the bundle.
 5. `@cline/core` exposes the app-facing integration wrapper that applies extensions, telemetry, and session metadata to `StartSessionInput`.
 6. `@cline/core` consumes the prepared local overrides during local bootstrap.
@@ -597,7 +597,7 @@ IDs must be span attributes, not only observation metadata, for Langfuse trackin
 In the collector relay path, spans use the existing host OTLP exporter. The
 collector owns Langfuse credentials and downstream filtering and sampling.
 The relay exists only when the host registered a traces exporter, which release
-builds inline at build time (`OTEL_TRACES_EXPORTER`, `CLINE_TRACE_*`) into the
+builds inline at build time (`OTEL_TRACES_EXPORTER`, `KLYNT_TRACE_*`) into the
 CLI, the extension, and the desktop backend and its bundled CLI; a packaged
 app has no runtime environment to read them from. The `--telemetry-selfcheck`
 report includes `traces_exporter` so publish workflows can gate on it.
@@ -693,7 +693,7 @@ Plugin code never runs on a host's main thread. Every plugin a session uses
 goes through one `PluginRegistry` per process (`getProcessPluginRegistry()`,
 `extensions/plugin/plugin-registry.ts`). The registry owns status, failure
 counting, timeouts, the session policy, and reload; the execution mode
-(`CLINE_PLUGIN_MODE`, `resolvePluginExecutionMode`) only decides which
+(`KLYNT_PLUGIN_MODE`, `resolvePluginExecutionMode`) only decides which
 isolated transport a session's copy of a plugin runs in:
 
 - `worker` (default): each plugin runs in its own worker thread per session
@@ -832,7 +832,7 @@ manifests, including browser subpaths. Hosts ship this directory as one artifact
 - `SubprocessSandbox` (sandbox mode): JSON IPC to a `node`/`bun` child with
   stdout ignored.
 
-Core resolves the complete artifact through `CLINE_PLUGIN_RUNTIME_DIR`, a
+Core resolves the complete artifact through `KLYNT_PLUGIN_RUNTIME_DIR`, a
 package-local `plugin-runtime` directory, or embedded resources. Source hosts
 prefer their sibling TypeScript bootstrap over packaged runtimes so development
 and tests execute the current bootstrap and module importer without rebuilding.
@@ -884,7 +884,7 @@ work, while errors from a listed plugin's handler remain visible.
 Sandboxed plugin subprocesses and workers are session-local but lazily recreatable. Core
 reclaims a sandbox after 30 minutes without an in-flight RPC call (configurable
 through `PluginSandboxOptions.idleTimeoutMs` or
-`CLINE_PLUGIN_IDLE_TIMEOUT_MS`), and the next plugin call starts and
+`KLYNT_PLUGIN_IDLE_TIMEOUT_MS`), and the next plugin call starts and
 reinitializes it transparently. Pending requests are associated with the child
 generation that owns them so an old process exiting cannot reject work sent to
 its replacement. The bootstrap also exits when its parent IPC channel
@@ -953,8 +953,8 @@ and `AgendaTaskRunRecord`; orchestration and persistence remain in
   lifecycle, approval, run, or session-link state. Hub commands, file import,
   and the agent tool all route mutations through that boundary.
 - User-editable intent is represented as Markdown with YAML frontmatter in
-  `~/.cline/tasks/*.task.md` for global tasks and
-  `<workspace>/.cline/tasks/*.task.md` for workspace tasks. Operational fields
+  `~/.klynt/tasks/*.task.md` for global tasks and
+  `<workspace>/.klynt/tasks/*.task.md` for workspace tasks. Operational fields
   such as status, revision, approval, and session IDs are not writable in a
   spec. `AgendaTaskSpecFileStore` confines paths to the selected task directory
   and writes specs atomically.
@@ -1055,7 +1055,7 @@ and `AgendaTaskRunRecord`; orchestration and persistence remain in
 
 `@cline/core` ships a file-based automation subsystem under
 `packages/core/src/cron/`. It lets operators author recurring and one-off
-tasks as Markdown files under global `~/.cline/cron/` by default, and
+tasks as Markdown files under global `~/.klynt/cron/` by default, and
 event-driven tasks as `events/*.event.md` specs. All trigger kinds run
 through the same durable queue and runtime handlers. `ClineCore` exposes the
 SDK-facing `cline.automation.*` entry points; `CronService` is the internal
@@ -1070,11 +1070,11 @@ orchestrator used by core and hub layers.
    expressions and timezones are validated before a spec can become
    runnable.
 2. **Store** (`cron/store/sqlite-cron-store.ts`): owns `cron.db` at
-   `resolveCronDbPath()` (default `.cline/data/db/cron.db`). Schema is
+   `resolveCronDbPath()` (default `.klynt/data/db/cron.db`). Schema is
    bootstrapped from `cron/store/cron-schema.ts` — sessions and cron live in separate
    DBs so their lifecycles stay decoupled.
 3. **Reconciler** (`cron/specs/cron-reconciler.ts`): scans the configured cron specs
-   directory (global `~/.cline/cron/` by default, or workspace-scoped when
+   directory (global `~/.klynt/cron/` by default, or workspace-scoped when
    configured), parses each file independently, and upserts spec state.
    Invalid specs are recorded
    with `parse_status='invalid'` so state is durable rather than silently
@@ -1125,7 +1125,7 @@ orchestrator used by core and hub layers.
    source as `sessionHistoryOrigin.trigger` in session metadata. Event runs
    include the normalized trigger event context in the prompt.
 8. **Reports** (`cron/reports/cron-report-writer.ts`): writes
-   `.cline/cron/reports/<run-id>.md` with run frontmatter plus
+   `.klynt/cron/reports/<run-id>.md` with run frontmatter plus
    `## Summary`, `## Usage`, `## Tool Calls`, and, for event runs,
    `## Trigger Event` sections.
 9. **Service** (`cron/service/cron-service.ts`): orchestrates all of the above.
@@ -1134,7 +1134,7 @@ orchestrator used by core and hub layers.
    through the `cron.event.ingest` command.
 
 The detached hub daemon passes its workspace root as `cronOptions`, so
-normal CLI/hub startup watches `${workspaceRoot}/.cline/cron/` without a
+normal CLI/hub startup watches `${workspaceRoot}/.klynt/cron/` without a
 custom host needing to opt in.
 
 Programmatic hub schedules are stored as `cron_specs` with source
@@ -1262,7 +1262,7 @@ state. Without it, the local behavior described below is unchanged.
 
 Composio management in the desktop sidecar and tool registration/execution in
 local runtimes (including the detached hub) require the account-scoped PostHog
-flag `CLINE_COMPOSIO_BETA` to be exactly `true`. The shared core account flag
+flag `KLYNT_COMPOSIO_BETA` to be exactly `true`. The shared core account flag
 evaluator reads the current Cline account ID from provider settings, caches the
 evaluation in memory for one minute, and discards grants on account changes.
 Missing identity, provider configuration, or flag values deny access; internal
@@ -1459,7 +1459,7 @@ limits, cancellation, and registration lifetime.
 executor. A self-contained `web-page-worker.mjs` performs bounded download, PDF
 extraction, regex execution and file-backed document operations. CLI, extension
 and desktop packaging ship the worker; a custom bundler can set
-`CLINE_WEB_PAGE_WORKER_PATH`. Persistent handles are scoped to the data directory
+`KLYNT_WEB_PAGE_WORKER_PATH`. Persistent handles are scoped to the data directory
 and workspace, with shared source provenance, TTL, eviction and output limits.
 
 Search discovery is independent of page research. `webSearchProvider` selects

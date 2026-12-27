@@ -2,7 +2,7 @@ import { getLocalModelDefaults, localModelProfileKey } from "@cline/core"
 import { isLocalHostingProvider, type LocalInferenceSettings, localInferenceUserOverrides } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import { StateManager } from "@/core/storage/StateManager"
-import { getProviderSettingsManager } from "../provider-migration"
+import { getProviderSettingsManager } from "../provider-settings"
 import type { AwsProviderConfig, EffectiveProviderConfig, GcpProviderConfig, ProviderId } from "./contracts"
 import { toSdkProviderId } from "./sdk-provider-id"
 

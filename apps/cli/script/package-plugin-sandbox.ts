@@ -40,7 +40,7 @@ export async function verifyPackagedPluginSandbox(
 				...process.env,
 				NODE_PATH: "",
 				NODE_OPTIONS: "",
-				CLINE_WRAPPER_PATH: "",
+				KLYNT_WRAPPER_PATH: "",
 			},
 			stdio: ["ignore", "ignore", "pipe", "ipc"],
 		});

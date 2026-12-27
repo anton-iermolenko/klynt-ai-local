@@ -51,7 +51,7 @@ cline schedule executions <schedule-id>
 
 ## File-Based Specs
 
-Create Markdown files in `~/.cline/cron/` (global) or `.cline/cron/` (workspace):
+Create Markdown files in `~/.klynt/cron/` (global) or `.klynt/cron/` (workspace):
 
 ### Recurring Schedule
 
@@ -203,7 +203,7 @@ ctx.automation.ingestEvent({
 
 ## Run Reports
 
-Each completed run writes a Markdown report to `.cline/cron/reports/<run-id>.md` with:
+Each completed run writes a Markdown report to `.klynt/cron/reports/<run-id>.md` with:
 - Run metadata (spec, trigger, timing)
 - Summary of agent output
 - Usage (tokens, cost)

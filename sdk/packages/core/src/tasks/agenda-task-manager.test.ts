@@ -503,8 +503,8 @@ describe("AgendaTaskManager", () => {
 					expectedContentHash: goodSource.contentHash,
 				},
 			);
-			const badSpecsDir = join(badWorkspace, ".cline", "tasks");
-			const badSpecsBackup = join(badWorkspace, ".cline", "tasks-real");
+			const badSpecsDir = join(badWorkspace, ".klynt", "tasks");
+			const badSpecsBackup = join(badWorkspace, ".klynt", "tasks-real");
 			renameSync(badSpecsDir, badSpecsBackup);
 			symlinkSync(badSpecsBackup, badSpecsDir, "dir");
 

@@ -8,15 +8,15 @@ import {
 	type HubProtocolMetadata,
 	isHubProtocolCompatible,
 } from "@cline/shared";
-import { resolveClineDataDir, resolveClineDir } from "@cline/shared/storage";
+import { resolveKlyntDataDir, resolveKlyntDir } from "@cline/shared/storage";
 import corePackage from "../../../package.json";
 
 declare const __CLINE_CORE_RUNTIME_BUILD_ID__: string | undefined;
 declare const __CLINE_CORE_RUNTIME_BUILD_EPOCH_MS__: number | undefined;
 
-const HUB_DISCOVERY_ENV = "CLINE_HUB_DISCOVERY_PATH";
-const HUB_BUILD_ID_ENV = "CLINE_HUB_BUILD_ID";
-const HUB_BUILD_EPOCH_ENV = "CLINE_HUB_BUILD_EPOCH_MS";
+const HUB_DISCOVERY_ENV = "KLYNT_HUB_DISCOVERY_PATH";
+const HUB_BUILD_ID_ENV = "KLYNT_HUB_BUILD_ID";
+const HUB_BUILD_EPOCH_ENV = "KLYNT_HUB_BUILD_EPOCH_MS";
 const HUB_STARTUP_LOCK_MAX_AGE_MS = 30_000;
 const HUB_STARTUP_LOCK_WAIT_MS = 15_000;
 const HUB_STARTUP_LOCK_POLL_MS = 100;
@@ -329,7 +329,7 @@ export function resolveHubOwnerContext(
 	const discoveryPath =
 		process.env[HUB_DISCOVERY_ENV]?.trim() ||
 		join(
-			resolveClineDataDir(),
+			resolveKlyntDataDir(),
 			"locks",
 			"hub",
 			"owners",
@@ -653,4 +653,4 @@ export function isDiscoveryFilePresent(pathname: string): boolean {
 	return existsSync(pathname);
 }
 
-export { resolveClineDataDir, resolveClineDir };
+export { resolveKlyntDataDir, resolveKlyntDir };

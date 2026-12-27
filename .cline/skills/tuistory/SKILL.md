@@ -25,18 +25,18 @@ For full upstream docs: `curl -s https://raw.githubusercontent.com/remorses/tuis
 
 ## Driving the Cline TUI headlessly
 
-Launch the TUI in an isolated environment so you don't touch real user config (`~/.cline`):
+Launch the TUI in an isolated environment so you don't touch real user config (`~/.klynt`):
 
 ```bash
 cd apps/cli
 DATA_DIR=$(mktemp -d) && HOME_DIR=$(mktemp -d)
 bunx tuistory -s cline --cols 120 --rows 36 \
-  --env HOME=$HOME_DIR --env CLINE_DATA_DIR=$DATA_DIR \
-  --env CLINE_DISABLE_CLINE_PASS_NOTICE=1 --env CLINE_TELEMETRY_DISABLED=1 \
+  --env HOME=$HOME_DIR --env KLYNT_DATA_DIR=$DATA_DIR \
+  --env KLYNT_DISABLE_KLYNT_PASS_NOTICE=1 --env KLYNT_TELEMETRY_DISABLED=1 \
   -- bun src/index.ts --provider anthropic -m claude-sonnet-4-6 -k test-key
 ```
 
-The dummy `-k test-key` renders the full chat UI; only an actual agent turn would fail. For recorded LLM turns, use the VCR cassettes described in `apps/cli/src/tests/helpers/env.ts` (`CLINE_VCR=playback` + `CLINE_VCR_CASSETTE`). Real turns need a provider credential (e.g. `ANTHROPIC_API_KEY`, `CLINE_API_KEY`).
+The dummy `-k test-key` renders the full chat UI; only an actual agent turn would fail. For recorded LLM turns, use the VCR cassettes described in `apps/cli/src/tests/helpers/env.ts` (`KLYNT_VCR=playback` + `KLYNT_VCR_CASSETTE`). Real turns need a provider credential (e.g. `ANTHROPIC_API_KEY`, `KLYNT_API_KEY`).
 
 Then use an **observe → act → observe** loop:
 

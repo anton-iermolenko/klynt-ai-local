@@ -141,7 +141,7 @@ export class AcpAgent implements Agent {
 
 	isSessionReady() {
 		// Require authentication unless an API key is provided via env var.
-		if (!this.authResult && !process.env.CLINE_API_KEY) {
+		if (!this.authResult && !process.env.KLYNT_API_KEY) {
 			// Check for valid persisted credentials from a previous session
 			// before forcing the client to re-authenticate.
 			this.authResult = this.tryRestoreAuth();
@@ -178,7 +178,7 @@ export class AcpAgent implements Agent {
 
 		const defaultMode = "act";
 		const providerId =
-			process.env.CLINE_PROVIDER ?? this.authResult?.providerId ?? "cline";
+			process.env.KLYNT_PROVIDER ?? this.authResult?.providerId ?? "cline";
 
 		const providerModels = await Llms.getModelsForProvider(
 			providerId,
@@ -189,7 +189,7 @@ export class AcpAgent implements Agent {
 		// nothing to `cline`, and vice versa.
 		const defaultModelId = await resolveDefaultModelId(
 			providerId,
-			process.env.CLINE_MODEL,
+			process.env.KLYNT_MODEL,
 			providerModels,
 		);
 
@@ -251,7 +251,7 @@ export class AcpAgent implements Agent {
 				// as a new session, with the model resolved against the
 				// provider's own catalog just like newSession.
 				const providerId =
-					process.env.CLINE_PROVIDER ?? this.authResult?.providerId ?? "cline";
+					process.env.KLYNT_PROVIDER ?? this.authResult?.providerId ?? "cline";
 				const providerModels = await Llms.getModelsForProvider(
 					providerId,
 					CHAT_MODEL_QUERY_OPTIONS,
@@ -264,7 +264,7 @@ export class AcpAgent implements Agent {
 					currentProviderId: providerId,
 					currentModelId: await resolveDefaultModelId(
 						providerId,
-						process.env.CLINE_MODEL,
+						process.env.KLYNT_MODEL,
 						providerModels,
 					),
 					autoApproveTools: this.defaultAutoApproveTools,
@@ -450,10 +450,10 @@ export class AcpAgent implements Agent {
 
 		switch (params.configId) {
 			case "provider": {
-				if (process.env.CLINE_PROVIDER) {
+				if (process.env.KLYNT_PROVIDER) {
 					throw RequestError.invalidParams(
 						undefined,
-						"Cannot change provider: CLINE_PROVIDER environment variable is set",
+						"Cannot change provider: KLYNT_PROVIDER environment variable is set",
 					);
 				}
 				if (!isAcpAuthMethodId(value)) {
@@ -709,8 +709,8 @@ export class AcpAgent implements Agent {
 		const cwd = session.cwd || process.cwd();
 		const workspaceRoot = resolveWorkspaceRoot(cwd);
 		// Resolve credentials: env vars take precedence, then session provider.
-		const providerId = process.env.CLINE_PROVIDER ?? session.currentProviderId;
-		const apiKey = process.env.CLINE_API_KEY ?? this.authResult?.apiKey ?? "";
+		const providerId = process.env.KLYNT_PROVIDER ?? session.currentProviderId;
+		const apiKey = process.env.KLYNT_API_KEY ?? this.authResult?.apiKey ?? "";
 		const systemPrompt = await resolveSystemPrompt({
 			cwd,
 			providerId,

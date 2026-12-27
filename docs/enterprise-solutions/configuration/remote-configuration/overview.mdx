@@ -52,11 +52,11 @@ To choose which products to recommend, check which controls your organization re
 
 ### Files Cline writes to the workspace
 
-To apply the organization's rules and workflows, Cline writes them, and a copy of the organization's settings, into the folder it's working in: `.cline/enterprise/` in the CLI, and `.cline/remote-config/` in the VS Code and JetBrains extensions. Cline rewrites these files when the organization's settings change. The copy of the settings can include the access keys for [prompt storage](/enterprise-solutions/monitoring/prompt-storage), so add these patterns to your repository's `.gitignore`. The `**/` prefix also matches the folders below the repository root, for example when someone opens a subfolder in VS Code:
+To apply the organization's rules and workflows, Cline writes them, and a copy of the organization's settings, into the folder it's working in: `.klynt/enterprise/` in the CLI, and `.klynt/remote-config/` in the VS Code and JetBrains extensions. Cline rewrites these files when the organization's settings change. The copy of the settings can include the access keys for [prompt storage](/enterprise-solutions/monitoring/prompt-storage), so add these patterns to your repository's `.gitignore`. The `**/` prefix also matches the folders below the repository root, for example when someone opens a subfolder in VS Code:
 
 ```text
-**/.cline/enterprise/
-**/.cline/remote-config/
+**/.klynt/enterprise/
+**/.klynt/remote-config/
 ```
 
 ## Supported Providers

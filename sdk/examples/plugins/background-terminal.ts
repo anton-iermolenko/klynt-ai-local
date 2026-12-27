@@ -57,9 +57,9 @@ declare global {
 }
 
 const DEFAULT_SHELL = process.env.SHELL || "/bin/zsh";
-const CLINE_DATA_DIR =
-	process.env.CLINE_DATA_DIR || join(homedir(), ".cline", "data");
-const JOBS_DIR = join(CLINE_DATA_DIR, "plugins", "background-shell", "jobs");
+const KLYNT_DATA_DIR =
+	process.env.KLYNT_DATA_DIR || join(homedir(), ".klynt", "data");
+const JOBS_DIR = join(KLYNT_DATA_DIR, "plugins", "background-shell", "jobs");
 let sessionDefaultCwd = process.cwd();
 let setupSessionId: string | undefined;
 

@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Cline Hook: PreToolUse (.clineignore guard)
+# Cline Hook: PreToolUse (.klyntignore guard)
 # Blocks file reads, edits, and shell commands whose paths match
-# gitignore-style patterns listed in <workspace>/.clineignore.
+# gitignore-style patterns listed in <workspace>/.klyntignore.
 #
 # Works with both file-hook payload shapes:
-#   - VS Code extension hooks (.clinerules/hooks/PreToolUse):
+#   - VS Code extension hooks (.klynt/hooks/PreToolUse):
 #     .preToolUse.toolName + .preToolUse.parameters (values JSON-stringified)
-#   - CLI / SDK file hooks (.cline/hooks/PreToolUse.sh):
+#   - CLI / SDK file hooks (.klynt/hooks/PreToolUse.sh):
 #     .tool_call.name + .tool_call.input
 #
 # Install (VS Code extension — name must be exactly "PreToolUse"):
-#   mkdir -p .clinerules/hooks
-#   cp PreToolUse_ClineignoreGuard.sh .clinerules/hooks/PreToolUse
-#   chmod +x .clinerules/hooks/PreToolUse
+#   mkdir -p .klynt/hooks
+#   cp PreToolUse_ClineignoreGuard.sh .klynt/hooks/PreToolUse
+#   chmod +x .klynt/hooks/PreToolUse
 #   ...and check "Enable Hooks" in Cline's feature settings.
 #
 # Install (CLI):
-#   mkdir -p .cline/hooks
-#   cp PreToolUse_ClineignoreGuard.sh .cline/hooks/PreToolUse.sh
-#   chmod +x .cline/hooks/PreToolUse.sh
+#   mkdir -p .klynt/hooks
+#   cp PreToolUse_ClineignoreGuard.sh .klynt/hooks/PreToolUse.sh
+#   chmod +x .klynt/hooks/PreToolUse.sh
 #
-# Then list the files to protect in a .clineignore file at your workspace
+# Then list the files to protect in a .klyntignore file at your workspace
 # root using .gitignore syntax (directories, globs, and ! negations work).
 #
 # Requires: jq, git (used only as a pattern matcher; the workspace does not
@@ -40,7 +40,7 @@ esac
 
 root=$(echo "$input" | jq -r '.workspaceRoots[0] // empty')
 [ -n "$root" ] || root="$PWD"
-ignore_file="$root/.clineignore"
+ignore_file="$root/.klyntignore"
 if [ ! -f "$ignore_file" ]; then
   echo '{"cancel": false}'
   exit 0
@@ -105,7 +105,7 @@ case "$tool" in
 esac
 
 # Lexically collapse ".", "..", and empty segments of an absolute path, so
-# noncanonical forms like ./.clineignore or secrets/../.env cannot slip
+# noncanonical forms like ./.klyntignore or secrets/../.env cannot slip
 # past the checks below.
 normalize_abs() {
   local out="" seg rest="$1/"
@@ -122,7 +122,7 @@ normalize_abs() {
 }
 
 # Make paths canonical and workspace-relative. Paths that resolve outside
-# the workspace are not covered by .clineignore, so they pass through.
+# the workspace are not covered by .klyntignore, so they pass through.
 root=$(normalize_abs "$root")
 rel_paths=""
 while IFS= read -r p; do
@@ -143,16 +143,16 @@ if [ -z "$rel_paths" ]; then
 fi
 
 # The guard is only as strong as the ignore file itself: protect
-# .clineignore from modification so the agent cannot un-ignore files.
-if [ "$tool" != "read_files" ] && printf '%s' "$rel_paths" | grep -qx '\.clineignore'; then
+# .klyntignore from modification so the agent cannot un-ignore files.
+if [ "$tool" != "read_files" ] && printf '%s' "$rel_paths" | grep -qx '\.klyntignore'; then
   jq -n --arg tool "$tool" \
-    '{cancel: true, errorMessage: "Blocked \($tool): modifying .clineignore is not allowed. Update it yourself if a file should be un-ignored."}'
+    '{cancel: true, errorMessage: "Blocked \($tool): modifying .klyntignore is not allowed. Update it yourself if a file should be un-ignored."}'
   exit 0
 fi
 
-# Evaluate the paths against .clineignore with real gitignore semantics via
+# Evaluate the paths against .klyntignore with real gitignore semantics via
 # `git check-ignore`. Running it inside an empty scratch repo scopes the
-# check to .clineignore alone -- the workspace's own .gitignore files are
+# check to .klyntignore alone -- the workspace's own .gitignore files are
 # never consulted, and this works even outside a git repository.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -164,7 +164,7 @@ blocked=$(printf '%s' "$rel_paths" \
 
 if [ -n "$blocked" ]; then
   jq -n --arg tool "$tool" --arg files "$blocked" \
-    '{cancel: true, errorMessage: "Blocked \($tool): \($files) matched a .clineignore pattern, so Cline may not access it. Update .clineignore if access should be allowed."}'
+    '{cancel: true, errorMessage: "Blocked \($tool): \($files) matched a .klyntignore pattern, so Cline may not access it. Update .klyntignore if access should be allowed."}'
 else
   echo '{"cancel": false}'
 fi

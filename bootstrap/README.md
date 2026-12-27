@@ -9,7 +9,7 @@ Checking out or building Cline does not install or activate anything here.
   across hosts, containers, virtual machines, subsystems and remote systems.
 - [Optional `/goal` team cleanup rule](examples/07-goal-resource-cleanup.md)
   for hosts with limited memory. To enable it, copy just this file to
-  `~/.cline/rules/` on the host or container running Cline. It asks workers to
+  `~/.klynt/rules/` on the host or container running Cline. It asks workers to
   close private services and coordinators to resolve any leftovers before
   the next assignment. Shared services stay running.
 - [`consult-expert/`](consult-expert/): the working stdio MCP implementation,
@@ -27,7 +27,7 @@ Checking out or building Cline does not install or activate anything here.
 ## Install the rule supplements
 
 Review existing global rules and [default coverage](rules/README.md) first.
-Copy only the desired numbered `0[1-6]-*.md` files to `~/.cline/rules/` in Cline's
+Copy only the desired numbered `0[1-6]-*.md` files to `~/.klynt/rules/` in Cline's
 execution environment; do not install the rules README as instructions. Use a
 client build containing the matching Act-prompt changes. Both clients use the
 global rule loader, but separate hosts/containers/subsystems may have separate

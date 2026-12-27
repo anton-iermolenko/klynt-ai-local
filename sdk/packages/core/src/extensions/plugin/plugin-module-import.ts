@@ -302,7 +302,7 @@ function getHostPackageSearchRoots(): string[] {
 	const roots = [MODULE_DIR];
 	const runtimeDirectory = resolvePluginRuntimeDirectory();
 	if (runtimeDirectory) roots.unshift(runtimeDirectory);
-	const wrapperPath = process.env.CLINE_WRAPPER_PATH?.trim();
+	const wrapperPath = process.env.KLYNT_WRAPPER_PATH?.trim();
 	if (wrapperPath) {
 		roots.push(dirname(dirname(wrapperPath)));
 	}
@@ -360,11 +360,11 @@ function findHostPackageRoot(packageName: string): string | null {
 }
 
 function isPackageBasedPlugin(pluginFilePath: string): boolean {
-	// Walk up from the plugin file looking for a package.json with a `cline`
+	// Walk up from the plugin file looking for a package.json with a `klynt`
 	// manifest. Stop at the first package.json we encounter; if it doesn't
-	// declare `cline` we've left the plugin boundary (e.g. hit the workspace
+	// declare `klynt` we've left the plugin boundary (e.g. hit the workspace
 	// root).  Also cap the traversal so we never wander far from the plugin
-	// search root (.cline/plugins).
+	// search root (.klynt/plugins).
 	const MAX_DEPTH = 4;
 	let current = dirname(pluginFilePath);
 	for (let depth = 0; depth < MAX_DEPTH; depth++) {
@@ -372,7 +372,7 @@ function isPackageBasedPlugin(pluginFilePath: string): boolean {
 		if (existsSync(packageJsonPath)) {
 			try {
 				const pkg = JSON.parse(readFileSync(packageJsonPath, "utf8"));
-				return pkg != null && typeof pkg === "object" && "cline" in pkg;
+				return pkg != null && typeof pkg === "object" && "klynt" in pkg;
 			} catch {
 				return false;
 			}

@@ -23,21 +23,21 @@ import {
 } from "./marketplace";
 
 describe("marketplace installer", () => {
-	const originalWrapperPath = process.env.CLINE_WRAPPER_PATH;
-	const originalClineDir = process.env.CLINE_DIR;
+	const originalWrapperPath = process.env.KLYNT_WRAPPER_PATH;
+	const originalClineDir = process.env.KLYNT_DIR;
 	const originalHome = process.env.HOME;
-	const originalMcpSettingsPath = process.env.CLINE_MCP_SETTINGS_PATH;
+	const originalMcpSettingsPath = process.env.KLYNT_MCP_SETTINGS_PATH;
 
 	afterEach(() => {
 		if (originalWrapperPath === undefined) {
-			delete process.env.CLINE_WRAPPER_PATH;
+			delete process.env.KLYNT_WRAPPER_PATH;
 		} else {
-			process.env.CLINE_WRAPPER_PATH = originalWrapperPath;
+			process.env.KLYNT_WRAPPER_PATH = originalWrapperPath;
 		}
 		if (originalClineDir === undefined) {
-			delete process.env.CLINE_DIR;
+			delete process.env.KLYNT_DIR;
 		} else {
-			process.env.CLINE_DIR = originalClineDir;
+			process.env.KLYNT_DIR = originalClineDir;
 		}
 		if (originalHome === undefined) {
 			delete process.env.HOME;
@@ -45,15 +45,15 @@ describe("marketplace installer", () => {
 			process.env.HOME = originalHome;
 		}
 		if (originalMcpSettingsPath === undefined) {
-			delete process.env.CLINE_MCP_SETTINGS_PATH;
+			delete process.env.KLYNT_MCP_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_MCP_SETTINGS_PATH = originalMcpSettingsPath;
+			process.env.KLYNT_MCP_SETTINGS_PATH = originalMcpSettingsPath;
 		}
 		vi.restoreAllMocks();
 	});
 
 	function createInstalledOfficialPlugin(
-		clineDir: string,
+		klyntDir: string,
 		slug: string,
 	): string {
 		const sourceKey = `official:#plugins/${slug}`;
@@ -62,7 +62,7 @@ describe("marketplace installer", () => {
 			.digest("hex")
 			.slice(0, 12);
 		const installPath = join(
-			clineDir,
+			klyntDir,
 			"plugins",
 			"_installed",
 			"official",
@@ -220,13 +220,13 @@ describe("marketplace installer", () => {
 	});
 
 	it("reports Cline global skills as marketplace-installed", () => {
-		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-cline-"));
-		process.env.CLINE_DIR = clineDir;
-		mkdirSync(join(clineDir, "skills", "cline-sdk"), {
+		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-cline-"));
+		process.env.KLYNT_DIR = klyntDir;
+		mkdirSync(join(klyntDir, "skills", "cline-sdk"), {
 			recursive: true,
 		});
 		writeFileSync(
-			join(clineDir, "skills", "cline-sdk", "SKILL.md"),
+			join(klyntDir, "skills", "cline-sdk", "SKILL.md"),
 			"---\nname: cline-sdk\n---\n",
 		);
 
@@ -246,15 +246,15 @@ describe("marketplace installer", () => {
 
 	it("accepts skill installs that create Cline global skills", async () => {
 		const homeDir = mkdtempSync(join(tmpdir(), "cline-marketplace-home-"));
-		const clineDir = join(homeDir, ".cline");
+		const klyntDir = join(homeDir, ".klynt");
 		process.env.HOME = homeDir;
-		process.env.CLINE_DIR = clineDir;
+		process.env.KLYNT_DIR = klyntDir;
 		const spawnCommand = vi.fn(async () => {
-			mkdirSync(join(clineDir, "skills", "cline-sdk"), {
+			mkdirSync(join(klyntDir, "skills", "cline-sdk"), {
 				recursive: true,
 			});
 			writeFileSync(
-				join(clineDir, "skills", "cline-sdk", "SKILL.md"),
+				join(klyntDir, "skills", "cline-sdk", "SKILL.md"),
 				"---\nname: cline-sdk\n---\n",
 			);
 			return {
@@ -475,7 +475,7 @@ describe("marketplace installer", () => {
 	});
 
 	it("runs official plugin installs through the current Cline CLI", async () => {
-		process.env.CLINE_WRAPPER_PATH = "/usr/local/bin/cline";
+		process.env.KLYNT_WRAPPER_PATH = "/usr/local/bin/cline";
 		const spawnCommand = vi.fn(async () => ({
 			exitCode: 0,
 			stdout: JSON.stringify({ installPath: "/tmp/plugin" }),
@@ -503,7 +503,7 @@ describe("marketplace installer", () => {
 	});
 
 	it("runs MCP installs through the current Cline CLI without prompts", async () => {
-		process.env.CLINE_WRAPPER_PATH = "/usr/local/bin/cline";
+		process.env.KLYNT_WRAPPER_PATH = "/usr/local/bin/cline";
 		const spawnCommand = vi.fn(async () => ({
 			exitCode: 0,
 			stdout: JSON.stringify({
@@ -565,9 +565,9 @@ describe("marketplace installer", () => {
 	});
 
 	it("uninstalls official marketplace plugins through the shared core service", async () => {
-		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-plugin-"));
-		process.env.CLINE_DIR = clineDir;
-		const installPath = createInstalledOfficialPlugin(clineDir, "goal");
+		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-plugin-"));
+		process.env.KLYNT_DIR = klyntDir;
+		const installPath = createInstalledOfficialPlugin(klyntDir, "goal");
 		const spawnCommand = vi.fn(async () => ({
 			exitCode: 0,
 			stdout: "",
@@ -596,7 +596,7 @@ describe("marketplace installer", () => {
 	});
 
 	it("resolves desktop installs from the server catalog instead of browser-sent args", async () => {
-		process.env.CLINE_WRAPPER_PATH = "/usr/local/bin/cline";
+		process.env.KLYNT_WRAPPER_PATH = "/usr/local/bin/cline";
 		const spawnCommand = vi.fn(async () => ({
 			exitCode: 0,
 			stdout: JSON.stringify({ installPath: "/tmp/plugin" }),
@@ -636,9 +636,9 @@ describe("marketplace installer", () => {
 	});
 
 	it("resolves desktop uninstalls from the server catalog instead of browser-sent args", async () => {
-		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-plugin-"));
-		process.env.CLINE_DIR = clineDir;
-		const installPath = createInstalledOfficialPlugin(clineDir, "goal");
+		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-plugin-"));
+		process.env.KLYNT_DIR = klyntDir;
+		const installPath = createInstalledOfficialPlugin(klyntDir, "goal");
 		const spawnCommand = vi.fn(async () => ({
 			exitCode: 0,
 			stdout: "",
@@ -676,9 +676,9 @@ describe("marketplace installer", () => {
 	it("uninstalls MCP marketplace entries from Cline MCP settings", async () => {
 		const settingsPath = join(
 			mkdtempSync(join(tmpdir(), "cline-marketplace-mcp-")),
-			"cline_mcp_settings.json",
+			"klynt_mcp_settings.json",
 		);
-		process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+		process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 		writeFileSync(
 			settingsPath,
 			JSON.stringify(
@@ -741,9 +741,9 @@ describe("marketplace installer", () => {
 	it("uninstalls local MCP servers by name", async () => {
 		const settingsPath = join(
 			mkdtempSync(join(tmpdir(), "cline-local-mcp-")),
-			"cline_mcp_settings.json",
+			"klynt_mcp_settings.json",
 		);
-		process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+		process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 		writeFileSync(
 			settingsPath,
 			JSON.stringify(
@@ -777,7 +777,7 @@ describe("marketplace installer", () => {
 
 	it("uninstalls local skills by removing their configured skill directory", async () => {
 		const workspaceRoot = mkdtempSync(join(tmpdir(), "cline-local-skill-"));
-		const skillDir = join(workspaceRoot, ".cline", "skills", "review");
+		const skillDir = join(workspaceRoot, ".klynt", "skills", "review");
 		mkdirSync(skillDir, { recursive: true });
 		const skillPath = join(skillDir, "SKILL.md");
 		writeFileSync(skillPath, "---\nname: review\n---\nReview changes.");
@@ -800,8 +800,8 @@ describe("marketplace installer", () => {
 	});
 
 	it("reports official plugin marketplace entries installed from Cline home", () => {
-		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
-		process.env.CLINE_DIR = clineDir;
+		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
+		process.env.KLYNT_DIR = klyntDir;
 		const sourceKey =
 			"official:#plugins/goal";
 		const hash = createHash("sha256")
@@ -809,7 +809,7 @@ describe("marketplace installer", () => {
 			.digest("hex")
 			.slice(0, 12);
 		mkdirSync(
-			join(clineDir, "plugins", "_installed", "official", `goal-${hash}`),
+			join(klyntDir, "plugins", "_installed", "official", `goal-${hash}`),
 			{
 				recursive: true,
 			},
@@ -830,7 +830,7 @@ describe("marketplace installer", () => {
 	});
 
 	it("does not report plugin inventory substring matches as installed", () => {
-		process.env.CLINE_DIR = mkdtempSync(
+		process.env.KLYNT_DIR = mkdtempSync(
 			join(tmpdir(), "cline-marketplace-test-"),
 		);
 
@@ -850,7 +850,7 @@ describe("marketplace installer", () => {
 					plugins: [
 						{
 							name: "goal-helper",
-							path: "/workspace/.cline/plugins/goal-helper/index.ts",
+							path: "/workspace/.klynt/plugins/goal-helper/index.ts",
 						},
 					],
 				},
@@ -859,8 +859,8 @@ describe("marketplace installer", () => {
 	});
 
 	it("skips invalid marketplace entries during installed-status checks", () => {
-		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
-		process.env.CLINE_DIR = clineDir;
+		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
+		process.env.KLYNT_DIR = klyntDir;
 		const sourceKey =
 			"official:#plugins/goal";
 		const hash = createHash("sha256")
@@ -868,7 +868,7 @@ describe("marketplace installer", () => {
 			.digest("hex")
 			.slice(0, 12);
 		mkdirSync(
-			join(clineDir, "plugins", "_installed", "official", `goal-${hash}`),
+			join(klyntDir, "plugins", "_installed", "official", `goal-${hash}`),
 			{
 				recursive: true,
 			},

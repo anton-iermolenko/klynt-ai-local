@@ -461,10 +461,10 @@ export {
 export { CLINE_DEFAULT_MODEL_ID } from "./providers/defaults";
 export { isClineProvider } from "./providers/utils";
 export {
-	CLINE_DEFAULT_RPC_ADDRESS,
-	CLINE_DEFAULT_RPC_PORT,
-	CLINE_HUB_DEV_PORT,
-	CLINE_HUB_PORT,
+	KLYNT_DEFAULT_RPC_ADDRESS,
+	KLYNT_DEFAULT_RPC_PORT,
+	KLYNT_HUB_DEV_PORT,
+	KLYNT_HUB_PORT,
 } from "./rpc";
 export type {
 	AddProviderActionRequest,
@@ -534,9 +534,9 @@ export type {
 } from "./runtime/build-env";
 export {
 	augmentNodeCommandForDebug,
-	CLINE_BUILD_ENV_ENV,
-	CLINE_DEBUG_HOST_ENV,
-	CLINE_DEBUG_PORT_BASE_ENV,
+	KLYNT_BUILD_ENV_ENV,
+	KLYNT_DEBUG_HOST_ENV,
+	KLYNT_DEBUG_PORT_BASE_ENV,
 	resolveClineBuildEnv,
 	withResolvedClineBuildEnv,
 } from "./runtime/build-env";
@@ -552,8 +552,8 @@ export type {
 	ResolveClineEnvironmentOptions,
 } from "./runtime/cline-environment";
 export {
-	CLINE_ENVIRONMENT_ENV,
-	CLINE_ENVIRONMENT_OVERRIDE_ENV,
+	KLYNT_ENVIRONMENT_ENV,
+	KLYNT_ENVIRONMENT_OVERRIDE_ENV,
 	CLINE_ENVIRONMENTS,
 	DEFAULT_CLINE_ENVIRONMENT,
 	getClineEnvironmentConfig,
@@ -565,13 +565,13 @@ export type {
 	HubLauncherIdentity,
 } from "./runtime/hub-daemon-env";
 export {
-	CLINE_CONNECTOR_CLI_LAUNCH_ENV,
-	CLINE_CONNECTOR_STARTING_INSTANCE_ENV,
-	CLINE_CONNECTOR_SUPERVISED_ENV,
-	CLINE_HUB_LAUNCHER_CLIENT_ENV,
-	CLINE_HUB_LAUNCHER_TRANSPORT_ENV,
-	CLINE_HUB_LAUNCHER_VERSION_ENV,
-	CLINE_RUN_AS_HUB_DAEMON_ENV,
+	KLYNT_CONNECTOR_CLI_LAUNCH_ENV,
+	KLYNT_CONNECTOR_STARTING_INSTANCE_ENV,
+	KLYNT_CONNECTOR_SUPERVISED_ENV,
+	KLYNT_HUB_LAUNCHER_CLIENT_ENV,
+	KLYNT_HUB_LAUNCHER_TRANSPORT_ENV,
+	KLYNT_HUB_LAUNCHER_VERSION_ENV,
+	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 	claimHubDaemonProcess,
 	claimHubLauncherIdentity,
 	claimSupervisedConnectorProcess,
@@ -625,8 +625,8 @@ export {
 export type { RuntimeEnv } from "./session/runtime-env";
 export * from "./session/workspace";
 export {
-	CLINE_CHAT_WORKSPACE_DIRECTORY_NAME,
-	CLINE_WORKSPACES_DIRECTORY_NAME,
+	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
+	KLYNT_WORKSPACES_DIRECTORY_NAME,
 	isChatWorkspacePath,
 } from "./storage/chat-workspace-paths";
 export * from "./tasks";

@@ -44,7 +44,7 @@ const result = await Bun.build({
  define: {__CLINE_PLUGIN_RUNTIME_DIR__: JSON.stringify(process.platform === "win32" ? "B:/~BUN/root/plugin-runtime" : "/$bunfs/root/plugin-runtime")},
 });
 if (!result.success) throw new AggregateError(result.logs, "Embedded worker build failed");
-const child = Bun.spawn([${JSON.stringify(output)}], {stdout: "inherit", stderr: "inherit", env: {...process.env, BUN_BE_BUN: "", CLINE_PLUGIN_RUNTIME_DIR: "", CLINE_WEB_PAGE_WORKER_PATH: ""}});
+const child = Bun.spawn([${JSON.stringify(output)}], {stdout: "inherit", stderr: "inherit", env: {...process.env, BUN_BE_BUN: "", KLYNT_PLUGIN_RUNTIME_DIR: "", KLYNT_WEB_PAGE_WORKER_PATH: ""}});
 if (await child.exited !== 0) throw new Error("Embedded worker failed");
 `,
 		);

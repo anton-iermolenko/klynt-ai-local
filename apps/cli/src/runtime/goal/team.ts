@@ -185,7 +185,7 @@ export class GoalTeam {
 		const key = createHash("sha256")
 			.update(JSON.stringify([repo, goalFile]))
 			.digest("hex");
-		const goalRoot = join(await realpath(cwd), ".cline-goals");
+		const goalRoot = join(await realpath(cwd), ".klynt-goals");
 		const directory = join(goalRoot, key.slice(0, 12));
 		const lock = await lockGoal(key);
 		try {
@@ -193,7 +193,7 @@ export class GoalTeam {
 			await mkdir(goalRoot, { recursive: true });
 			if (relative(goalRoot, await realpath(goalRoot))) {
 				throw new Error(
-					"The .cline-goals directory must not redirect outside the launch folder.",
+					"The .klynt-goals directory must not redirect outside the launch folder.",
 				);
 			}
 			await mkdir(join(directory, "artifacts"), { recursive: true });
@@ -704,7 +704,7 @@ ${role.instructions}
 Work within your assigned role and deliverable. The coordinator routes all questions, dependencies and review findings; send goal_message only to coordinator.
 Work only on the coordinator's current assignment and its relevant linked inputs. The goal file is coordinator intake, not a worker work queue. Ask coordinator for missing requirements, revisions or acceptance criteria instead of interpreting the whole intake or expanding scope. Earlier assignments and completed asks are historical context, not new work.
 Environment: ${process.platform}. Worktree: ${checkout}. Role branch: ${this.branch(role.id)}. Central repository: ${this.repo}. Central branch: ${this.state.integrationBranch}.
-Use absolute file paths and run commands in your worktree. Default to installing tools project-locally or in CLINE_GOAL_TOOLS; follow the architect's documented shared/system-wide setup decisions. Keep shared artifacts read-only.
+Use absolute file paths and run commands in your worktree. Default to installing tools project-locally or in KLYNT_GOAL_TOOLS; follow the architect's documented shared/system-wide setup decisions. Keep shared artifacts read-only.
 Use goal_task to read/create/claim shared board items. Use goal_mission_log for task-linked evidence and fix/retest updates; notify coordinator for routing. Link bugs to versioned reproduction reports and data. Coordinator closes defect cards after verification.
 Read the exact assigned inputs and revisions. Validate your deliverable with evidence appropriate to your role: source checks, product evaluation, visual inspection, experiments or software tests as applicable.
 Commit completed documents, assets or code and merge your branch with goal_integrate before reporting done. Resolve merge conflicts in your own worktree. Do not edit or switch the central checkout directly.

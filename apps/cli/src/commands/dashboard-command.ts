@@ -11,7 +11,7 @@ export function createDashboardCommand(
 		.option("-c, --cwd <path>", "Workspace root", process.cwd())
 		.option(
 			"--data-dir <dir>",
-			"Use isolated local state at <dir> instead of ~/.cline (enables sandbox mode)",
+			"Use isolated local state at <dir> instead of ~/.klynt (enables sandbox mode)",
 		)
 		.option("--host <host>", "Dashboard bind host")
 		.option("--port <port>", "Dashboard HTTP/WebSocket port")

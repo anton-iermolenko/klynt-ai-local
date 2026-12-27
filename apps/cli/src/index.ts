@@ -24,8 +24,8 @@ import { resolveCliLaunchSpec } from "./utils/internal-launch";
 import { formatCliFailure, writeErr } from "./utils/output";
 
 // Initialize VCR before any HTTP requests are made.
-// Set CLINE_VCR=record|playback and CLINE_VCR_CASSETTE=<path> to enable.
-initVcr(process.env.CLINE_VCR);
+// Set KLYNT_VCR=record|playback and KLYNT_VCR_CASSETTE=<path> to enable.
+initVcr(process.env.KLYNT_VCR);
 
 // Before any personality below can spawn a child with the workspace as cwd.
 disableCurrentDirectoryExecutableSearch();

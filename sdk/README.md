@@ -205,18 +205,18 @@ console.log(session.result?.text)
 If both `cwd` and `workspaceRoot` are omitted, the execution host places the
 session in the shared chat workspace at
 `<cline-data-dir>/workspaces/chat` (by default
-`~/.cline/data/workspaces/chat`), seeded with an `AGENTS.md` rules file that
+`~/.klynt/data/workspaces/chat`), seeded with an `AGENTS.md` rules file that
 tells the agent to treat the session as a chat and only create a named
 project folder when the user asks for one.
 The paths in `session.manifest` are the authoritative resolved workspace paths.
 
-`ClineCore` gives the agent built-in tools (`bash`, `editor`, `read_files`, `apply_patch`, `search`, `fetch_web`), persists sessions to SQLite, discovers config from `.cline/` directories, and optionally connects to a hub for scheduled agents and cross-process session management.
+`ClineCore` gives the agent built-in tools (`bash`, `editor`, `read_files`, `apply_patch`, `search`, `fetch_web`), persists sessions to SQLite, discovers config from `.klynt/` directories, and optionally connects to a hub for scheduled agents and cross-process session management.
 
 ### Portable Agent Plugins
 
 `ClineCore` and Hub-backed SDK clients support [Agent Plugins v1](https://agent-plugins.org/specification) without a client-side loader. The execution host automatically discovers user-installed package directories under `~/.agents/plugins/*` on the Hub host. Automatic discovery intentionally does not scan workspace `.agents/plugins` directories, so opening a repository does not implicitly activate repository-controlled MCP servers. Hosts may explicitly opt in to additional roots through `agentPluginPaths`; those caller-provided paths are resolved against the session `cwd` and remain subject to the same package-boundary validation.
 
-Each package is validated from its root `plugin.json`. Valid immediate-child Agent Skills under `skills/` are exposed through the `skills` tool as `plugin-name:skill-name`; valid servers from root `mcp.json` are connected without modifying `cline_mcp_settings.json`. Invalid packages, components, skills, and MCP entries fail at their specification-defined narrow boundaries.
+Each package is validated from its root `plugin.json`. Valid immediate-child Agent Skills under `skills/` are exposed through the `skills` tool as `plugin-name:skill-name`; valid servers from root `mcp.json` are connected without modifying `klynt_mcp_settings.json`. Invalid packages, components, skills, and MCP entries fail at their specification-defined narrow boundaries.
 
 Agent Plugin discovery is read-only: loading settings validates manifests and inspects skills and `mcp.json` without starting MCP processes or creating plugin data directories. For stdio MCP servers, the runtime creates the dedicated persistent `PLUGIN_DATA` directory immediately before launching the server, as required by the Agent Plugins MCP contract.
 

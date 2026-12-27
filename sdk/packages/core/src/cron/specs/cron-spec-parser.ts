@@ -15,7 +15,7 @@ import { ALL_DEFAULT_TOOL_NAMES } from "../../extensions/tools/constants";
 import { validateCronSchedule } from "../schedule/scheduler";
 
 /**
- * Markdown frontmatter parser for `.cline/cron/*.md` automation specs.
+ * Markdown frontmatter parser for `.klynt/cron/*.md` automation specs.
  *
  * Lives in @cline/core because it depends on `yaml`. The spec types
  * themselves live in @cline/shared so other packages can consume them

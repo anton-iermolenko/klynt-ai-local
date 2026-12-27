@@ -11,10 +11,10 @@ tmp
 
 pnpm-lock.yaml
 
-.clineignore
-.cline/enterprise
-.cline/remote-config
-**/.cline/remote-config
+.klyntignore
+.klynt/enterprise
+.klynt/remote-config
+**/.klynt/remote-config
 .venv
 .actrc
 CLAUDE.local.md
@@ -67,17 +67,17 @@ apps/vscode/webview-ui/src/**/*.js.map
 
 
 # SDK Session files / User data
-.cline/data
-.cline/tmp
+.klynt/data
+.klynt/tmp
 *.db
 *.db-shm
 *.db-wal
-.cline/**/managed.json
-.cline/**/bundle.json
+.klynt/**/managed.json
+.klynt/**/bundle.json
 apps/vscode/tsconfig.test.generated.json
 .next/dev/static
 # Goal team: runtime state (board, worktrees, artifacts), local goal folder and its Python cache
-/.cline-goals/
+/.klynt-goals/
 /goal/
 __pycache__/
 

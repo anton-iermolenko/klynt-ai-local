@@ -131,8 +131,6 @@ function reviveTeamRuntimeStateDates(
 export const TEAM_EVENT_RETENTION_PER_TEAM = 2000;
 /** Event rows older than this are pruned regardless of count. */
 export const TEAM_EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-/** Event types that are non-durable and must never be stored. */
-const TELEMETRY_EVENT_TYPES = ["agent_event", "run_progress"] as const;
 const TEAM_STORE_SCHEMA_VERSION = 2;
 const ENTITY_TABLES = [
 	"team_tasks",
@@ -235,8 +233,8 @@ export class SqliteTeamStore implements TeamStore {
 			.get() as { version: number } | null;
 		if (!versionRow) {
 			db.prepare(
-				"INSERT INTO team_store_schema_version (lock, version) VALUES (1, 1)",
-			).run();
+				"INSERT INTO team_store_schema_version (lock, version) VALUES (1, ?)",
+			).run(TEAM_STORE_SCHEMA_VERSION);
 		}
 		db.exec(`
 			CREATE TABLE IF NOT EXISTS team_events (
@@ -271,6 +269,7 @@ export class SqliteTeamStore implements TeamStore {
 				assignee TEXT,
 				depends_on_json TEXT NOT NULL,
 				summary TEXT,
+				data_json TEXT,
 				version INTEGER NOT NULL DEFAULT 1,
 				updated_at TEXT NOT NULL,
 				PRIMARY KEY(team_name, task_id)
@@ -289,6 +288,7 @@ export class SqliteTeamStore implements TeamStore {
 				error TEXT,
 				lease_owner TEXT,
 				heartbeat_at TEXT,
+				data_json TEXT,
 				version INTEGER NOT NULL DEFAULT 1,
 				PRIMARY KEY(team_name, run_id)
 			);
@@ -305,6 +305,7 @@ export class SqliteTeamStore implements TeamStore {
 				status TEXT NOT NULL,
 				schema_json TEXT NOT NULL,
 				finalized_at TEXT,
+				data_json TEXT,
 				version INTEGER NOT NULL DEFAULT 1,
 				PRIMARY KEY(team_name, outcome_id)
 			);
@@ -321,174 +322,35 @@ export class SqliteTeamStore implements TeamStore {
 				status TEXT NOT NULL,
 				reviewed_by TEXT,
 				reviewed_at TEXT,
+				data_json TEXT,
 				version INTEGER NOT NULL DEFAULT 1,
 				PRIMARY KEY(team_name, fragment_id)
 			);
 		`);
-		const current = (
-			db
-				.prepare("SELECT version FROM team_store_schema_version WHERE lock = 1")
-				.get() as { version: number } | null
-		)?.version;
-		if ((current ?? 1) < TEAM_STORE_SCHEMA_VERSION) {
-			this.migrateToV2(db);
-		} else if (
-			db
-				.prepare(
-					"SELECT 1 FROM team_runtime_snapshot WHERE state_json != '' LIMIT 1",
-				)
-				.get()
-		) {
-			// `withTransaction` would re-enter `getRawDb` before `this.db` is set.
-			db.exec("BEGIN IMMEDIATE;");
-			try {
-				this.importLegacySnapshots(db);
-				db.exec("COMMIT;");
-			} catch (error) {
-				try {
-					db.exec("ROLLBACK;");
-				} catch {
-					// ignore secondary failure
-				}
-				throw error;
-			}
-		}
-	}
-
-	/**
-	 * Moves any non-empty `state_json` into entity rows, then clears it.
-	 * v2+ builds only ever write `''`, so a non-empty value was written by an
-	 * older build (e.g. after an image rollback). Runs on every open, not just
-	 * the v2 migration, so those writes are recovered after re-upgrading.
-	 * Caller owns the transaction.
-	 */
-	private importLegacySnapshots(db: SqliteDb): void {
-		const teamNames = db
-			.prepare(
-				"SELECT team_name FROM team_runtime_snapshot WHERE state_json != ''",
-			)
-			.all()
-			.map((row) => str(row.team_name));
-		for (const teamName of teamNames) {
-			// Parse one snapshot at a time to bound memory on large stores.
-			const row = db
-				.prepare(
-					"SELECT state_json FROM team_runtime_snapshot WHERE team_name = ?",
-				)
-				.get(teamName);
-			const parsed = parseJson<TeamRuntimeState | undefined>(
-				row?.state_json,
-				undefined,
+		db.exec(`
+			CREATE TABLE IF NOT EXISTS team_members (
+				team_name TEXT PRIMARY KEY,
+				team_id TEXT NOT NULL,
+				members_json TEXT NOT NULL,
+				updated_at TEXT NOT NULL
 			);
-			if (parsed) {
-				this.writeDelta(
-					db,
-					teamName,
-					fullStateDelta(reviveTeamRuntimeStateDates(parsed)),
-				);
-			}
-			db.prepare(
-				"UPDATE team_runtime_snapshot SET state_json = '' WHERE team_name = ?",
-			).run(teamName);
-		}
-	}
-
-	/**
-	 * v2 migration (one-time, transactional):
-	 * - adds `data_json` to entity tables and new members/mailbox/mission-log
-	 *   tables, so state is rebuilt from rows instead of `state_json`;
-	 * - moves each existing snapshot into rows, compacting run results;
-	 * - deletes progress events and strips transcripts from retained ones;
-	 * - clears `state_json` (the column stays for downgrade-safe schema).
-	 * Run `vacuum()` afterwards to give the space back to the OS.
-	 */
-	private migrateToV2(db: SqliteDb): void {
-		const addColumn = (table: string, column: string) => {
-			const columns = db.prepare(`PRAGMA table_info(${table})`).all();
-			if (!columns.some((c) => c.name === column)) {
-				db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
-			}
-		};
-		db.exec("BEGIN IMMEDIATE;");
-		try {
-			for (const table of [
-				"team_tasks",
-				"team_runs",
-				"team_outcomes",
-				"team_outcome_fragments",
-			]) {
-				addColumn(table, "data_json");
-			}
-			db.exec(`
-				CREATE TABLE IF NOT EXISTS team_members (
-					team_name TEXT PRIMARY KEY,
-					team_id TEXT NOT NULL,
-					members_json TEXT NOT NULL,
-					updated_at TEXT NOT NULL
-				);
-			`);
-			db.exec(`
-				CREATE TABLE IF NOT EXISTS team_mailbox (
-					team_name TEXT NOT NULL,
-					message_id TEXT NOT NULL,
-					data_json TEXT NOT NULL,
-					PRIMARY KEY(team_name, message_id)
-				);
-			`);
-			db.exec(`
-				CREATE TABLE IF NOT EXISTS team_mission_log (
-					team_name TEXT NOT NULL,
-					entry_id TEXT NOT NULL,
-					data_json TEXT NOT NULL,
-					PRIMARY KEY(team_name, entry_id)
-				);
-			`);
-
-			this.importLegacySnapshots(db);
-
-			db.prepare(
-				`DELETE FROM team_events WHERE event_type IN (${TELEMETRY_EVENT_TYPES.map(() => "?").join(",")})`,
-			).run(...TELEMETRY_EVENT_TYPES);
-			const heavyIds = db
-				.prepare(
-					"SELECT id FROM team_events WHERE event_type = 'task_end' OR event_type LIKE 'run_%'",
-				)
-				.all()
-				.map((r) => r.id);
-			const readEvent = db.prepare(
-				"SELECT payload_json FROM team_events WHERE id = ?",
+		`);
+		db.exec(`
+			CREATE TABLE IF NOT EXISTS team_mailbox (
+				team_name TEXT NOT NULL,
+				message_id TEXT NOT NULL,
+				data_json TEXT NOT NULL,
+				PRIMARY KEY(team_name, message_id)
 			);
-			const writeEvent = db.prepare(
-				"UPDATE team_events SET payload_json = ? WHERE id = ?",
+		`);
+		db.exec(`
+			CREATE TABLE IF NOT EXISTS team_mission_log (
+				team_name TEXT NOT NULL,
+				entry_id TEXT NOT NULL,
+				data_json TEXT NOT NULL,
+				PRIMARY KEY(team_name, entry_id)
 			);
-			for (const id of heavyIds) {
-				const payload = parseJson<TeamEvent | undefined>(
-					readEvent.get(id)?.payload_json,
-					undefined,
-				);
-				if (payload && typeof payload === "object") {
-					writeEvent.run(JSON.stringify(toPersistableTeamEvent(payload)), id);
-				}
-			}
-			db.prepare(
-				"UPDATE team_store_schema_version SET version = ? WHERE lock = 1",
-			).run(TEAM_STORE_SCHEMA_VERSION);
-			db.exec("COMMIT;");
-		} catch (error) {
-			try {
-				db.exec("ROLLBACK;");
-			} catch {
-				// ignore secondary failure
-			}
-			throw error;
-		}
-		const teams = db
-			.prepare("SELECT DISTINCT team_name FROM team_events")
-			.all()
-			.map((row) => str(row.team_name));
-		for (const team of teams) {
-			this.pruneTeamEvents(db, team);
-		}
+		`);
 	}
 
 	private run(sql: string, params: unknown[] = []): { changes?: number } {

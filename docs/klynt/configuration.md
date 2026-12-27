@@ -1,32 +1,32 @@
 # Klynt configuration
 
-Klynt stores configuration and state as JSON files under the config directory. The default config directory is `~/.cline`; the default data directory is `~/.cline/data`. These locations are shared by the CLI, TUI, VS Code extension and local hub.
+Klynt stores configuration and state as JSON files under the config directory. The default config directory is `~/.klynt`; the default data directory is `~/.klynt/data`. These locations are shared by the CLI, TUI, VS Code extension and local hub.
 
 This reference is derived from the schemas at these source locations:
 
 - `sdk/packages/core/src/services/global-settings.ts` — `global-settings.json`
 - `sdk/packages/core/src/services/llms/provider-settings.ts` and `sdk/packages/core/src/types/provider-settings.ts` — `providers.json`
 - `apps/vscode/src/shared/storage/state-keys.ts` — `globalState.json` and `secrets.json` storage keys
-- `sdk/packages/core/src/extensions/mcp/config-loader.ts` — `cline_mcp_settings.json`
+- `sdk/packages/core/src/extensions/mcp/config-loader.ts` — `klynt_mcp_settings.json`
 
 ## Locations and precedence
 
 Klynt resolves paths as follows:
 
-1. Explicit per-file environment variables always win for their file: `CLINE_GLOBAL_SETTINGS_PATH` overrides `global-settings.json`; `CLINE_PROVIDER_SETTINGS_PATH` overrides `providers.json`; `CLINE_MCP_SETTINGS_PATH` overrides `cline_mcp_settings.json`.
-2. CLI flags: `--config <path>` selects the config directory and takes precedence over `CLINE_DIR`; `--data-dir <path>` selects the data directory (overriding `CLINE_DATA_DIR` for that process) and enables sandbox mode, isolating local state at that path; `--hooks-dir <path>` sets `CLINE_HOOKS_DIR`.
-3. Directory environment variables when no corresponding flag is given: `CLINE_DIR` sets the config directory (default `~/.cline`). `CLINE_DATA_DIR` sets the data directory (default `<config>/data`) unless `--data-dir` was passed.
-4. Otherwise Klynt uses `~/.cline` and `~/.cline/data`.
+1. Explicit per-file environment variables always win for their file: `KLYNT_GLOBAL_SETTINGS_PATH` overrides `global-settings.json`; `KLYNT_PROVIDER_SETTINGS_PATH` overrides `providers.json`; `KLYNT_MCP_SETTINGS_PATH` overrides `klynt_mcp_settings.json`.
+2. CLI flags: `--config <path>` selects the config directory and takes precedence over `KLYNT_DIR`; `--data-dir <path>` selects the data directory (overriding `KLYNT_DATA_DIR` for that process) and enables sandbox mode, isolating local state at that path; `--hooks-dir <path>` sets `KLYNT_HOOKS_DIR`.
+3. Directory environment variables when no corresponding flag is given: `KLYNT_DIR` sets the config directory (default `~/.klynt`). `KLYNT_DATA_DIR` sets the data directory (default `<config>/data`) unless `--data-dir` was passed.
+4. Otherwise Klynt uses `~/.klynt` and `~/.klynt/data`.
 
 Default file layout:
 
 | File | Default path | Owner |
 | --- | --- | --- |
-| Global settings | `~/.cline/data/settings/global-settings.json` | CLI/TUI, VS Code extension, and shared SDK settings |
-| Provider settings | `~/.cline/data/settings/providers.json` | CLI/TUI and SDK provider configuration |
-| MCP settings | `~/.cline/data/settings/cline_mcp_settings.json` | CLI/TUI and VS Code extension |
-| Extension/general state | `~/.cline/data/globalState.json` | VS Code extension/shared state layer |
-| Secrets | `~/.cline/data/secrets.json` (mode `0600`) | VS Code extension/shared state layer |
+| Global settings | `~/.klynt/data/settings/global-settings.json` | CLI/TUI, VS Code extension, and shared SDK settings |
+| Provider settings | `~/.klynt/data/settings/providers.json` | CLI/TUI and SDK provider configuration |
+| MCP settings | `~/.klynt/data/settings/klynt_mcp_settings.json` | CLI/TUI and VS Code extension |
+| Extension/general state | `~/.klynt/data/globalState.json` | VS Code extension/shared state layer |
+| Secrets | `~/.klynt/data/secrets.json` (mode `0600`) | VS Code extension/shared state layer |
 
 `providers.json` and the MCP settings file are written atomically (temporary file plus rename) and are shared by concurrent Klynt processes; `providers.json` is written with mode `0600` where the filesystem supports POSIX permissions. An unreadable or schema-invalid `providers.json` is treated as an empty provider store, so keep a valid JSON object when editing by hand.
 
@@ -39,7 +39,7 @@ Schema: `GlobalSettingsSchema` in `sdk/packages/core/src/services/global-setting
 | `autoUpdateEnabled` | boolean | `true` | Missing or invalid values fall back to `true`; always emitted when Klynt writes the file. |
 | `localOnlyProviders` | boolean | omitted | Deprecated compatibility key from older installations. It is accepted and preserved on load, but it no longer gates or filters providers; the provider set is fixed to local providers. |
 | `compaction` | object | omitted | Optional context-budget keys: `maxTargetTokens` (positive integer), `targetTokens` (positive integer, must be `<= maxTargetTokens` when both are present), `summaryTokens` (positive integer), `bufferTokens` (integer `>= 0`), `chunkSizeTokens` (positive integer), `notesToMerge` (integer 2–8). Missing fields use the computed defaults; stored overrides are preserved. An invalid block is discarded. Compaction itself is always enabled and always uses the agentic strategy. |
-| `compactionRetryPrompt` | object | omitted | Per-engine compaction retry-prompt overrides: `{ "engines": { "<engine>": { "enabled": boolean, "path": string \| null } } }`. `<engine>` is a canonical engine id (`qengine`, `ninfer-all`, `vllm`, `llamacpp`, `seppia`, `omlx`, `litellm`, `ollama`, `lmstudio`, `openai-compatible`, `anthropic-compatible`); aliases are normalized on read. Absent engines mean `{ "enabled": false, "path": null }`. `path` is an optional absolute path; when absent the file is `$CLINE_DIR/data/prompts/compaction-retry.md`. See [Compaction retry prompt override](#compaction-retry-prompt-override). |
+| `compactionRetryPrompt` | object | omitted | Per-engine compaction retry-prompt overrides: `{ "engines": { "<engine>": { "enabled": boolean, "path": string \| null } } }`. `<engine>` is a canonical engine id (`qengine`, `ninfer-all`, `vllm`, `llamacpp`, `seppia`, `omlx`, `litellm`, `ollama`, `lmstudio`, `openai-compatible`, `anthropic-compatible`); aliases are normalized on read. Absent engines mean `{ "enabled": false, "path": null }`. `path` is an optional absolute path; when absent the file is `$KLYNT_DIR/data/prompts/compaction-retry.md`. See [Compaction retry prompt override](#compaction-retry-prompt-override). |
 | `planActMode` | `"plan"` or `"act"` | omitted | Invalid values are ignored. |
 | `toolAutoApprove` | boolean | omitted | Global tool auto-approval preference; invalid values are ignored. |
 | `tuiTheme` | string | omitted | Trimmed; empty or whitespace-only values are ignored. |
@@ -95,8 +95,8 @@ The Configure wrench opens **Customize** with two top-level tabs: **Plugins** an
 - **Plugins** lists both Klynt plugins and portable Agent Plugins with their state (`ready`, `needs config`, `disabled`, or `failed`), source, path, capabilities, tools, and token counters. A plugin that declares `tokenCounter` capability (for example `deepseek-v41-tokenizer`) appears here and in the **Compaction** tab's **Advanced settings → Token counting** plugin selector (for non-native engines).
 - The enable/disable toggle writes the shared `disabledPlugins` (paths) or `disabledAgentPlugins` (names) setting, so the CLI and VS Code agree; it refreshes the tool catalog and rebuilds an idle session.
 - **Uninstall** is offered only for installed plugin packages under the plugin directory (`_installed`). Local source files are never deleted from the UI: remove the file yourself or disable the plugin. Portable Agent Plugins managed outside the plugin directory are not uninstalled here.
-- One sample plugin ships inside published CLI and VS Code builds and appears in **Plugins** on a fresh install: `deepseek-v41-tokenizer`. It ships with its synthetic fixture next to the plugin file, so it is ready to select as **DeepSeek v4.1 Tokenizer** in the **Compaction** tab's **Advanced settings → Token counting** plugin selector. Bundled samples are local source files: disable them with the toggle (or replace them with your own copy under `CLINE_DIR/plugins`); uninstall is not offered. SearXNG is not bundled with Klynt. The standalone `searxng/*` release and `klynt-searxng install-plugin` installer are planned names and are not published yet; until then, copy `sdk/examples/plugins/searxng-search.ts` into the plugin directory, after which it appears in **Plugins** and shows **Needs config** until a valid HTTP(S) SearXNG `baseUrl` is configured in `CLINE_SEARXNG_CONFIG` or the plugin config file; once configured, its `web_search` tool appears in **Customize → Tools**.
-- Discovery paths are shown when the list is empty: the workspace `.cline/plugins`, `~/.cline/plugins` (or `$CLINE_DIR/plugins`), and the workspace Documents `Cline/Plugins` folder. Published builds also discover their packaged `sample-plugins` folder (a sibling of the plugin runtime — `dist/sample-plugins` in the VSIX and Node CLI bundle, embedded beside `plugin-runtime` in the compiled CLI binary). Source checkouts that have not staged `apps/cli/dist/sample-plugins` or `apps/vscode/dist/sample-plugins` can copy the samples from `sdk/examples/plugins/` as described below.
+- One sample plugin ships inside published CLI and VS Code builds and appears in **Plugins** on a fresh install: `deepseek-v41-tokenizer`. It ships with its synthetic fixture next to the plugin file, so it is ready to select as **DeepSeek v4.1 Tokenizer** in the **Compaction** tab's **Advanced settings → Token counting** plugin selector. Bundled samples are local source files: disable them with the toggle (or replace them with your own copy under `KLYNT_DIR/plugins`); uninstall is not offered. SearXNG is not bundled with Klynt. The standalone `searxng/*` release and `klynt-searxng install-plugin` installer are planned names and are not published yet; until then, copy `sdk/examples/plugins/searxng-search.ts` into the plugin directory, after which it appears in **Plugins** and shows **Needs config** until a valid HTTP(S) SearXNG `baseUrl` is configured in `KLYNT_SEARXNG_CONFIG` or the plugin config file; once configured, its `web_search` tool appears in **Customize → Tools**.
+- Discovery paths are shown when the list is empty: the workspace `.klynt/plugins`, `~/.klynt/plugins` (or `$KLYNT_DIR/plugins`), and the workspace Documents `Klynt/Plugins` folder. Published builds also discover their packaged `sample-plugins` folder (a sibling of the plugin runtime — `dist/sample-plugins` in the VSIX and Node CLI bundle, embedded beside `plugin-runtime` in the compiled CLI binary). Source checkouts that have not staged `apps/cli/dist/sample-plugins` or `apps/vscode/dist/sample-plugins` can copy the samples from `sdk/examples/plugins/` as described below.
 
 ## Chat slash commands (VS Code)
 
@@ -198,7 +198,7 @@ Buffer defaults: native 128 tokens + 1 server boundary token; LiteLLM bounded 2,
 
 ### Sample DeepSeek v4.1 counting plugin
 
-Published CLI and VS Code builds bundle `deepseek-v41-tokenizer.ts` and its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture in their `sample-plugins` folder, so **DeepSeek v4.1 Tokenizer** is listed in **Plugins** and selectable in the **Compaction** tab's **Token counting** plugin selector after a fresh install without copying files. The plugin canonical definition is `sdk/examples/plugins/deepseek-v41-tokenizer.ts`; for a source checkout without staged samples, copy it to `<CLINE_DIR>/plugins/` and its fixture to `<CLINE_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place the fixture beside the plugin, or set `DEEPSEEK_V41_TOKENIZER_PATH`). The bundled fixture is synthetic (`format: "klynt-synthetic-deepseek-v41"`, 3 characters per token) and is not a real DeepSeek vocabulary; replace it with an approved real export for production counting. The plugin reads disk data only, never the network, serializes system → tools → messages, and returns `{ inputTokens, exact: true, fingerprint: "deepseek-v41@<sha256 prefix>" }`; missing or invalid tokenizer data produces an actionable error. Plugins declare `capabilities: ["tokenCounter"]`; the host validates a safe nonnegative integer count, applies a 5,000 ms abortable timeout, counts once per request, and never allows generation calls. Token counting plugins are unavailable in `CLINE_PLUGIN_MODE=sandbox`; worker mode (the default) supports them.
+Published CLI and VS Code builds bundle `deepseek-v41-tokenizer.ts` and its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture in their `sample-plugins` folder, so **DeepSeek v4.1 Tokenizer** is listed in **Plugins** and selectable in the **Compaction** tab's **Token counting** plugin selector after a fresh install without copying files. The plugin canonical definition is `sdk/examples/plugins/deepseek-v41-tokenizer.ts`; for a source checkout without staged samples, copy it to `<KLYNT_DIR>/plugins/` and its fixture to `<KLYNT_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place the fixture beside the plugin, or set `DEEPSEEK_V41_TOKENIZER_PATH`). The bundled fixture is synthetic (`format: "klynt-synthetic-deepseek-v41"`, 3 characters per token) and is not a real DeepSeek vocabulary; replace it with an approved real export for production counting. The plugin reads disk data only, never the network, serializes system → tools → messages, and returns `{ inputTokens, exact: true, fingerprint: "deepseek-v41@<sha256 prefix>" }`; missing or invalid tokenizer data produces an actionable error. Plugins declare `capabilities: ["tokenCounter"]`; the host validates a safe nonnegative integer count, applies a 5,000 ms abortable timeout, counts once per request, and never allows generation calls. Token counting plugins are unavailable in `KLYNT_PLUGIN_MODE=sandbox`; worker mode (the default) supports them.
 
 ### Compaction retry prompt override
 
@@ -275,13 +275,15 @@ Example:
 
 ## Extension state (`globalState.json`)
 
+Klynt starts on its current storage schema and does not migrate old Cline or VSCode extension storage. Future forward-only schema changes are registered in `apps/vscode/src/core/storage/migration-registry.ts` and applied once by `StateManager.initialize()` before state loads; the registry is empty at baseline.
+
 `apps/vscode/src/shared/storage/state-keys.ts` defines the persisted state keys, their default values and transforms shared by the VS Code extension and the storage layer. The CLI/TUI mainly uses `settings/global-settings.json` and `settings/providers.json`; the files here remain the general state store, and existing provider/auth keys are read for compatibility and migration.
 
 ### General state keys
 
 | Key | Type | Default |
 | --- | --- | --- |
-| `clineVersion` | string or null/undefined | absent |
+| `klyntVersion` | string or null/undefined | absent |
 | `taskHistory` | array | `[]` (loaded asynchronously) |
 | `userInfo` | object or null/undefined | absent |
 | `favoritedModelIds` | string array | `[]` |
@@ -314,7 +316,7 @@ These keys live alongside general state. Most are optional and default to `undef
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `autoApprovalSettings` | object | see below | Auto-approval version and action permissions. |
-| `globalClineRulesToggles` | object | `{}` | Rule toggle map. |
+| `globalKlyntRulesToggles` | object | `{}` | Rule toggle map. |
 | `globalWorkflowToggles` | object | `{}` | Workflow toggle map. |
 | `globalSkillsToggles` | object | `{}` | Skill toggle map (name → boolean). |
 | `browserSettings` | object | see below | Stored values are merged over the defaults (top-level fields) when loaded. |
@@ -371,11 +373,11 @@ Default `browserSettings` (and the merge base for stored values):
 
 Secrets are stored in a separate JSON object in `secrets.json` with mode `0600`. Provider credentials normally live in `settings/providers.json` (or `apiKey`/`auth` fields in `providers.json`); the shared state store also recognizes these secret keys:
 
-`apiKey`, `clineAccountId` and `cline:clineAccountId` (legacy compatibility keys), `openAiApiKey`, `ollamaApiKey`, `liteLlmApiKey`, `remoteLiteLlmApiKey`, `authNonce` and `mcpOAuthSecrets`.
+`apiKey`, `klyntAccountId`, `openAiApiKey`, `ollamaApiKey`, `liteLlmApiKey`, `remoteLiteLlmApiKey`, `authNonce` and `mcpOAuthSecrets`.
 
 Do not commit `secrets.json` or `providers.json` with real credentials. Klynt strips invisible control/format characters from credential-bearing provider fields when saving.
 
-## MCP settings (`cline_mcp_settings.json`)
+## MCP settings (`klynt_mcp_settings.json`)
 
 Schema: `mcpSettingsSchema` and `mcpRegistrationBodySchema` in `sdk/packages/core/src/extensions/mcp/config-loader.ts`. The top-level object requires `mcpServers`, a map from server name to a server registration; additional top-level keys are allowed and preserved.
 

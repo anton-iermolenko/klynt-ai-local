@@ -8,13 +8,13 @@
 // ---------------------------------------------------------------------------
 
 import { test } from "@microsoft/tui-test";
-import { CLINE_BIN, TERMINAL_WIDE } from "../helpers/constants.js";
+import { KLYNT_BIN, TERMINAL_WIDE } from "../helpers/constants.js";
 import { clineEnv } from "../helpers/env.js";
 import { expectVisible } from "../helpers/terminal.js";
 
 test.describe("cline history --help", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["history", "--help"] },
+		program: { file: KLYNT_BIN, args: ["history", "--help"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("default"),
 	});
@@ -26,7 +26,7 @@ test.describe("cline history --help", () => {
 
 test.describe("cline history --limit", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["history", "--limit", "1"] },
+		program: { file: KLYNT_BIN, args: ["history", "--limit", "1"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("default"),
 	});
@@ -42,7 +42,7 @@ test.describe("cline history --limit", () => {
 
 test.describe("cline history --config (default)", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["history"] },
+		program: { file: KLYNT_BIN, args: ["history"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("default"),
 	});
@@ -56,7 +56,7 @@ test.describe("cline history --config (default)", () => {
 test.describe("cline history --config (local OpenAI-compatible fixture)", () => {
 	test.use({
 		program: {
-			file: CLINE_BIN,
+			file: KLYNT_BIN,
 			args: ["history", "--config", "configs/local-openai-compatible"],
 		},
 		...TERMINAL_WIDE,

@@ -13,8 +13,8 @@ import { listPluginToolsWithDiagnostics } from "./plugin-tools";
 describe("listPluginToolsWithDiagnostics", () => {
 	const envSnapshot = {
 		HOME: process.env.HOME,
-		CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
-		CLINE_PLUGIN_MODE: process.env.CLINE_PLUGIN_MODE,
+		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
+		KLYNT_PLUGIN_MODE: process.env.KLYNT_PLUGIN_MODE,
 	};
 	let root: string;
 	let registry: PluginRegistry;
@@ -23,13 +23,13 @@ describe("listPluginToolsWithDiagnostics", () => {
 		root = await mkdtemp(join(tmpdir(), "core-plugin-tools-"));
 		process.env.HOME = root;
 		setHomeDir(root);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
 		registry = new PluginRegistry({
 			failureThreshold: 1,
 			importTimeoutMs: 15_000,
 		});
 		resetProcessPluginRegistryForTests(registry);
-		await mkdir(join(root, ".cline", "plugins"), { recursive: true });
+		await mkdir(join(root, ".klynt", "plugins"), { recursive: true });
 	});
 
 	afterEach(async () => {
@@ -43,7 +43,7 @@ describe("listPluginToolsWithDiagnostics", () => {
 	});
 
 	const writePlugin = async (name: string, execute = '() => "ok"') => {
-		const path = join(root, ".cline", "plugins", `${name}.js`);
+		const path = join(root, ".klynt", "plugins", `${name}.js`);
 		await writeFile(
 			path,
 			`export default {
@@ -100,7 +100,7 @@ describe("listPluginToolsWithDiagnostics", () => {
 
 	it("inspects plugins through the sandbox in sandbox mode", async () => {
 		await writePlugin("sandboxed");
-		process.env.CLINE_PLUGIN_MODE = "sandbox";
+		process.env.KLYNT_PLUGIN_MODE = "sandbox";
 
 		const result = await listPluginToolsWithDiagnostics({
 			workspacePath: root,

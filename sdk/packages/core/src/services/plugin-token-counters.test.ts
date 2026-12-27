@@ -12,15 +12,15 @@ let workspace: string;
 const sampleRoot = resolve(__dirname, "../../../../examples/plugins");
 
 const previousHome = process.env.HOME;
-const previousClineDir = process.env.CLINE_DIR;
-const previousSamplePluginsDir = process.env.CLINE_SAMPLE_PLUGINS_DIR;
+const previousClineDir = process.env.KLYNT_DIR;
+const previousSamplePluginsDir = process.env.KLYNT_SAMPLE_PLUGINS_DIR;
 beforeEach(() => {
 	workspace = mkdtempSync(join(tmpdir(), "klynt-token-plugin-"));
 	process.env.HOME = workspace;
-	process.env.CLINE_DIR = join(workspace, ".cline");
-	delete process.env.CLINE_SAMPLE_PLUGINS_DIR;
+	process.env.KLYNT_DIR = join(workspace, ".klynt");
+	delete process.env.KLYNT_SAMPLE_PLUGINS_DIR;
 	setHomeDir(workspace);
-	const pluginsDir = join(workspace, ".cline", "plugins");
+	const pluginsDir = join(workspace, ".klynt", "plugins");
 	mkdirSync(pluginsDir, { recursive: true });
 	copyFileSync(
 		join(sampleRoot, "deepseek-v41-tokenizer.ts"),
@@ -30,14 +30,14 @@ beforeEach(() => {
 
 afterEach(() => {
 	if (previousSamplePluginsDir === undefined) {
-		delete process.env.CLINE_SAMPLE_PLUGINS_DIR;
+		delete process.env.KLYNT_SAMPLE_PLUGINS_DIR;
 	} else {
-		process.env.CLINE_SAMPLE_PLUGINS_DIR = previousSamplePluginsDir;
+		process.env.KLYNT_SAMPLE_PLUGINS_DIR = previousSamplePluginsDir;
 	}
 	if (previousClineDir === undefined) {
-		delete process.env.CLINE_DIR;
+		delete process.env.KLYNT_DIR;
 	} else {
-		process.env.CLINE_DIR = previousClineDir;
+		process.env.KLYNT_DIR = previousClineDir;
 	}
 	setHomeDir(previousHome ?? "~");
 	if (previousHome === undefined) delete process.env.HOME;
@@ -83,7 +83,7 @@ describe("sample DeepSeek v4.1 token counting plugin", () => {
 	});
 
 	it("uses the fixture sibling of a bundled sample plugin without env config", async () => {
-		rmSync(join(workspace, ".cline", "plugins", "deepseek-v41-tokenizer.ts"));
+		rmSync(join(workspace, ".klynt", "plugins", "deepseek-v41-tokenizer.ts"));
 		const bundledRoot = join(workspace, "bundled-samples");
 		mkdirSync(join(bundledRoot, "deepseek-v41-tokenizer"), {
 			recursive: true,
@@ -96,7 +96,7 @@ describe("sample DeepSeek v4.1 token counting plugin", () => {
 			join(sampleRoot, "deepseek-v41-tokenizer", "tokenizer.json"),
 			join(bundledRoot, "deepseek-v41-tokenizer", "tokenizer.json"),
 		);
-		process.env.CLINE_SAMPLE_PLUGINS_DIR = bundledRoot;
+		process.env.KLYNT_SAMPLE_PLUGINS_DIR = bundledRoot;
 		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH;
 		const result = await countWithPluginTokenCounter({
 			pluginId: "deepseek-v41",

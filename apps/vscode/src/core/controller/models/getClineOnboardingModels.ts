@@ -1,4 +1,4 @@
-import { CLINE_ONBOARDING_MODELS } from "@/shared/cline/onboarding"
+import { KLYNT_ONBOARDING_MODELS } from "@/shared/cline/onboarding"
 import { OnboardingModelGroup } from "@/shared/proto/cline/state"
 
 let cached: OnboardingModelGroup | null = null
@@ -8,7 +8,7 @@ export function getClineOnboardingModels(): OnboardingModelGroup {
 		return cached
 	}
 
-	const models = [...CLINE_ONBOARDING_MODELS]
+	const models = [...KLYNT_ONBOARDING_MODELS]
 
 	cached = { models }
 	return cached

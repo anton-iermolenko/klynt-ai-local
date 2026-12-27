@@ -1,5 +1,5 @@
 import { serializeError } from "serialize-error"
-const CLINE_ACCOUNT_AUTH_ERROR_MESSAGE = "Authentication required"
+const KLYNT_ACCOUNT_AUTH_ERROR_MESSAGE = "Authentication required"
 
 export enum ClineErrorType {
 	Auth = "auth",
@@ -194,7 +194,7 @@ export class ClineError extends Error {
 		if (message) {
 			// Check for specific error codes/messages if applicable
 			const authErrorRegex = [/(?:in)?valid[-_ ]?(?:api )?(?:token|key)/i, /authentication[-_ ]?failed/i, /unauthorized/i]
-			if (message?.includes(CLINE_ACCOUNT_AUTH_ERROR_MESSAGE) || authErrorRegex.some((regex) => regex.test(message))) {
+			if (message?.includes(KLYNT_ACCOUNT_AUTH_ERROR_MESSAGE) || authErrorRegex.some((regex) => regex.test(message))) {
 				return ClineErrorType.Auth
 			}
 

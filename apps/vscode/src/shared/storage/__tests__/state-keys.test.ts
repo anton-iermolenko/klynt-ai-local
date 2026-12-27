@@ -416,7 +416,7 @@ describe("State Keys Type Safety", () => {
 			const globalKey: GlobalStateKey = "isNewUser"
 			const settingsKey: SettingsKey = "preferredLanguage"
 			const secretKey: SecretKey = "apiKey"
-			const localKey: LocalStateKey = "localClineRulesToggles"
+			const localKey: LocalStateKey = "localKlyntRulesToggles"
 
 			expect(globalKey).to.be.a("string")
 			expect(settingsKey).to.be.a("string")
@@ -437,10 +437,10 @@ describe("State Keys Type Safety", () => {
 
 		it("should have LocalState keys map to ClineRulesToggles", () => {
 			const localState: Partial<LocalState> = {
-				localClineRulesToggles: {},
+				localKlyntRulesToggles: {},
 				localCursorRulesToggles: { "some-rule": true },
 			}
-			expect(localState.localClineRulesToggles).to.deep.equal({})
+			expect(localState.localKlyntRulesToggles).to.deep.equal({})
 		})
 	})
 
@@ -456,10 +456,10 @@ describe("State Keys Type Safety", () => {
 			expect(isLocalStateKey("")).to.be.false
 		})
 
-		it("should handle keys with special characters", () => {
-			// The cline:clineAccountId key has a colon
-			expect(SecretKeys).to.include("cline:clineAccountId")
-			expect(isSecretKey("cline:clineAccountId")).to.be.true
+		it("should expose the renamed Klynt account secret", () => {
+			expect(SecretKeys).to.include("klyntAccountId")
+			expect(isSecretKey("klyntAccountId")).to.be.true
+			expect(SecretKeys).not.to.include("clineAccountId")
 		})
 
 		it("should not have keys that could cause prototype pollution", () => {

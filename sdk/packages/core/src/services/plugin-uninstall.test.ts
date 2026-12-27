@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setClineDir, setHomeDir } from "@cline/shared/storage";
+import { setKlyntDir, setHomeDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readGlobalSettings, writeGlobalSettings } from "./global-settings";
 import { uninstallPlugin } from "./plugin-uninstall";
@@ -20,22 +20,22 @@ describe("plugin uninstall service", () => {
 		root = mkdtempSync(join(tmpdir(), "core-plugin-uninstall-"));
 		home = join(root, "home");
 		originalHome = process.env.HOME;
-		originalClineDir = process.env.CLINE_DIR;
-		originalClineDataDir = process.env.CLINE_DATA_DIR;
-		originalGlobalSettingsPath = process.env.CLINE_GLOBAL_SETTINGS_PATH;
-		originalMcpSettingsPath = process.env.CLINE_MCP_SETTINGS_PATH;
+		originalClineDir = process.env.KLYNT_DIR;
+		originalClineDataDir = process.env.KLYNT_DATA_DIR;
+		originalGlobalSettingsPath = process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+		originalMcpSettingsPath = process.env.KLYNT_MCP_SETTINGS_PATH;
 		process.env.HOME = home;
-		process.env.CLINE_DIR = join(home, ".cline");
-		process.env.CLINE_DATA_DIR = join(home, ".cline", "data");
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_DIR = join(home, ".klynt");
+		process.env.KLYNT_DATA_DIR = join(home, ".klynt", "data");
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			home,
-			".cline",
+			".klynt",
 			"data",
 			"settings",
 			"global-settings.json",
 		);
 		setHomeDir(home);
-		setClineDir(process.env.CLINE_DIR);
+		setKlyntDir(process.env.KLYNT_DIR);
 	});
 
 	afterEach(() => {
@@ -45,24 +45,24 @@ describe("plugin uninstall service", () => {
 			process.env.HOME = originalHome;
 		}
 		if (originalClineDir === undefined) {
-			delete process.env.CLINE_DIR;
+			delete process.env.KLYNT_DIR;
 		} else {
-			process.env.CLINE_DIR = originalClineDir;
+			process.env.KLYNT_DIR = originalClineDir;
 		}
 		if (originalClineDataDir === undefined) {
-			delete process.env.CLINE_DATA_DIR;
+			delete process.env.KLYNT_DATA_DIR;
 		} else {
-			process.env.CLINE_DATA_DIR = originalClineDataDir;
+			process.env.KLYNT_DATA_DIR = originalClineDataDir;
 		}
 		if (originalGlobalSettingsPath === undefined) {
-			delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+			delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = originalGlobalSettingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = originalGlobalSettingsPath;
 		}
 		if (originalMcpSettingsPath === undefined) {
-			delete process.env.CLINE_MCP_SETTINGS_PATH;
+			delete process.env.KLYNT_MCP_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_MCP_SETTINGS_PATH = originalMcpSettingsPath;
+			process.env.KLYNT_MCP_SETTINGS_PATH = originalMcpSettingsPath;
 		}
 		rmSync(root, { recursive: true, force: true });
 	});
@@ -70,7 +70,7 @@ describe("plugin uninstall service", () => {
 	it("uninstalls an installed package plugin by package name", async () => {
 		const installPath = join(
 			home,
-			".cline",
+			".klynt",
 			"plugins",
 			"_installed",
 			"local",
@@ -83,7 +83,7 @@ describe("plugin uninstall service", () => {
 			JSON.stringify(
 				{
 					name: "cline-installed-plugin-test",
-					cline: {
+					klynt: {
 						plugins: [{ paths: ["./package/index.ts"] }],
 					},
 				},
@@ -119,8 +119,8 @@ describe("plugin uninstall service", () => {
 	});
 
 	it("uninstalls a direct plugin file by path", async () => {
-		const pluginPath = join(home, ".cline", "plugins", "direct-plugin.ts");
-		await mkdir(join(home, ".cline", "plugins"), { recursive: true });
+		const pluginPath = join(home, ".klynt", "plugins", "direct-plugin.ts");
+		await mkdir(join(home, ".klynt", "plugins"), { recursive: true });
 		await writeFile(
 			pluginPath,
 			"export default { name: 'direct', manifest: { capabilities: ['tools'] } };",
@@ -136,10 +136,10 @@ describe("plugin uninstall service", () => {
 	it.skipIf(process.platform === "win32")(
 		"keeps plugin files when MCP settings cleanup fails",
 		async () => {
-			const pluginPath = join(home, ".cline", "plugins", "mcp-plugin.ts");
-			const settingsPath = join(root, "cline_mcp_settings.json");
-			process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
-			await mkdir(join(home, ".cline", "plugins"), { recursive: true });
+			const pluginPath = join(home, ".klynt", "plugins", "mcp-plugin.ts");
+			const settingsPath = join(root, "klynt_mcp_settings.json");
+			process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
+			await mkdir(join(home, ".klynt", "plugins"), { recursive: true });
 			await writeFile(
 				pluginPath,
 				"export default { name: 'mcp-plugin', manifest: { capabilities: ['mcp'] } };",
@@ -186,7 +186,7 @@ describe("plugin uninstall service", () => {
 	it.skipIf(process.platform === "win32")(
 		"keeps disabled plugin settings if file deletion fails",
 		async () => {
-			const pluginRoot = join(home, ".cline", "plugins");
+			const pluginRoot = join(home, ".klynt", "plugins");
 			const pluginPath = join(pluginRoot, "locked-plugin.ts");
 			await mkdir(pluginRoot, { recursive: true });
 			await writeFile(

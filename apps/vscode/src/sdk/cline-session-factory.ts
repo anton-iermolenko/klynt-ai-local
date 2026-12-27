@@ -4,7 +4,7 @@ import { isLocalHostingProvider } from "@cline/shared"
 // Creates and manages SDK sessions using ClineCore. This factory handles:
 // - Creating ClineCore instances with proper configuration
 // - Building session config from legacy state (provider, model, API key)
-// - Custom session persistence adapter reading ~/.cline/data/tasks/
+// - Custom session persistence adapter reading ~/.klynt/data/tasks/
 // - Mapping HistoryItem ↔ SDK session fields
 //
 // The factory does NOT handle UI concerns — that's the SdkController's job.
@@ -27,6 +27,7 @@ import {
 	OLLAMA_DEFAULT_CONTEXT_WINDOW,
 } from "@cline/llms"
 import { buildClineSystemPrompt } from "@cline/shared"
+import { resolveKlyntDataDir } from "@cline/shared/storage"
 import type { ApiConfiguration } from "@shared/api"
 import { ClineClient } from "@shared/cline"
 import type { HistoryItem } from "@shared/HistoryItem"
@@ -42,13 +43,12 @@ import { ExtensionRegistryInfo } from "@/registry"
 import { getDistinctId } from "@/services/logging/distinctId"
 import { fetch, fetchWithoutIdleTimeouts } from "@/shared/net"
 import { buildAgentHooks } from "./hooks-adapter"
-import { readTaskHistory, resolveDataDir } from "./legacy-state-reader"
 import type { ResolvedModelSelection } from "./model-catalog/contracts"
 import { nonNegativeFiniteNumber, positiveFiniteNumber, toSdkApiFormat } from "./model-catalog/model-values"
 import { parseProviderId } from "./model-catalog/provider-id"
 import { toSdkProviderId } from "./model-catalog/sdk-provider-id"
 import { createProviderConfigStore, resolveRuntimeModelSelection } from "./model-catalog/store"
-import { getProviderSettingsManager } from "./provider-migration"
+import { getProviderSettingsManager } from "./provider-settings"
 import type { SdkSessionHost } from "./session-host"
 
 // ---------------------------------------------------------------------------
@@ -236,7 +236,7 @@ export function normalizeProviderReasoningSettings(reasoning: ProviderReasoningS
 
 function resolveProviderReasoningConfig(providerId: string): SessionReasoningConfig {
 	try {
-		const manager = getProviderSettingsManager(resolveDataDir())
+		const manager = getProviderSettingsManager(resolveKlyntDataDir())
 		const settings = manager.getProviderSettings(providerSettingsProviderId(providerId))
 		if (!settings) {
 			return {}
@@ -832,7 +832,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	// state instead of silently switching to a previous provider.
 	if (!providerId) {
 		try {
-			const dataDir = resolveDataDir()
+			const dataDir = resolveKlyntDataDir()
 			const manager = getProviderSettingsManager(dataDir)
 			const lastUsed = manager.getLastUsedProviderSettings()
 
@@ -876,7 +876,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	const overriddenMaxTokens = committedRuntimeModel?.overrides?.maxTokens
 	const maxTokensPerTurn =
 		positiveFiniteNumber(overriddenMaxTokens) ??
-		(providerId === "openai" ? resolveOpenAiCompatibleMaxTokens(apiConfig, mode) : undefined)
+		(providerId === "openai" || providerId === "openai-compatible" ? resolveOpenAiCompatibleMaxTokens(apiConfig, mode) : undefined)
 	const temperature = nonNegativeFiniteNumber(committedRuntimeModel?.overrides?.temperature)
 	const reasoningConfig = resolveProviderReasoningConfig(providerId)
 
@@ -931,7 +931,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 		// the @cline/llms registry. Reading models from that registry ensures custom
 		// model overrides are included in the inference provider config, not just in
 		// the webview/display path.
-		getProviderSettingsManager(resolveDataDir())
+		getProviderSettingsManager(resolveKlyntDataDir())
 		knownModels = await getModelsForProvider(sdkProviderId)
 		// Only inject host-resolved metadata that carries real information
 		// (catalog/state base or user overrides). Pure fallback fabrications
@@ -953,10 +953,10 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	// additionally need structured options (region/project/auth/SAP OAuth), which core
 	// reads from providerConfig in createAgentModelFromConfig.
 	const nativeProviderConfig = isLocalHostingProvider(sdkProviderId)
-		? getProviderSettingsManager(resolveDataDir()).getProviderConfig(sdkProviderId)
+		? getProviderSettingsManager(resolveKlyntDataDir()).getProviderConfig(sdkProviderId)
 		: undefined
 	const nativeSettings = nativeProviderConfig
-		? getProviderSettingsManager(resolveDataDir()).getLocalModelSettings(sdkProviderId, modelId)
+		? getProviderSettingsManager(resolveKlyntDataDir()).getLocalModelSettings(sdkProviderId, modelId)
 		: undefined
 	const localProviderConfig = nativeProviderConfig ?? ollamaProviderConfig
 	const providerConfig = {
@@ -1086,33 +1086,6 @@ export function buildResumeSessionInput(
 		userImages: images,
 		userFiles: files,
 	}
-}
-
-// ---------------------------------------------------------------------------
-// Task history helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Get a HistoryItem by ID from the task history.
- */
-export function getHistoryItemById(taskId: string, dataDir?: string): HistoryItem | undefined {
-	const history = readTaskHistory(dataDir)
-	return history.find((item) => item.id === taskId)
-}
-
-/**
- * Update a HistoryItem in the task history.
- * Returns the updated history array.
- */
-export function updateHistoryItem(item: HistoryItem, dataDir?: string): HistoryItem[] {
-	const history = readTaskHistory(dataDir)
-	const index = history.findIndex((h) => h.id === item.id)
-	if (index >= 0) {
-		history[index] = item
-	} else {
-		history.unshift(item)
-	}
-	return history
 }
 
 /**

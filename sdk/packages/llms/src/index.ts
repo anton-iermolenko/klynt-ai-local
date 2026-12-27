@@ -21,7 +21,7 @@ export {
 	fetchModelsDevProviderModels,
 	fetchVercelTranscriptionModels,
 	filterImageOutputModels,
-	GENERATED_CLINE_RECOMMENDED_MODELS,
+	GENERATED_KLYNT_RECOMMENDED_MODELS,
 	getAllProviders,
 	getGeneratedModelsForProvider,
 	getGeneratedProviderModels,

@@ -45,8 +45,8 @@ function sanitizePluginError(error: string | undefined): string | undefined {
 
 function searxngConfigPresent(): boolean {
 	const configPath =
-		process.env.CLINE_SEARXNG_CONFIG?.trim() ||
-		join(process.env.CLINE_DIR?.trim() || join(homedir(), ".cline"), "searxng.json")
+		process.env.KLYNT_SEARXNG_CONFIG?.trim() ||
+		join(process.env.KLYNT_DIR?.trim() || join(homedir(), ".klynt"), "searxng.json")
 	if (!existsSync(configPath)) {
 		return false
 	}
@@ -67,8 +67,8 @@ function tokenizerFixturePresent(pluginPath: string | undefined): boolean {
 	if (configured) {
 		return existsSync(configured)
 	}
-	const clineDir = process.env.CLINE_DIR?.trim() || join(homedir(), ".cline")
-	if (existsSync(join(clineDir, "data", "tokenizers", "deepseek-v41", "tokenizer.json"))) {
+	const klyntDir = process.env.KLYNT_DIR?.trim() || join(homedir(), ".klynt")
+	if (existsSync(join(klyntDir, "data", "tokenizers", "deepseek-v41", "tokenizer.json"))) {
 		return true
 	}
 	// Bundled and source-adjacent copies carry the fixture beside the plugin file.
@@ -78,7 +78,7 @@ function tokenizerFixturePresent(pluginPath: string | undefined): boolean {
 function pluginNeedsConfig(item: CoreSettingsItem): string | undefined {
 	const lower = item.name.toLowerCase()
 	if (lower.includes("searxng-search") && !searxngConfigPresent()) {
-		return "Set baseUrl in searxng.json (or CLINE_SEARXNG_CONFIG) to use SearXNG search."
+		return "Set baseUrl in searxng.json (or KLYNT_SEARXNG_CONFIG) to use SearXNG search."
 	}
 	if (lower.includes("deepseek-v41-tokenizer") && !tokenizerFixturePresent(item.path)) {
 		return "Tokenizer fixture is missing. Add data/tokenizers/deepseek-v41/tokenizer.json or set DEEPSEEK_V41_TOKENIZER_PATH."

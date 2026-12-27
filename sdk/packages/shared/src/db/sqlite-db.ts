@@ -180,10 +180,6 @@ export function loadSqliteDb(filePath: string): SqliteDb {
 	}
 }
 
-export interface SessionSchemaOptions {
-	includeLegacyMigrations?: boolean;
-}
-
 const SCHEMA_STATEMENTS = [
 	`CREATE TABLE IF NOT EXISTS sessions (
 		session_id TEXT PRIMARY KEY,
@@ -272,113 +268,11 @@ const SCHEMA_STATEMENTS = [
 	ON schedules(enabled, next_run_at);`,
 ];
 
-const LEGACY_MIGRATIONS: Array<{
-	table: string;
-	column: string;
-	sql: string;
-}> = [
-	{
-		table: "sessions",
-		column: "workspace_root",
-		sql: "ALTER TABLE sessions ADD COLUMN workspace_root TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "parent_session_id",
-		sql: "ALTER TABLE sessions ADD COLUMN parent_session_id TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "parent_agent_id",
-		sql: "ALTER TABLE sessions ADD COLUMN parent_agent_id TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "agent_id",
-		sql: "ALTER TABLE sessions ADD COLUMN agent_id TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "conversation_id",
-		sql: "ALTER TABLE sessions ADD COLUMN conversation_id TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "is_subagent",
-		sql: "ALTER TABLE sessions ADD COLUMN is_subagent INTEGER NOT NULL DEFAULT 0;",
-	},
-	{
-		table: "sessions",
-		column: "messages_path",
-		sql: "ALTER TABLE sessions ADD COLUMN messages_path TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "metadata_json",
-		sql: "ALTER TABLE sessions ADD COLUMN metadata_json TEXT;",
-	},
-	{
-		table: "sessions",
-		column: "transcript_path",
-		sql: "ALTER TABLE sessions ADD COLUMN transcript_path TEXT NOT NULL DEFAULT '';",
-	},
-	{
-		table: "schedules",
-		column: "claim_token",
-		sql: "ALTER TABLE schedules ADD COLUMN claim_token TEXT;",
-	},
-	{
-		table: "schedules",
-		column: "claim_started_at",
-		sql: "ALTER TABLE schedules ADD COLUMN claim_started_at TEXT;",
-	},
-	{
-		table: "schedules",
-		column: "claim_until_at",
-		sql: "ALTER TABLE schedules ADD COLUMN claim_until_at TEXT;",
-	},
-];
-
-function getColumnNames(db: SqliteDb, table: string): Set<string> {
-	return new Set(
-		db
-			.prepare(`PRAGMA table_info(${table});`)
-			.all()
-			.map((c) => c.name as string),
-	);
-}
-
-export function ensureSessionSchema(
-	db: SqliteDb,
-	options: SessionSchemaOptions = {},
-): void {
+export function ensureSessionSchema(db: SqliteDb): void {
 	db.exec("PRAGMA journal_mode = WAL;");
 	db.exec("PRAGMA busy_timeout = 5000;");
 	for (const stmt of SCHEMA_STATEMENTS) {
 		db.exec(stmt);
 	}
 
-	if (!options.includeLegacyMigrations) return;
-
-	const columnCache = new Map<string, Set<string>>();
-	const getColumns = (table: string) => {
-		let cols = columnCache.get(table);
-		if (!cols) {
-			cols = getColumnNames(db, table);
-			columnCache.set(table, cols);
-		}
-		return cols;
-	};
-
-	for (const migration of LEGACY_MIGRATIONS) {
-		if (!getColumns(migration.table).has(migration.column)) {
-			db.exec(migration.sql);
-			if (migration.column === "workspace_root") {
-				db.exec(
-					"UPDATE sessions SET workspace_root = cwd WHERE workspace_root IS NULL OR workspace_root = '';",
-				);
-			}
-			columnCache.delete(migration.table);
-		}
-	}
 }

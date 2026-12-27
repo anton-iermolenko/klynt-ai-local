@@ -13,7 +13,7 @@
 import { OLLAMA_DEFAULT_CONTEXT_WINDOW } from "@cline/llms"
 import type { ModelInfo } from "@shared/api"
 import { StateManager } from "@/core/storage/StateManager"
-import { getProviderSettingsManager } from "../provider-migration"
+import { getProviderSettingsManager } from "../provider-settings"
 import type { ProviderId } from "./contracts"
 
 /**

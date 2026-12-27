@@ -7,7 +7,7 @@ vi.mock("node:fs", () => ({ existsSync: vi.fn() }));
 beforeEach(() => {
 	vi.resetModules();
 	vi.mocked(existsSync).mockReset().mockReturnValue(false);
-	vi.stubEnv("CLINE_PLUGIN_RUNTIME_DIR", "");
+	vi.stubEnv("KLYNT_PLUGIN_RUNTIME_DIR", "");
 });
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -26,7 +26,7 @@ describe("plugin runtime discovery", () => {
 	it("validates and resolves explicit configuration even after a cached discovery miss", async () => {
 		const { resolvePluginRuntimeDirectory } = await import("./plugin-runtime");
 		resolvePluginRuntimeDirectory();
-		vi.stubEnv("CLINE_PLUGIN_RUNTIME_DIR", "./configured-runtime");
+		vi.stubEnv("KLYNT_PLUGIN_RUNTIME_DIR", "./configured-runtime");
 		vi.mocked(existsSync).mockReturnValue(true);
 		expect(resolvePluginRuntimeDirectory()).toBe(
 			resolve("./configured-runtime"),
@@ -38,8 +38,8 @@ describe("plugin runtime discovery", () => {
 	});
 
 	it("finds bundled sample plugins next to the plugin runtime", async () => {
-		vi.stubEnv("CLINE_PLUGIN_RUNTIME_DIR", "./configured-runtime");
-		vi.stubEnv("CLINE_SAMPLE_PLUGINS_DIR", "");
+		vi.stubEnv("KLYNT_PLUGIN_RUNTIME_DIR", "./configured-runtime");
+		vi.stubEnv("KLYNT_SAMPLE_PLUGINS_DIR", "");
 		vi.mocked(existsSync).mockReturnValue(true);
 		const { resolveBundledSamplePluginsDirectory } = await import(
 			"./plugin-runtime"
@@ -53,14 +53,14 @@ describe("plugin runtime discovery", () => {
 		const { resolveBundledSamplePluginsDirectory } = await import(
 			"./plugin-runtime"
 		);
-		vi.stubEnv("CLINE_SAMPLE_PLUGINS_DIR", "./configured-samples");
+		vi.stubEnv("KLYNT_SAMPLE_PLUGINS_DIR", "./configured-samples");
 		vi.mocked(existsSync).mockReturnValue(true);
 		expect(resolveBundledSamplePluginsDirectory()).toBe(
 			resolve("./configured-samples"),
 		);
 		vi.mocked(existsSync).mockReturnValue(false);
 		expect(resolveBundledSamplePluginsDirectory).toThrow(
-			"CLINE_SAMPLE_PLUGINS_DIR does not contain bundled sample plugins",
+			"KLYNT_SAMPLE_PLUGINS_DIR does not contain bundled sample plugins",
 		);
 	});
 });

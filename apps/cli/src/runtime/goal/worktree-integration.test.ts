@@ -25,7 +25,7 @@ async function fixture() {
 	await git(root, "config", "user.name", "Test");
 	await git(root, "config", "user.email", "test@example.invalid");
 	await writeFile(join(root, "README.md"), "original\n");
-	const work = join(root, ".cline-goals");
+	const work = join(root, ".klynt-goals");
 	await excludeGoalDirectory(root, work);
 	await git(root, "add", "README.md", ".gitignore");
 	await git(root, "commit", "-qm", "initial");

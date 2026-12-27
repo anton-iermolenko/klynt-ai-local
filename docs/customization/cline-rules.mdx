@@ -23,7 +23,7 @@ Cline recognizes rules from multiple sources, so you can use existing rule files
 
 | Rule Type | Location | Description |
 |-----------|----------|-------------|
-| Cline Rules | `.clinerules/`, `.cline/rules/` | Supported workspace rule directories |
+| Klynt Rules | `.klynt/rules/` | Supported workspace rule directory |
 | Cursor Rules | `.cursorrules` | Automatically detected |
 | Windsurf Rules | `.windsurfrules` | Automatically detected |
 | AGENTS.md | `AGENTS.md`, `~/.agents/AGENTS.md` | [Standard format](https://agents.md/) for cross-tool compatibility |
@@ -35,13 +35,13 @@ All detected rule types appear in the Rules panel, where you can toggle them ind
 
 Rules can be stored in two locations: your project workspace or globally on your system.
 
-**Workspace rules** go in `.clinerules/` or `.cline/rules/` at your project root. Both layouts are supported by VS Code, Desktop, and the CLI. Use these for team standards, project-specific constraints, and anything you want to share with collaborators via version control.
+**Workspace rules** go in `.klynt/rules/` at your project root. This layout is supported by VS Code, Desktop, and the CLI. Use these for team standards, project-specific constraints, and anything you want to share with collaborators via version control.
 
 **Global rules** go in your system's Cline Rules directory. Use these for personal preferences that apply across all projects. Cline also reads cross-tool global AGENTS instructions from `~/.agents/AGENTS.md`.
 
 ```text
 your-project/
-├── .clinerules/              # Workspace rules
+├── .klynt/rules/              # Workspace rules
 │   ├── coding.md             # Coding standards
 │   ├── testing.md            # Test requirements
 │   └── architecture.md       # Structural decisions
@@ -49,22 +49,22 @@ your-project/
 └── ...
 ```
 
-The example uses `.clinerules/`; you can put the same rule files in `.cline/rules/` instead. Both directories are searched when present, so you do not need to copy rules into both locations. The VS Code Rules panel still creates new workspace rules in `.clinerules/`.
+The VS Code Rules panel creates new workspace rules in `.klynt/rules/`.
 
-Cline processes rule files inside either directory, combining them into a unified set of rules. Numeric prefixes (like `01-coding.md`) help organize files but are optional.
+Klynt processes rule files inside `.klynt/rules/`, combining them into a unified set of rules. Numeric prefixes (like `01-coding.md`) help organize files but are optional.
 
-When both workspace and global rules exist, Cline combines them. Workspace rules take precedence when they conflict with global rules. See [Configuration Directory Layout](/getting-started/config#configuration-directory-layout) for every location Cline reads.
+When both workspace and global rules exist, Klynt combines them. Workspace rules take precedence when they conflict with global rules. See [Configuration Directory Layout](/getting-started/config#configuration-directory-layout) for every location Cline reads.
 
 ### Global Rules Directory
 
 | Operating System | Default Location |
 |------------------|------------------|
-| Windows | `Documents\Cline\Rules` |
-| macOS | `~/Documents/Cline/Rules` |
-| Linux/WSL | `~/Documents/Cline/Rules` |
+| Windows | `Documents\Klynt\Rules` |
+| macOS | `~/Documents/Klynt/Rules` |
+| Linux/WSL | `~/Documents/Klynt/Rules` |
 
 <Note>
-Cline also searches `~/.cline/rules` and `~/Cline/Rules` for global rules. On Windows, it checks `Documents\Cline\Rules` under the OneDrive directories configured by `OneDrive`, `OneDriveConsumer`, and `OneDriveCommercial`.
+Cline also searches `~/.klynt/rules` and `~/Klynt/Rules` for global rules. On Windows, it checks `Documents\Klynt\Rules` under the OneDrive directories configured by `OneDrive`, `OneDriveConsumer`, and `OneDriveCommercial`.
 </Note>
 
 
@@ -172,7 +172,7 @@ When a conditional rule activates, you'll see a notification: **"Conditional rul
 
 ### Writing Conditional Rules
 
-Add YAML frontmatter to the top of any rule file in your `.clinerules/` directory:
+Add YAML frontmatter to the top of any rule file in your `.klynt/rules/` directory:
 
 ```yaml
 ---
@@ -264,7 +264,7 @@ Copy these patterns and adapt them to your project structure.
 Keep frontend and backend rules separate to avoid noise. Frontend rules only load when working with UI code, backend rules only load when working with API or service code.
 
 ```yaml
-# .clinerules/frontend.md
+# .klynt/rules/frontend.md
 ---
 paths:
   - "src/components/**"
@@ -280,7 +280,7 @@ paths:
 ```
 
 ```yaml
-# .clinerules/backend.md
+# .klynt/rules/backend.md
 ---
 paths:
   - "src/api/**"
@@ -300,7 +300,7 @@ paths:
 Enforce testing standards automatically. This rule activates only when you're writing or modifying tests, so testing guidance appears exactly when you need it.
 
 ```yaml
-# .clinerules/testing.md
+# .klynt/rules/testing.md
 ---
 paths:
   - "**/*.test.ts"
@@ -321,7 +321,7 @@ paths:
 Apply documentation standards only when editing docs. Prevents style rules from cluttering your context when you're writing code.
 
 ```yaml
-# .clinerules/docs.md
+# .klynt/rules/docs.md
 ---
 paths:
   - "docs/**"
@@ -360,7 +360,7 @@ paths:
 **Use Descriptive Filenames.** Name your rule files to indicate their scope:
 
 ```text
-.clinerules/
+.klynt/rules/
 ├── api-endpoints.md      # Rules for API code
 ├── database-models.md    # Rules for DB layer
 ├── react-components.md   # Rules for React

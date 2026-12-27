@@ -1,7 +1,7 @@
 /**
  * Env Blocker Plugin Example
  *
- * A rule in AGENTS.md / .clinerules ("never read .env files") is a suggestion the
+ * A rule in AGENTS.md / .klynt/rules ("never read .env files") is a suggestion the
  * model can ignore. This plugin makes it a hard guarantee: the beforeTool hook sits
  * in the execution path, so the tool call literally never runs.
  *

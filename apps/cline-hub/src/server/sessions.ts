@@ -49,14 +49,14 @@ export function resolveLaunchContext(
 		override?.providerId ??
 		ctx.lastSessionContext?.providerId ??
 		providerSettingsManager.getLastUsedProviderSettings()?.provider ??
-		process.env.CLINE_PROVIDER?.trim() ??
+		process.env.KLYNT_PROVIDER?.trim() ??
 		"";
 	const modelId =
 		override?.model ??
 		override?.modelId ??
 		ctx.lastSessionContext?.modelId ??
 		providerSettingsManager.getLastUsedProviderSettings()?.model ??
-		process.env.CLINE_MODEL?.trim() ??
+		process.env.KLYNT_MODEL?.trim() ??
 		"";
 	const root =
 		override?.workspaceRoot ??
@@ -64,7 +64,7 @@ export function resolveLaunchContext(
 		workspaceRoot;
 	if (!providerId || !modelId) {
 		throw new Error(
-			"No provider/model available. Start a session in another Klynt client first, or set CLINE_PROVIDER and CLINE_MODEL.",
+			"No provider/model available. Start a session in another Klynt client first, or set KLYNT_PROVIDER and KLYNT_MODEL.",
 		);
 	}
 	return {

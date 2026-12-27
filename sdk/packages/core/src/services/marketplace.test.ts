@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setClineDir, setHomeDir } from "@cline/shared/storage";
+import { setKlyntDir, setHomeDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { uninstallMarketplaceEntry } from "./marketplace";
 import { SKILLS_CLI_PACKAGE } from "./skills-cli";
@@ -17,11 +17,11 @@ describe("marketplace service", () => {
 		root = mkdtempSync(join(tmpdir(), "core-marketplace-"));
 		home = join(root, "home");
 		originalHome = process.env.HOME;
-		originalClineDir = process.env.CLINE_DIR;
+		originalClineDir = process.env.KLYNT_DIR;
 		process.env.HOME = home;
-		process.env.CLINE_DIR = join(home, ".cline");
+		process.env.KLYNT_DIR = join(home, ".klynt");
 		setHomeDir(home);
-		setClineDir(process.env.CLINE_DIR);
+		setKlyntDir(process.env.KLYNT_DIR);
 	});
 
 	afterEach(() => {
@@ -31,15 +31,15 @@ describe("marketplace service", () => {
 			process.env.HOME = originalHome;
 		}
 		if (originalClineDir === undefined) {
-			delete process.env.CLINE_DIR;
+			delete process.env.KLYNT_DIR;
 		} else {
-			process.env.CLINE_DIR = originalClineDir;
+			process.env.KLYNT_DIR = originalClineDir;
 		}
 		rmSync(root, { recursive: true, force: true });
 	});
 
 	it("uninstalls marketplace MCP servers from settings by default", async () => {
-		const settingsPath = join(root, "cline_mcp_settings.json");
+		const settingsPath = join(root, "klynt_mcp_settings.json");
 		await writeFile(
 			settingsPath,
 			JSON.stringify(
@@ -123,7 +123,7 @@ describe("marketplace service", () => {
 
 	it("cleans up remaining marketplace skill directories after skills CLI remove succeeds", async () => {
 		const clineSkillDir = join(
-			process.env.CLINE_DIR ?? "",
+			process.env.KLYNT_DIR ?? "",
 			"skills",
 			"review-team",
 		);
@@ -154,7 +154,7 @@ describe("marketplace service", () => {
 	it("uninstalls official marketplace plugins by marketplace slug", async () => {
 		const installPath = join(
 			home,
-			".cline",
+			".klynt",
 			"plugins",
 			"_installed",
 			"official",

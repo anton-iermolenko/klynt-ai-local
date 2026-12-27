@@ -10,7 +10,7 @@ Upstream merges do not automatically create a fork release. Integrate, validate,
 
 Klynt source manifests carry Klynt display names, descriptions and repository metadata. The release helper temporarily stamps the version and release metadata from `release.json` during the build, and restores their exact original bytes on success, compiler failure or a handled interruption. The CLI package name `@cline/cli` remains for compatibility while the executable and command are `klynt`. Klynt VSIX builds use the fixed identity **`aiermolenko.klynt`** (publisher `aiermolenko`, package `klynt`), with separate command, view and VS Code configuration namespaces. Callback URIs and walkthrough links derive from the active manifest identity.
 
-The new VSIX installs separately from upstream `saoudrizwan.claude-dev` and earlier fork builds that reused that ID. VS Code global/workspace extension storage and secrets belong to the new identity; they are not automatically copied. Carry over the settings you need before uninstalling the old extension. The notification setting is now `klynt.pushNotifications.responseCompleted`. CLI/SDK data still uses the existing shared Cline directory, so a separate extension ID does not create an independent SDK history or provider store. Installing, migrating data and uninstalling the old extension remain manual steps.
+The new VSIX installs separately from upstream `saoudrizwan.claude-dev` and earlier fork builds that reused that ID. VS Code global/workspace extension storage and secrets belong to the new identity; they are not automatically copied. Carry over the settings you need before uninstalling the old extension. The notification setting is now `klynt.pushNotifications.responseCompleted`. The CLI, TUI, VS Code extension and local hub share Klynt's own data directory (`~/.klynt` / `~/.klynt/data`, overridable with `KLYNT_DIR` / `KLYNT_DATA_DIR`); Klynt starts on a clean slate and does not import old Cline directories, extension storage or provider settings. Installing and uninstalling the old extension are manual steps.
 
 Do not edit source concurrently with a release build. The helper locks out a second release build in the same checkout. A forced process kill or machine shutdown cannot run cleanup; if that happens, review and restore the two package manifests and extension README before trying again.
 
@@ -134,7 +134,7 @@ publish/test build steps were retired in R12 and are checked absent by
   config (`test:cloud`), CLI `publish:npm` (`publish-npm.ts`), SDK
   `scripts/release.ts`/`scripts/version.ts` (root `release`/`version` scripts),
   the Windows CLI signing composite action, the upstream PR coverage/qlty
-  upload scripts and the obsolete `CLINE_ROLLOUT_VARIANT` esbuild define.
+  upload scripts and the obsolete `KLYNT_ROLLOUT_VARIANT` esbuild define.
 - `apps/vscode-rollout` (upstream A/B extension loader) was removed; no runtime
   or release path referenced it.
 

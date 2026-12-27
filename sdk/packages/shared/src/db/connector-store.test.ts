@@ -11,20 +11,20 @@ import { afterEach, describe, expect, it } from "vitest";
 import { SqliteConnectorStore } from "./connector-store";
 
 describe("SqliteConnectorStore", () => {
-	const previousDataDir = process.env.CLINE_DATA_DIR;
-	const previousSettingsPath = process.env.CLINE_CONNECTOR_SETTINGS_PATH;
-	const previousDbPath = process.env.CLINE_CONNECTORS_DB_PATH;
+	const previousDataDir = process.env.KLYNT_DATA_DIR;
+	const previousSettingsPath = process.env.KLYNT_CONNECTOR_SETTINGS_PATH;
+	const previousDbPath = process.env.KLYNT_CONNECTORS_DB_PATH;
 	const tempRoots: string[] = [];
 
 	afterEach(() => {
-		process.env.CLINE_DATA_DIR = previousDataDir;
-		process.env.CLINE_CONNECTOR_SETTINGS_PATH = previousSettingsPath;
-		process.env.CLINE_CONNECTORS_DB_PATH = previousDbPath;
-		if (previousDataDir === undefined) delete process.env.CLINE_DATA_DIR;
+		process.env.KLYNT_DATA_DIR = previousDataDir;
+		process.env.KLYNT_CONNECTOR_SETTINGS_PATH = previousSettingsPath;
+		process.env.KLYNT_CONNECTORS_DB_PATH = previousDbPath;
+		if (previousDataDir === undefined) delete process.env.KLYNT_DATA_DIR;
 		if (previousSettingsPath === undefined)
-			delete process.env.CLINE_CONNECTOR_SETTINGS_PATH;
+			delete process.env.KLYNT_CONNECTOR_SETTINGS_PATH;
 		if (previousDbPath === undefined)
-			delete process.env.CLINE_CONNECTORS_DB_PATH;
+			delete process.env.KLYNT_CONNECTORS_DB_PATH;
 		for (const root of tempRoots.splice(0)) {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -33,9 +33,9 @@ describe("SqliteConnectorStore", () => {
 	function useTempDataDir(): string {
 		const root = mkdtempSync(join(tmpdir(), "connector-store-"));
 		tempRoots.push(root);
-		process.env.CLINE_DATA_DIR = root;
-		delete process.env.CLINE_CONNECTOR_SETTINGS_PATH;
-		delete process.env.CLINE_CONNECTORS_DB_PATH;
+		process.env.KLYNT_DATA_DIR = root;
+		delete process.env.KLYNT_CONNECTOR_SETTINGS_PATH;
+		delete process.env.KLYNT_CONNECTORS_DB_PATH;
 		return root;
 	}
 

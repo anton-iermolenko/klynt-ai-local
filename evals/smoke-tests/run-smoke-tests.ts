@@ -43,7 +43,7 @@ function checkClineCli(): boolean {
 
 // Use user's existing Cline config (already has auth configured)
 // For CI, this would be set up by the auth step before tests run
-const CLINE_CONFIG_DIR = path.join(process.env.HOME || "", ".cline")
+const KLYNT_CONFIG_DIR = path.join(process.env.HOME || "", ".klynt")
 const configuredAuthCache = new Set<string>()
 
 function configureAuth(options: { provider: string; apiKey: string; modelId: string; baseUrl?: string }): {
@@ -51,11 +51,11 @@ function configureAuth(options: { provider: string; apiKey: string; modelId: str
 	error?: string
 } {
 	// Ensure config directory exists
-	fs.mkdirSync(CLINE_CONFIG_DIR, { recursive: true })
+	fs.mkdirSync(KLYNT_CONFIG_DIR, { recursive: true })
 
 	try {
 		// Run quick auth setup (non-interactive when all flags provided)
-		const args = [`cline auth --config "${CLINE_CONFIG_DIR}"`, `-p "${options.provider}"`, `-k "${options.apiKey}"`, `-m "${options.modelId}"`]
+		const args = [`cline auth --config "${KLYNT_CONFIG_DIR}"`, `-p "${options.provider}"`, `-k "${options.apiKey}"`, `-m "${options.modelId}"`]
 		if (options.baseUrl) {
 			args.push(`-b "${options.baseUrl}"`)
 		}
@@ -141,7 +141,7 @@ function getScenarioProvider(scenario: SmokeScenario): string {
 function ensureScenarioAuth(scenario: SmokeScenario, modelId: string): { ok: boolean; error?: string } {
 	const provider = getScenarioProvider(scenario)
 	const authModelId = scenario.auth?.modelId || modelId
-	const apiKeyEnv = scenario.auth?.apiKeyEnv || (provider === DEFAULT_PROVIDER ? "CLINE_API_KEY" : undefined)
+	const apiKeyEnv = scenario.auth?.apiKeyEnv || (provider === DEFAULT_PROVIDER ? "KLYNT_API_KEY" : undefined)
 	const apiKey = apiKeyEnv ? process.env[apiKeyEnv] : undefined
 	const baseUrl = scenario.auth?.baseUrlEnv ? process.env[scenario.auth.baseUrlEnv] : undefined
 	const authCacheKey = `${provider}|${authModelId}|${baseUrl || ""}|${apiKeyEnv || ""}`
@@ -157,7 +157,7 @@ function ensureScenarioAuth(scenario: SmokeScenario, modelId: string): { ok: boo
 		return result
 	}
 
-	// For default provider, local developers can rely on existing ~/.cline auth.
+	// For default provider, local developers can rely on existing ~/.klynt auth.
 	if (provider === DEFAULT_PROVIDER) {
 		return { ok: true }
 	}
@@ -203,7 +203,7 @@ async function runTrial(scenario: SmokeScenario, modelId: string, trialWorkdir: 
 	// Provider is configured via `cline auth` before running tests
 	const args = [
 		"--config",
-		CLINE_CONFIG_DIR, // Use shared config directory for auth
+		KLYNT_CONFIG_DIR, // Use shared config directory for auth
 		"-y", // YOLO mode - auto-approve all actions, exits after completion
 		"-t",
 		String(scenario.timeout), // CLI timeout (matches our timeout)

@@ -7,7 +7,7 @@ Don't add `.changeset/` files or other per-PR changelog entries; changesets aren
 ### Klynt CLI
 - Run from source: `bun run cli` (interactive: `bun run cli -i`; one-shot: append a prompt). This resolves to `apps/cli` and **auto-spawns the `@cline/cline-hub` daemon** — you do not start the hub separately.
 - Inspect local health with `bun run cli doctor`; `bun run cli version` prints the version.
-- An actual agent turn requires a configured local model endpoint. The default provider is `openai-compatible` (for example an Ollama, LM Studio, llama.cpp, vLLM or LiteLLM server); configure it with `bun run cli auth` or edit `~/.cline/data/settings/providers.json`; see `apps/cli/README.md`.
+- An actual agent turn requires a configured local model endpoint. The default provider is `openai-compatible` (for example an Ollama, LM Studio, llama.cpp, vLLM or LiteLLM server); configure it with `bun run cli auth` or edit `~/.klynt/data/settings/providers.json`; see `apps/cli/README.md`.
 
 ### Build / Lint / test
 - SDK packages (`@cline/shared|llms|agents|core|sdk`) resolve each other through compiled `dist/` (their `exports` point only at `dist/`, with no `development` source condition). You **must** run `bun run build:sdk` after changing SDK dependencies/source before running the CLI or SDK tests, otherwise imports fail with missing `@cline/*` / missing `dist/` errors. Running processes do **not** hot-reload SDK source changes — rebuild and restart.\
@@ -33,7 +33,7 @@ Use `feature/` for new features and `fix/` for repairs. Do not create branches w
 
 Build both clients from the refreshed primary `local-main` checkout and the same committed SDK source. Build caches and installed release directories are artifacts, never independent source checkouts. Record the source commit with build artifacts and deploy only verified builds after integration.
 
-Run workstation test suites with a fresh temporary `CLINE_DIR`. Fixtures that start real runtime services must also isolate their persistence paths; an in-memory Hub discovery owner does not isolate user history.
+Run workstation test suites with a fresh temporary `KLYNT_DIR`. Fixtures that start real runtime services must also isolate their persistence paths; an in-memory Hub discovery owner does not isolate user history.
 
 Before every new commit, review the staged diff and commit message for secrets, personal paths, private hosts and saved session data; run a redacted local secret scan. Use repository-local author and committer identity `Anton I <inflyer@hotmail.com>`. Preserve existing published history unless a history rewrite is explicitly requested. The `fork` remote is the personal publishing destination; `origin` remains upstream. See `LOCAL_DEVELOPMENT.md` for the workflow.
 

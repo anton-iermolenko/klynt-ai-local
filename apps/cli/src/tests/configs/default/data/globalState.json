@@ -25,7 +25,7 @@
 	},
 	"primaryRootIndex": 0,
 	"globalWorkflowToggles": {},
-	"globalClineRulesToggles": {},
+	"globalKlyntRulesToggles": {},
 	"isNewUser": false,
 	"subagentsEnabled": true,
 	"actModeOpenAiModelId": "openai/gpt-5.3-codex",

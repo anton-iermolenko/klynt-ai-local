@@ -12,7 +12,7 @@ Plugins extend the CLI and SDK with custom capabilities. Install local files, Gi
 
 - Register custom tools
 - Hook into agent lifecycle events
-- Export a reusable plugin module for `.cline/plugins`
+- Export a reusable plugin module for `.klynt/plugins`
 
 Examples include:
 - `weather-metrics.ts` - Weather query tool
@@ -72,7 +72,7 @@ cline -i "Find where createTool is defined"
 
 **Portable subagent plugin** that adds background agent orchestration tools to the CLI and SDK:
 
-- Export a reusable plugin module for `.cline/plugins`
+- Export a reusable plugin module for `.klynt/plugins`
 - Start background subagents from the main session
 - Load bundled or custom agent presets and skills
 - Log setup, subagent starts, and follow-ups through `ctx.logger`
@@ -97,7 +97,7 @@ Once loaded, the agent can call tools like `start_subagent`, `message_subagent`,
 
 ### [`./cron/`](./cron)
 
-**Example file-based and event-driven automation specs** for global `~/.cline/cron/`:
+**Example file-based and event-driven automation specs** for global `~/.klynt/cron/`:
 
 Recurring jobs for continuous quality:
 - **changelog-generator** — Auto-generate CHANGELOG from commits
@@ -115,10 +115,10 @@ Event-driven jobs for PR workflows:
 - **pr-test-coverage** — Analyze coverage impact of changes
 
 ```bash
-mkdir -p ~/.cline/cron
-cp examples/cron/changelog-generator.cron.md ~/.cline/cron/
-mkdir -p ~/.cline/cron/events
-cp examples/cron/events/pr-changelog-check.event.md ~/.cline/cron/events/
+mkdir -p ~/.klynt/cron
+cp examples/cron/changelog-generator.cron.md ~/.klynt/cron/
+mkdir -p ~/.klynt/cron/events
+cp examples/cron/events/pr-changelog-check.event.md ~/.klynt/cron/events/
 ```
 
 See [cron/README.md](./cron/README.md) for full descriptions and usage patterns.
@@ -133,22 +133,22 @@ See [cron/README.md](./cron/README.md) for full descriptions and usage patterns.
 - Inject contextual information
 - Track lifecycle events (TaskStart, TaskComplete, SessionShutdown)
 
-Hooks live in `.cline/hooks/` and are named after the event they handle (PreToolUse, PostToolUse, TaskStart, etc.):
+Hooks live in `.klynt/hooks/` and are named after the event they handle (PreToolUse, PostToolUse, TaskStart, etc.):
 
 ```bash
-mkdir -p ~/.cline/hooks
+mkdir -p ~/.klynt/hooks
 
 # Bash hook
-cp examples/hooks/PreToolUse.sh ~/.cline/hooks/
-chmod +x ~/.cline/hooks/PreToolUse.sh
+cp examples/hooks/PreToolUse.sh ~/.klynt/hooks/
+chmod +x ~/.klynt/hooks/PreToolUse.sh
 
 # Or Python
-cp examples/hooks/PreToolUse.py ~/.cline/hooks/PreToolUse.py
-chmod +x ~/.cline/hooks/PreToolUse.py
+cp examples/hooks/PreToolUse.py ~/.klynt/hooks/PreToolUse.py
+chmod +x ~/.klynt/hooks/PreToolUse.py
 
 # Or TypeScript (runs via bun)
-cp examples/hooks/PreToolUse.ts ~/.cline/hooks/PreToolUse.ts
-chmod +x ~/.cline/hooks/PreToolUse.ts
+cp examples/hooks/PreToolUse.ts ~/.klynt/hooks/PreToolUse.ts
+chmod +x ~/.klynt/hooks/PreToolUse.ts
 
 cline -i "do something"  # Hooks will execute automatically
 ```

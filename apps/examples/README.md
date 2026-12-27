@@ -19,7 +19,7 @@ All examples live in this directory. Each is an independent project with its own
 cd apps/examples/<example-name>
 bun install
 bun run build:sdk
-export CLINE_API_KEY="cline_..."
+export KLYNT_API_KEY="cline_..."
 bun dev
 ```
 

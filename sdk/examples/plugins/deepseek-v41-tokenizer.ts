@@ -10,8 +10,8 @@
  * Install: published CLI/VSIX builds list this sample automatically from their
  * bundled `sample-plugins` folder, where the tokenizer fixture sits beside it.
  * In a source checkout, copy this file to
- * `<CLINE_DIR>/plugins/deepseek-v41-tokenizer.ts` and copy `tokenizer.json` to
- * `<CLINE_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place the
+ * `<KLYNT_DIR>/plugins/deepseek-v41-tokenizer.ts` and copy `tokenizer.json` to
+ * `<KLYNT_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place the
  * fixture next to the plugin). Set `DEEPSEEK_V41_TOKENIZER_PATH` to override.
  */
 import { createHash } from "node:crypto";
@@ -35,15 +35,15 @@ type MarkerSet = {
 	>;
 };
 
-function clineDir(): string {
-	return process.env.CLINE_DIR || join(homedir(), ".cline");
+function klyntDir(): string {
+	return process.env.KLYNT_DIR || join(homedir(), ".klynt");
 }
 
 function tokenizerPath(): string {
 	const configured = process.env.DEEPSEEK_V41_TOKENIZER_PATH?.trim();
 	if (configured) return configured;
 	const userPath = join(
-		clineDir(),
+		klyntDir(),
 		"data",
 		"tokenizers",
 		"deepseek-v41",

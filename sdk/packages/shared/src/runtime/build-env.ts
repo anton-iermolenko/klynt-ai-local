@@ -1,8 +1,8 @@
 import { basename } from "node:path";
 
-export const CLINE_BUILD_ENV_ENV = "CLINE_BUILD_ENV";
-export const CLINE_DEBUG_HOST_ENV = "CLINE_DEBUG_HOST";
-export const CLINE_DEBUG_PORT_BASE_ENV = "CLINE_DEBUG_PORT_BASE";
+export const KLYNT_BUILD_ENV_ENV = "KLYNT_BUILD_ENV";
+export const KLYNT_DEBUG_HOST_ENV = "KLYNT_DEBUG_HOST";
+export const KLYNT_DEBUG_PORT_BASE_ENV = "KLYNT_DEBUG_PORT_BASE";
 
 export type ClineBuildEnv = "development" | "production";
 export type ClineDebugRole =
@@ -82,11 +82,11 @@ function hasSourceMapFlag(values: string[]): boolean {
 }
 
 function resolveDebugHost(env: NodeJS.ProcessEnv): string {
-	return env[CLINE_DEBUG_HOST_ENV]?.trim() || "127.0.0.1";
+	return env[KLYNT_DEBUG_HOST_ENV]?.trim() || "127.0.0.1";
 }
 
 function resolveDebugPortBase(env: NodeJS.ProcessEnv): number | undefined {
-	const raw = env[CLINE_DEBUG_PORT_BASE_ENV]?.trim();
+	const raw = env[KLYNT_DEBUG_PORT_BASE_ENV]?.trim();
 	if (!raw) {
 		return undefined;
 	}
@@ -117,7 +117,7 @@ export function resolveClineBuildEnv(
 	const env = options.env ?? process.env;
 	const execArgv = options.execArgv ?? process.execArgv;
 
-	const explicit = normalizeBuildEnv(env[CLINE_BUILD_ENV_ENV]);
+	const explicit = normalizeBuildEnv(env[KLYNT_BUILD_ENV_ENV]);
 	if (explicit) {
 		return explicit;
 	}
@@ -137,12 +137,12 @@ export function withResolvedClineBuildEnv(
 	env: NodeJS.ProcessEnv = process.env,
 	options: Omit<ResolveClineBuildEnvOptions, "env"> = {},
 ): NodeJS.ProcessEnv {
-	if (normalizeBuildEnv(env[CLINE_BUILD_ENV_ENV])) {
+	if (normalizeBuildEnv(env[KLYNT_BUILD_ENV_ENV])) {
 		return env;
 	}
 	return {
 		...env,
-		[CLINE_BUILD_ENV_ENV]: resolveClineBuildEnv({
+		[KLYNT_BUILD_ENV_ENV]: resolveClineBuildEnv({
 			env,
 			execArgv: options.execArgv,
 		}),

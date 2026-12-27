@@ -7,9 +7,9 @@ import {
 
 // ClineCore does not choose a model automatically; each session config must provide one.
 // These example defaults use the Cline gateway with Claude Sonnet, and can be overridden with env vars.
-const providerId = process.env.CLINE_PROVIDER_ID ?? "cline";
-const modelId = process.env.CLINE_MODEL_ID ?? "anthropic/claude-sonnet-4.6";
-const apiKey = process.env.CLINE_API_KEY;
+const providerId = process.env.KLYNT_PROVIDER_ID ?? "cline";
+const modelId = process.env.KLYNT_MODEL_ID ?? "anthropic/claude-sonnet-4.6";
+const apiKey = process.env.KLYNT_API_KEY;
 const cwd = process.cwd();
 
 const systemPrompt = `You are a helpful assistant in an interactive terminal chat.

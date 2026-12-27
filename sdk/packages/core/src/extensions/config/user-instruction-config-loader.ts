@@ -128,8 +128,8 @@ function isIgnorableDirectoryError(error: unknown): boolean {
 	const nodeError = error as NodeJS.ErrnoException;
 	return (
 		nodeError?.code === "ENOENT" ||
-		// ENOTDIR: a path component is a file, e.g. `.clinerules/workflows`
-		// when `.clinerules` is a legacy single-file ruleset. Treat it like a
+		// ENOTDIR: a path component is a file, e.g. `.klynt/workflows`
+		// when `.klynt/rules` is a legacy single-file ruleset. Treat it like a
 		// missing directory instead of aborting the whole config scan.
 		nodeError?.code === "ENOTDIR" ||
 		nodeError?.code === "EACCES" ||
@@ -224,16 +224,16 @@ async function discoverAgentPluginSkillFile(
 }
 
 async function discoverManagedPluginRoots(
-	clineDirectoryPath: string,
+	klyntDirectoryPath: string,
 ): Promise<string[]> {
 	try {
-		const entries = await readdir(clineDirectoryPath, { withFileTypes: true });
+		const entries = await readdir(klyntDirectoryPath, { withFileTypes: true });
 		const pluginRoots: string[] = [];
 		for (const entry of entries) {
 			if (!entry.isDirectory()) {
 				continue;
 			}
-			const pluginRoot = join(clineDirectoryPath, entry.name);
+			const pluginRoot = join(klyntDirectoryPath, entry.name);
 			const manifestPath = join(pluginRoot, MANAGED_PLUGIN_MANIFEST_FILE_NAME);
 			try {
 				const content = await readFile(manifestPath, "utf8");
@@ -455,7 +455,7 @@ export function resolveWorkflowsConfigSearchPaths(
 async function discoverSkillFiles(
 	directoryPath: string,
 ): Promise<ReadonlyArray<UnifiedConfigFileCandidate>> {
-	if (basename(directoryPath) === ".cline") {
+	if (basename(directoryPath) === ".klynt") {
 		const pluginRoots = await discoverManagedPluginRoots(directoryPath);
 		const nestedCandidates = await Promise.all(
 			pluginRoots.map((pluginRoot) =>
@@ -509,7 +509,7 @@ async function discoverSkillFiles(
 async function discoverRulesLikeFiles(
 	directoryPath: string,
 ): Promise<ReadonlyArray<UnifiedConfigFileCandidate>> {
-	if (basename(directoryPath) === ".cline") {
+	if (basename(directoryPath) === ".klynt") {
 		const pluginRoots = await discoverManagedPluginRoots(directoryPath);
 		const nestedCandidates = await Promise.all(
 			pluginRoots.map((pluginRoot) =>
@@ -593,7 +593,7 @@ async function discoverRulesLikeFiles(
 async function discoverManagedWorkflowFiles(
 	directoryPath: string,
 ): Promise<ReadonlyArray<UnifiedConfigFileCandidate>> {
-	if (basename(directoryPath) === ".cline") {
+	if (basename(directoryPath) === ".klynt") {
 		const pluginRoots = await discoverManagedPluginRoots(directoryPath);
 		const nestedCandidates = await Promise.all(
 			pluginRoots.map((pluginRoot) =>
@@ -618,7 +618,7 @@ export function createSkillsConfigDefinition(
 		]),
 	);
 	const managedRoot = options?.workspacePath
-		? join(options.workspacePath, ".cline")
+		? join(options.workspacePath, ".klynt")
 		: undefined;
 
 	return {
@@ -677,7 +677,7 @@ export function createRulesConfigDefinition(
 		options?.directories ??
 		resolveRulesConfigSearchPaths(options?.workspacePath);
 	const managedRoot = options?.workspacePath
-		? join(options.workspacePath, ".cline")
+		? join(options.workspacePath, ".klynt")
 		: undefined;
 
 	return {
@@ -685,9 +685,7 @@ export function createRulesConfigDefinition(
 		directories: managedRoot ? [...directories, managedRoot] : directories,
 		discoverFiles: discoverRulesLikeFiles,
 		includeFile: (fileName, filePath) =>
-			fileName === ".clinerules" ||
-			isMarkdownFile(fileName) ||
-			isMarkdownFile(filePath),
+			isMarkdownFile(fileName) || isMarkdownFile(filePath),
 		parseFile: (context) =>
 			parseRuleConfigFromMarkdown(
 				context.content,
@@ -704,7 +702,7 @@ export function createWorkflowsConfigDefinition(
 		options?.directories ??
 		resolveWorkflowsConfigSearchPaths(options?.workspacePath);
 	const managedRoot = options?.workspacePath
-		? join(options.workspacePath, ".cline")
+		? join(options.workspacePath, ".klynt")
 		: undefined;
 
 	return {

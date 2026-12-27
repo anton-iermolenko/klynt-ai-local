@@ -6,7 +6,7 @@ import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { basename, join } from "node:path";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import { resolveClineDir } from "@cline/shared/storage";
+import { resolveKlyntDir } from "@cline/shared/storage";
 import { isPublicAddress } from "../tools/web-url";
 import type { McpServerRegistration, McpToolDescriptor } from "./types";
 
@@ -75,7 +75,7 @@ const loopback = (host: string) =>
 	host === "localhost" || host === "::1" || /^127\./.test(host);
 
 export interface McpFileDownloadOptions {
-	/** Host-controlled, non-executable data directory. Defaults to CLINE_DIR/mcp-downloads. */
+	/** Host-controlled, non-executable data directory. Defaults to KLYNT_DIR/mcp-downloads. */
 	directory?: string;
 	/** Explicit operator allowlist for additional private/HTTP target origins. */
 	allowedOrigins?: readonly string[];
@@ -298,7 +298,7 @@ export async function downloadFile(
 		signal?: AbortSignal;
 	} = {},
 ) {
-	const parent = options.directory ?? join(resolveClineDir(), "mcp-downloads");
+	const parent = options.directory ?? join(resolveKlyntDir(), "mcp-downloads");
 	await mkdir(parent, { recursive: true, mode: 0o700 });
 	const directory = await mkdtemp(join(parent, "file-"));
 	const partial = join(directory, ".partial"),

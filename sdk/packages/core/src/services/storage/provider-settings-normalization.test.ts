@@ -52,7 +52,7 @@ describe("persisted provider id aliases", () => {
 		}
 	});
 
-	it("reproduces a prior-release upgrade fixture and keeps both the ninfer token/URL and legacy openAiApiKey", () => {
+	it("normalizes a prior-release ninfer providers.json entry without reading legacy state", () => {
 		const dataDir = makeDataDir();
 		writeProviders(dataDir, {
 			version: 1,
@@ -87,16 +87,13 @@ describe("persisted provider id aliases", () => {
 
 		const manager = new ProviderSettingsManager({
 			filePath: path.join(dataDir, "settings", "providers.json"),
-			dataDir,
 		});
 
 		const state = manager.read();
-		expect(Object.keys(state.providers).sort()).toEqual([
-			"ninfer-all",
-			"openai-compatible",
-		]);
+		expect(Object.keys(state.providers).sort()).toEqual(["ninfer-all"]);
 		expect(state.providers.ninfer).toBeUndefined();
 		expect(state.providers.openai).toBeUndefined();
+		expect(state.providers["openai-compatible"]).toBeUndefined();
 		expect(state.lastUsedProvider).toBe("ninfer-all");
 
 		expect(manager.getProviderSettings("ninfer")).toEqual({
@@ -114,32 +111,12 @@ describe("persisted provider id aliases", () => {
 			baseUrl: "https://10.0.0.144:18081/ninfer/v1",
 		});
 
-		expect(manager.getProviderSettings("openai-compatible")).toEqual({
-			provider: "openai-compatible",
-			apiKey: "sk-legacy-openai-fixture-token",
-			baseUrl: "https://10.0.0.144:18081/v1",
-			model: "legacy-act-model",
-		});
-		expect(manager.getProviderSettings("openai")).toEqual(
-			manager.getProviderSettings("openai-compatible"),
-		);
+		expect(manager.getProviderSettings("openai-compatible")).toBeUndefined();
 		expect(manager.getLastUsedProviderSettings()).toMatchObject({
 			provider: "ninfer-all",
 			apiKey: "sk-ninfer-fixture-token",
 			baseUrl: "https://10.0.0.144:18081/ninfer/v1",
 		});
-
-		const persisted = JSON.parse(
-			readFileSync(path.join(dataDir, "settings", "providers.json"), "utf8"),
-		) as {
-			lastUsedProvider?: string;
-			providers: Record<string, unknown>;
-		};
-		expect(Object.keys(persisted.providers).sort()).toEqual([
-			"ninfer-all",
-			"openai-compatible",
-		]);
-		expect(persisted.lastUsedProvider).toBe("ninfer-all");
 	});
 
 	it("recognises an old openai providers.json entry without dropping its saved token or server URL", () => {

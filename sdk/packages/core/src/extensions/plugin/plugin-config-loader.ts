@@ -113,10 +113,10 @@ function readDeclaredPluginEntryPaths(packageRoot: string): string[] {
 		const parsed = JSON.parse(
 			readFileSync(join(packageRoot, PACKAGE_JSON_FILE_NAME), "utf8"),
 		) as unknown;
-		if (!isRecord(parsed) || !isRecord(parsed.cline)) {
+		if (!isRecord(parsed) || !isRecord(parsed.klynt)) {
 			return [];
 		}
-		const entries = parsed.cline.plugins;
+		const entries = parsed.klynt.plugins;
 		if (!Array.isArray(entries)) {
 			return [];
 		}
@@ -287,10 +287,10 @@ export function resolveAgentPluginSkillDirectories(
 
 export type PluginExecutionMode = "sandbox" | "worker";
 
-export const CLINE_PLUGIN_MODE_ENV = "CLINE_PLUGIN_MODE";
+export const KLYNT_PLUGIN_MODE_ENV = "KLYNT_PLUGIN_MODE";
 
 /**
- * Where plugins run (`CLINE_PLUGIN_MODE`, or `mode`):
+ * Where plugins run (`KLYNT_PLUGIN_MODE`, or `mode`):
  * - `worker` (default): each plugin runs in its own worker thread per
  *   session, inside the host runtime. A plugin crash, `process.exit()`, or
  *   hung loop ends only its worker, and no `node`/`bun` is needed on PATH.
@@ -303,7 +303,7 @@ export const CLINE_PLUGIN_MODE_ENV = "CLINE_PLUGIN_MODE";
 export function resolvePluginExecutionMode(
 	mode?: PluginExecutionMode,
 ): PluginExecutionMode {
-	const configured = process.env[CLINE_PLUGIN_MODE_ENV]?.trim();
+	const configured = process.env[KLYNT_PLUGIN_MODE_ENV]?.trim();
 	return mode ?? (configured === "sandbox" ? configured : "worker");
 }
 

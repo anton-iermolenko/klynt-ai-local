@@ -1,5 +1,5 @@
-export const CLINE_ENVIRONMENT_ENV = "CLINE_ENVIRONMENT";
-export const CLINE_ENVIRONMENT_OVERRIDE_ENV = "CLINE_ENVIRONMENT_OVERRIDE";
+export const KLYNT_ENVIRONMENT_ENV = "KLYNT_ENVIRONMENT";
+export const KLYNT_ENVIRONMENT_OVERRIDE_ENV = "KLYNT_ENVIRONMENT_OVERRIDE";
 
 export type ClineEnvironment = "production" | "staging" | "local";
 
@@ -66,8 +66,8 @@ function readProcessEnv(): NodeJS.ProcessEnv {
 export function resolveClineEnvironment(): ClineEnvironment {
 	const env = readProcessEnv();
 	return (
-		normalizeClineEnvironment(env[CLINE_ENVIRONMENT_OVERRIDE_ENV]) ??
-		normalizeClineEnvironment(env[CLINE_ENVIRONMENT_ENV]) ??
+		normalizeClineEnvironment(env[KLYNT_ENVIRONMENT_OVERRIDE_ENV]) ??
+		normalizeClineEnvironment(env[KLYNT_ENVIRONMENT_ENV]) ??
 		DEFAULT_CLINE_ENVIRONMENT
 	);
 }
@@ -83,11 +83,11 @@ function applyConfigOverrides(
 	config: ClineEnvironmentConfig,
 	env: NodeJS.ProcessEnv,
 ): ClineEnvironmentConfig {
-	if (env.CLINE_API_BASE_URL) {
+	if (env.KLYNT_API_BASE_URL) {
 		config = {
 			...config,
-			apiBaseUrl: env.CLINE_API_BASE_URL,
-			mcpBaseUrl: `${env.CLINE_API_BASE_URL}/v1/mcp`,
+			apiBaseUrl: env.KLYNT_API_BASE_URL,
+			mcpBaseUrl: `${env.KLYNT_API_BASE_URL}/v1/mcp`,
 		};
 	}
 

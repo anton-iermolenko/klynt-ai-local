@@ -192,13 +192,7 @@ describe("ProviderSettingsManager", () => {
 		expect(readFileSync(filePath, "utf8")).toBe(before);
 	});
 
-;
-
-;
-
-;
-
-	it("migrates legacy provider settings during manager construction", () => {
+	it("does not migrate legacy globalState/secrets into providers.json", () => {
 		const tempDir = mkdtempSync(
 			path.join(os.tmpdir(), "core-provider-settings-"),
 		);
@@ -223,66 +217,11 @@ describe("ProviderSettingsManager", () => {
 			JSON.stringify({ openAiApiKey: "legacy-key" }, null, 2),
 		);
 
-		const manager = new ProviderSettingsManager({ filePath, dataDir: tempDir });
+		const manager = new ProviderSettingsManager({ filePath });
 
-		expect(manager.getLastUsedProviderSettings()).toEqual({
-			provider: "openai-compatible",
-			model: "local-model",
-			apiKey: "legacy-key",
-			baseUrl: "http://localhost:8000/v1",
-		});
-		expect(manager.read().providers["openai-compatible"]?.tokenSource).toBe("migration");
-	});
-
-	it("registers migrated custom providers during manager construction", async () => {
-		const tempDir = mkdtempSync(
-			path.join(os.tmpdir(), "core-provider-settings-"),
-		);
-		tempDirs.push(tempDir);
-		const filePath = path.join(tempDir, "settings", "providers.json");
-
-		writeFileSync(
-			path.join(tempDir, "globalState.json"),
-			JSON.stringify(
-				{
-					mode: "act",
-					actModeApiProvider: "openai",
-					actModeOpenAiModelId: "gpt-oss-120b",
-					openAiBaseUrl: "https://gateway.example.invalid/v1",
-				},
-				null,
-				2,
-			),
-		);
-		writeFileSync(
-			path.join(tempDir, "secrets.json"),
-			JSON.stringify({ openAiApiKey: "legacy-key" }, null, 2),
-		);
-
-		const manager = new ProviderSettingsManager({ filePath, dataDir: tempDir });
-		const providers = await LlmsModels.getAllProviders();
-		const models = await LlmsModels.getModelsForProvider("openai-compatible");
-		const openAiProvider = providers.find(
-			(provider) => provider.id === "openai-compatible",
-		);
-
-		expect(manager.getProviderSettings("openai-compatible")).toEqual({
-			provider: "openai-compatible",
-			model: "gpt-oss-120b",
-			apiKey: "legacy-key",
-			baseUrl: "https://gateway.example.invalid/v1",
-		});
-		expect(openAiProvider).toMatchObject({
-			id: "openai-compatible",
-			baseUrl: "https://gateway.example.invalid/v1",
-			defaultModelId: "gpt-oss-120b",
-		});
-		expect(models["gpt-oss-120b"]).toMatchObject({
-			id: "gpt-oss-120b",
-			contextWindow: 128000,
-			maxInputTokens: 128000,
-			capabilities: ["streaming", "tools", "images"],
-		});
+		expect(manager.getLastUsedProviderSettings()).toBeUndefined();
+		expect(manager.getProviderSettings("openai-compatible")).toBeUndefined();
+		expect(manager.read().providers["openai-compatible"]).toBeUndefined();
 	});
 
 	it("registers non-built-in OpenAI-compatible providers from providers.json", async () => {

@@ -21,7 +21,7 @@ export interface FetchClineRecommendedModelsOptions {
 	catalogLoader?: () => Promise<Record<string, Record<string, ModelInfo>>>;
 }
 
-export const FALLBACK_CLINE_RECOMMENDED_MODELS: ClineRecommendedModelsData = {
+export const FALLBACK_KLYNT_RECOMMENDED_MODELS: ClineRecommendedModelsData = {
 	recommended: [],
 	free: [],
 };

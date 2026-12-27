@@ -23,7 +23,7 @@ const cleanupDirs = new Set<string>();
 const attemptCounters = new Map<string, number>();
 
 function readCaptureMode(): CaptureMode {
-	const raw = process.env.CLINE_CAPTURE_PROVIDER_REQUEST?.trim().toLowerCase();
+	const raw = process.env.KLYNT_CAPTURE_PROVIDER_REQUEST?.trim().toLowerCase();
 	if (raw === "summary" || raw === "full") {
 		return raw;
 	}
@@ -31,26 +31,26 @@ function readCaptureMode(): CaptureMode {
 }
 
 function isWireCaptureEnabled(): boolean {
-	return process.env.CLINE_CAPTURE_WIRE?.trim().toLowerCase() === "true";
+	return process.env.KLYNT_CAPTURE_WIRE?.trim().toLowerCase() === "true";
 }
 
 function readMaxPreviewBytes(): number {
-	const parsed = Number(process.env.CLINE_CAPTURE_MAX_PREVIEW_BYTES);
+	const parsed = Number(process.env.KLYNT_CAPTURE_MAX_PREVIEW_BYTES);
 	return Number.isFinite(parsed) && parsed > 0
 		? Math.floor(parsed)
 		: DEFAULT_MAX_PREVIEW_BYTES;
 }
 
 function isCleanupEnabled(): boolean {
-	return process.env.CLINE_CAPTURE_CLEANUP?.trim().toLowerCase() !== "off";
+	return process.env.KLYNT_CAPTURE_CLEANUP?.trim().toLowerCase() !== "off";
 }
 
 function resolveCaptureDir(): string | undefined {
-	const explicit = process.env.CLINE_CAPTURE_DIR?.trim();
+	const explicit = process.env.KLYNT_CAPTURE_DIR?.trim();
 	if (explicit) {
 		return resolve(explicit);
 	}
-	const dataDir = process.env.CLINE_DATA_DIR?.trim();
+	const dataDir = process.env.KLYNT_DATA_DIR?.trim();
 	if (dataDir) {
 		return resolve(dataDir, "provider-request-captures");
 	}

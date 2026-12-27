@@ -46,21 +46,21 @@ function createConfig(cwd: string): Config {
 describe("interactive config data loader", () => {
 	const tempRoots: string[] = [];
 	const envSnapshot = {
-		CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
-		CLINE_MCP_SETTINGS_PATH: process.env.CLINE_MCP_SETTINGS_PATH,
+		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
+		KLYNT_MCP_SETTINGS_PATH: process.env.KLYNT_MCP_SETTINGS_PATH,
 	};
 
 	afterEach(async () => {
-		if (envSnapshot.CLINE_GLOBAL_SETTINGS_PATH === undefined) {
-			delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+		if (envSnapshot.KLYNT_GLOBAL_SETTINGS_PATH === undefined) {
+			delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH =
-				envSnapshot.CLINE_GLOBAL_SETTINGS_PATH;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH =
+				envSnapshot.KLYNT_GLOBAL_SETTINGS_PATH;
 		}
-		if (envSnapshot.CLINE_MCP_SETTINGS_PATH === undefined) {
-			delete process.env.CLINE_MCP_SETTINGS_PATH;
+		if (envSnapshot.KLYNT_MCP_SETTINGS_PATH === undefined) {
+			delete process.env.KLYNT_MCP_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_MCP_SETTINGS_PATH = envSnapshot.CLINE_MCP_SETTINGS_PATH;
+			process.env.KLYNT_MCP_SETTINGS_PATH = envSnapshot.KLYNT_MCP_SETTINGS_PATH;
 		}
 		await Promise.all(
 			tempRoots.map((dir) => rm(dir, { recursive: true, force: true })),
@@ -69,7 +69,7 @@ describe("interactive config data loader", () => {
 	});
 
 	async function writeSettingsPlugin(tempRoot: string): Promise<string> {
-		const pluginsDir = join(tempRoot, ".cline", "plugins");
+		const pluginsDir = join(tempRoot, ".klynt", "plugins");
 		await mkdir(pluginsDir, { recursive: true });
 		const pluginPath = join(pluginsDir, "settings-plugin.js");
 		await writeFile(
@@ -93,7 +93,7 @@ describe("interactive config data loader", () => {
 	}
 
 	async function writeMcpSettingsPlugin(tempRoot: string): Promise<string> {
-		const pluginsDir = join(tempRoot, ".cline", "plugins");
+		const pluginsDir = join(tempRoot, ".klynt", "plugins");
 		await mkdir(pluginsDir, { recursive: true });
 		const pluginPath = join(pluginsDir, "settings-mcp-plugin.js");
 		await writeFile(
@@ -207,7 +207,7 @@ describe("interactive config data loader", () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-agent-toggle-"));
 		tempRoots.push(tempRoot);
 		const globalSettingsPath = join(tempRoot, "global-settings.json");
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = globalSettingsPath;
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = globalSettingsPath;
 		const pluginRoot = "/hub/home/.agents/plugins/portable-review";
 		const toggleCalls: unknown[] = [];
 		const loader = createInteractiveConfigDataLoader({
@@ -445,7 +445,7 @@ Find installable skills.`,
 	it("keeps plugin tool toggle behavior", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
@@ -465,7 +465,7 @@ Find installable skills.`,
 
 		const data = await loader.onToggleConfigItem(item);
 		const settings = JSON.parse(
-			await readFile(process.env.CLINE_GLOBAL_SETTINGS_PATH, "utf8"),
+			await readFile(process.env.KLYNT_GLOBAL_SETTINGS_PATH, "utf8"),
 		) as { disabledTools?: string[] };
 
 		expect(settings.disabledTools).toEqual(["plugin-tool"]);
@@ -475,7 +475,7 @@ Find installable skills.`,
 	it("can skip plugin tool imports for fast settings open", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
@@ -495,7 +495,7 @@ Find installable skills.`,
 	it("loads plugin tools when requested", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
@@ -518,8 +518,8 @@ Find installable skills.`,
 	it("loads plugin-owned MCP servers from settings", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		const settingsPath = join(tempRoot, "cline_mcp_settings.json");
-		process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+		const settingsPath = join(tempRoot, "klynt_mcp_settings.json");
+		process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 		const pluginPath = await writeMcpSettingsPlugin(tempRoot);
 		await writeFile(
 			settingsPath,
@@ -564,7 +564,7 @@ Find installable skills.`,
 	it("does not load plugin MCP rows directly from plugin diagnostics", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
@@ -582,11 +582,11 @@ Find installable skills.`,
 	it("keeps failed plugins visible with their load error", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
-		const pluginsDir = join(tempRoot, ".cline", "plugins");
+		const pluginsDir = join(tempRoot, ".klynt", "plugins");
 		await mkdir(pluginsDir, { recursive: true });
 		const pluginPath = join(pluginsDir, "broken-plugin.js");
 		const invalidPluginPath = join(pluginsDir, "invalid-plugin.js");
@@ -658,7 +658,7 @@ Find installable skills.`,
 	it("toggles every SDK tool name for a displayed built-in tool", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
@@ -678,7 +678,7 @@ Find installable skills.`,
 
 		await loader.onToggleConfigItem(item);
 		const settings = JSON.parse(
-			await readFile(process.env.CLINE_GLOBAL_SETTINGS_PATH, "utf8"),
+			await readFile(process.env.KLYNT_GLOBAL_SETTINGS_PATH, "utf8"),
 		) as { disabledTools?: string[] };
 
 		expect(settings.disabledTools).toEqual(["apply_patch", "editor"]);
@@ -687,16 +687,16 @@ Find installable skills.`,
 	it("loads and toggles plugin enabled state from global settings", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
-		const pluginsDir = join(tempRoot, ".cline", "plugins");
+		const pluginsDir = join(tempRoot, ".klynt", "plugins");
 		await mkdir(pluginsDir, { recursive: true });
 		const pluginPath = join(pluginsDir, "workspace-plugin.js");
 		await writeFile(pluginPath, "export default {};\n");
 		await writeFile(
-			process.env.CLINE_GLOBAL_SETTINGS_PATH,
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH,
 			JSON.stringify({ disabledPlugins: [pluginPath] }, null, 2),
 		);
 		const loader = createInteractiveConfigDataLoader({
@@ -713,7 +713,7 @@ Find installable skills.`,
 		const nextData = await loader.onToggleConfigItem(plugin);
 		const refreshedData = await loader.loadConfigData();
 		const settings = JSON.parse(
-			await readFile(process.env.CLINE_GLOBAL_SETTINGS_PATH, "utf8"),
+			await readFile(process.env.KLYNT_GLOBAL_SETTINGS_PATH, "utf8"),
 		) as { disabledPlugins?: string[] };
 
 		expect(settings.disabledPlugins).toBeUndefined();
@@ -726,11 +726,11 @@ Find installable skills.`,
 	it("deletes a package-backed plugin and refreshes bundled slash commands", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
-		const packageDir = join(tempRoot, ".cline", "plugins", "delete-plugin");
+		const packageDir = join(tempRoot, ".klynt", "plugins", "delete-plugin");
 		const pluginPath = join(packageDir, "index.ts");
 		const skillPath = join(packageDir, "skills", "erase", "SKILL.md");
 		await mkdir(join(packageDir, "skills", "erase"), { recursive: true });
@@ -739,7 +739,7 @@ Find installable skills.`,
 			JSON.stringify(
 				{
 					name: "delete-plugin",
-					cline: {
+					klynt: {
 						plugins: [{ paths: ["./index.ts"] }],
 					},
 				},
@@ -756,7 +756,7 @@ name: erase
 Erase stale plugin commands.`,
 		);
 		await writeFile(
-			process.env.CLINE_GLOBAL_SETTINGS_PATH,
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH,
 			JSON.stringify({ disabledPlugins: [pluginPath] }, null, 2),
 		);
 		const refreshCalls: string[] = [];
@@ -812,7 +812,7 @@ Erase stale plugin commands.`,
 			includePluginTools: false,
 		});
 		const settings = JSON.parse(
-			await readFile(process.env.CLINE_GLOBAL_SETTINGS_PATH, "utf8"),
+			await readFile(process.env.KLYNT_GLOBAL_SETTINGS_PATH, "utf8"),
 		) as { disabledPlugins?: string[] };
 
 		await expect(readFile(pluginPath, "utf8")).rejects.toThrow();
@@ -834,7 +834,7 @@ Erase stale plugin commands.`,
 		tempRoots.push(tempRoot);
 		const packageDir = join(
 			tempRoot,
-			".cline",
+			".klynt",
 			"plugins",
 			"_installed",
 			"git",
@@ -849,7 +849,7 @@ Erase stale plugin commands.`,
 			JSON.stringify(
 				{
 					name: "cline-sdk-portable-agents",
-					cline: {
+					klynt: {
 						plugins: [{ paths: ["./index.ts"] }],
 					},
 				},
@@ -873,7 +873,7 @@ Erase stale plugin commands.`,
 		tempRoots.push(tempRoot);
 		const installRoot = join(
 			tempRoot,
-			".cline",
+			".klynt",
 			"plugins",
 			"_installed",
 			"git",
@@ -889,7 +889,7 @@ Erase stale plugin commands.`,
 			JSON.stringify(
 				{
 					name: "cline-installed-plugin-demo",
-					cline: {
+					klynt: {
 						plugins: [{ paths: ["./package/index.ts"] }],
 					},
 				},
@@ -958,8 +958,8 @@ Review with the bundled skill.`,
 	it("toggles MCP server enabled state through core settings", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		const settingsPath = join(tempRoot, "cline_mcp_settings.json");
-		process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+		const settingsPath = join(tempRoot, "klynt_mcp_settings.json");
+		process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 		await writeFile(
 			settingsPath,
 			`${JSON.stringify(
@@ -1002,12 +1002,12 @@ Review with the bundled skill.`,
 	it("disables and re-syncs plugin-owned MCP servers when toggling plugins", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		const settingsPath = join(tempRoot, "cline_mcp_settings.json");
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		const settingsPath = join(tempRoot, "klynt_mcp_settings.json");
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			tempRoot,
 			"global-settings.json",
 		);
-		process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+		process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 		const pluginPath = await writeMcpSettingsPlugin(tempRoot);
 		await writeFile(
 			settingsPath,
@@ -1079,10 +1079,10 @@ Review with the bundled skill.`,
 		async () => {
 			const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 			tempRoots.push(tempRoot);
-			const settingsPath = join(tempRoot, "cline_mcp_settings.json");
+			const settingsPath = join(tempRoot, "klynt_mcp_settings.json");
 			const globalSettingsPath = join(tempRoot, "global-settings.json");
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = globalSettingsPath;
-			process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = globalSettingsPath;
+			process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 			const pluginPath = await writeMcpSettingsPlugin(tempRoot);
 			await writeFile(
 				settingsPath,
@@ -1138,8 +1138,8 @@ Review with the bundled skill.`,
 	it("surfaces MCP OAuth status and errors", async () => {
 		const tempRoot = await mkdtemp(join(tmpdir(), "cli-config-data-"));
 		tempRoots.push(tempRoot);
-		const settingsPath = join(tempRoot, "cline_mcp_settings.json");
-		process.env.CLINE_MCP_SETTINGS_PATH = settingsPath;
+		const settingsPath = join(tempRoot, "klynt_mcp_settings.json");
+		process.env.KLYNT_MCP_SETTINGS_PATH = settingsPath;
 		await writeFile(
 			settingsPath,
 			`${JSON.stringify(

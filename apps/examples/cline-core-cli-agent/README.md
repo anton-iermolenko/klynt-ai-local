@@ -14,7 +14,7 @@ bun run build:sdk
 Set an API key:
 
 ```bash
-export CLINE_API_KEY="sk_..."
+export KLYNT_API_KEY="sk_..."
 ```
 
 Run:
@@ -30,8 +30,8 @@ Type any message at the `you:` prompt to see a streaming response. Type `exit` t
 The example defaults to Cline's gateway provider and Claude Sonnet:
 
 ```bash
-export CLINE_PROVIDER_ID="cline"
-export CLINE_MODEL_ID="anthropic/claude-sonnet-4.6"
+export KLYNT_PROVIDER_ID="cline"
+export KLYNT_MODEL_ID="anthropic/claude-sonnet-4.6"
 ```
 
 ## What it does

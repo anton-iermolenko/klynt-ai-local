@@ -27,7 +27,7 @@
 			"env": {
 				"IS_DEV": "true",
 				"DEV_WORKSPACE_FOLDER": "${workspaceFolder}/apps/vscode",
-				"CLINE_ENVIRONMENT": "production"
+				"KLYNT_ENVIRONMENT": "production"
 			}
 		},
 		{
@@ -51,8 +51,8 @@
 			"env": {
 				"IS_DEV": "true",
 				"DEV_WORKSPACE_FOLDER": "${workspaceFolder}/apps/vscode",
-				"CLINE_ENVIRONMENT": "staging",
-				"CLINE_DIR": "${userHome}/.cline_staging"
+				"KLYNT_ENVIRONMENT": "staging",
+				"KLYNT_DIR": "${userHome}/.klynt_staging"
 			}
 		},
 		{
@@ -76,8 +76,8 @@
 			"env": {
 				"IS_DEV": "true",
 				"DEV_WORKSPACE_FOLDER": "${workspaceFolder}/apps/vscode",
-				"CLINE_ENVIRONMENT": "local",
-				"CLINE_DIR": "${userHome}/.cline_local"
+				"KLYNT_ENVIRONMENT": "local",
+				"KLYNT_DIR": "${userHome}/.klynt_local"
 			}
 		},
 		{
@@ -107,7 +107,7 @@
 				"IS_DEV": "true",
 				"TEMP_PROFILE": "true",
 				"DEV_WORKSPACE_FOLDER": "${workspaceFolder}/apps/vscode",
-				"CLINE_ENVIRONMENT": "production"
+				"KLYNT_ENVIRONMENT": "production"
 			}
 		},
 		{
@@ -142,7 +142,7 @@
 				"TS_NODE_PROJECT": "./tsconfig.unit-test.json",
 				"NODE_ENV": "test",
 				"IS_DEV": "true",
-				"CLINE_ENVIRONMENT": "local"
+				"KLYNT_ENVIRONMENT": "local"
 			},
 			"console": "integratedTerminal",
 			"internalConsoleOptions": "openOnSessionStart"
@@ -182,7 +182,7 @@
 				"${input:cliPrompt}"
 			],
 			"env": {
-				"CLINE_BUILD_ENV": "development"
+				"KLYNT_BUILD_ENV": "development"
 			},
 			"presentation": {
 				"hidden": true
@@ -203,8 +203,8 @@
 				"start"
 			],
 			"env": {
-				"CLINE_BUILD_ENV": "development",
-				"CLINE_DEBUG_PORT_BASE": "9230"
+				"KLYNT_BUILD_ENV": "development",
+				"KLYNT_DEBUG_PORT_BASE": "9230"
 			},
 			"presentation": {
 				"hidden": true

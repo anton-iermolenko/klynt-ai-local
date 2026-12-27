@@ -23,18 +23,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n'); self.wfile.flush()
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
-with tempfile.TemporaryDirectory(prefix='cline-fork-verify-') as temp:
+with tempfile.TemporaryDirectory(prefix='klynt-fork-verify-') as temp:
     root=pathlib.Path(temp); data=root/'data'; settings=data/'settings'; settings.mkdir(parents=True)
     (root/'workspace').mkdir(); (root/'hooks').mkdir()
     provider={'provider':'openai-compatible','model':'qwen-27b','baseUrl':f'http://127.0.0.1:{server.server_port}/v1','apiKey':'test-placeholder','reasoning':{'enabled':True,'effort':'medium'}}
     if '--live' in sys.argv:
-        provider=json.loads((pathlib.Path.home() / '.cline/data/settings/providers.json').read_text())['providers']['openai-compatible']['settings'].copy()
+        provider=json.loads((pathlib.Path.home() / '.klynt/data/settings/providers.json').read_text())['providers']['openai-compatible']['settings'].copy()
         provider.pop('contextWindow',None); provider.pop('maxTokens',None)
     (settings/'providers.json').write_text(json.dumps({'version':1,'lastUsedProvider':'openai-compatible','providers':{'openai-compatible':{'settings':provider,'updatedAt':'2026-10-08T00:00:00Z'}}}))
     model={'id':'qwen-27b','contextWindow':81920,'maxInputTokens':73728,'maxTokens':8192}
     if compaction_guard: model.update(contextWindow=12000, maxInputTokens=10000, maxTokens=2000)
     (settings/'models.json').write_text(json.dumps({'version':1,'providers':{'openai-compatible':{'models':{'qwen-27b':model}}}}))
-    env={**os.environ,'HOME':temp,'CLINE_DIR':str(root/'.cline'),'CLINE_DATA_DIR':str(data),'CLINE_NO_AUTO_UPDATE':'1'}
+    env={**os.environ,'HOME':temp,'KLYNT_DIR':str(root/'.klynt'),'KLYNT_DATA_DIR':str(data),'KLYNT_NO_AUTO_UPDATE':'1'}
     # The mock returns plain text. Act mode ends the turn after that reply.
     args=[BINARY,'--act','--data-dir',str(data),'--cwd',str(root/'workspace'),'--hooks-dir',str(root/'hooks'),'--provider','openai-compatible','--model','qwen-27b','--json','--timeout','30','Reply READY. Do not call tools.']
     if compaction_guard:

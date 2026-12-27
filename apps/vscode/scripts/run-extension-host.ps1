@@ -9,7 +9,7 @@
 
 param(
     [string]$Workspace = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path,
-    [string]$Environment = $(if ($env:CLINE_ENVIRONMENT) { $env:CLINE_ENVIRONMENT } else { "production" })
+    [string]$Environment = $(if ($env:KLYNT_ENVIRONMENT) { $env:KLYNT_ENVIRONMENT } else { "production" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,7 +19,7 @@ Set-Location $Workspace
 # Export env vars for this process and any child processes it spawns.
 $env:IS_DEV = "true"
 $env:DEV_WORKSPACE_FOLDER = $Workspace
-$env:CLINE_ENVIRONMENT = $Environment
+$env:KLYNT_ENVIRONMENT = $Environment
 
 $envFile = Join-Path $Workspace ".env"
 if (Test-Path $envFile) {

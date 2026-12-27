@@ -69,7 +69,7 @@ polls or wake-ups that consume context and tokens without adding information.
 
 Default to dependencies installed from manifests/lockfiles in your own worktree
 and a local Python environment when appropriate. Put role-specific CLI/browser
-tools in `CLINE_GOAL_TOOLS`; use supplied per-role caches and download directories.
+tools in `KLYNT_GOAL_TOOLS`; use supplied per-role caches and download directories.
 Do not depend on another role's private installation. Follow architect-recorded
 shared/system-wide setup and consult `SHARED-RESOURCES.md` when services exist.
 

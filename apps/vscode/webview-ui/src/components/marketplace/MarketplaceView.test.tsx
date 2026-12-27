@@ -41,7 +41,7 @@ describe("MarketplaceView Customize primitives", () => {
 		mocks.listMarketplaceLocalInstalledEntries.mockReset()
 		mocks.listMarketplaceInstalledEntries.mockReset()
 		mocks.listPlugins.mockReset()
-		mocks.listPlugins.mockResolvedValue(PluginListResponse.create({ plugins: [], discoveryPaths: ["~/.cline/plugins"] }))
+		mocks.listPlugins.mockResolvedValue(PluginListResponse.create({ plugins: [], discoveryPaths: ["~/.klynt/plugins"] }))
 	})
 
 	it("shows Plugins and MCP without the Skills marketplace and opens Plugins without marketplace calls", async () => {

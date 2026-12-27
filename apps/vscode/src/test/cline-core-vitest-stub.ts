@@ -80,7 +80,7 @@ export function readGlobalSettings(): ReturnType<
 	typeof import("../../../../sdk/packages/core/src/services/global-settings").readGlobalSettings
 > {
 	try {
-		return JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		return JSON.parse(readFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
 	} catch {
 		return {}
 	}
@@ -89,7 +89,7 @@ export function readGlobalSettings(): ReturnType<
 export type ModelToolName = "web_search"
 
 export function isModelToolEnabledGlobally(name: ModelToolName): boolean {
-	const filePath = process.env.CLINE_GLOBAL_SETTINGS_PATH ?? ""
+	const filePath = process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? ""
 	try {
 		const settings = JSON.parse(readFileSync(filePath, "utf8"))
 		return settings.tools?.[name]?.enabled ?? true
@@ -99,7 +99,7 @@ export function isModelToolEnabledGlobally(name: ModelToolName): boolean {
 }
 
 export function setModelToolEnabledGlobally(name: ModelToolName, enabled: boolean): void {
-	const filePath = process.env.CLINE_GLOBAL_SETTINGS_PATH
+	const filePath = process.env.KLYNT_GLOBAL_SETTINGS_PATH
 	if (filePath) {
 		let settings: { tools?: Record<string, { enabled: boolean }> } = {}
 		try {
@@ -410,7 +410,7 @@ export interface ClineRecommendedModelsData {
 	free: ClineRecommendedModel[]
 }
 
-export const FALLBACK_CLINE_RECOMMENDED_MODELS: ClineRecommendedModelsData = {
+export const FALLBACK_KLYNT_RECOMMENDED_MODELS: ClineRecommendedModelsData = {
 	recommended: [
 		{
 			id: "anthropic/claude-sonnet-4.6",

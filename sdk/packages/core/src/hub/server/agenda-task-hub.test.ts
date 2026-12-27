@@ -36,19 +36,19 @@ describe("Hub agenda task vertical slice", () => {
 		const chatWorkspace = join(root, "chat-workspace");
 		mkdirSync(chatWorkspace);
 		const canonicalChatWorkspace = realpathSync.native(chatWorkspace);
-		// Agent-created schedules anchor in the ~/.cline/schedules home; point
+		// Agent-created schedules anchor in the ~/.klynt/schedules home; point
 		// the Cline dir at the test root so that home stays inside this test.
 		// Restore via onTestFinished so an early throw (before the try below)
 		// cannot leave the override behind for later tests in this worker.
 		const clineHome = join(root, "cline-home");
 		mkdirSync(clineHome);
-		const previousClineDir = process.env.CLINE_DIR;
-		process.env.CLINE_DIR = clineHome;
+		const previousClineDir = process.env.KLYNT_DIR;
+		process.env.KLYNT_DIR = clineHome;
 		onTestFinished(() => {
 			if (previousClineDir === undefined) {
-				delete process.env.CLINE_DIR;
+				delete process.env.KLYNT_DIR;
 			} else {
-				process.env.CLINE_DIR = previousClineDir;
+				process.env.KLYNT_DIR = previousClineDir;
 			}
 		});
 		const sessions = new Map<string, Record<string, unknown>>();

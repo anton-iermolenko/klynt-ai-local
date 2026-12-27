@@ -101,7 +101,7 @@ vi.mock("@/core/storage/StateManager", () => ({
 	StateManager: { get: mocks.getStateManager },
 }))
 
-vi.mock("../provider-migration", () => ({
+vi.mock("../provider-settings", () => ({
 	getProviderSettingsManager: mocks.getProviderSettingsManager,
 }))
 
@@ -516,68 +516,6 @@ describe("createProviderConfigStore", () => {
 		})
 	})
 
-	it("lazily migrates meaningful legacy custom-model metadata once", async () => {
-		const legacyModelInfo = {
-			name: "Legacy Custom",
-			maxTokens: 4_096,
-			contextWindow: 64_000,
-			supportsImages: false,
-			supportsPromptCache: true,
-			supportsReasoning: true,
-			inputPrice: 1,
-			outputPrice: 2,
-			cacheReadsPrice: 0.25,
-			cacheWritesPrice: 0.5,
-			temperature: 0.3,
-			apiFormat: ApiFormat.OPENAI_RESPONSES,
-		}
-		mocks.setApiConfiguration({
-			actModeOpenAiModelId: "legacy-custom",
-			actModeOpenAiModelInfo: legacyModelInfo,
-		})
-		const { createProviderConfigStore } = await import("./store")
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId("openai")
-
-		const first = store.readSelection(providerId, "act")
-		const second = store.readSelection(providerId, "act")
-
-		expect(mocks.getModelsFile().providers["openai-compatible"]?.models?.["legacy-custom"]).toEqual({
-			name: "Legacy Custom",
-			maxTokens: 4_096,
-			contextWindow: 64_000,
-			// "tools" must always ride along: legacy ModelInfo carries no
-			// tool-calling boolean, and a persisted capability list without
-			// "tools" reads as authoritative "cannot call tools" to the SDK
-			// runtime (#13463).
-			capabilities: ["tools", "prompt-cache"],
-			supportsVision: false,
-			supportsReasoning: true,
-			inputPrice: 1,
-			outputPrice: 2,
-			cacheReadsPrice: 0.25,
-			cacheWritesPrice: 0.5,
-			temperature: 0.3,
-			apiFormat: "openai-responses",
-		})
-		expect(first?.overrides).toEqual(second?.overrides)
-		expect(first?.modelInfo).toMatchObject({
-			name: "Legacy Custom",
-			maxTokens: 4_096,
-			contextWindow: 64_000,
-			supportsImages: false,
-			supportsPromptCache: true,
-			supportsReasoning: true,
-			inputPrice: 1,
-			outputPrice: 2,
-			cacheReadsPrice: 0.25,
-			cacheWritesPrice: 0.5,
-			temperature: 0.3,
-			apiFormat: ApiFormat.OPENAI_RESPONSES,
-		})
-		expect(syncStoredProviderRegistration).toHaveBeenCalledTimes(1)
-	})
-
 	it("does not create migration noise for legacy safe defaults", async () => {
 		mocks.setApiConfiguration({
 			actModeOpenAiModelId: "default-custom",
@@ -655,39 +593,6 @@ describe("createProviderConfigStore", () => {
 			temperature: 0.1,
 		})
 		expect(syncStoredProviderRegistration).not.toHaveBeenCalled()
-	})
-
-	it("migrates separate Plan and Act legacy custom models independently", async () => {
-		mocks.setApiConfiguration({
-			planActSeparateModelsSetting: true,
-			planModeOpenAiModelId: "legacy-plan",
-			planModeOpenAiModelInfo: {
-				...openAiModelInfoSafeDefaults,
-				contextWindow: 64_000,
-				apiFormat: ApiFormat.OPENAI_RESPONSES,
-			},
-			actModeOpenAiModelId: "legacy-act",
-			actModeOpenAiModelInfo: {
-				...openAiModelInfoSafeDefaults,
-				maxTokens: 2_048,
-			},
-		})
-		const { createProviderConfigStore } = await import("./store")
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId("openai")
-
-		const plan = store.readSelection(providerId, "plan")
-		const act = store.readSelection(providerId, "act")
-		store.readSelection(providerId, "plan")
-		store.readSelection(providerId, "act")
-
-		expect(mocks.getModelsFile().providers["openai-compatible"]?.models).toMatchObject({
-			"legacy-plan": { contextWindow: 64_000, apiFormat: "openai-responses" },
-			"legacy-act": { maxTokens: 2_048 },
-		})
-		expect(plan?.modelInfo).toMatchObject({ contextWindow: 64_000, apiFormat: ApiFormat.OPENAI_RESPONSES })
-		expect(act?.modelInfo).toMatchObject({ maxTokens: 2_048 })
-		expect(syncStoredProviderRegistration).toHaveBeenCalledTimes(2)
 	})
 
 	it("preserves migrated OpenAI Compatible settings when committing model selections", async () => {

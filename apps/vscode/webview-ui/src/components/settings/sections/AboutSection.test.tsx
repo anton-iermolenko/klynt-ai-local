@@ -33,7 +33,7 @@ describe("AboutSection", () => {
 		expect(links.filter((href) => href?.startsWith("http"))).toEqual(["https://github.com/anton-iermolenko/klynt-ai-local"])
 
 		expect(rendered).not.toMatch(
-			/cline\.bot|app\.cline\.bot|docs\.cline\.bot|discord\.gg|discord\.com|reddit\.com|twitter\.com|x\.com|github\.com\/cline/i,
+			/cline\.bot|app\.klynt\.bot|docs\.klynt\.bot|discord\.gg|discord\.com|reddit\.com|twitter\.com|x\.com|github\.com\/cline/i,
 		)
 	})
 })

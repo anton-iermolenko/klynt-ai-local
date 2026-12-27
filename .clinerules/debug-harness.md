@@ -18,16 +18,16 @@ curl localhost:19229/api -d '{"method":"status"}'
 
 ## Data Isolation
 
-The debugee runs with `CLINE_DIR=~/.cline2` by default, separate from your real `~/.cline`.
+The debugee runs with `KLYNT_DIR=~/.klynt2` by default, separate from your real `~/.klynt`.
 This prevents the debugee's logout from logging out the debugger, and vice versa.
-Override with `--cline-dir /tmp/test-dir`. Check with `status()` → `clineDir`.
+Override with `--klynt-dir /tmp/test-dir`. Check with `status()` → `klyntDir`.
 
 ## Browser Capture & OAuth
 
-The debugee runs with `CLINE_CAPTURE_BROWSER=1`, which intercepts `openExternal()` in
+The debugee runs with `KLYNT_CAPTURE_BROWSER=1`, which intercepts `openExternal()` in
 `src/utils/env.ts`. URLs are captured instead of opening a real browser:
 
-- Logged to `$CLINE_DIR/data/debug-captured-urls.jsonl`
+- Logged to `$KLYNT_DIR/data/debug-captured-urls.jsonl`
 - POSTed in real-time to `/captured-url` on the harness server
 - Queryable via `oauth.captured_urls`
 
@@ -50,7 +50,7 @@ extension host can't `require()` the handler. To actually deliver the callback, 
 debug-only hook via `ext.evaluate` (with `awaitPromise: true`):
 `globalThis.__clineHandleUri("vscode://saoudrizwan.claude-dev/...?code=...&state=...")`.
 It runs the same `SharedUriHandler.handleUri` as VSCode's real URI handler and exists only
-when `CLINE_CAPTURE_BROWSER` is set (the harness always sets it; never ships in prod).
+when `KLYNT_CAPTURE_BROWSER` is set (the harness always sets it; never ships in prod).
 For end-to-end MCP OAuth, get a real `code` from the local MCP OAuth test server
 (`bun run dev:mcp-oauth-test-server`).
 

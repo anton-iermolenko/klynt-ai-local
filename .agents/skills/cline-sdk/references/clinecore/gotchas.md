@@ -62,7 +62,7 @@ With `backendMode: "auto"`, the first session may be slow if a hub daemon needs 
 
 ## Session Storage Location
 
-Sessions are stored at `~/.cline/data/sessions/`. This includes:
+Sessions are stored at `~/.klynt/data/sessions/`. This includes:
 - `sessions.db` - SQLite database with session metadata
 - `[session-id].json` - Individual message history files
 
@@ -79,8 +79,8 @@ For automated pipelines, either:
 ## Plugin Discovery Paths
 
 ClineCore discovers plugins from:
-- Global: `~/.cline/plugins/`
-- Workspace: `.cline/plugins/`
+- Global: `~/.klynt/plugins/`
+- Workspace: `.klynt/plugins/`
 
 For SDK consumers, pass plugins via `extensions: [plugin]` or `pluginPaths: ["./path"]` in the session config.
 

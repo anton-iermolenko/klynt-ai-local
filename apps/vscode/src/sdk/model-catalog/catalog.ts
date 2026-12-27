@@ -1,7 +1,7 @@
 import { listLocalProviders, type ModelCatalogConfig, resolveProviderConfig } from "@cline/core"
 import { type ProviderConfig, resolveProviderUsageCostDisplay } from "@cline/llms"
 import { isLocalHostingProvider, type ProviderListItem } from "@cline/shared"
-import { getProviderSettingsManager } from "../provider-migration"
+import { getProviderSettingsManager } from "../provider-settings"
 import type {
 	CatalogError,
 	Disposable,

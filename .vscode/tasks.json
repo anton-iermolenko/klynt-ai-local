@@ -315,7 +315,7 @@
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
-					"CLINE_SOURCEMAPS": "1"
+					"KLYNT_SOURCEMAPS": "1"
 				}
 			}
 		}

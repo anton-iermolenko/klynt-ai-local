@@ -8,9 +8,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-	resolveClineDir,
-	resolveDocumentsClineDirectoryPath,
-	setClineDir,
+	resolveKlyntDir,
+	resolveDocumentsKlyntDirectoryPath,
+	setKlyntDir,
 	setHomeDir,
 } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,18 +92,18 @@ describe("hub server startup", () => {
 	const getRawDb = SqliteSessionStore.prototype.getRawDb;
 	let restoreStoreProbe = () => {};
 
-	const originalHome = dirname(dirname(resolveDocumentsClineDirectoryPath()));
-	const originalClineDir = resolveClineDir();
+	const originalHome = dirname(dirname(resolveDocumentsKlyntDirectoryPath()));
+	const originalClineDir = resolveKlyntDir();
 	const storageKeys = [
-		"CLINE_DATA_DIR",
-		"CLINE_DB_DATA_DIR",
-		"CLINE_SESSION_DATA_DIR",
-		"CLINE_TASKS_DB_PATH",
-		"CLINE_CRON_DB_PATH",
-		"CLINE_CONNECTORS_DB_PATH",
-		"CLINE_PROVIDER_SETTINGS_PATH",
-		"CLINE_GLOBAL_SETTINGS_PATH",
-		"CLINE_MCP_SETTINGS_PATH",
+		"KLYNT_DATA_DIR",
+		"KLYNT_DB_DATA_DIR",
+		"KLYNT_SESSION_DATA_DIR",
+		"KLYNT_TASKS_DB_PATH",
+		"KLYNT_CRON_DB_PATH",
+		"KLYNT_CONNECTORS_DB_PATH",
+		"KLYNT_PROVIDER_SETTINGS_PATH",
+		"KLYNT_GLOBAL_SETTINGS_PATH",
+		"KLYNT_MCP_SETTINGS_PATH",
 	] as const;
 	let root = "";
 	let storageEnv: Record<string, string | undefined> = {};
@@ -116,9 +116,9 @@ describe("hub server startup", () => {
 			storageKeys.map((key) => [key, process.env[key]]),
 		);
 		for (const key of storageKeys) delete process.env[key];
-		process.env.CLINE_DATA_DIR = join(root, "data");
+		process.env.KLYNT_DATA_DIR = join(root, "data");
 		setHomeDir(root);
-		setClineDir(join(root, ".cline"));
+		setKlyntDir(join(root, ".klynt"));
 		const probe = vi
 			.spyOn(SqliteSessionStore.prototype, "getRawDb")
 			.mockImplementation(function (this: SqliteSessionStore) {
@@ -139,7 +139,7 @@ describe("hub server startup", () => {
 		stores.clear();
 		restoreStoreProbe();
 		setHomeDir(originalHome);
-		setClineDir(originalClineDir);
+		setKlyntDir(originalClineDir);
 		for (const key of storageKeys) {
 			const value = storageEnv[key];
 			if (value === undefined) delete process.env[key];
@@ -542,8 +542,8 @@ describe("hub server startup", () => {
 
 	it("does not reuse managed discovery from an older build", async () => {
 		const owner = createInMemoryHubOwnerContext("hub-server-test-stale-build");
-		vi.stubEnv("CLINE_HUB_BUILD_ID", "old-build");
-		vi.stubEnv("CLINE_HUB_BUILD_EPOCH_MS", "1000");
+		vi.stubEnv("KLYNT_HUB_BUILD_ID", "old-build");
+		vi.stubEnv("KLYNT_HUB_BUILD_EPOCH_MS", "1000");
 		try {
 			const stale = await startHubWebSocketServer({
 				owner,
@@ -554,8 +554,8 @@ describe("hub server startup", () => {
 			});
 			servers.add(stale);
 
-			vi.stubEnv("CLINE_HUB_BUILD_ID", "new-build");
-			vi.stubEnv("CLINE_HUB_BUILD_EPOCH_MS", "2000");
+			vi.stubEnv("KLYNT_HUB_BUILD_ID", "new-build");
+			vi.stubEnv("KLYNT_HUB_BUILD_EPOCH_MS", "2000");
 			const result = await ensureHubWebSocketServer({
 				owner,
 				host: "127.0.0.1",
@@ -582,7 +582,7 @@ describe("hub server startup", () => {
 	 */
 	it("reuses managed discovery from a build it cannot order itself against", async () => {
 		const owner = createInMemoryHubOwnerContext("hub-server-test-unordered");
-		vi.stubEnv("CLINE_HUB_BUILD_ID", "other-build");
+		vi.stubEnv("KLYNT_HUB_BUILD_ID", "other-build");
 		try {
 			const other = await startHubWebSocketServer({
 				owner,
@@ -593,7 +593,7 @@ describe("hub server startup", () => {
 			});
 			servers.add(other);
 
-			vi.stubEnv("CLINE_HUB_BUILD_ID", "current-build");
+			vi.stubEnv("KLYNT_HUB_BUILD_ID", "current-build");
 			const result = await ensureHubWebSocketServer({
 				owner,
 				host: "127.0.0.1",
@@ -613,8 +613,8 @@ describe("hub server startup", () => {
 
 	it("reuses managed discovery from a newer build instead of starting a rival", async () => {
 		const owner = createInMemoryHubOwnerContext("hub-server-test-newer-build");
-		vi.stubEnv("CLINE_HUB_BUILD_ID", "newer-build");
-		vi.stubEnv("CLINE_HUB_BUILD_EPOCH_MS", "2000");
+		vi.stubEnv("KLYNT_HUB_BUILD_ID", "newer-build");
+		vi.stubEnv("KLYNT_HUB_BUILD_EPOCH_MS", "2000");
 		try {
 			const newer = await startHubWebSocketServer({
 				owner,
@@ -625,8 +625,8 @@ describe("hub server startup", () => {
 			});
 			servers.add(newer);
 
-			vi.stubEnv("CLINE_HUB_BUILD_ID", "current-build");
-			vi.stubEnv("CLINE_HUB_BUILD_EPOCH_MS", "1000");
+			vi.stubEnv("KLYNT_HUB_BUILD_ID", "current-build");
+			vi.stubEnv("KLYNT_HUB_BUILD_EPOCH_MS", "1000");
 			const result = await ensureHubWebSocketServer({
 				owner,
 				host: "127.0.0.1",

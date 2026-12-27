@@ -32,7 +32,7 @@ import {
 	HUB_DAEMON_SHUTDOWN_DEADLINE_MS,
 } from "./shutdown-coordinator";
 
-initVcr(process.env.CLINE_VCR);
+initVcr(process.env.KLYNT_VCR);
 
 let resolveHubDaemonReady!: () => void;
 let rejectHubDaemonReady!: (error: unknown) => void;

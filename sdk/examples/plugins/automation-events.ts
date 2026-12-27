@@ -6,10 +6,10 @@
  *
  * Local demo:
  *   cline plugin install https://github.com/cline/cline/blob/main/sdk/examples/plugins/automation-events.ts --cwd .
- *   mkdir -p .cline/cron/events
- *   cp examples/cron/events/local-plugin-event.event.md .cline/cron/events/local-plugin-event.event.md
- *   perl -0pi -e "s#/absolute/path/to/repo#$PWD#g" .cline/cron/events/local-plugin-event.event.md
- *   CLINE_LOCAL_EVENT_INTERVAL_MS=2000 cline -i "wait for the plugin event"
+ *   mkdir -p .klynt/cron/events
+ *   cp examples/cron/events/local-plugin-event.event.md .klynt/cron/events/local-plugin-event.event.md
+ *   perl -0pi -e "s#/absolute/path/to/repo#$PWD#g" .klynt/cron/events/local-plugin-event.event.md
+ *   KLYNT_LOCAL_EVENT_INTERVAL_MS=2000 cline -i "wait for the plugin event"
  */
 
 import type { AgentPlugin } from "@cline/core";
@@ -48,7 +48,7 @@ export const plugin: AgentPlugin = {
 			client: ctx.client?.name,
 		});
 
-		const intervalMs = Number(process.env.CLINE_LOCAL_EVENT_INTERVAL_MS ?? 0);
+		const intervalMs = Number(process.env.KLYNT_LOCAL_EVENT_INTERVAL_MS ?? 0);
 		if (!ctx.automation || !Number.isFinite(intervalMs) || intervalMs <= 0) {
 			return;
 		}

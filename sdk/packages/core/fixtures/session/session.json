@@ -27,7 +27,7 @@
 		"mode": "act",
 		"checkpointEnabled": true,
 		"hubCapabilityOwnerClientId": "core-aimh1e01-mrlnkfkx",
-		"messagesPath": "/Users/example/.cline/data/sessions/1784094053271_p8pzo/1784094053271_p8pzo.messages.json",
+		"messagesPath": "/Users/example/.klynt/data/sessions/1784094053271_p8pzo/1784094053271_p8pzo.messages.json",
 		"pid": 85916,
 		"fork": {
 			"forkedFromSessionId": "1784094053271_p8pzo",
@@ -36,5 +36,5 @@
 		},
 		"title": "can you update @apps/example-app/webview/components/agent-sidebar.tsx so that the filter icon comes afte (fork)"
 	},
-	"messages_path": "/Users/example/.cline/data/sessions/1784094124598_rruoq/1784094124598_rruoq.messages.json"
+	"messages_path": "/Users/example/.klynt/data/sessions/1784094124598_rruoq/1784094124598_rruoq.messages.json"
 }

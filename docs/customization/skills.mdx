@@ -86,7 +86,7 @@ Required fields:
   </Step>
 </Steps>
 
-You can also create skills manually by creating the directory structure in your file system. Place skill directories in `.cline/skills/` (workspace) or `~/.cline/skills/` (global) and Cline will detect them automatically.
+You can also create skills manually by creating the directory structure in your file system. Place skill directories in `.klynt/skills/` (workspace) or `~/.klynt/skills/` (global) and Cline will detect them automatically.
 
 Put the important information first in your SKILL.md. Cline reads the file sequentially, so front-load the common cases. Use clear section headers like "## Error Handling" or "## Configuration" so Cline can scan for relevant sections.
 
@@ -151,17 +151,16 @@ Include real examples. Show what commands to run, what output to expect, and wha
 Skills can be stored globally or in a project workspace. See [What Goes Where?](/getting-started/config#what-goes-where) for guidance on when to use each.
 
 Project skills:
-- `.cline/skills/` (recommended)
-- `.clinerules/skills/`
+- `.klynt/skills/` (recommended)
 - `.claude/skills/`
 
 Global skills:
-- `~/.cline/skills/` (macOS/Linux)
-- `C:\Users\USERNAME\.cline\skills\` (Windows)
+- `~/.klynt/skills/` (macOS/Linux)
+- `C:\Users\USERNAME\.klynt\skills\` (Windows)
 
-When a global skill and project skill have the same name, the global skill takes precedence. This lets you keep general-purpose skills globally while using project-specific skills in `.cline/skills/` so the whole team can use them.
+When a global skill and project skill have the same name, the global skill takes precedence. This lets you keep general-purpose skills globally while using project-specific skills in `.klynt/skills/` so the whole team can use them.
 
-Version control your project skills by committing `.cline/skills/`. Your team can share, review, and improve them together.
+Version control your project skills by committing `.klynt/skills/`. Your team can share, review, and improve them together.
 
 ## Bundling Supporting Files
 

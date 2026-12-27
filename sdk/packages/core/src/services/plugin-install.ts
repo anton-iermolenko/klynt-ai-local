@@ -16,7 +16,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { toPosixSeparators } from "@cline/shared";
 import {
 	isPluginModulePath,
-	resolveClineDir,
+	resolveKlyntDir,
 	resolvePluginModuleEntries,
 } from "@cline/shared/storage";
 import {
@@ -84,7 +84,7 @@ export type ParsedPluginSource =
 export type PluginInstallSourceType = "npm" | "git" | "local" | "remote";
 
 interface PluginPackageManifest {
-	cline?: {
+	klynt?: {
 		plugins?: Array<{ paths?: string[] } | string>;
 	};
 	dependencies?: Record<string, string>;
@@ -108,7 +108,7 @@ const DEPENDENCY_FIELDS = [
 const WRAPPER_PACKAGE_JSON = {
 	name: "cline-installed-plugin",
 	private: true,
-	cline: {
+	klynt: {
 		plugins: [] as Array<{ paths: string[] }>,
 	},
 };
@@ -437,8 +437,8 @@ export function parsePluginSource(
 
 function getPluginRoot(cwd: string | undefined): string {
 	return cwd
-		? join(cwd, ".cline", "plugins")
-		: join(resolveClineDir(), "plugins");
+		? join(cwd, ".klynt", "plugins")
+		: join(resolveKlyntDir(), "plugins");
 }
 
 function getInstallPath(
@@ -576,7 +576,7 @@ function readPackageManifest(
 }
 
 function getManifestPaths(manifest: PluginPackageManifest | null): string[] {
-	const entries = manifest?.cline?.plugins;
+	const entries = manifest?.klynt?.plugins;
 	if (!Array.isArray(entries)) {
 		return [];
 	}
@@ -733,7 +733,7 @@ async function writeWrapperManifest(
 			{
 				...WRAPPER_PACKAGE_JSON,
 				name: packageName,
-				cline: {
+				klynt: {
 					plugins: [{ paths: entryPaths }],
 				},
 			},
@@ -1139,7 +1139,7 @@ export async function installPlugin(
 		`${Date.now()}-${process.pid}-${hashSource(`${source}:${Math.random()}`)}`,
 	);
 	const npmCommand =
-		options.npmCommand ?? (process.env.CLINE_NPM_COMMAND?.trim() || "npm");
+		options.npmCommand ?? (process.env.KLYNT_NPM_COMMAND?.trim() || "npm");
 
 	const force = options.force === true;
 	assertCanInstall(installPath, force);

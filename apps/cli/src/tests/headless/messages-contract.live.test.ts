@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "@microsoft/tui-test";
 import {
-	CLINE_BIN,
+	KLYNT_BIN,
 	EXIT_CODE_SUCCESS,
 	TERMINAL_WIDE,
 } from "../helpers/constants.js";
@@ -47,11 +47,11 @@ test.describe("cline --json persisted messages contract - authenticated @live", 
 		join(tmpdir(), "cline-headless-messages-contract-"),
 	);
 	test.use({
-		program: { file: CLINE_BIN, args: ["--act", "--json", "tell me a joke"] },
+		program: { file: KLYNT_BIN, args: ["--act", "--json", "tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-json.json",
-			CLINE_SESSION_DATA_DIR: sessionDataDir,
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-json.json",
+			KLYNT_SESSION_DATA_DIR: sessionDataDir,
 		}),
 	});
 

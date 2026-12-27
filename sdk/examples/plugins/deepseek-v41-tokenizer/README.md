@@ -14,9 +14,9 @@ no file copying is required. The bundled sample is never selected by default.
 
 For a source checkout without staged samples:
 
-1. Copy `../deepseek-v41-tokenizer.ts` to `<CLINE_DIR>/plugins/deepseek-v41-tokenizer.ts`.
+1. Copy `../deepseek-v41-tokenizer.ts` to `<KLYNT_DIR>/plugins/deepseek-v41-tokenizer.ts`.
 2. Copy `tokenizer.json` from this directory to
-   `<CLINE_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place it next
+   `<KLYNT_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place it next
    to the plugin file, or point `DEEPSEEK_V41_TOKENIZER_PATH` at a tokenizer
    export).
 3. Open a local engine profile in Settings and choose **Counting plugin →

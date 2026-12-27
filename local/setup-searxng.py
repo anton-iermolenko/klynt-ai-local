@@ -58,13 +58,13 @@ def main():
                         default="install-plugin", help="register the plugin for the current Klynt user")
     parser.add_argument("--select", action="store_true", help="replace an existing search provider choice")
     args = parser.parse_args()
-    cline_dir = configured_path("CLINE_DIR", Path.home() / ".cline")
-    data_dir = configured_path("CLINE_DATA_DIR", cline_dir / "data")
-    global_settings = configured_path("CLINE_GLOBAL_SETTINGS_PATH", data_dir / "settings" / "global-settings.json")
-    connection = configured_path("CLINE_SEARXNG_CONFIG", cline_dir / "searxng.json")
+    klynt_dir = configured_path("KLYNT_DIR", Path.home() / ".klynt")
+    data_dir = configured_path("KLYNT_DATA_DIR", klynt_dir / "data")
+    global_settings = configured_path("KLYNT_GLOBAL_SETTINGS_PATH", data_dir / "settings" / "global-settings.json")
+    connection = configured_path("KLYNT_SEARXNG_CONFIG", klynt_dir / "searxng.json")
     try:
         # A manually installed copy can register the same tool twice.
-        entries = (cline_dir / "plugins" / "searxng-search", cline_dir / "plugins" / "searxng-search.js")
+        entries = (klynt_dir / "plugins" / "searxng-search", klynt_dir / "plugins" / "searxng-search.js")
         for entry in entries:
             if entry.exists() or entry.is_symlink():
                 raise ValueError(f"Move the existing SearXNG plugin out of {entry} before installing the packaged copy.")

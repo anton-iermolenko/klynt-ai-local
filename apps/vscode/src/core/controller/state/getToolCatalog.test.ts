@@ -25,18 +25,18 @@ describe("Customize tool catalog RPCs", () => {
 
 	beforeEach(() => {
 		tempDir = mkdtempSync(join(tmpdir(), "klynt-tools-test-"))
-		previousSettingsPath = process.env.CLINE_GLOBAL_SETTINGS_PATH
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(tempDir, "global-settings.json")
+		previousSettingsPath = process.env.KLYNT_GLOBAL_SETTINGS_PATH
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(tempDir, "global-settings.json")
 		// Use a non-native web-search provider so web_search is in the catalog
 		// regardless of the local model's native tool support.
-		writeFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH, JSON.stringify({ webSearchProvider: "tavily" }))
+		writeFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH, JSON.stringify({ webSearchProvider: "tavily" }))
 	})
 
 	afterEach(() => {
 		if (previousSettingsPath === undefined) {
-			delete process.env.CLINE_GLOBAL_SETTINGS_PATH
+			delete process.env.KLYNT_GLOBAL_SETTINGS_PATH
 		} else {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH = previousSettingsPath
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousSettingsPath
 		}
 		rmSync(tempDir, { recursive: true, force: true })
 	})
@@ -70,7 +70,7 @@ describe("Customize tool catalog RPCs", () => {
 
 	it("lists plugin tools with plugin metadata and toggles them through disabledTools", async () => {
 		const workspaceRoot = join(tempDir, "workspace")
-		const pluginDir = join(workspaceRoot, ".cline", "plugins")
+		const pluginDir = join(workspaceRoot, ".klynt", "plugins")
 		mkdirSync(pluginDir, { recursive: true })
 		const pluginPath = join(pluginDir, "klynt-test-search.js")
 		writeFileSync(
@@ -101,22 +101,22 @@ describe("Customize tool catalog RPCs", () => {
 		const disabledTool = after.tools.find((tool) => tool.id === "plugin:klynt-test-search:searxng_search")
 		expect(disabledTool?.enabled).toBe(false)
 		expect(handleToolSettingsChanged).toHaveBeenCalledWith("tool settings changed: plugin:klynt-test-search:searxng_search")
-		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		const settings = JSON.parse(readFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
 		expect(settings.disabledTools).toContain("searxng_search")
 	})
 
 	it("reports disabled plugins as informational rows instead of dropping them", async () => {
 		const workspaceRoot = join(tempDir, "workspace-disabled")
-		const pluginDir = join(workspaceRoot, ".cline", "plugins")
+		const pluginDir = join(workspaceRoot, ".klynt", "plugins")
 		mkdirSync(pluginDir, { recursive: true })
 		const pluginPath = join(pluginDir, "disabled-plugin.js")
 		writeFileSync(
 			pluginPath,
 			`export default { name: "disabled-plugin", manifest: { capabilities: ["tools"] }, setup(api) { api.registerTool({ name: "disabled_tool", inputSchema: {}, execute: async () => "ok" }); } };`,
 		)
-		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		const settings = JSON.parse(readFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
 		writeFileSync(
-			process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "",
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "",
 			JSON.stringify({ ...settings, disabledPlugins: [pluginPath] }),
 		)
 		const { controller } = makeController(workspaceRoot)
@@ -146,7 +146,7 @@ describe("Customize tool catalog RPCs", () => {
 		expect(updated?.enabled).toBe(false)
 		expect(handleToolSettingsChanged).toHaveBeenCalledWith("tool settings changed: web_pages")
 		expect(postStateToWebview).toHaveBeenCalledTimes(1)
-		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		const settings = JSON.parse(readFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
 		expect(settings.disabledTools).toContain("web_pages")
 
 		const reenabled = await updateToolEnabled(controller, {
@@ -166,7 +166,7 @@ describe("Customize tool catalog RPCs", () => {
 
 		expect(after.tools.find((tool) => tool.id === "web_search")?.enabled).toBe(false)
 		expect(handleToolSettingsChanged).toHaveBeenCalledWith("tool settings changed: web_search")
-		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		const settings = JSON.parse(readFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
 		expect(settings.tools.web_search).toEqual({ enabled: false })
 		expect(settings.disabledTools ?? []).not.toContain("web_search")
 	})

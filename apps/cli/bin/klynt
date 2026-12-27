@@ -7,7 +7,7 @@
 // has Bun embedded, so users don't need Bun installed.
 //
 // Resolution order:
-// 1. CLINE_BIN_PATH env var override
+// 1. KLYNT_BIN_PATH env var override
 // 2. Cached binary at bin/.klynt (created by postinstall)
 // 3. Walk up node_modules to find the platform-specific package
 
@@ -20,7 +20,7 @@ const scriptPath = fs.realpathSync(__filename);
 const scriptDir = path.dirname(scriptPath);
 const childEnv = {
 	...process.env,
-	CLINE_WRAPPER_PATH: scriptPath,
+	KLYNT_WRAPPER_PATH: scriptPath,
 };
 
 // Auto-discover OS trust anchors and pass them to the Bun child via
@@ -31,7 +31,7 @@ try {
 	const caCerts = require("./ca-certs.cjs");
 	const outcome = caCerts.configureNodeExtraCaCerts(childEnv);
 	const debug =
-		process.env.CLINE_DEBUG === "1" || process.env.CLINE_DEBUG === "true";
+		process.env.KLYNT_DEBUG === "1" || process.env.KLYNT_DEBUG === "true";
 	// Not debug-gated: on old Nodes the harvest silently doing nothing is
 	// indistinguishable from a broken corporate proxy. Stamped per Node
 	// version so the nudge shows once, not on every command.
@@ -108,7 +108,7 @@ function run(target) {
 }
 
 // 1. Check env var override
-const envPath = process.env.CLINE_BIN_PATH;
+const envPath = process.env.KLYNT_BIN_PATH;
 if (envPath) {
 	run(envPath);
 }

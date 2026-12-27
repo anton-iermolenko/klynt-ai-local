@@ -28,7 +28,7 @@ Copy `goal.md`, `roles/` and `goal_run.py` into your own project folder and edit
 [the shorter example](../../docs/cli/goal-team.example.md) for a minimal goal
 file.
 
-Run from the project folder (the installed `cline` CLI, current profile/model):
+Run from the project folder (the installed `klynt` CLI, current profile/model):
 
 ```sh
 python3 goal_run.py --headless   # start or resume

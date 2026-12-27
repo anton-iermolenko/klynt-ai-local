@@ -38,7 +38,7 @@ bun run cli
 That last command is a shortcut for `cd apps/cli && bun run dev`, which runs:
 
 ```bash
-CLINE_BUILD_ENV=development bun --conditions=development ./src/index.ts
+KLYNT_BUILD_ENV=development bun --conditions=development ./src/index.ts
 ```
 
 ### Linking for Global Access
@@ -363,7 +363,7 @@ Use a temporary config directory to simulate a fresh install:
 bun run dev -- --interactive --config /tmp/cline-test
 ```
 
-Or set `CLINE_FORCE_ONBOARDING=1` to force the onboarding view regardless of existing config.
+Or set `KLYNT_FORCE_ONBOARDING=1` to force the onboarding view regardless of existing config.
 
 ### Manually testing the TUI (agents / headless environments)
 
@@ -428,7 +428,7 @@ npx react-devtools@7
 
 ```bash
 cd apps/cli
-CLINE_BUILD_ENV=development bun --conditions=development --inspect-brk=6499 ./src/index.ts
+KLYNT_BUILD_ENV=development bun --conditions=development --inspect-brk=6499 ./src/index.ts
 ```
 
 Then attach VS Code or Chrome DevTools to `ws://127.0.0.1:6499`.
@@ -445,7 +445,7 @@ Then attach VS Code or Chrome DevTools to `ws://127.0.0.1:6499`.
 
 ## Publishing
 
-The CLI is published as the `cline` wrapper package on npm with platform-specific binaries under `@cline/cli-*`. The release flow lives in the `publish-cli` skill (`.cline/skills/publish-cli/SKILL.md` at the repo root).
+The CLI is published as the `cline` wrapper package on npm with platform-specific binaries under `@cline/cli-*`. The release flow lives in the `publish-cli` skill (`.klynt/skills/publish-cli/SKILL.md` at the repo root).
 
 From the `apps/cli` workspace:
 
@@ -490,16 +490,16 @@ After login, OAuth credentials are persisted with `auth.expiresAt`, and `@cline/
 
 On startup, `cline` also attempts a legacy settings import:
 
-- Source files: `<CLINE_DATA_DIR>/globalState.json` and `<CLINE_DATA_DIR>/secrets.json`
-- Target file: `<CLINE_DATA_DIR>/settings/providers.json` (or `CLINE_PROVIDER_SETTINGS_PATH`)
+- Source files: `<KLYNT_DATA_DIR>/globalState.json` and `<KLYNT_DATA_DIR>/secrets.json`
+- Target file: `<KLYNT_DATA_DIR>/settings/providers.json` (or `KLYNT_PROVIDER_SETTINGS_PATH`)
 - Existing providers in `providers.json` are never overwritten
 - Missing providers discovered in legacy files are merged into `providers.json`
 - Migrated provider entries are annotated with `tokenSource: "migration"`
 
 Custom provider registry notes:
 
-- Provider runtime settings continue to persist in `<CLINE_DATA_DIR>/settings/providers.json`.
+- Provider runtime settings continue to persist in `<KLYNT_DATA_DIR>/settings/providers.json`.
 - Providers in `providers.json` can opt into the OpenAI Responses API with `"protocol": "openai-responses"`; this routes the runtime through the OpenAI client while keeping the user-defined provider ID, base URL, and model catalog.
-- User-added OpenAI-compatible provider model catalogs are persisted in `<CLINE_DATA_DIR>/settings/models.json` (or alongside `CLINE_PROVIDER_SETTINGS_PATH`).
+- User-added OpenAI-compatible provider model catalogs are persisted in `<KLYNT_DATA_DIR>/settings/models.json` (or alongside `KLYNT_PROVIDER_SETTINGS_PATH`).
 - `models.json` stores model lists by provider ID and is loaded by the runtime provider actions.
 - Entries with only `models` extend an existing provider; entries with `provider` metadata register or override a custom provider.

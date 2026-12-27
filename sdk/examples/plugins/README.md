@@ -9,7 +9,7 @@ What a plugin can do:
 - **Rewrite provider messages** — custom compaction, redaction, context shaping
 - **Emit automation events** — push normalized events into the runtime
 
-Published Klynt CLI and VS Code builds bundle the `deepseek-v41-tokenizer.ts` sample (with its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture) in `dist/sample-plugins`, so it appears in **Plugins** on a fresh install. SearXNG is not bundled with Klynt; install it separately from the standalone `searxng/*` release (or copy `searxng-search.ts` into `<CLINE_DIR>/plugins` from a source checkout). Source checkouts can copy these files into `<CLINE_DIR>/plugins`.
+Published Klynt CLI and VS Code builds bundle the `deepseek-v41-tokenizer.ts` sample (with its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture) in `dist/sample-plugins`, so it appears in **Plugins** on a fresh install. SearXNG is not bundled with Klynt; install it separately from the standalone `searxng/*` release (or copy `searxng-search.ts` into `<KLYNT_DIR>/plugins` from a source checkout). Source checkouts can copy these files into `<KLYNT_DIR>/plugins`.
 
 ## Examples
 
@@ -20,7 +20,7 @@ Published Klynt CLI and VS Code builds bundle the `deepseek-v41-tokenizer.ts` sa
 | [mac-notify.ts](./mac-notify.ts) | macOS Notification Center alert via `afterRun` | Sends a native macOS notification when a run completes successfully, using the final output text or iteration count as the notification body. Non-macOS hosts no-op. |
 | [custom-compaction.ts](./custom-compaction.ts) | Provider-message compaction via `registerMessageBuilder` | Rewrites oversized provider-bound message history by preserving the first user message and recent context, then replacing older middle history with a structured summary of roles, tools, files, and highlights. |
 | [background-terminal.ts](./background-terminal.ts) | Detached shell jobs with persisted logs and session steering | Registers `start_background_command`, `get_background_command`, and `delete_background_command` so agents can launch long-running shell commands, poll stdout/stderr tails, clean up job metadata, and receive completion summaries as steer messages. |
-| [automation-events.ts](./automation-events.ts) | Plugin-emitted automation events | Registers a normalized `local.plugin_event` automation event type and, when `CLINE_LOCAL_EVENT_INTERVAL_MS` is set, periodically emits demo events into Cline automation. |
+| [automation-events.ts](./automation-events.ts) | Plugin-emitted automation events | Registers a normalized `local.plugin_event` automation event type and, when `KLYNT_LOCAL_EVENT_INTERVAL_MS` is set, periodically emits demo events into Cline automation. |
 | [gitignore-read-files-guard.ts](./gitignore-read-files-guard.ts) | Runtime hook policy for workspace `.gitignore` boundaries | Uses `beforeTool` to inspect `read_files`, `editor`, and `apply_patch` requests and skips them when target paths match workspace `.gitignore` rules, preventing ignored files from being read or modified. |
 | [env-blocker.ts](./env-blocker.ts) | Deterministic secret protection via `beforeTool` | Uses `beforeTool` to block `read_files` and `run_commands` (e.g. `cat .env`) calls that read `.env` secret files, while leaving `.env.example`/`.env.sample`/`.env.template` readable. A hard guarantee where an AGENTS.md rule is only a suggestion. |
 | [web-search.ts](./web-search.ts) | `web_search` tool backed by an Exa API key | Adds a `web_search` tool that queries Exa for current public web results, with optional result limits, domain filters, recency windows, and country localization. Requires `EXA_API_KEY`. |
@@ -32,7 +32,7 @@ The runtime-hook variant of compaction lives in [../hooks/custom-compaction-hook
 
 ## Try it with the CLI
 
-The CLI auto-discovers plugins from `.cline/plugins` in the workspace, `~/.cline/plugins`, and the system Plugins folder. Use `cline plugin install` for local files, GitHub file URLs, package directories, git repos, and npm packages:
+The CLI auto-discovers plugins from `.klynt/plugins` in the workspace, `~/.klynt/plugins`, and the system Plugins folder. Use `cline plugin install` for local files, GitHub file URLs, package directories, git repos, and npm packages:
 
 ```bash
 cline plugin install https://github.com/cline/cline/blob/main/sdk/examples/plugins/weather-metrics.ts --cwd .
@@ -154,7 +154,7 @@ Discovered plugins run in a session-owned subprocess. An idle subprocess is
 reclaimed after 30 minutes without an active plugin call, and the next tool,
 hook, command, rule, or message-builder call transparently starts a fresh
 process and runs plugin setup again. Hosts can tune the idle period with
-`CLINE_PLUGIN_IDLE_TIMEOUT_MS` (milliseconds). Active calls are never evicted.
+`KLYNT_PLUGIN_IDLE_TIMEOUT_MS` (milliseconds). Active calls are never evicted.
 
 Treat module-level variables as a cache, not durable storage: they reset after
 idle eviction, a hub restart, or a sandbox crash. Persist state that must survive
@@ -179,7 +179,7 @@ Hooks are typed, in-process callbacks on the same hook layer as `@cline/agents`.
 
 ### Plugin hooks vs file hooks
 
-File hooks are external scripts in `.cline/hooks` that the runtime invokes with serialized JSON payloads. Plugin runtime hooks are typed callbacks inside the agent loop. Core adapts file hooks onto the runtime hook layer.
+File hooks are external scripts in `.klynt/hooks` that the runtime invokes with serialized JSON payloads. Plugin runtime hooks are typed callbacks inside the agent loop. Core adapts file hooks onto the runtime hook layer.
 
 | File hook | File event | Backed by runtime hook |
 | --------- | ---------- | ---------------------- |
@@ -225,7 +225,7 @@ When `notifyParent` is true (the default), the plugin emits a `steer_message` th
 Use `searxng-search.ts` for SearXNG or `web-search.ts` for Exa. Set
 `webSearchProvider` in Cline global settings to `searxng`, `exa`, or `native`.
 Only the selected, configured plugin registers the shared `web_search` name.
-SearXNG connection and engine settings live in `~/.cline/searxng.json`.
+SearXNG connection and engine settings live in `~/.klynt/searxng.json`.
 Provider changes take effect in a new session.
 
 Both adapters use `createWebProviderPlugin`; custom providers may supply search

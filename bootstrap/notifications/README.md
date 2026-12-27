@@ -23,9 +23,9 @@ Errors are generic on stderr and never include the secret endpoint.
 From the repository root, using Python >=3.11:
 
 ```sh
-printf '%s' '{"hookName":"agent_end"}' | CLINE_NOTIFY_DRY_RUN=1 python3 bootstrap/notifications/notify.py
-printf '%s' '{"hookName":"agent_error"}' | CLINE_NOTIFY_DRY_RUN=1 python3 bootstrap/notifications/notify.py
-printf '%s' '{"hookName":"tool_call","tool_call":{"name":"ask_question"}}' | CLINE_NOTIFY_DRY_RUN=1 python3 bootstrap/notifications/notify.py
+printf '%s' '{"hookName":"agent_end"}' | KLYNT_NOTIFY_DRY_RUN=1 python3 bootstrap/notifications/notify.py
+printf '%s' '{"hookName":"agent_error"}' | KLYNT_NOTIFY_DRY_RUN=1 python3 bootstrap/notifications/notify.py
+printf '%s' '{"hookName":"tool_call","tool_call":{"name":"ask_question"}}' | KLYNT_NOTIFY_DRY_RUN=1 python3 bootstrap/notifications/notify.py
 python3 -m unittest discover -s bootstrap/notifications/tests -v
 ```
 
@@ -35,18 +35,18 @@ In the target workspace, preserve existing hooks with these names. Copy this
 single script to each desired hook name; neither needs a repository-specific absolute path:
 
 ```sh
-mkdir -p .cline/hooks
-cp /path/to/cline/bootstrap/notifications/notify.py .cline/hooks/TaskComplete.py
-cp /path/to/cline/bootstrap/notifications/notify.py .cline/hooks/TaskError.py
-cp /path/to/cline/bootstrap/notifications/notify.py .cline/hooks/PreToolUse.py
-chmod +x .cline/hooks/TaskComplete.py .cline/hooks/TaskError.py .cline/hooks/PreToolUse.py
+mkdir -p .klynt/hooks
+cp /path/to/cline/bootstrap/notifications/notify.py .klynt/hooks/TaskComplete.py
+cp /path/to/cline/bootstrap/notifications/notify.py .klynt/hooks/TaskError.py
+cp /path/to/cline/bootstrap/notifications/notify.py .klynt/hooks/PreToolUse.py
+chmod +x .klynt/hooks/TaskComplete.py .klynt/hooks/TaskError.py .klynt/hooks/PreToolUse.py
 ```
 
-Alternatively use `~/.cline/hooks/` for all workspaces. Install only one set to
+Alternatively use `~/.klynt/hooks/` for all workspaces. Install only one set to
 avoid duplicate alerts. Python must be available to Cline's execution environment.
 Hooks are CLI examples; no extension-specific payload/config behavior is assumed.
 
-Load `CLINE_NOTIFY_WEBHOOK_URL` from a private environment file or secret manager
+Load `KLYNT_NOTIFY_WEBHOOK_URL` from a private environment file or secret manager
 before starting Cline. Use `.env.example` as a template outside Git; it is not
 loaded automatically. The endpoint is `https://YOUR_HOST/api/webhook/YOUR_ID`.
 Use the Home Assistant base URL reachable from the CLI host. For a trusted local

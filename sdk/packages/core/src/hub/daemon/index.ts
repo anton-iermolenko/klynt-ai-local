@@ -9,7 +9,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	CLINE_RUN_AS_HUB_DAEMON_ENV,
+	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 	getClineClientIdentity,
 	isBunEmbeddedModulePath,
 	isHubDaemonProcess,
@@ -35,7 +35,7 @@ import {
 	isManagedHubReusable,
 	probeHubServer,
 	readHubDiscovery,
-	resolveClineDataDir,
+	resolveKlyntDataDir,
 	resolveHubBuildIdentity,
 	withHubStartupLock,
 	writeHubDiscovery,
@@ -128,7 +128,7 @@ function endpointArgs(endpoint: HubEndpointOverrides): string[] {
 
 function openDetachedHubLogFile(): { fd: number; logPath: string } | undefined {
 	try {
-		const logPath = join(resolveClineDataDir(), "logs", "hub-daemon.log");
+		const logPath = join(resolveKlyntDataDir(), "logs", "hub-daemon.log");
 		mkdirSync(dirname(logPath), { recursive: true });
 		return { fd: openSync(logPath, "a"), logPath };
 	} catch {
@@ -479,8 +479,8 @@ function resolveLaunchCommand(
 				withResolvedClineBuildEnv(process.env),
 				resolveSelfLauncherIdentity(),
 			),
-			CLINE_NO_INTERACTIVE: "1",
-			[CLINE_RUN_AS_HUB_DAEMON_ENV]: "1",
+			KLYNT_NO_INTERACTIVE: "1",
+			[KLYNT_RUN_AS_HUB_DAEMON_ENV]: "1",
 		},
 	};
 }
@@ -578,7 +578,7 @@ async function ensureDetachedHubServerLocked(
 		endpointOverrides.host !== undefined ||
 		endpointOverrides.port !== undefined ||
 		endpointOverrides.pathname !== undefined ||
-		!!process.env.CLINE_HUB_PORT?.trim();
+		!!process.env.KLYNT_HUB_PORT?.trim();
 	const endpoint = resolveHubEndpointOptions(endpointOverrides);
 	const expectedUrl = createHubServerUrl(
 		endpoint.host,

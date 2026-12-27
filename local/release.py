@@ -584,7 +584,7 @@ def build(root, *, development=False):
         run(root, "bun", "run", "build:sdk")
         run(root, "bun", "-F", "@cline/cli", "typecheck")
         run(root, "bun", "apps/cli/script/build.ts", "--single", "--skip-install", "--skip-sdk-build",
-            env={**os.environ, "CLINE_LINUX_X64_BASELINE": "1"})
+            env={**os.environ, "KLYNT_LINUX_X64_BASELINE": "1"})
         # Native compilation clears dist; build the Node bundle afterwards.
         run(root, "bun", "-F", "@cline/cli", "build")
         extension = root / "apps/vscode"

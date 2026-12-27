@@ -30,15 +30,15 @@ export async function toggleClineRule(controller: Controller, request: ToggleCli
 	// Handle the three different scopes
 	switch (scope) {
 		case RuleScope.GLOBAL: {
-			const toggles = controller.stateManager.getGlobalSettingsKey("globalClineRulesToggles")
+			const toggles = controller.stateManager.getGlobalSettingsKey("globalKlyntRulesToggles")
 			toggles[rulePath] = enabled
-			controller.stateManager.setGlobalState("globalClineRulesToggles", toggles)
+			controller.stateManager.setGlobalState("globalKlyntRulesToggles", toggles)
 			break
 		}
 		case RuleScope.LOCAL: {
-			const toggles = controller.stateManager.getWorkspaceStateKey("localClineRulesToggles")
+			const toggles = controller.stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 			toggles[rulePath] = enabled
-			controller.stateManager.setWorkspaceState("localClineRulesToggles", toggles)
+			controller.stateManager.setWorkspaceState("localKlyntRulesToggles", toggles)
 			break
 		}
 		case RuleScope.REMOTE: {
@@ -68,13 +68,13 @@ export async function toggleClineRule(controller: Controller, request: ToggleCli
 		if (result === "failed") {
 			Logger.warn(`toggleClineRule: reverting toggle for ${rulePath}; the rule file could not be updated`)
 			if (scope === RuleScope.GLOBAL) {
-				const toggles = controller.stateManager.getGlobalSettingsKey("globalClineRulesToggles")
+				const toggles = controller.stateManager.getGlobalSettingsKey("globalKlyntRulesToggles")
 				toggles[rulePath] = !enabled
-				controller.stateManager.setGlobalState("globalClineRulesToggles", toggles)
+				controller.stateManager.setGlobalState("globalKlyntRulesToggles", toggles)
 			} else {
-				const toggles = controller.stateManager.getWorkspaceStateKey("localClineRulesToggles")
+				const toggles = controller.stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 				toggles[rulePath] = !enabled
-				controller.stateManager.setWorkspaceState("localClineRulesToggles", toggles)
+				controller.stateManager.setWorkspaceState("localKlyntRulesToggles", toggles)
 			}
 		}
 	}
@@ -87,8 +87,8 @@ export async function toggleClineRule(controller: Controller, request: ToggleCli
 	}
 
 	// Get the current state to return in the response
-	const globalToggles = controller.stateManager.getGlobalSettingsKey("globalClineRulesToggles")
-	const localToggles = controller.stateManager.getWorkspaceStateKey("localClineRulesToggles")
+	const globalToggles = controller.stateManager.getGlobalSettingsKey("globalKlyntRulesToggles")
+	const localToggles = controller.stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 	const remoteToggles = controller.stateManager.getGlobalStateKey("remoteRulesToggles")
 
 	return ToggleClineRules.create({

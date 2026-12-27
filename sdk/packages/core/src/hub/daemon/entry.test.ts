@@ -105,7 +105,7 @@ const { mockPluginPreload } = vi.hoisted(() => ({
 
 vi.mock("../../extensions/plugin/plugin-config-loader", () => ({
 	resolvePluginExecutionMode: () =>
-		process.env.CLINE_PLUGIN_MODE === "sandbox" ? "sandbox" : "worker",
+		process.env.KLYNT_PLUGIN_MODE === "sandbox" ? "sandbox" : "worker",
 	resolveAgentPluginPathsWithDiagnostics: () => ({
 		paths: [],
 		disabledPaths: [],
@@ -349,16 +349,16 @@ describe("hub daemon entry", () => {
 		vi.spyOn(process, "on").mockImplementation((() => process) as never);
 		vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 		mockPluginPreload.mockClear();
-		const previous = process.env.CLINE_PLUGIN_MODE;
-		process.env.CLINE_PLUGIN_MODE = "sandbox";
+		const previous = process.env.KLYNT_PLUGIN_MODE;
+		process.env.KLYNT_PLUGIN_MODE = "sandbox";
 		try {
 			const { hubDaemonReady } = await import("./entry");
 			await hubDaemonReady;
 			await new Promise((resolve) => setTimeout(resolve, 10));
 			expect(mockPluginPreload).not.toHaveBeenCalled();
 		} finally {
-			if (previous === undefined) delete process.env.CLINE_PLUGIN_MODE;
-			else process.env.CLINE_PLUGIN_MODE = previous;
+			if (previous === undefined) delete process.env.KLYNT_PLUGIN_MODE;
+			else process.env.KLYNT_PLUGIN_MODE = previous;
 		}
 	});
 
@@ -369,8 +369,8 @@ describe("hub daemon entry", () => {
 		vi.spyOn(process, "on").mockImplementation((() => process) as never);
 		vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 		mockPluginPreload.mockClear();
-		const previous = process.env.CLINE_PLUGIN_MODE;
-		delete process.env.CLINE_PLUGIN_MODE;
+		const previous = process.env.KLYNT_PLUGIN_MODE;
+		delete process.env.KLYNT_PLUGIN_MODE;
 		try {
 			const { hubDaemonReady } = await import("./entry");
 			await hubDaemonReady;
@@ -380,8 +380,8 @@ describe("hub daemon entry", () => {
 				expect.objectContaining({ pluginPaths: [] }),
 			);
 		} finally {
-			if (previous === undefined) delete process.env.CLINE_PLUGIN_MODE;
-			else process.env.CLINE_PLUGIN_MODE = previous;
+			if (previous === undefined) delete process.env.KLYNT_PLUGIN_MODE;
+			else process.env.KLYNT_PLUGIN_MODE = previous;
 		}
 	});
 

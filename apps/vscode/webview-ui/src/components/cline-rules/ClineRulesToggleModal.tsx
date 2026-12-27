@@ -28,8 +28,8 @@ import ToolSettingsList from "./ToolSettingsList"
 
 const ClineRulesToggleModal: React.FC = () => {
 	const {
-		globalClineRulesToggles = {},
-		localClineRulesToggles = {},
+		globalKlyntRulesToggles = {},
+		localKlyntRulesToggles = {},
 		localCursorRulesToggles = {},
 		localWindsurfRulesToggles = {},
 		localAgentsRulesToggles = {},
@@ -187,12 +187,12 @@ const ClineRulesToggleModal: React.FC = () => {
 	}, [isVisible, currentView])
 
 	// Format global rules for display with proper typing
-	const globalRules = Object.entries(globalClineRulesToggles || {})
+	const globalRules = Object.entries(globalKlyntRulesToggles || {})
 		.map(([path, enabled]): [string, boolean] => [path, enabled as boolean])
 		.sort(([a], [b]) => a.localeCompare(b))
 
 	// Format local rules for display with proper typing
-	const localRules = Object.entries(localClineRulesToggles || {})
+	const localRules = Object.entries(localKlyntRulesToggles || {})
 		.map(([path, enabled]): [string, boolean] => [path, enabled as boolean])
 		.sort(([a], [b]) => a.localeCompare(b))
 
@@ -740,7 +740,7 @@ const ClineRulesToggleModal: React.FC = () => {
 										className={index === workspaceHooks.length - 1 ? "-mb-2.5" : "mb-3"}
 										key={workspace.workspaceName}>
 										<div className="text-sm font-normal mb-2">
-											{workspace.workspaceName}/.clinerules/hooks/
+											{workspace.workspaceName}/.klynt/hooks/
 										</div>
 										<div className="flex flex-col gap-0">
 											{workspace.hooks

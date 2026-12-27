@@ -1,4 +1,4 @@
-import { CLINE_CONNECTOR_STARTING_INSTANCE_ENV } from "@cline/shared";
+import { KLYNT_CONNECTOR_STARTING_INSTANCE_ENV } from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectorSupervisor } from "./connector-supervisor";
 import { reconnectDaemonConnectors } from "./daemon-connector-reconnect";
@@ -68,20 +68,20 @@ function createSupervisor(
 
 describe("reconnectDaemonConnectors", () => {
 	const originalStartingInstance =
-		process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV];
+		process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV];
 
 	afterEach(() => {
 		vi.clearAllMocks();
 		if (originalStartingInstance === undefined) {
-			delete process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV];
+			delete process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV];
 		} else {
-			process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV] =
+			process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV] =
 				originalStartingInstance;
 		}
 	});
 
 	it("starts a persisted connector through the supervisor", async () => {
-		delete process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV];
+		delete process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV];
 		const { supervisor, starts } = createSupervisor();
 		mocks.reconnectPersistedConnectors.mockImplementation(async (options) => {
 			const ok = await options.start({
@@ -108,7 +108,7 @@ describe("reconnectDaemonConnectors", () => {
 	});
 
 	it("restarts a connector that survived the previous hub", async () => {
-		delete process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV];
+		delete process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV];
 		const { supervisor, starts } = createSupervisor({
 			supervised: [{ channel: "telegram", instanceId: "cline_bot" }],
 		});
@@ -133,7 +133,7 @@ describe("reconnectDaemonConnectors", () => {
 	});
 
 	it("does not reconnect the connector instance that is starting this daemon", async () => {
-		process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV] = JSON.stringify({
+		process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV] = JSON.stringify({
 			channel: "telegram",
 			instanceId: "cline_bot",
 		});
@@ -161,7 +161,7 @@ describe("reconnectDaemonConnectors", () => {
 	});
 
 	it("reconnects every persisted instance when no connector is starting", async () => {
-		delete process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV];
+		delete process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV];
 		const { supervisor } = createSupervisor();
 		let isHealthy:
 			| ((target: { channel: string; instanceId: string }) => boolean)
@@ -179,7 +179,7 @@ describe("reconnectDaemonConnectors", () => {
 	});
 
 	it("reports an already-running instance without treating it as started", async () => {
-		delete process.env[CLINE_CONNECTOR_STARTING_INSTANCE_ENV];
+		delete process.env[KLYNT_CONNECTOR_STARTING_INSTANCE_ENV];
 		const { supervisor } = createSupervisor({
 			started: false,
 			reason: "already_running",

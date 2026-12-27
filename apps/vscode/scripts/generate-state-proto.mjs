@@ -26,6 +26,18 @@ function toProtoFieldName(str) {
 	return str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`).replace(/-/g, "_")
 }
 
+// Storage keys renamed for the Klynt brand keep their existing proto wire
+// names so generated gRPC messages remain wire-compatible. Conversion
+// boundaries map the wire key to the storage key.
+const PROTO_FIELD_NAMES = {
+	klyntAccountId: "clineAccountId",
+	globalKlyntRulesToggles: "globalClineRulesToggles",
+}
+
+function toProtoFieldNameForStorageKey(storageKey) {
+	return toProtoFieldName(PROTO_FIELD_NAMES[storageKey] ?? storageKey)
+}
+
 // Fields that should use int64 instead of int32
 const INT64_FIELDS = new Set(["planModeThinkingBudgetTokens", "actModeThinkingBudgetTokens"])
 
@@ -138,7 +150,7 @@ function parseSecretsKeys(sourceFile) {
 		const text = element.getText()
 		// Remove quotes and handle special prefixes
 		const key = text.replace(/^['"]|['"]$/g, "")
-		// Skip prefixed keys like "cline:clineAccountId"
+		// Skip prefixed/legacy compatibility keys
 		if (!key.includes(":")) {
 			keys.push(key)
 		}
@@ -236,7 +248,7 @@ function snakeToCamel(str) {
  * reuse their old numbers instead of being treated as new fields.
  */
 function normalizePropertyNameForProtoLookup(fieldName) {
-	return snakeToCamel(toProtoFieldName(fieldName))
+	return snakeToCamel(toProtoFieldNameForStorageKey(fieldName))
 }
 
 /**
@@ -441,7 +453,7 @@ function generateProtoMessage(messageName, fields, fieldNumbers, reservedStateme
 	const sortedFields = [...fields].sort((a, b) => fieldNumbers[a.name] - fieldNumbers[b.name])
 
 	for (const field of sortedFields) {
-		const snakeName = toProtoFieldName(field.name)
+		const snakeName = toProtoFieldNameForStorageKey(field.name)
 		const fieldNum = fieldNumbers[field.name]
 		// Map types cannot have the 'optional' modifier in proto3
 		const prefix = field.protoType.startsWith("map<") ? "" : "optional "

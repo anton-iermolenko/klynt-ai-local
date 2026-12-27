@@ -27,7 +27,7 @@ test("keeps role changes in an ignored checkout and publishes explicit file snap
 			"-qm",
 			"initial",
 		);
-		const work = join(root, ".cline-goals");
+		const work = join(root, ".klynt-goals");
 		await excludeGoalDirectory(root, work);
 		const checkout = join(work, "frontend");
 		await git(root, "add", ".gitignore");
@@ -79,7 +79,7 @@ test("keeps role changes in an ignored checkout and publishes explicit file snap
 		await mkdir(assets, { recursive: true });
 		const env = await roleEnvironment(tools, assets, join(work, "downloads"));
 		expect(env.npm_config_prefix).toBe(join(tools, "npm"));
-		expect(env.CLINE_GOAL_ARTIFACTS).toBe(assets);
+		expect(env.KLYNT_GOAL_ARTIFACTS).toBe(assets);
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}

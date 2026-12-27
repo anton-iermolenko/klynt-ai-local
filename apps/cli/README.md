@@ -37,7 +37,7 @@ See `klynt --help` for all root flags and subcommands. The full references are m
 
 ## Local providers
 
-Klynt supports these provider ids: `ninfer-all` (alias `ninfer`), `qengine`, `seppia`, `omlx`, `vllm`, `llamacpp`, `ollama`, `lmstudio`, `litellm`, `openai-compatible` (alias `openai`), and `anthropic-compatible`. Configure a provider with `klynt auth` or edit `~/.cline/data/settings/providers.json`; settings and credentials stay on your machine.
+Klynt supports these provider ids: `ninfer-all` (alias `ninfer`), `qengine`, `seppia`, `omlx`, `vllm`, `llamacpp`, `ollama`, `lmstudio`, `litellm`, `openai-compatible` (alias `openai`), and `anthropic-compatible`. Configure a provider with `klynt auth` or edit `~/.klynt/data/settings/providers.json`; settings and credentials stay on your machine.
 
 ## Development
 

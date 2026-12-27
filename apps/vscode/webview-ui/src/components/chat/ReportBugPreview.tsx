@@ -63,10 +63,10 @@ const ReportBugPreview: React.FC<ReportBugPreviewProps> = ({ data }) => {
 					</div>
 				)}
 
-				{bugData.cline_version && (
+				{bugData.klynt_version && (
 					<div>
 						<div className="font-semibold">Klynt Version</div>
-						<MarkdownBlock markdown={bugData.cline_version} />
+						<MarkdownBlock markdown={bugData.klynt_version} />
 					</div>
 				)}
 

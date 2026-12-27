@@ -583,7 +583,7 @@ describe("HubServerTransport boundaries", () => {
 			async (input: StartSessionInput): Promise<StartSessionResult> => {
 				capturedStartInput = input;
 				const sessionId = input.config.sessionId?.trim() || "missing-session";
-				resolvedWorkspace = "/home/host/.cline/data/workspaces/chat";
+				resolvedWorkspace = "/home/host/.klynt/data/workspaces/chat";
 				return {
 					sessionId,
 					manifest: {

@@ -22,7 +22,7 @@ import {
 } from "@cline/shared";
 import {
 	resolveChatWorkspacePath,
-	setClineDir,
+	setKlyntDir,
 	setHomeDir,
 } from "@cline/shared/storage";
 import { simpleGit } from "simple-git";
@@ -175,42 +175,42 @@ function normalizeStartInput(
 describe("LocalRuntimeHost", () => {
 	const envSnapshot = {
 		HOME: process.env.HOME,
-		CLINE_DIR: process.env.CLINE_DIR,
-		CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
-		CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
+		KLYNT_DIR: process.env.KLYNT_DIR,
+		KLYNT_DATA_DIR: process.env.KLYNT_DATA_DIR,
+		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
 	};
 	let isolatedHomeDir = "";
 
 	beforeEach(() => {
 		isolatedHomeDir = mkdtempSync(join(tmpdir(), "core-session-home-"));
 		process.env.HOME = isolatedHomeDir;
-		process.env.CLINE_DIR = join(isolatedHomeDir, ".cline");
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		process.env.KLYNT_DIR = join(isolatedHomeDir, ".klynt");
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
 			isolatedHomeDir,
 			"settings.json",
 		);
-		delete process.env.CLINE_DATA_DIR;
+		delete process.env.KLYNT_DATA_DIR;
 		setHomeDir(isolatedHomeDir);
-		setClineDir(process.env.CLINE_DIR);
+		setKlyntDir(process.env.KLYNT_DIR);
 		writeGlobalSettings({ localOnlyProviders: false });
 	});
 
 	afterEach(() => {
 		process.env.HOME = envSnapshot.HOME;
-		process.env.CLINE_DIR = envSnapshot.CLINE_DIR;
-		if (envSnapshot.CLINE_GLOBAL_SETTINGS_PATH === undefined) {
-			delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+		process.env.KLYNT_DIR = envSnapshot.KLYNT_DIR;
+		if (envSnapshot.KLYNT_GLOBAL_SETTINGS_PATH === undefined) {
+			delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
 		} else {
-			process.env.CLINE_GLOBAL_SETTINGS_PATH =
-				envSnapshot.CLINE_GLOBAL_SETTINGS_PATH;
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH =
+				envSnapshot.KLYNT_GLOBAL_SETTINGS_PATH;
 		}
-		if (envSnapshot.CLINE_DATA_DIR === undefined) {
-			delete process.env.CLINE_DATA_DIR;
+		if (envSnapshot.KLYNT_DATA_DIR === undefined) {
+			delete process.env.KLYNT_DATA_DIR;
 		} else {
-			process.env.CLINE_DATA_DIR = envSnapshot.CLINE_DATA_DIR;
+			process.env.KLYNT_DATA_DIR = envSnapshot.KLYNT_DATA_DIR;
 		}
 		setHomeDir(envSnapshot.HOME ?? "~");
-		setClineDir(envSnapshot.CLINE_DIR ?? join("~", ".cline"));
+		setKlyntDir(envSnapshot.KLYNT_DIR ?? join("~", ".klynt"));
 		rmSync(isolatedHomeDir, { recursive: true, force: true });
 	});
 

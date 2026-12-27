@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	CLINE_ENVIRONMENT_ENV,
-	CLINE_ENVIRONMENT_OVERRIDE_ENV,
+	KLYNT_ENVIRONMENT_ENV,
+	KLYNT_ENVIRONMENT_OVERRIDE_ENV,
 	CLINE_ENVIRONMENTS,
 	DEFAULT_CLINE_ENVIRONMENT,
 	getClineEnvironmentConfig,
@@ -9,9 +9,9 @@ import {
 } from "./cline-environment";
 
 const ENV_KEYS = [
-	CLINE_ENVIRONMENT_ENV,
-	CLINE_ENVIRONMENT_OVERRIDE_ENV,
-	"CLINE_API_BASE_URL",
+	KLYNT_ENVIRONMENT_ENV,
+	KLYNT_ENVIRONMENT_OVERRIDE_ENV,
+	"KLYNT_API_BASE_URL",
 ] as const;
 
 const originalEnvValues = Object.fromEntries(
@@ -42,34 +42,34 @@ describe("resolveClineEnvironment", () => {
 		expect(resolveClineEnvironment()).toBe(DEFAULT_CLINE_ENVIRONMENT);
 	});
 
-	it("reads CLINE_ENVIRONMENT from process.env", () => {
-		process.env[CLINE_ENVIRONMENT_ENV] = "staging";
+	it("reads KLYNT_ENVIRONMENT from process.env", () => {
+		process.env[KLYNT_ENVIRONMENT_ENV] = "staging";
 		expect(resolveClineEnvironment()).toBe("staging");
 
-		process.env[CLINE_ENVIRONMENT_ENV] = "local";
+		process.env[KLYNT_ENVIRONMENT_ENV] = "local";
 		expect(resolveClineEnvironment()).toBe("local");
 	});
 
-	it("prefers CLINE_ENVIRONMENT_OVERRIDE over CLINE_ENVIRONMENT", () => {
-		process.env[CLINE_ENVIRONMENT_OVERRIDE_ENV] = "local";
-		process.env[CLINE_ENVIRONMENT_ENV] = "staging";
+	it("prefers KLYNT_ENVIRONMENT_OVERRIDE over KLYNT_ENVIRONMENT", () => {
+		process.env[KLYNT_ENVIRONMENT_OVERRIDE_ENV] = "local";
+		process.env[KLYNT_ENVIRONMENT_ENV] = "staging";
 
 		expect(resolveClineEnvironment()).toBe("local");
 	});
 
 	it("normalizes case and surrounding whitespace", () => {
-		process.env[CLINE_ENVIRONMENT_ENV] = "  STAGING  ";
+		process.env[KLYNT_ENVIRONMENT_ENV] = "  STAGING  ";
 
 		expect(resolveClineEnvironment()).toBe("staging");
 	});
 
 	it("ignores unknown values and falls through to the next source", () => {
-		process.env[CLINE_ENVIRONMENT_OVERRIDE_ENV] = "qa";
-		process.env[CLINE_ENVIRONMENT_ENV] = "staging";
+		process.env[KLYNT_ENVIRONMENT_OVERRIDE_ENV] = "qa";
+		process.env[KLYNT_ENVIRONMENT_ENV] = "staging";
 		expect(resolveClineEnvironment()).toBe("staging");
 
-		delete process.env[CLINE_ENVIRONMENT_OVERRIDE_ENV];
-		process.env[CLINE_ENVIRONMENT_ENV] = "qa";
+		delete process.env[KLYNT_ENVIRONMENT_OVERRIDE_ENV];
+		process.env[KLYNT_ENVIRONMENT_ENV] = "qa";
 		expect(resolveClineEnvironment()).toBe(DEFAULT_CLINE_ENVIRONMENT);
 	});
 
@@ -96,13 +96,13 @@ describe("getClineEnvironmentConfig", () => {
 	});
 
 	it("uses the resolved process.env environment when no explicit environment is provided", () => {
-		process.env[CLINE_ENVIRONMENT_ENV] = "staging";
+		process.env[KLYNT_ENVIRONMENT_ENV] = "staging";
 
 		expect(getClineEnvironmentConfig()).toBe(CLINE_ENVIRONMENTS.staging);
 	});
 
-	it("applies CLINE_API_BASE_URL without mutating the catalog config", () => {
-		process.env.CLINE_API_BASE_URL = "http://127.0.0.1:3000";
+	it("applies KLYNT_API_BASE_URL without mutating the catalog config", () => {
+		process.env.KLYNT_API_BASE_URL = "http://127.0.0.1:3000";
 
 		expect(getClineEnvironmentConfig("local")).toEqual({
 			...CLINE_ENVIRONMENTS.local,

@@ -31,7 +31,7 @@ vi.mock("@/core/storage/StateManager", () => ({
 	StateManager: { get: mocks.getStateManager },
 }))
 
-vi.mock("../provider-migration", () => ({
+vi.mock("../provider-settings", () => ({
 	getProviderSettingsManager: mocks.getProviderSettingsManager,
 }))
 

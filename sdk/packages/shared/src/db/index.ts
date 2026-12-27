@@ -10,7 +10,6 @@ export {
 	withConnectorStore,
 } from "./connector-store";
 export type {
-	SessionSchemaOptions,
 	SqliteDb,
 	SqliteStatement,
 } from "./sqlite-db";

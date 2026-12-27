@@ -43,10 +43,10 @@ Options:
   --retries <count>             Number of maximum consecutive mistakes (retries) before exiting (default: 3)
   -t, --timeout <seconds>       Optional timeout in seconds (default: 0 for no timeout)
   --acp                         Run in Agent Client Protocol (ACP) mode for editor integration
-  --config <path>               Configuration directory (default: ~/.cline)
-  --data-dir <path>             Use isolated local state at this directory path (default: ~/.cline/data)
-  --hooks-dir <path>            Directory path to additional hooks for runtime hook injection (default: ~/.cline/hooks)
-  --worktree                    Auto-create a detached git worktree under ~/.cline/worktrees/ and run the task there
+  --config <path>               Configuration directory (default: ~/.klynt)
+  --data-dir <path>             Use isolated local state at this directory path (default: ~/.klynt/data)
+  --hooks-dir <path>            Directory path to additional hooks for runtime hook injection (default: ~/.klynt/hooks)
+  --worktree                    Auto-create a detached git worktree under ~/.klynt/worktrees/ and run the task there
   --update                      Check for updates and install if available
   --kanban                      Run the kanban app
   -v, --verbose                 Show verbose output
@@ -81,11 +81,11 @@ Commands:
 | `-m, --model <model-id>` | Model to use for the session with the selected provider |
 | `-v, --verbose` | Show verbose output |
 | `-c, --cwd <path>` | Working directory |
-| `--config <path>` | Configuration directory (default: `~/.cline`) |
-| `--data-dir <path>` | Use isolated local state at this directory path (default: `~/.cline/data`) |
+| `--config <path>` | Configuration directory (default: `~/.klynt`) |
+| `--data-dir <path>` | Use isolated local state at this directory path (default: `~/.klynt/data`) |
 | `--thinking <level>` | Set reasoning effort: `none\|low\|medium\|high\|xhigh`. Bare `--thinking` uses `medium`. Without the flag, Cline uses the level you last chose with `/model`, or else the provider's default |
 | `--retries <count>` | Maximum consecutive mistakes (retries) before exiting (default: `3`) |
-| `--hooks-dir <path>` | Directory path to additional hooks for runtime hook injection (default: `~/.cline/hooks`) |
+| `--hooks-dir <path>` | Directory path to additional hooks for runtime hook injection (default: `~/.klynt/hooks`) |
 | `--acp` | Run in Agent Client Protocol (ACP) mode for [editor integration](/usage/acp) |
 | `-i, --tui` | Open the terminal user interface (TUI) for interactive sessions |
 | `--id <session-id>` | Resume an existing session by ID |
@@ -93,7 +93,7 @@ Commands:
 | `-P, --provider <id>` | Provider id (default: `cline`) |
 | `-s, --system <system-prompt>` | Override the default system prompt |
 | `-z, --zen` | Start a session that runs in the background hub |
-| `--worktree` | Create a detached git worktree under `~/.cline/worktrees/` and run the task there |
+| `--worktree` | Create a detached git worktree under `~/.klynt/worktrees/` and run the task there |
 | `--update` | Check for updates and install if available |
 | `--kanban` | Run the Kanban app |
 | `-h, --help` | Display help for command |
@@ -224,7 +224,7 @@ cline plugin i <source>        # Shorthand alias
 | `--git` | Treat source as a git repository |
 | `--force` | Replace an existing install for the same source |
 | `--json` | Output result as JSON |
-| `--cwd <path>` | Install to `<path>/.cline/plugins` instead of the global directory |
+| `--cwd <path>` | Install to `<path>/.klynt/plugins` instead of the global directory |
 
 Try it with the [TypeScript Navigation Plugin](https://github.com/cline/typescript-lsp-plugin):
 
@@ -318,19 +318,19 @@ cline kanban
 
 | Variable | Description |
 |----------|-------------|
-| `CLINE_DIR` | Custom configuration directory (replaces `~/.cline/`), like `--config` |
-| `CLINE_DATA_DIR` | Custom data directory (replaces `~/.cline/data/`) |
-| `CLINE_HUB_PORT` | Port of the local hub (default: `25463`) |
-| `CLINE_HUB_ADDRESS` | Hub address for `cline schedule` commands, like their `--address` option |
-| `CLINE_SESSION_BACKEND_MODE` | Force backend mode (`local`, `hub`, `remote`, `auto`) |
-| `CLINE_SANDBOX_DATA_DIR` | Sandbox session storage directory |
-| `CLINE_SANDBOX` | Enable sandbox mode |
-| `CLINE_HOOKS_DIR` | Additional hooks directory |
-| `CLINE_LOG_PATH` | CLI log file (default: `~/.cline/data/logs/cline.log`). `cline doctor log` opens it |
-| `CLINE_BUILD_ENV` | Set to `development` for debug features |
-| `CLINE_DEBUG_PORT_BASE` | Base port for Node.js inspector |
+| `KLYNT_DIR` | Custom configuration directory (replaces `~/.klynt/`), like `--config` |
+| `KLYNT_DATA_DIR` | Custom data directory (replaces `~/.klynt/data/`) |
+| `KLYNT_HUB_PORT` | Port of the local hub (default: `25463`) |
+| `KLYNT_HUB_ADDRESS` | Hub address for `cline schedule` commands, like their `--address` option |
+| `KLYNT_SESSION_BACKEND_MODE` | Force backend mode (`local`, `hub`, `remote`, `auto`) |
+| `KLYNT_SANDBOX_DATA_DIR` | Sandbox session storage directory |
+| `KLYNT_SANDBOX` | Enable sandbox mode |
+| `KLYNT_HOOKS_DIR` | Additional hooks directory |
+| `KLYNT_LOG_PATH` | CLI log file (default: `~/.klynt/data/logs/Klynt.log`). `cline doctor log` opens it |
+| `KLYNT_BUILD_ENV` | Set to `development` for debug features |
+| `KLYNT_DEBUG_PORT_BASE` | Base port for Node.js inspector |
 
-The CLI has no allow or deny list for shell commands. To block commands, use a `PreToolUse` hook that cancels `run_commands` calls you don't allow. [.clineignore](/customization/clineignore#enforcing-clineignore-with-a-hook) shows a hook that blocks tool calls this way.
+The CLI has no allow or deny list for shell commands. To block commands, use a `PreToolUse` hook that cancels `run_commands` calls you don't allow. [.klyntignore](/customization/clineignore#enforcing-clineignore-with-a-hook) shows a hook that blocks tool calls this way.
 
 ## JSON Output for Agent Runs
 
@@ -359,18 +359,18 @@ cline --json "summarize this changelog" | jq -r 'select(.type == "run_result") |
 ## Configuration Files
 
 ```
-~/.cline/
+~/.klynt/
   data/
     settings/
       providers.json             # API keys and provider config
       global-settings.json       # Global settings
-      cline_mcp_settings.json    # MCP server config (override with CLINE_MCP_SETTINGS_PATH)
+      klynt_mcp_settings.json    # MCP server config (override with KLYNT_MCP_SETTINGS_PATH)
     teams/                       # Team state
     sessions/                    # One folder of messages per session
     db/
       sessions.db                # Session index (SQLite)
     logs/
-      cline.log                  # CLI log (open with `cline doctor log`)
+      Klynt.log                  # CLI log (open with `cline doctor log`)
       hub-daemon.log             # Hub logs
   rules/                         # Global rules
   skills/                        # Global skills
@@ -379,7 +379,7 @@ cline --json "summarize this changelog" | jq -r 'select(.type == "run_result") |
   plugins/                       # Global plugins
     _installed/                  # Managed by `cline plugin install`
 
-.cline/                          # Project root
+.klynt/                          # Project root
   rules/                         # Project rules
   skills/                        # Project skills
   hooks/                         # Lifecycle hooks

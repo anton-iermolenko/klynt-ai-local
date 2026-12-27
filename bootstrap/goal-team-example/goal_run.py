@@ -27,7 +27,7 @@ def goal_paths(project):
     project = project.resolve(strict=True)
     goal = (project / 'goal.md').resolve(strict=True)
     key = hashlib.sha256(json.dumps([str(project), str(goal)], separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
-    directory = project / '.cline-goals' / key[:12]
+    directory = project / '.klynt-goals' / key[:12]
     return goal, directory, key
 
 
@@ -126,15 +126,15 @@ def launch(project):
     if not ask:
         print('No new requirements; nothing to run.')
         return 0
-    executable = shutil.which(os.environ.get('CLINE_GOAL_CLI', 'cline'))
+    executable = shutil.which(os.environ.get('KLYNT_GOAL_CLI', 'klynt'))
     if not executable:
-        raise ValueError('Cannot find the existing cline wrapper on PATH')
-    # Probe only; Cline itself takes the authoritative lock when it opens the goal.
+        raise ValueError('Cannot find the existing klynt wrapper on PATH')
+    # Probe only; Klynt itself takes the authoritative lock when it opens the goal.
     with socket.socket() as probe:
         try:
             probe.bind(('127.0.0.1', 20000 + int(key[:6], 16) % 20000))
         except OSError as error:
-            raise ValueError('This goal is already open, or its lock port is occupied. Exit its interactive Cline session before starting headless.') from error
+            raise ValueError('This goal is already open, or its lock port is occupied. Exit its interactive Klynt session before starting headless.') from error
     control = directory / 'launcher'
     control.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (control / 'runner.lock').open('a') as lock:
@@ -198,7 +198,7 @@ def supervise(project, lock_fd, executable):
                         log_error(message)
 
         try:
-            env = dict(os.environ, CLINE_LOG_LEVEL='error', CLINE_LOG_PATH=str(control / f'runtime-errors-{run_id}.log'))
+            env = dict(os.environ, KLYNT_LOG_LEVEL='error', KLYNT_LOG_PATH=str(control / f'runtime-errors-{run_id}.log'))
             prompt = 'Read the current goal.md and follow its coordinator entry point to run or resume this project.'
             child = subprocess.Popen(
                 [executable, '--goal', goal.name, '--json', '--auto-approve', 'true', prompt],
@@ -224,7 +224,7 @@ def supervise(project, lock_fd, executable):
             state.update(status='stopped' if sent_stop else ('completed' if child.returncode == 0 else 'failed'),
                          exitCode=child.returncode, finishedAt=now())
             if child.returncode and not sent_stop:
-                log_error(f'Cline exited with status {child.returncode}; the active ask is retained for recovery.')
+                log_error(f'Klynt exited with status {child.returncode}; the active ask is retained for recovery.')
         except Exception as error:
             log_error(str(error))
             state.update(status='failed', finishedAt=now())
@@ -333,7 +333,7 @@ def main():
         path = args.board or directory / 'board.json'
         if not args.board and not path.exists():
             show_status(project)
-            print(f'Board has not been created yet. It will appear after the first Cline goal run.\nExpected board: {path}')
+            print(f'Board has not been created yet. It will appear after the first Klynt goal run.\nExpected board: {path}')
             return 0
         show_board(path, args.open_only, args.details)
         return 0

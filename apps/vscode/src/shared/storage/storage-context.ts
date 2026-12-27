@@ -1,6 +1,6 @@
 import fsSync from "node:fs"
-import os from "node:os"
 import path from "node:path"
+import { resolveKlyntDataDir } from "@cline/shared/storage"
 import { ClineFileStorage } from "./ClineFileStorage"
 import { ClineMemento } from "./ClineStorage"
 
@@ -31,7 +31,7 @@ export interface StorageContext {
 	/** Workspace-scoped state — per-project toggles, rules, etc. */
 	readonly workspaceState: ClineFileStorage
 
-	/** The resolved path to the data directory (~/.cline/data) */
+	/** The resolved path to the data directory (~/.klynt/data) */
 	readonly dataDir: string
 
 	/** The resolved path to the workspace storage directory (contains workspaceState.json) */
@@ -40,11 +40,11 @@ export interface StorageContext {
 
 export interface StorageContextOptions {
 	/**
-	 * Override the Cline home directory. When set, the data directory is always
-	 * `<clineDir>/data`. Defaults to env-based resolution: CLINE_DATA_DIR, then
-	 * CLINE_DIR + "/data", then ~/.cline/data.
+	 * Override the Klynt home directory. When set, the data directory is always
+	 * `<klyntDir>/data`. Defaults to env-based resolution: KLYNT_DATA_DIR, then
+	 * KLYNT_DIR + "/data", then ~/.klynt/data.
 	 */
-	clineDir?: string
+	klyntDir?: string
 
 	/**
 	 * The workspace/project directory path. Used to compute a hash-based
@@ -78,22 +78,17 @@ function hashString(str: string): string {
 
 /**
  * Resolve the Cline data directory from the environment:
- * CLINE_DATA_DIR (trimmed) > CLINE_DIR + "/data" > ~/.cline/data.
+ * KLYNT_DATA_DIR (trimmed) > KLYNT_DIR + "/data" > ~/.klynt/data.
  *
  * Single source of truth shared by createStorageContext and the SDK adapter's
- * legacy-state-reader, matching the SDK's own resolveClineDataDir. Every
+ * the shared SDK resolver resolveKlyntDataDir. Every
  * reader/writer of globalState.json, secrets.json, and providers.json must
  * resolve through the same rules — diverging resolvers split provider state
  * across directories, so requests can run on a provider the settings never
  * show (ENG-2332).
  */
 export function resolveDataDirFromEnv(): string {
-	const envDataDir = process.env.CLINE_DATA_DIR?.trim()
-	if (envDataDir) {
-		return envDataDir
-	}
-	const clineDir = process.env.CLINE_DIR?.trim() || path.join(os.homedir(), ".cline")
-	return path.join(clineDir, SETTINGS_SUBFOLDER)
+	return resolveKlyntDataDir()
 }
 
 /**
@@ -102,7 +97,7 @@ export function resolveDataDirFromEnv(): string {
  * All path computation is contained here — callers should not
  * construct paths to these storage files themselves.
  *
- * File layout (under the resolved data directory, ~/.cline/data by default):
+ * File layout (under the resolved data directory, ~/.klynt/data by default):
  *   <dataDir>/globalState.json    — global state
  *   <dataDir>/secrets.json        — secrets (mode 0o600)
  *   <dataDir>/workspaces/<hash>/workspaceState.json — per-workspace state
@@ -111,7 +106,7 @@ export function resolveDataDirFromEnv(): string {
  * @returns A StorageContext ready for use by StateManager
  */
 export function createStorageContext(opts: StorageContextOptions = {}): StorageContext {
-	const dataDir = opts.clineDir ? path.join(opts.clineDir, SETTINGS_SUBFOLDER) : resolveDataDirFromEnv()
+	const dataDir = opts.klyntDir ? path.join(opts.klyntDir, SETTINGS_SUBFOLDER) : resolveDataDirFromEnv()
 
 	// Resolve workspace storage directory
 	let workspaceDir: string

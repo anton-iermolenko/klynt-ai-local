@@ -9,7 +9,7 @@ const baseUrl = path.resolve(__dirname)
 // The CommonJS integration host cannot import the ESM SDK. Keep its settings
 // facade responsive to the isolated files used by reporting tests.
 const testGlobalSettingsPath = () =>
-	process.env.CLINE_GLOBAL_SETTINGS_PATH ?? path.join(baseUrl, ".vscode-test", "shared-global-settings.json")
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? path.join(baseUrl, ".vscode-test", "shared-global-settings.json")
 const readTestGlobalSettings = () => {
 	try {
 		const settings = JSON.parse(fs.readFileSync(testGlobalSettingsPath(), "utf8"))

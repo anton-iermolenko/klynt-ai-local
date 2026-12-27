@@ -19,7 +19,7 @@ export type ClineModelPickerEntry =
 	| ClineModelPickerItem
 	| ClineModelPickerBrowse;
 
-export const CLINE_MODEL_PICKER_TIER_LABELS: Record<
+export const KLYNT_MODEL_PICKER_TIER_LABELS: Record<
 	ClineModelPickerTier,
 	string
 > = {

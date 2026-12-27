@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { HubUINotifyPayload } from "@cline/shared";
 import {
-	resolveClineDir,
-	resolveDocumentsClineDirectoryPath,
-	setClineDir,
+	resolveKlyntDir,
+	resolveDocumentsKlyntDirectoryPath,
+	setKlyntDir,
 	setHomeDir,
 } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,19 +37,19 @@ function waitForEvent<T>(
 describe("hub UI events", () => {
 	const servers: Array<{ close(): Promise<void> }> = [];
 	const stores = new Set<SqliteSessionStore>();
-	const originalClineDir = resolveClineDir();
-	const originalHome = dirname(dirname(resolveDocumentsClineDirectoryPath()));
+	const originalClineDir = resolveKlyntDir();
+	const originalHome = dirname(dirname(resolveDocumentsKlyntDirectoryPath()));
 	const storageKeys = [
-		"CLINE_DATA_DIR",
-		"CLINE_DB_DATA_DIR",
-		"CLINE_SESSION_DATA_DIR",
-		"CLINE_TASKS_DB_PATH",
-		"CLINE_CRON_DB_PATH",
-		"CLINE_CONNECTORS_DB_PATH",
-		"CLINE_PROVIDER_SETTINGS_PATH",
-		"CLINE_GLOBAL_SETTINGS_PATH",
-		"CLINE_MCP_SETTINGS_PATH",
-		"CLINE_HUB_DISCOVERY_PATH",
+		"KLYNT_DATA_DIR",
+		"KLYNT_DB_DATA_DIR",
+		"KLYNT_SESSION_DATA_DIR",
+		"KLYNT_TASKS_DB_PATH",
+		"KLYNT_CRON_DB_PATH",
+		"KLYNT_CONNECTORS_DB_PATH",
+		"KLYNT_PROVIDER_SETTINGS_PATH",
+		"KLYNT_GLOBAL_SETTINGS_PATH",
+		"KLYNT_MCP_SETTINGS_PATH",
+		"KLYNT_HUB_DISCOVERY_PATH",
 	] as const;
 	let root = "";
 	let storageEnv: Record<string, string | undefined> = {};
@@ -62,9 +62,9 @@ describe("hub UI events", () => {
 			storageKeys.map((key) => [key, process.env[key]]),
 		);
 		for (const key of storageKeys) delete process.env[key];
-		process.env.CLINE_DATA_DIR = join(root, "data");
+		process.env.KLYNT_DATA_DIR = join(root, "data");
 		setHomeDir(root);
-		setClineDir(join(root, ".cline"));
+		setKlyntDir(join(root, ".klynt"));
 		const getRawDb = SqliteSessionStore.prototype.getRawDb;
 		const probe = vi
 			.spyOn(SqliteSessionStore.prototype, "getRawDb")
@@ -82,7 +82,7 @@ describe("hub UI events", () => {
 		stores.clear();
 		restoreStoreProbe();
 		setHomeDir(originalHome);
-		setClineDir(originalClineDir);
+		setKlyntDir(originalClineDir);
 		for (const key of storageKeys) {
 			if (storageEnv[key] === undefined) delete process.env[key];
 			else process.env[key] = storageEnv[key];

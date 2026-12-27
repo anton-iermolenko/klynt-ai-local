@@ -20,7 +20,7 @@ vi.mock("@/services/grpc-client", () => ({
 function plugin(input: Partial<PluginInfo> & { id: string; name: string }): PluginInfo {
 	return PluginInfo.create({
 		displayName: input.name,
-		path: input.path ?? `~/.cline/plugins/${input.name}.js`,
+		path: input.path ?? `~/.klynt/plugins/${input.name}.js`,
 		source: input.source ?? "global",
 		kind: input.kind ?? "cline",
 		enabled: input.enabled ?? true,
@@ -74,7 +74,7 @@ describe("PluginSettingsList", () => {
 		mocks.listPlugins.mockResolvedValue(
 			PluginListResponse.create({
 				plugins: [searxng, tokenizer, installed, agent],
-				discoveryPaths: ["~/.cline/plugins", ".cline/plugins"],
+				discoveryPaths: ["~/.klynt/plugins", ".klynt/plugins"],
 			}),
 		)
 
@@ -122,11 +122,11 @@ describe("PluginSettingsList", () => {
 
 	it("shows discovery paths in the empty state", async () => {
 		mocks.listPlugins.mockResolvedValue(
-			PluginListResponse.create({ plugins: [], discoveryPaths: ["~/.cline/plugins", "<workspace>/.cline/plugins"] }),
+			PluginListResponse.create({ plugins: [], discoveryPaths: ["~/.klynt/plugins", "<workspace>/.klynt/plugins"] }),
 		)
 		render(<PluginSettingsList />)
 		const empty = await screen.findByTestId("plugins-empty-state")
-		expect(empty).toHaveTextContent("~/.cline/plugins")
+		expect(empty).toHaveTextContent("~/.klynt/plugins")
 		expect(empty).toHaveTextContent("DeepSeek v4.1")
 	})
 })

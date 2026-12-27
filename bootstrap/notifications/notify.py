@@ -63,9 +63,9 @@ def main():
             raise ValueError("Expected hook event")
         payload = notification(event)
         if payload is not None:
-            if os.environ.get("CLINE_NOTIFY_DRY_RUN") == "1":
+            if os.environ.get("KLYNT_NOTIFY_DRY_RUN") == "1":
                 print(json.dumps(payload), file=sys.stderr)
-            elif endpoint := os.environ.get("CLINE_NOTIFY_WEBHOOK_URL"):
+            elif endpoint := os.environ.get("KLYNT_NOTIFY_WEBHOOK_URL"):
                 send(payload, endpoint)
     except Exception:
         # Exceptions can contain the secret URL or private event data; never print them.

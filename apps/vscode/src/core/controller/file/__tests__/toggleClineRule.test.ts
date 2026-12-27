@@ -15,7 +15,7 @@ let workspace: string
 beforeEach(async () => {
 	sandbox = sinon.createSandbox()
 	workspace = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "cline-toggle-rule-test-")))
-	await fs.mkdir(path.join(workspace, ".clinerules"), { recursive: true })
+	await fs.mkdir(path.join(workspace, ".klynt/rules"), { recursive: true })
 	setVscodeHostProviderMock()
 	// A fresh array per call: getCwd() consumes the array it receives with shift().
 	sandbox.stub(HostProvider, "workspace").get(() => ({
@@ -32,10 +32,10 @@ afterEach(async () => {
 function createController() {
 	const localToggles: Record<string, boolean> = {}
 	const globalState = new Map<string, unknown>([
-		["globalClineRulesToggles", {}],
+		["globalKlyntRulesToggles", {}],
 		["remoteRulesToggles", {}],
 	])
-	const workspaceState = new Map<string, unknown>([["localClineRulesToggles", localToggles]])
+	const workspaceState = new Map<string, unknown>([["localKlyntRulesToggles", localToggles]])
 
 	return {
 		controller: {
@@ -53,7 +53,7 @@ function createController() {
 
 describe("toggleClineRule", () => {
 	it("persists a workspace rule toggle in both extension state and the rule file the SDK reads", async () => {
-		const rulePath = path.join(workspace, ".clinerules", "project-rule.md")
+		const rulePath = path.join(workspace, ".klynt/rules", "project-rule.md")
 		await fs.writeFile(rulePath, "Follow this rule")
 		const { controller, localToggles } = createController()
 
@@ -74,8 +74,8 @@ describe("toggleClineRule", () => {
 		expect(await fs.readFile(rulePath, "utf-8")).toBe("Follow this rule")
 	})
 
-	it("also writes rules under the .cline/rules layout", async () => {
-		const rulePath = path.join(workspace, ".cline", "rules", "new-layout.md")
+	it("also writes rules under the .klynt/rules layout", async () => {
+		const rulePath = path.join(workspace, ".klynt", "rules", "new-layout.md")
 		await fs.mkdir(path.dirname(rulePath), { recursive: true })
 		await fs.writeFile(rulePath, "New layout rule")
 		const { controller } = createController()
@@ -103,7 +103,7 @@ describe("toggleClineRule", () => {
 	})
 
 	it("reverts the state toggle when the rule file cannot be written", async () => {
-		const rulePath = path.join(workspace, ".clinerules", "read-only.md")
+		const rulePath = path.join(workspace, ".klynt/rules", "read-only.md")
 		await fs.writeFile(rulePath, "Locked rule")
 		await fs.chmod(rulePath, 0o444)
 		const { controller, localToggles } = createController()
@@ -122,7 +122,7 @@ describe("toggleClineRule", () => {
 	})
 
 	it("reverts the state toggle when malformed frontmatter prevents a safe edit", async () => {
-		const rulePath = path.join(workspace, ".clinerules", "broken.md")
+		const rulePath = path.join(workspace, ".klynt/rules", "broken.md")
 		const content = "---\npaths: [invalid\n---\nBody"
 		await fs.writeFile(rulePath, content)
 		const { controller, localToggles } = createController()
@@ -138,7 +138,7 @@ describe("toggleClineRule", () => {
 	})
 
 	it("re-enables a rule whose legacy enabled: false value is on the next line", async () => {
-		const rulePath = path.join(workspace, ".clinerules", "split-enabled.md")
+		const rulePath = path.join(workspace, ".klynt/rules", "split-enabled.md")
 		await fs.writeFile(rulePath, ["---", "disabled: true", "enabled:", "  false", "---", "Body"].join("\n"))
 		const { controller, localToggles } = createController()
 		localToggles[rulePath] = false
@@ -153,7 +153,7 @@ describe("toggleClineRule", () => {
 	})
 
 	it("reverts instead of reporting success when the SDK would still not load the rule as requested", async () => {
-		const rulePath = path.join(workspace, ".clinerules", "non-boolean.md")
+		const rulePath = path.join(workspace, ".klynt/rules", "non-boolean.md")
 		const content = ["---", "disabled: [", "  true,", "]", "---", "Body"].join("\n")
 		await fs.writeFile(rulePath, content)
 		const { controller, localToggles } = createController()
@@ -168,8 +168,8 @@ describe("toggleClineRule", () => {
 		expect(await fs.readFile(rulePath, "utf-8")).toBe(content)
 	})
 
-	it("does not write frontmatter into non-rule files that happen to live in .clinerules", async () => {
-		const rulePath = path.join(workspace, ".clinerules", "notes.json")
+	it("does not write frontmatter into non-rule files that happen to live in .klynt/rules", async () => {
+		const rulePath = path.join(workspace, ".klynt/rules", "notes.json")
 		await fs.writeFile(rulePath, "{}")
 		const { controller } = createController()
 

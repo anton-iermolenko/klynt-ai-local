@@ -149,8 +149,8 @@ const getRuleFilesTotalContent = async (rulesFilePaths: string[], basePath: stri
 }
 
 const LOCAL_RULE_PATHS = {
-	clineRules: ".clinerules",
-	workflows: ".clinerules/workflows",
+	clineRules: ".klynt/rules",
+	workflows: ".klynt/workflows",
 } as const
 
 type ActivatedConditionalRule = {
@@ -160,15 +160,15 @@ type ActivatedConditionalRule = {
 
 type RuleFileController = {
 	stateManager: {
-		getGlobalSettingsKey(key: "globalWorkflowToggles" | "globalClineRulesToggles"): ClineRulesToggles
-		setGlobalState(key: "globalWorkflowToggles" | "globalClineRulesToggles", value: ClineRulesToggles): void
+		getGlobalSettingsKey(key: "globalWorkflowToggles" | "globalKlyntRulesToggles"): ClineRulesToggles
+		setGlobalState(key: "globalWorkflowToggles" | "globalKlyntRulesToggles", value: ClineRulesToggles): void
 		getWorkspaceStateKey(
 			key:
 				| "workflowToggles"
 				| "localCursorRulesToggles"
 				| "localWindsurfRulesToggles"
 				| "localAgentsRulesToggles"
-				| "localClineRulesToggles",
+				| "localKlyntRulesToggles",
 		): ClineRulesToggles
 		setWorkspaceState(
 			key:
@@ -176,7 +176,7 @@ type RuleFileController = {
 				| "localCursorRulesToggles"
 				| "localWindsurfRulesToggles"
 				| "localAgentsRulesToggles"
-				| "localClineRulesToggles",
+				| "localKlyntRulesToggles",
 			value: ClineRulesToggles,
 		): void
 	}
@@ -298,8 +298,8 @@ function getRemoteRulesTotalContentWithMetadata(
 }
 
 /**
- * Handles converting any directory into a file (specifically used for .clinerules and .clinerules/workflows)
- * The old .clinerules file or .clinerules/workflows file will be renamed to a default filename
+ * Handles converting any directory into a file (specifically used for .klynt/rules and .klynt/workflows)
+ * The old .klynt/rules file or .klynt/workflows file will be renamed to a default filename
  * Doesn't do anything if the dir already exists or doesn't exist
  * Returns whether there are any uncaught errors
  */
@@ -308,7 +308,7 @@ async function ensureLocalClineDirExists(clinerulePath: string, defaultRuleFilen
 		const exists = await fileExistsAtPath(clinerulePath)
 
 		if (exists && !(await isDirectory(clinerulePath))) {
-			// logic to convert .clinerules file into directory, and rename the rules file to {defaultRuleFilename}
+			// logic to convert .klynt/rules file into directory, and rename the rules file to {defaultRuleFilename}
 			const content = await fs.readFile(clinerulePath, "utf8")
 			const tempPath = clinerulePath + ".bak"
 			await fs.rename(clinerulePath, tempPath) // create backup
@@ -425,9 +425,9 @@ export async function deleteRuleFile(
 				delete toggles[rulePath]
 				controller.stateManager.setGlobalState("globalWorkflowToggles", toggles)
 			} else {
-				const toggles = controller.stateManager.getGlobalSettingsKey("globalClineRulesToggles")
+				const toggles = controller.stateManager.getGlobalSettingsKey("globalKlyntRulesToggles")
 				delete toggles[rulePath]
-				controller.stateManager.setGlobalState("globalClineRulesToggles", toggles)
+				controller.stateManager.setGlobalState("globalKlyntRulesToggles", toggles)
 			}
 		} else {
 			if (type === "workflow") {
@@ -447,9 +447,9 @@ export async function deleteRuleFile(
 				delete toggles[rulePath]
 				controller.stateManager.setWorkspaceState("localAgentsRulesToggles", toggles)
 			} else {
-				const toggles = controller.stateManager.getWorkspaceStateKey("localClineRulesToggles")
+				const toggles = controller.stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 				delete toggles[rulePath]
-				controller.stateManager.setWorkspaceState("localClineRulesToggles", toggles)
+				controller.stateManager.setWorkspaceState("localKlyntRulesToggles", toggles)
 			}
 		}
 

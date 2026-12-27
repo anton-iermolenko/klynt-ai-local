@@ -60,8 +60,8 @@ describe("user instruction config loader", () => {
 		const workspacePath = "/repo/demo";
 		expect(resolveSkillsConfigSearchPaths(workspacePath)).toEqual(
 			expect.arrayContaining([
-				join(workspacePath, ".clinerules", "skills"),
-				join(workspacePath, ".cline", "skills"),
+				join(workspacePath, ".klynt", "skills"),
+				join(workspacePath, ".klynt", "skills"),
 				join(workspacePath, ".claude", "skills"),
 				join(workspacePath, ".agents", "skills"),
 			]),
@@ -69,8 +69,8 @@ describe("user instruction config loader", () => {
 		expect(resolveRulesConfigSearchPaths(workspacePath)).toEqual(
 			expect.arrayContaining([
 				join(workspacePath, "AGENTS.md"),
-				join(workspacePath, ".clinerules"),
-				join(workspacePath, ".cline", "rules"),
+				join(workspacePath, ".klynt/rules"),
+				join(workspacePath, ".klynt", "rules"),
 			]),
 		);
 		expect(
@@ -79,32 +79,32 @@ describe("user instruction config loader", () => {
 			),
 		).toBe(true);
 		const paths = resolveWorkflowsConfigSearchPaths(workspacePath);
-		expect(paths).toContain(join(workspacePath, ".clinerules", "workflows"));
-		expect(paths).toContain(join(workspacePath, ".cline", "workflows"));
+		expect(paths).toContain(join(workspacePath, ".klynt", "workflows"));
+		expect(paths).toContain(join(workspacePath, ".klynt", "workflows"));
 		expect(
 			paths.some(
 				(p) =>
 					p.includes("Documents") &&
-					p.includes("Cline") &&
+					p.includes("Klynt") &&
 					p.includes("Workflows"),
 			),
 		).toBe(true);
 		expect(paths).not.toContain(
-			join(process.env.HOME ?? "~", ".cline", "data", "workflows"),
+			join(process.env.HOME ?? "~", ".klynt", "data", "workflows"),
 		);
 	});
 
-	it("discovers managed plugin instruction roots from workspace .cline manifests", () => {
+	it("discovers managed plugin instruction roots from workspace .klynt manifests", () => {
 		const workspacePath = "/repo/demo";
 		expect(
 			createSkillsConfigDefinition({ workspacePath }).directories,
-		).toContain(join(workspacePath, ".cline"));
+		).toContain(join(workspacePath, ".klynt"));
 		expect(
 			createRulesConfigDefinition({ workspacePath }).directories,
-		).toContain(join(workspacePath, ".cline"));
+		).toContain(join(workspacePath, ".klynt"));
 		expect(
 			createWorkflowsConfigDefinition({ workspacePath }).directories,
-		).toContain(join(workspacePath, ".cline"));
+		).toContain(join(workspacePath, ".klynt"));
 	});
 
 	it("parses markdown frontmatter for skill, rule, and workflow configs", () => {
@@ -277,29 +277,31 @@ Escalation runbook`,
 		}
 	});
 
-	it("still loads all rules when .clinerules is a legacy single file", async () => {
+	it("loads workspace and global .klynt/rules and ignores legacy .clinerules", async () => {
 		const tempRoot = await mkdtemp(
-			join(tmpdir(), "core-user-instructions-clinerules-file-"),
+			join(tmpdir(), "core-user-instructions-clean-slate-"),
 		);
 		tempRoots.push(tempRoot);
 
 		const originalHomeDir = process.env.HOME?.trim() || homedir();
-		const previousClineDir = process.env.CLINE_DIR;
-		process.env.CLINE_DIR = join(tempRoot, "home", ".cline");
+		const previousKlyntDir = process.env.KLYNT_DIR;
+		process.env.KLYNT_DIR = join(tempRoot, "home", ".klynt");
 		setHomeDir(join(tempRoot, "home"));
 		const workspaceRoot = join(tempRoot, "workspace");
-		const globalRulesDir = join(tempRoot, "home", ".cline", "rules");
-		await mkdir(workspaceRoot, { recursive: true });
+		const workspaceRulesDir = join(workspaceRoot, ".klynt", "rules");
+		const globalRulesDir = join(tempRoot, "home", ".klynt", "rules");
+		await mkdir(workspaceRulesDir, { recursive: true });
 		await mkdir(globalRulesDir, { recursive: true });
-		// Legacy single-file ruleset: `.clinerules/skills` and
-		// `.clinerules/workflows` now resolve through a file (ENOTDIR), which
-		// must not abort scanning of the other config sources.
 		await writeFile(
-			join(workspaceRoot, ".clinerules"),
+			join(workspaceRulesDir, "style.md"),
 			"Never introduce ESM syntax.",
 		);
 		await writeFile(
-			join(globalRulesDir, "style.md"),
+			join(workspaceRoot, ".clinerules"),
+			"Legacy rules must not load.",
+		);
+		await writeFile(
+			join(globalRulesDir, "global-style.md"),
 			"Sign off with GLOBAL-OK.",
 		);
 
@@ -316,9 +318,10 @@ Escalation runbook`,
 			);
 			expect(rules).toContain("Never introduce ESM syntax.");
 			expect(rules).toContain("Sign off with GLOBAL-OK.");
+			expect(rules).not.toContain("Legacy rules must not load.");
 		} finally {
-			if (previousClineDir === undefined) delete process.env.CLINE_DIR;
-			else process.env.CLINE_DIR = previousClineDir;
+			if (previousKlyntDir === undefined) delete process.env.KLYNT_DIR;
+			else process.env.KLYNT_DIR = previousKlyntDir;
 			setHomeDir(originalHomeDir);
 		}
 	});
@@ -434,7 +437,7 @@ Escalation runbook`,
 				join(tmpdir(), "core-user-instructions-symlink-skill-"),
 			);
 			tempRoots.push(tempRoot);
-			const skillsDir = join(tempRoot, ".cline", "skills");
+			const skillsDir = join(tempRoot, ".klynt", "skills");
 			const externalSkillsDir = join(tempRoot, "external-skills");
 			const targetSkillDir = join(externalSkillsDir, "data-agent-skill");
 			const linkedSkillDir = join(skillsDir, "data-agent-skill");
@@ -474,7 +477,7 @@ Use the data agent skill.`,
 				join(tmpdir(), "core-user-instructions-circular-symlink-skill-"),
 			);
 			tempRoots.push(tempRoot);
-			const skillsDir = join(tempRoot, ".cline", "skills");
+			const skillsDir = join(tempRoot, ".klynt", "skills");
 			const skillDir = join(skillsDir, "commit");
 			const circularLink = join(skillsDir, "loop");
 			await mkdir(skillDir, { recursive: true });
@@ -508,7 +511,7 @@ Use conventional commits.`,
 		);
 		tempRoots.push(tempRoot);
 
-		const pluginRoot = join(tempRoot, ".cline", "enterprise");
+		const pluginRoot = join(tempRoot, ".klynt", "enterprise");
 		await mkdir(join(pluginRoot, "workflows"), { recursive: true });
 		await mkdir(join(pluginRoot, "skills", "security-review"), {
 			recursive: true,
@@ -567,25 +570,25 @@ Use the security review checklist.`,
 		).toBe(true);
 	});
 
-	it("lets workspace .cline workflows override legacy .clinerules workflows with the same name", async () => {
+	it("lets workspace .klynt workflows override legacy .klynt/rules workflows with the same name", async () => {
 		const tempRoot = await mkdtemp(
 			join(tmpdir(), "core-user-instructions-workflow-precedence-"),
 		);
 		tempRoots.push(tempRoot);
 
-		await mkdir(join(tempRoot, ".clinerules", "workflows"), {
+		await mkdir(join(tempRoot, ".klynt", "workflows"), {
 			recursive: true,
 		});
-		await mkdir(join(tempRoot, ".cline", "workflows"), { recursive: true });
+		await mkdir(join(tempRoot, ".klynt", "workflows"), { recursive: true });
 		await writeFile(
-			join(tempRoot, ".clinerules", "workflows", "release.md"),
+			join(tempRoot, ".klynt", "workflows", "release.md"),
 			`---
 name: release
 ---
 Legacy release workflow.`,
 		);
 		await writeFile(
-			join(tempRoot, ".cline", "workflows", "release.md"),
+			join(tempRoot, ".klynt", "workflows", "release.md"),
 			`---
 name: release
 ---
@@ -602,7 +605,7 @@ New release workflow.`,
 
 		expect(release?.item.instructions).toBe("New release workflow.");
 		expect(release?.filePath).toBe(
-			join(tempRoot, ".cline", "workflows", "release.md"),
+			join(tempRoot, ".klynt", "workflows", "release.md"),
 		);
 	});
 });

@@ -35,10 +35,10 @@ Usage: klynt [options] [command] [prompt]
 | `--retries <count>` | Integer >= 1 | `3` | Maximum number of consecutive mistakes (retries) before exiting. |
 | `-t, --timeout <seconds>` | Integer >= 1 | `0` (no timeout) | Optional timeout in seconds. |
 | `--acp` | | | Run in Agent Client Protocol (ACP) mode for editor integration. |
-| `--config <path>` | Directory path | `~/.cline` | Configuration directory. |
-| `--data-dir <path>` | Directory path | `~/.cline/data` | Use isolated local state at this directory instead of the default data directory. Enables sandbox mode. |
-| `--hooks-dir <path>` | Directory path | `~/.cline/hooks` | Additional hooks directory for runtime hook injection. |
-| `--worktree` | | | Auto-create a detached git worktree under `~/.cline/worktrees/` and run the task there. |
+| `--config <path>` | Directory path | `~/.klynt` | Configuration directory. |
+| `--data-dir <path>` | Directory path | `~/.klynt/data` | Use isolated local state at this directory instead of the default data directory. Enables sandbox mode. |
+| `--hooks-dir <path>` | Directory path | `~/.klynt/hooks` | Additional hooks directory for runtime hook injection. |
+| `--worktree` | | | Auto-create a detached git worktree under `~/.klynt/worktrees/` and run the task there. |
 | `--update` | | | Check for updates and install if available. |
 | `--kanban` | | | Run the kanban app. |
 | `-v, --verbose` | | | Show verbose output. |
@@ -123,7 +123,7 @@ Subcommands:
 - `mcp install|add [options] <name> [targetArgs...]` — open the MCP add wizard with server fields prefilled.
 - `mcp uninstall|remove [options] <name>` — uninstall an MCP server by name.
 
-The MCP server definitions live in `~/.cline/data/settings/cline_mcp_settings.json` by default; see [Configuration](configuration.md).
+The MCP server definitions live in `~/.klynt/data/settings/klynt_mcp_settings.json` by default; see [Configuration](configuration.md).
 
 ### `klynt connect`
 

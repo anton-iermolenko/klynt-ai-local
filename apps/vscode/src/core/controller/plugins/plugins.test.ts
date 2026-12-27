@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { setClineDir, setHomeDir } from "@cline/shared/storage"
+import { setKlyntDir, setHomeDir } from "@cline/shared/storage"
 import { PluginToggleRequest, PluginUninstallRequest } from "@shared/proto/cline/plugins"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Controller } from ".."
@@ -33,7 +33,7 @@ describe("Plugins Customize RPCs", () => {
 	let root: string
 	let home: string
 	let workspace: string
-	let clineDir: string
+	let klyntDir: string
 	let pluginDir: string
 	let previousEnv: Record<string, string | undefined>
 
@@ -41,28 +41,28 @@ describe("Plugins Customize RPCs", () => {
 		root = mkdtempSync(join(tmpdir(), "klynt-plugins-rpc-"))
 		home = join(root, "home")
 		workspace = join(root, "workspace")
-		clineDir = join(home, ".cline")
-		pluginDir = join(clineDir, "plugins")
+		klyntDir = join(home, ".klynt")
+		pluginDir = join(klyntDir, "plugins")
 		mkdirSync(pluginDir, { recursive: true })
 		mkdirSync(workspace, { recursive: true })
 		previousEnv = {
 			HOME: process.env.HOME,
-			CLINE_DIR: process.env.CLINE_DIR,
-			CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
-			CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
-			CLINE_SEARXNG_CONFIG: process.env.CLINE_SEARXNG_CONFIG,
-			CLINE_SAMPLE_PLUGINS_DIR: process.env.CLINE_SAMPLE_PLUGINS_DIR,
+			KLYNT_DIR: process.env.KLYNT_DIR,
+			KLYNT_DATA_DIR: process.env.KLYNT_DATA_DIR,
+			KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
+			KLYNT_SEARXNG_CONFIG: process.env.KLYNT_SEARXNG_CONFIG,
+			KLYNT_SAMPLE_PLUGINS_DIR: process.env.KLYNT_SAMPLE_PLUGINS_DIR,
 			DEEPSEEK_V41_TOKENIZER_PATH: process.env.DEEPSEEK_V41_TOKENIZER_PATH,
 		}
 		process.env.HOME = home
-		process.env.CLINE_DIR = clineDir
-		process.env.CLINE_DATA_DIR = join(clineDir, "data")
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(clineDir, "data", "settings", "global-settings.json")
-		delete process.env.CLINE_SEARXNG_CONFIG
-		delete process.env.CLINE_SAMPLE_PLUGINS_DIR
+		process.env.KLYNT_DIR = klyntDir
+		process.env.KLYNT_DATA_DIR = join(klyntDir, "data")
+		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(klyntDir, "data", "settings", "global-settings.json")
+		delete process.env.KLYNT_SEARXNG_CONFIG
+		delete process.env.KLYNT_SAMPLE_PLUGINS_DIR
 		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH
 		setHomeDir(home)
-		setClineDir(clineDir)
+		setKlyntDir(klyntDir)
 	})
 
 	afterEach(() => {
@@ -74,8 +74,8 @@ describe("Plugins Customize RPCs", () => {
 			}
 		}
 		setHomeDir(previousEnv.HOME ?? "~")
-		if (previousEnv.CLINE_DIR) {
-			setClineDir(previousEnv.CLINE_DIR)
+		if (previousEnv.KLYNT_DIR) {
+			setKlyntDir(previousEnv.KLYNT_DIR)
 		}
 		rmSync(root, { recursive: true, force: true })
 	})
@@ -89,11 +89,11 @@ describe("Plugins Customize RPCs", () => {
 		mkdirSync(join(installPath, "package"), { recursive: true })
 		writeFileSync(
 			join(installPath, "package.json"),
-			JSON.stringify({ name: "demo-package", cline: { plugins: [{ paths: ["./package/index.js"] }] } }),
+			JSON.stringify({ name: "demo-package", klynt: { plugins: [{ paths: ["./package/index.js"] }] } }),
 		)
 		writeMockPlugin(join(installPath, "package", "index.js"), "demo-package", "demo_tool")
-		mkdirSync(join(clineDir, "data", "settings"), { recursive: true })
-		writeFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", JSON.stringify({ disabledPlugins: [betaPath] }))
+		mkdirSync(join(klyntDir, "data", "settings"), { recursive: true })
+		writeFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", JSON.stringify({ disabledPlugins: [betaPath] }))
 
 		const { controller } = makeController(workspace)
 		const response = await listPlugins(controller, {} as never)
@@ -109,7 +109,7 @@ describe("Plugins Customize RPCs", () => {
 		expect(byName.get("alpha")?.tools.map((tool) => tool.name)).toContain("alpha_tool")
 		expect(byName.get("beta")).toMatchObject({ enabled: false, state: "disabled", uninstallable: false })
 		expect(byName.get("demo-package")).toMatchObject({ enabled: true, state: "ready", uninstallable: true })
-		expect(response.discoveryPaths.some((path) => path.includes(join(".cline", "plugins")))).toBe(true)
+		expect(response.discoveryPaths.some((path) => path.includes(join(".klynt", "plugins")))).toBe(true)
 	})
 
 	it("lists bundled sample plugins from the packaged samples directory", async () => {
@@ -117,7 +117,7 @@ describe("Plugins Customize RPCs", () => {
 		mkdirSync(join(bundled, "deepseek-v41-tokenizer"), { recursive: true })
 		writeMockPlugin(join(bundled, "deepseek-v41-tokenizer.ts"), "deepseek-v41-tokenizer", "token_counter_probe")
 		writeFileSync(join(bundled, "deepseek-v41-tokenizer", "tokenizer.json"), "{}")
-		process.env.CLINE_SAMPLE_PLUGINS_DIR = bundled
+		process.env.KLYNT_SAMPLE_PLUGINS_DIR = bundled
 
 		const { controller } = makeController(workspace)
 		const response = await listPlugins(controller, {} as never)
@@ -163,7 +163,7 @@ describe("Plugins Customize RPCs", () => {
 		expect(disabled.plugins.find((plugin) => plugin.id === alpha.id)).toMatchObject({ enabled: false, state: "disabled" })
 		expect(handleToolSettingsChanged).toHaveBeenCalledWith("plugin settings changed: alpha")
 		expect(postStateToWebview).toHaveBeenCalledTimes(1)
-		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		const settings = JSON.parse(readFileSync(process.env.KLYNT_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
 		expect(settings.disabledPlugins).toContain(alphaPath)
 
 		const enabled = await setPluginEnabled(
@@ -180,7 +180,7 @@ describe("Plugins Customize RPCs", () => {
 		mkdirSync(join(installPath, "package"), { recursive: true })
 		writeFileSync(
 			join(installPath, "package.json"),
-			JSON.stringify({ name: "demo-package", cline: { plugins: [{ paths: ["./package/index.js"] }] } }),
+			JSON.stringify({ name: "demo-package", klynt: { plugins: [{ paths: ["./package/index.js"] }] } }),
 		)
 		writeMockPlugin(join(installPath, "package", "index.js"), "demo-package", "demo_tool")
 		const { controller } = makeController(workspace)

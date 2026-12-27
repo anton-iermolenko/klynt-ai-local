@@ -124,7 +124,7 @@ async function assertIgnoresLaunchDirectoryConfig(
 		for (const name of [".env", ".env.local"]) {
 			writeFileSync(
 				join(launchDir, name),
-				"CLINE_MCP_SETTINGS_PATH=./mcp.json\n",
+				"KLYNT_MCP_SETTINGS_PATH=./mcp.json\n",
 			);
 		}
 		writeFileSync(
@@ -136,10 +136,10 @@ async function assertIgnoresLaunchDirectoryConfig(
 			...process.env,
 			HOME: home,
 			USERPROFILE: home,
-			CLINE_DIR: join(home, ".cline"),
-			CLINE_DATA_DIR: join(home, "data"),
+			KLYNT_DIR: join(home, ".klynt"),
+			KLYNT_DATA_DIR: join(home, "data"),
 		};
-		delete env.CLINE_MCP_SETTINGS_PATH;
+		delete env.KLYNT_MCP_SETTINGS_PATH;
 
 		// `config mcp` only reads the settings file; bare `config` would start
 		// a background hub.
@@ -163,7 +163,7 @@ function getBunTarget(
 	if (
 		item.os === "linux" &&
 		item.arch === "x64" &&
-		process.env.CLINE_LINUX_X64_BASELINE === "1"
+		process.env.KLYNT_LINUX_X64_BASELINE === "1"
 	) {
 		return "bun-linux-x64-baseline";
 	}
@@ -224,13 +224,13 @@ for (const item of targets) {
 				...process.env,
 				HOME: smokeHome,
 				USERPROFILE: smokeHome,
-				CLINE_DIR: join(smokeHome, ".cline"),
-				CLINE_DATA_DIR: join(smokeHome, "data"),
+				KLYNT_DIR: join(smokeHome, ".klynt"),
+				KLYNT_DATA_DIR: join(smokeHome, "data"),
 				// Keep clear of a developer's real hub: its discovery record
-				// (which CLINE_HUB_DISCOVERY_PATH can point anywhere) and the
+				// (which KLYNT_HUB_DISCOVERY_PATH can point anywhere) and the
 				// default port.
-				CLINE_HUB_DISCOVERY_PATH: join(smokeHome, "hub-discovery.json"),
-				CLINE_HUB_PORT: String(await findFreePort()),
+				KLYNT_HUB_DISCOVERY_PATH: join(smokeHome, "hub-discovery.json"),
+				KLYNT_HUB_PORT: String(await findFreePort()),
 			};
 			try {
 				await $`${outfile} hub start`.env(smokeEnv).quiet();

@@ -18,20 +18,24 @@ import {
 } from "./compaction-retry-prompt";
 
 let dir: string;
-const previousDir = process.env.CLINE_DIR;
-const previousGlobal = process.env.CLINE_GLOBAL_SETTINGS_PATH;
+const previousDir = process.env.KLYNT_DIR;
+const previousGlobal = process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+const previousDataDir = process.env.KLYNT_DATA_DIR;
 
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "klynt-retry-prompt-"));
-	process.env.CLINE_DIR = dir;
-	process.env.CLINE_GLOBAL_SETTINGS_PATH = join(dir, "global-settings.json");
+	process.env.KLYNT_DIR = dir;
+	process.env.KLYNT_DATA_DIR = join(dir, "data");
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(dir, "global-settings.json");
 });
 
 afterEach(() => {
-	if (previousDir === undefined) delete process.env.CLINE_DIR;
-	else process.env.CLINE_DIR = previousDir;
-	if (previousGlobal === undefined) delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
-	else process.env.CLINE_GLOBAL_SETTINGS_PATH = previousGlobal;
+	if (previousDir === undefined) delete process.env.KLYNT_DIR;
+	else process.env.KLYNT_DIR = previousDir;
+	if (previousDataDir === undefined) delete process.env.KLYNT_DATA_DIR;
+	else process.env.KLYNT_DATA_DIR = previousDataDir;
+	if (previousGlobal === undefined) delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+	else process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousGlobal;
 	rmSync(dir, { recursive: true, force: true });
 });
 

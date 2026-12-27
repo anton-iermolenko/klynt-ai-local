@@ -16,7 +16,7 @@ import {
 	getEngineDescriptor,
 	normalizeLocalProviderId,
 } from "@cline/shared";
-import { resolveClineDataDir } from "@cline/shared/storage";
+import { resolveKlyntDataDir } from "@cline/shared/storage";
 import {
 	readGlobalSettings,
 	writeGlobalSettings,
@@ -88,7 +88,7 @@ export function canonicalRetryPromptEngine(engineOrProviderId: string): string {
 }
 
 export function defaultCompactionRetryPromptPath(): string {
-	return join(resolveClineDataDir(), "prompts", "compaction-retry.md");
+	return join(resolveKlyntDataDir(), "prompts", "compaction-retry.md");
 }
 
 export function resolveCompactionRetryPromptPath(

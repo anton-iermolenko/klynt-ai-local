@@ -39,7 +39,7 @@ vi.mock("@/services/logging/distinctId", () => ({
 	setDistinctId: vi.fn(),
 }))
 
-vi.mock("../provider-migration", () => ({
+vi.mock("../provider-settings", () => ({
 	getProviderSettingsManager: () => ({
 		getProviderSettings: mocks.getProviderSettings,
 	}),

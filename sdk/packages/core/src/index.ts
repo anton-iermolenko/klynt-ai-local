@@ -163,7 +163,7 @@ export type {
 export {
 	AGENT_PLUGINS_V1_MANIFEST_SCHEMA,
 	AGENT_PLUGINS_V1_MCP_SCHEMA,
-	CLINE_PLUGIN_BOOTSTRAP_PATH_ENV,
+	KLYNT_PLUGIN_BOOTSTRAP_PATH_ENV,
 	discoverPluginModulePaths,
 	formatSessionPluginIssue,
 	getPluginDisplayName,
@@ -665,11 +665,6 @@ export {
 } from "./services/providers/provider-config-fields";
 export { isProviderSettingsUsable } from "./services/providers/provider-readiness";
 export * from "./services/session-import";
-export {
-	type MigrateLegacyProviderSettingsOptions,
-	type MigrateLegacyProviderSettingsResult,
-	migrateLegacyProviderSettings,
-} from "./services/storage/provider-settings-legacy-migration";
 export { ProviderSettingsManager } from "./services/storage/provider-settings-manager";
 export { SqliteSessionStore } from "./services/storage/sqlite-session-store";
 export {
@@ -848,8 +843,8 @@ export {
 	redactCompactionDetail,
 } from "./extensions/context/compaction-failure";
 export {
-	CLINE_PLUGIN_RUNTIME_DIR_ENV,
-	CLINE_SAMPLE_PLUGINS_DIR_ENV,
+	KLYNT_PLUGIN_RUNTIME_DIR_ENV,
+	KLYNT_SAMPLE_PLUGINS_DIR_ENV,
 	resolveBundledSamplePluginsDirectory,
 	resolvePluginRuntimeDirectory,
 	setPluginSandboxLauncher,
@@ -963,7 +958,7 @@ export {
 	applyClineFeaturedModels,
 	type ClineRecommendedModel,
 	type ClineRecommendedModelsData,
-	FALLBACK_CLINE_RECOMMENDED_MODELS,
+	FALLBACK_KLYNT_RECOMMENDED_MODELS,
 	type FetchClineRecommendedModelsOptions,
 	fetchClineRecommendedModels,
 	getCachedClineRecommendedModels,

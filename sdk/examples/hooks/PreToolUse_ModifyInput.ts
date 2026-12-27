@@ -3,7 +3,7 @@
  * Cline Hook: PreToolUse (Modify Input)
  * Demonstrates how to modify tool inputs before execution.
  * Useful for: normalizing paths, adding default options, sanitizing inputs.
- * Copy to ~/.cline/hooks/PreToolUse.ts and chmod +x
+ * Copy to ~/.klynt/hooks/PreToolUse.ts and chmod +x
  */
 
 interface ToolInput {

@@ -21,8 +21,8 @@ describe("SearXNG provider adapter", () => {
 		const connection = join(directory, "searxng.json");
 		const registerTool = vi.fn();
 		const transport = vi.fn<typeof fetch>();
-		vi.stubEnv("CLINE_GLOBAL_SETTINGS_PATH", globalSettings);
-		vi.stubEnv("CLINE_SEARXNG_CONFIG", connection);
+		vi.stubEnv("KLYNT_GLOBAL_SETTINGS_PATH", globalSettings);
+		vi.stubEnv("KLYNT_SEARXNG_CONFIG", connection);
 		vi.stubGlobal("fetch", transport);
 		try {
 			await writeFile(

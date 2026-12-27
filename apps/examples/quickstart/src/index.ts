@@ -3,7 +3,7 @@ import { Agent } from "@cline/sdk";
 const agent = new Agent({
 	providerId: "cline",
 	modelId: "anthropic/claude-sonnet-4.6",
-	apiKey: process.env.CLINE_API_KEY,
+	apiKey: process.env.KLYNT_API_KEY,
 	maxIterations: 1,
 });
 

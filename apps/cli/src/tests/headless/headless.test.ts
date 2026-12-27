@@ -5,7 +5,7 @@
 // stdout, stderr, and exit codes.
 //
 // Tests tagged @live require a configured provider and are skipped by default.
-// Run them with:  CLINE_BIN=... npm test -- headless @live
+// Run them with:  KLYNT_BIN=... npm test -- headless @live
 //
 // Cassette-backed runs pass --act. The cassettes were recorded in act mode,
 // where a text-only reply ends the run.
@@ -13,7 +13,7 @@
 
 import { test } from "@microsoft/tui-test";
 import {
-	CLINE_BIN,
+	KLYNT_BIN,
 	EXIT_CODE_FAIL,
 	EXIT_CODE_SUCCESS,
 	TERMINAL_WIDE,
@@ -28,7 +28,7 @@ import { expectExitCode, expectVisible } from "../helpers/terminal.js";
 // ---------------------------------------------------------------------------
 test.describe("cline (headless unconfigured provider) - removed provider saved", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["tell me a joke"] },
+		program: { file: KLYNT_BIN, args: ["tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("removed-provider"),
 	});
@@ -49,7 +49,7 @@ test.describe("piped stdin | cline - removed provider saved", () => {
 			file: "sh",
 			args: [
 				"-c",
-				`echo "max paulus" | ${CLINE_BIN} "print only the second word I gave you"`,
+				`echo "max paulus" | ${KLYNT_BIN} "print only the second word I gave you"`,
 			],
 		},
 		...TERMINAL_WIDE,
@@ -74,7 +74,7 @@ test.describe("cline --auto-approve true --verbose - removed provider saved", ()
 			file: "sh",
 			args: [
 				"-c",
-				`${CLINE_BIN} --auto-approve true --verbose "tell me a joke" 2>&1`,
+				`${KLYNT_BIN} --auto-approve true --verbose "tell me a joke" 2>&1`,
 			],
 		},
 		...TERMINAL_WIDE,
@@ -95,7 +95,7 @@ test.describe("cline --auto-approve true --verbose - removed provider saved", ()
 // ---------------------------------------------------------------------------
 test.describe("cline --json - removed provider saved", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["--json", "tell me a joke"] },
+		program: { file: KLYNT_BIN, args: ["--json", "tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("removed-provider"),
 	});
@@ -111,10 +111,10 @@ test.describe("cline --json - removed provider saved", () => {
 
 test.describe("cline (headless prompt mode) - authenticated @live", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["--act", "tell me a joke"] },
+		program: { file: KLYNT_BIN, args: ["--act", "tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-yolo-basic.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-yolo-basic.json",
 		}),
 	});
 
@@ -135,12 +135,12 @@ test.describe("piped stdin | cline - authenticated", () => {
 			file: "sh",
 			args: [
 				"-c",
-				`echo "butterfly horse country" | ${CLINE_BIN} --act "print only the second word I gave you"`,
+				`echo "butterfly horse country" | ${KLYNT_BIN} --act "print only the second word I gave you"`,
 			],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-piped-stdin.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-piped-stdin.json",
 		}),
 	});
 
@@ -159,11 +159,11 @@ test.describe("cline --verbose - authenticated @live", () => {
 	test.use({
 		program: {
 			file: "sh",
-			args: ["-c", `${CLINE_BIN} --act --verbose "tell me a joke" 2>&1`],
+			args: ["-c", `${KLYNT_BIN} --act --verbose "tell me a joke" 2>&1`],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-verbose.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-verbose.json",
 		}),
 	});
 
@@ -182,10 +182,10 @@ test.describe("cline --verbose - authenticated @live", () => {
 // ---------------------------------------------------------------------------
 test.describe("cline --json - authenticated @live", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["--act", "--json", "tell me a joke"] },
+		program: { file: KLYNT_BIN, args: ["--act", "--json", "tell me a joke"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-json.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-json.json",
 		}),
 	});
 
@@ -202,7 +202,7 @@ test.describe("cline --json - authenticated @live", () => {
 test.describe("cline -t (timeout) - headless run", () => {
 	test.use({
 		program: {
-			file: CLINE_BIN,
+			file: KLYNT_BIN,
 			args: [
 				"-t",
 				"2",
@@ -213,7 +213,7 @@ test.describe("cline -t (timeout) - headless run", () => {
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-timeout.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-timeout.json",
 		}),
 	});
 
@@ -228,12 +228,12 @@ test.describe("cline -t (timeout) - headless run", () => {
 test.describe("cline --json -t (timeout) - JSON mode", () => {
 	test.use({
 		program: {
-			file: CLINE_BIN,
+			file: KLYNT_BIN,
 			args: ["--json", "-t", "2", "tell me a long detailed joke"],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-json-timeout.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-json-timeout.json",
 		}),
 	});
 
@@ -250,7 +250,7 @@ test.describe("cline --json -t (timeout) - JSON mode", () => {
 test.describe("cline -m (model flag in headless) @live", () => {
 	test.use({
 		program: {
-			file: CLINE_BIN,
+			file: KLYNT_BIN,
 			args: [
 				"--act",
 				"--verbose",
@@ -261,7 +261,7 @@ test.describe("cline -m (model flag in headless) @live", () => {
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
-			CLINE_VCR_CASSETTE: "./fixtures/headless-model-flag.json",
+			KLYNT_VCR_CASSETTE: "./fixtures/headless-model-flag.json",
 		}),
 	});
 

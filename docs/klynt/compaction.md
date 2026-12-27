@@ -49,7 +49,7 @@ retry prompt**): the **Custom prompt** switch enables an override file seeded on
 first use with the built-in prompt, **Edit custom prompt** opens the Markdown
 file (seeding it when absent), and **Delete custom prompt** removes the file and
 disables the override. The same state lives in
-`$CLINE_DIR/data/settings/global-settings.json` under
+`$KLYNT_DIR/data/settings/global-settings.json` under
 `compactionRetryPrompt.engines.<engine>` (or an absolute `path`).
 
 The file is plain UTF-8 Markdown up to 32 KiB with optional
@@ -231,7 +231,7 @@ raw transcript if that summary cannot be produced.
 Defaults are derived from the selected model profile's context window; stored
 explicit values remain overrides.
 
-- In `~/.cline/data/settings/global-settings.json`, the optional `compaction`
+- In `~/.klynt/data/settings/global-settings.json`, the optional `compaction`
   block accepts `maxTargetTokens`, `targetTokens`, `rawHistoryTokens`,
   `summaryTokens`, `bufferTokens` and `thinkingOffFormat` (positive integers
   except `rawHistoryTokens` and `bufferTokens >= 0`), `chunkSizeTokens`

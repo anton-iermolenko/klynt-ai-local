@@ -120,10 +120,10 @@ function basePayload(
 	options: { cwd: string; workspaceRoot: string },
 ): Omit<HookEventPayload, "hookName"> {
 	const userId =
-		process.env.CLINE_USER_ID?.trim() || process.env.USER?.trim() || "unknown";
+		process.env.KLYNT_USER_ID?.trim() || process.env.USER?.trim() || "unknown";
 	const sessionContext = currentHookSessionContext();
 	return {
-		clineVersion: process.env.CLINE_VERSION?.trim() || "",
+		klyntVersion: process.env.KLYNT_VERSION?.trim() || "",
 		timestamp: new Date().toISOString(),
 		taskId: ctx.conversationId,
 		...(sessionContext ? { sessionContext } : {}),
@@ -184,7 +184,7 @@ export function createRuntimeHooks(options: {
 					cwd,
 					workspaceRoot,
 				});
-				const isResume = process.env.CLINE_HOOK_AGENT_RESUME === "1";
+				const isResume = process.env.KLYNT_HOOK_AGENT_RESUME === "1";
 				await dispatchHookPayload(
 					isResume
 						? {

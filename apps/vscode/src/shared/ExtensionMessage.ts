@@ -93,8 +93,8 @@ export interface ExtensionState {
 	 */
 	extensionVariant?: "legacy" | "next"
 	distinctId: string
-	globalClineRulesToggles: ClineRulesToggles
-	localClineRulesToggles: ClineRulesToggles
+	globalKlyntRulesToggles: ClineRulesToggles
+	localKlyntRulesToggles: ClineRulesToggles
 	localWorkflowToggles: ClineRulesToggles
 	globalWorkflowToggles: ClineRulesToggles
 	remoteRulesToggles?: ClineRulesToggles

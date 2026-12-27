@@ -237,7 +237,7 @@ describe("deploy tool", () => {
 
 ## MCP Tool Integration
 
-ClineCore can connect to MCP (Model Context Protocol) servers for additional tools. Configure in `.cline/mcp-servers.json`:
+ClineCore can connect to MCP (Model Context Protocol) servers for additional tools. Configure in `.klynt/mcp-servers.json`:
 
 ```json
 {

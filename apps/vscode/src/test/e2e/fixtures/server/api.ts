@@ -89,7 +89,7 @@ export const E2E_MOCK_API_RESPONSES = {
 	HOOK_CONTEXT_MISSING: "Hook context missing from the model request.",
 }
 
-export const E2E_MOCK_CLINE_RECOMMENDED_MODELS = {
+export const E2E_MOCK_KLYNT_RECOMMENDED_MODELS = {
 	free: [
 		{
 			id: "z-ai/glm-5",
@@ -108,7 +108,7 @@ export const E2E_MOCK_CLINE_RECOMMENDED_MODELS = {
 	],
 }
 
-export const E2E_MOCK_CLINE_MODELS = [
+export const E2E_MOCK_KLYNT_MODELS = [
 	{
 		id: "z-ai/glm-5",
 		name: "z-ai/glm-5",

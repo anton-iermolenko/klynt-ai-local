@@ -6,20 +6,20 @@ description: "Understand where Cline stores configuration and how global and pro
 
 Cline configuration lives in two scopes:
 
-- **Global configuration** in `~/.cline/` (applies globally across all Cline applications, including IDE, CLI, and SDK)
-- **Project configuration** in `.cline/` (applies only to the current workspace)
+- **Global configuration** in `~/.klynt/` (applies globally across all Cline applications, including IDE, CLI, and SDK)
+- **Project configuration** in `.klynt/` (applies only to the current workspace)
 
 ## Configuration Directory Layout
 
-Cline stores shared configuration across a few well-known locations. The primary root is `~/.cline/`, with structured app state under `~/.cline/data/`:
+Cline stores shared configuration across a few well-known locations. The primary root is `~/.klynt/`, with structured app state under `~/.klynt/data/`:
 
 ```text
-~/.cline/
+~/.klynt/
   data/
     settings/
       providers.json           # API keys and provider configuration
       global-settings.json     # Global settings
-      cline_mcp_settings.json  # MCP settings
+      klynt_mcp_settings.json  # MCP settings
     teams/                     # Team state
     sessions/                  # One folder of messages per session
     db/                        # SQLite databases (sessions.db, cron.db, ...)
@@ -36,17 +36,17 @@ Cline stores shared configuration across a few well-known locations. The primary
 Additional global search paths supported by the code:
 
 ```text
-~/Documents/Cline/
+~/Documents/Klynt/
   Rules/                       # Additional global rules
   Hooks/                       # Additional global hooks
   Plugins/                     # Additional global plugins
   Workflows/                   # Additional global workflows
 ```
 
-Project-level configuration lives in `.cline/` at your repository root:
+Project-level configuration lives in `.klynt/` at your repository root:
 
 ```text
-.cline/
+.klynt/
   rules/                       # Project rules
   workflows/                   # Project workflows
   skills/                      # Project skills
@@ -57,17 +57,17 @@ Project-level configuration lives in `.cline/` at your repository root:
 
 Notes:
 
-- Global provider settings, global settings, and MCP settings are stored under `~/.cline/data/settings/`.
-- Global rules, workflows, hooks, skills, agents, plugins, and cron specs resolve directly under `~/.cline/`.
-- Rules, hooks, plugins, and workflows may also be discovered from `~/Documents/Cline/` for compatibility.
-- In a project, Cline also reads the older `.clinerules/` layout (rules, plus its `workflows/`, `skills/` and `hooks/` folders), `AGENTS.md` at the project root, and skills in `.agents/skills/`. Globally, it also reads `~/.agents/AGENTS.md` and skills in `~/.agents/skills/`.
+- Global provider settings, global settings, and MCP settings are stored under `~/.klynt/data/settings/`.
+- Global rules, workflows, hooks, skills, agents, plugins, and cron specs resolve directly under `~/.klynt/`.
+- Rules, hooks, plugins, and workflows may also be discovered from `~/Documents/Klynt/` for compatibility.
+- In a project, Klynt also reads `AGENTS.md` at the project root and skills in `.agents/skills/`. Globally, it also reads `~/.agents/AGENTS.md` and skills in `~/.agents/skills/`.
 
 ## What Goes Where?
 
-- Use **global (`~/.cline/`)** for defaults shared across all Cline applications (IDE, CLI, SDK) on your machine.
-- Use **project (`.cline/`)** for team-shared behavior that should travel with the repo.
+- Use **global (`~/.klynt/`)** for defaults shared across all Cline applications (IDE, CLI, SDK) on your machine.
+- Use **project (`.klynt/`)** for team-shared behavior that should travel with the repo.
 
-Commit `.cline/` files you want to share with your team. Keep secrets out of the repo.
+Commit `.klynt/` files you want to share with your team. Keep secrets out of the repo.
 
 ## Configure Through the CLI
 
@@ -95,11 +95,11 @@ cline --config /path/to/custom/config "your task"
 Or via environment variable:
 
 ```bash
-export CLINE_DIR=/path/to/custom/config
+export KLYNT_DIR=/path/to/custom/config
 cline "your task"
 ```
 
-Open the CLI log file (`~/.cline/data/logs/cline.log`, or the file `CLINE_LOG_PATH` names) when troubleshooting:
+Open the CLI log file (`~/.klynt/data/logs/Klynt.log`, or the file `KLYNT_LOG_PATH` names) when troubleshooting:
 
 ```bash
 cline doctor log
@@ -109,20 +109,20 @@ cline doctor log
 
 | Variable | Description |
 |----------|-------------|
-| `CLINE_DIR` | Custom configuration directory (replaces `~/.cline/`), like `--config` |
-| `CLINE_DATA_DIR` | Custom data directory (replaces `~/.cline/data/`) |
-| `CLINE_HUB_PORT` | Port of the local hub (default: `25463`) |
-| `CLINE_HUB_ADDRESS` | Hub address for `cline schedule` commands, like their `--address` option |
-| `CLINE_SESSION_BACKEND_MODE` | Force backend mode (`local`, `hub`, `remote`, `auto`) |
-| `CLINE_SANDBOX` | Enable sandbox mode |
-| `CLINE_SANDBOX_DATA_DIR` | Sandbox session storage directory |
-| `CLINE_HOOKS_DIR` | Additional hooks directory |
-| `CLINE_LOG_PATH` | CLI log file (default: `~/.cline/data/logs/cline.log`). `cline doctor log` opens it |
+| `KLYNT_DIR` | Custom configuration directory (replaces `~/.klynt/`), like `--config` |
+| `KLYNT_DATA_DIR` | Custom data directory (replaces `~/.klynt/data/`) |
+| `KLYNT_HUB_PORT` | Port of the local hub (default: `25463`) |
+| `KLYNT_HUB_ADDRESS` | Hub address for `cline schedule` commands, like their `--address` option |
+| `KLYNT_SESSION_BACKEND_MODE` | Force backend mode (`local`, `hub`, `remote`, `auto`) |
+| `KLYNT_SANDBOX` | Enable sandbox mode |
+| `KLYNT_SANDBOX_DATA_DIR` | Sandbox session storage directory |
+| `KLYNT_HOOKS_DIR` | Additional hooks directory |
+| `KLYNT_LOG_PATH` | CLI log file (default: `~/.klynt/data/logs/Klynt.log`). `cline doctor log` opens it |
 
-### CLINE_DATA_DIR
+### KLYNT_DATA_DIR
 
 ```bash
-export CLINE_DATA_DIR=/custom/path/to/cline
+export KLYNT_DATA_DIR=/custom/path/to/cline
 cline "your task"
 ```
 
@@ -132,7 +132,7 @@ cline "your task"
 - [Skills](/customization/skills)
 - [Hooks](/customization/hooks)
 - [Plugins](/customization/plugins)
-- [.clineignore](/customization/clineignore) (deprecated)
+- [.klyntignore](/customization/clineignore) (deprecated)
 
 ## Security Notes
 

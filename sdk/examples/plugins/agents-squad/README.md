@@ -23,7 +23,7 @@ await cline.start({
 });
 ```
 
-Pass the plugin **directory** as the path. The loader reads `package.json` and discovers entry points from the `cline.plugins` field.
+Pass the plugin **directory** as the path. The loader reads `package.json` and discovers entry points from the `klynt.plugins` field.
 
 ## Tools
 
@@ -36,7 +36,7 @@ Pass the plugin **directory** as the path. The loader reads `package.json` and d
 | `list_skills` / `get_skill` | Discover and load loadable skill instructions. |
 | `save_handoff` / `read_handoff` | Share text between subagents in the same conversation. |
 
-`start_subagent` accepts `preset` and/or `instructions`. When `preset` is omitted it defaults to `phantom` (configurable via `CLINE_SUBAGENT_DEFAULT_PRESET`).
+`start_subagent` accepts `preset` and/or `instructions`. When `preset` is omitted it defaults to `phantom` (configurable via `KLYNT_SUBAGENT_DEFAULT_PRESET`).
 
 ## Bundled agents
 
@@ -64,8 +64,8 @@ Drop a Markdown file with YAML frontmatter into one of these directories. Projec
 
 | Kind | Bundled | Global | Project |
 |---|---|---|---|
-| Agents | `agents/` next to `index.ts` | `~/.cline/data/settings/agents/` | `<cwd>/.cline/agents/` |
-| Skills | `skills/` next to `index.ts` | `~/.cline/data/settings/skills/` | `<cwd>/.cline/skills/` |
+| Agents | `agents/` next to `index.ts` | `~/.klynt/data/settings/agents/` | `<cwd>/.klynt/agents/` |
+| Skills | `skills/` next to `index.ts` | `~/.klynt/data/settings/skills/` | `<cwd>/.klynt/skills/` |
 
 Agent file:
 
@@ -102,7 +102,7 @@ Subagents in the same conversation share a small file store, scoped to the conve
 - `save_handoff({ path, content })` — writes a file
 - `read_handoff({ path })` — reads it back
 
-Files live under `~/.cline/data/plugins/subagents/handoffs/<conversationId>/`. Paths are validated to prevent traversal.
+Files live under `~/.klynt/data/plugins/subagents/handoffs/<conversationId>/`. Paths are validated to prevent traversal.
 
 ## Configuration
 
@@ -110,12 +110,12 @@ All optional. Environment variables override defaults:
 
 | Variable | Default |
 |---|---|
-| `CLINE_SUBAGENT_PROVIDER_ID` | `cline` |
-| `CLINE_SUBAGENT_MODEL_ID` | `anthropic/claude-sonnet-4.6` |
-| `CLINE_SUBAGENT_DEFAULT_PRESET` | `phantom` |
-| `CLINE_SUBAGENTS_BACKEND_MODE` | `auto` (`auto` \| `hub` \| `local`) |
-| `CLINE_SUBAGENT_CWD` | `process.cwd()` |
-| `CLINE_DATA_DIR` | `~/.cline/data` |
+| `KLYNT_SUBAGENT_PROVIDER_ID` | `cline` |
+| `KLYNT_SUBAGENT_MODEL_ID` | `anthropic/claude-sonnet-4.6` |
+| `KLYNT_SUBAGENT_DEFAULT_PRESET` | `phantom` |
+| `KLYNT_SUBAGENTS_BACKEND_MODE` | `auto` (`auto` \| `hub` \| `local`) |
+| `KLYNT_SUBAGENT_CWD` | `process.cwd()` |
+| `KLYNT_DATA_DIR` | `~/.klynt/data` |
 
 ## How it works
 

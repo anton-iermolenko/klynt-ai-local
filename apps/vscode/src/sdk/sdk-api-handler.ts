@@ -27,7 +27,7 @@ import {
 	resolveProviderFetch,
 } from "./cline-session-factory"
 import { toSdkProviderId } from "./model-catalog/sdk-provider-id"
-import { getProviderSettingsManager } from "./provider-migration"
+import { getProviderSettingsManager } from "./provider-settings"
 
 /**
  * Resolve the request headers for a standalone handler.

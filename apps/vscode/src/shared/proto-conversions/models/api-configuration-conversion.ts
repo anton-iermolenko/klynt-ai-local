@@ -253,7 +253,7 @@ export function convertProtoToApiProvider(provider: string | undefined): ApiProv
 export function convertApiConfigurationToProto(config: ApiConfiguration): ProtoApiConfiguration {
 	return {
 		apiKey: config.apiKey,
-		clineAccountId: config.clineAccountId,
+		clineAccountId: config.klyntAccountId,
 		ulid: config.ulid,
 		liteLlmBaseUrl: config.liteLlmBaseUrl,
 		liteLlmApiKey: config.liteLlmApiKey,
@@ -297,7 +297,7 @@ export function convertApiConfigurationToProto(config: ApiConfiguration): ProtoA
 export function convertProtoToApiConfiguration(protoConfig: ProtoApiConfiguration): ApiConfiguration {
 	return {
 		apiKey: protoConfig.apiKey,
-		clineAccountId: protoConfig.clineAccountId,
+		klyntAccountId: protoConfig.clineAccountId,
 		ulid: protoConfig.ulid,
 		liteLlmBaseUrl: protoConfig.liteLlmBaseUrl,
 		liteLlmApiKey: protoConfig.liteLlmApiKey,

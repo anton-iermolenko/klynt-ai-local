@@ -9,12 +9,6 @@ import type { HistoryItem } from "@shared/HistoryItem"
 import getFolderSize from "get-folder-size"
 import type { McpHub } from "@/services/mcp/McpHub"
 import { Logger } from "@/shared/services/Logger"
-import { deleteLegacyTask, readApiConversationHistory, readTaskHistory, readUiMessages, taskDirPath } from "./legacy-state-reader"
-import {
-	appendLegacyResumeWarning,
-	legacyApiHistoryToSdkMessages,
-	mergeLegacyUiMessagesWithResumedSdkMessages,
-} from "./legacy-task-handling"
 import type { MessageIdMinter } from "./message-id-minter"
 import { sdkMessagesToClineMessages } from "./message-translator"
 import type { SdkSessionLifecycle } from "./sdk-session-lifecycle"
@@ -31,11 +25,6 @@ export interface TaskUsage {
 export interface SdkTaskHistoryOptions {
 	mcpHub: McpHub
 	sessions: SdkSessionLifecycle
-	/**
-	 * VS Code's legacy global storage root. Pre-SDK VS Code tasks lived here under
-	 * state/taskHistory.json and tasks/<id>/ instead of ~/.cline/data.
-	 */
-	legacyExtensionStorageDir?: string
 	/**
 	 * The process-wide id/seq/epoch authority. When provided, history rendering mints ids from
 	 * it so regenerated history ids never overlap live-session ids. Optional for tests.
@@ -110,35 +99,6 @@ export function historyItemToSessionMetadata(item: HistoryItem, fallbackModelId?
 		cacheReads: item.cacheReads ?? 0,
 		modelId: item.modelId ?? fallbackModelId ?? "",
 		legacyTask: item.isLegacy ?? false,
-	}
-}
-
-function historyItemToSessionHistoryRecord(item: HistoryItem): SessionHistoryRecord {
-	const startedAt = new Date(item.ts || Date.now()).toISOString()
-	const displayTask = formatDisplayUserInput(item.task)
-	return {
-		sessionId: item.id,
-		source: "vscode",
-		pid: 0,
-		startedAt,
-		endedAt: startedAt,
-		exitCode: 0,
-		status: "completed",
-		interactive: true,
-		provider: item.apiProvider ?? "",
-		model: item.modelId ?? "",
-		cwd: item.cwdOnTaskInitialization ?? "",
-		workspaceRoot: item.cwdOnTaskInitialization ?? "",
-		enableTools: true,
-		enableSpawn: false,
-		enableTeams: false,
-		isSubagent: false,
-		prompt: displayTask,
-		metadata: {
-			...historyItemToSessionMetadata({ ...item, task: displayTask }),
-			legacyTask: true,
-		},
-		updatedAt: startedAt,
 	}
 }
 
@@ -231,37 +191,6 @@ export class SdkTaskHistory {
 	private readonly metadataHistoryCacheTtlMs = 10_000
 
 	constructor(private readonly options: SdkTaskHistoryOptions) {}
-
-	private getLegacyDataDirs(): (string | undefined)[] {
-		const dirs: (string | undefined)[] = [undefined]
-		const extensionStorageDir = this.options.legacyExtensionStorageDir?.trim()
-		if (extensionStorageDir) {
-			dirs.push(extensionStorageDir)
-		}
-		return dirs
-	}
-
-	private readAllLegacyTaskHistory(): {
-		item: HistoryItem
-		dataDir?: string
-	}[] {
-		const seenIds = new Set<string>()
-		const tasks: { item: HistoryItem; dataDir?: string }[] = []
-		for (const dataDir of this.getLegacyDataDirs()) {
-			for (const item of readTaskHistory(dataDir)) {
-				if (!item.id || seenIds.has(item.id)) {
-					continue
-				}
-				seenIds.add(item.id)
-				tasks.push({ item, dataDir })
-			}
-		}
-		return tasks
-	}
-
-	private findLegacyTask(taskId: string): { item: HistoryItem; dataDir?: string } | undefined {
-		return this.readAllLegacyTaskHistory().find(({ item }) => item.id === taskId)
-	}
 
 	private isCloudTask(taskId: string): boolean {
 		return this.options.cloud?.isCloudSessionId(taskId) ?? false
@@ -440,11 +369,6 @@ export class SdkTaskHistory {
 		)
 		const visibleSdkHistory = sdkHistory.filter((item) => item.isSubagent !== true)
 		const sdkIds = new Set(visibleSdkHistory.map((item) => item.sessionId))
-		const legacyHistory = this.readAllLegacyTaskHistory()
-			.filter(({ item }) => item.task && !sdkIds.has(item.id))
-			.map(({ item }) => historyItemToSessionHistoryRecord(item))
-		// An SDK record with legacy metadata is a legacy task that was resumed,
-		// i.e. migrated (historyItemToSessionMetadata stamps legacyTask on resume).
 		const cloudHistory = this.options.cloud
 			? await this.options.cloud.list().catch((error) => {
 					Logger.warn("[SdkTaskHistory] Failed to list cloud sessions:", error)
@@ -452,7 +376,7 @@ export class SdkTaskHistory {
 				})
 			: []
 
-		const mergedHistory = [...visibleSdkHistory, ...legacyHistory, ...cloudHistory].sort(
+		const mergedHistory = [...visibleSdkHistory, ...cloudHistory].sort(
 			compareSessionHistoryRecordsByRecencyDesc,
 		)
 		if (useCache) {
@@ -478,10 +402,6 @@ export class SdkTaskHistory {
 			return []
 		}
 		const sdkRecord = await this.getSdkRecord(taskId)
-		const legacyTask = this.findLegacyTask(taskId)
-		if (!sdkRecord && legacyTask) {
-			return readUiMessages(taskId, legacyTask.dataDir)
-		}
 
 		const sdkMessages = await this.withHistoryHost((host) => host.readMessages(taskId) as Promise<SdkMessage[]>)
 		const clineMessages = sdkMessagesToClineMessages(
@@ -503,16 +423,12 @@ export class SdkTaskHistory {
 				cwd: sdkRecord?.cwd || sdkRecord?.workspaceRoot || undefined,
 			},
 		)
-		if (sdkRecord && legacyTask) {
-			return mergeLegacyUiMessagesWithResumedSdkMessages(readUiMessages(taskId, legacyTask.dataDir), clineMessages)
-		}
 		return clineMessages
 	}
 
 	/**
 	 * Absolute path of the directory holding the task's on-disk artifacts: the SDK
-	 * session folder (manifest json + messages json) for SDK tasks, or the legacy
-	 * tasks/<id> folder for pre-SDK tasks. Undefined when the task is unknown.
+	 * session folder (manifest json + messages json). Undefined when unknown.
 	 */
 	async getTaskDirPath(taskId: string): Promise<string | undefined> {
 		const sdkRecord = await this.getSdkRecord(taskId)
@@ -528,12 +444,7 @@ export class SdkTaskHistory {
 				return sessionDir
 			}
 		}
-		return this.getLegacyTaskDirPath(taskId)
-	}
-
-	getLegacyTaskDirPath(taskId: string): string | undefined {
-		const legacyTask = this.findLegacyTask(taskId)
-		return legacyTask ? taskDirPath(taskId, legacyTask.dataDir) : undefined
+		return undefined
 	}
 
 	/**
@@ -549,37 +460,6 @@ export class SdkTaskHistory {
 		}
 		const sdkRecord = await this.getSdkRecord(taskId).catch(() => undefined)
 		return sdkRecord?.status
-	}
-
-	async isLegacyTask(taskId: string): Promise<boolean> {
-		if (this.isCloudTask(taskId)) {
-			return false
-		}
-		const sdkRecord = await this.getSdkRecord(taskId)
-		if (sdkRecord) {
-			return (
-				metadataBoolean(sdkRecord.metadata, "legacyTask") === true ||
-				metadataBoolean(sdkRecord.metadata, "migratedFromLegacyTask") === true
-			)
-		}
-
-		return this.findLegacyTask(taskId) !== undefined
-	}
-
-	async getLegacyResumeInitialMessages(taskId: string, fallbackMessages?: unknown[]): Promise<unknown[] | undefined> {
-		const sdkRecord = await this.getSdkRecord(taskId)
-		const legacyTask = sdkRecord ? undefined : this.findLegacyTask(taskId)
-		if (legacyTask) {
-			const legacyApiHistory = readApiConversationHistory(taskId, legacyTask.dataDir)
-			if (legacyApiHistory.length > 0) {
-				return legacyApiHistoryToSdkMessages(legacyApiHistory, legacyTask.item)
-			}
-		}
-
-		if (!fallbackMessages) {
-			return undefined
-		}
-		return appendLegacyResumeWarning(fallbackMessages as { role: string; content: unknown }[])
 	}
 
 	private async updateSession(sessionId: string, item: HistoryItem): Promise<void> {
@@ -638,20 +518,9 @@ export class SdkTaskHistory {
 			this.invalidateMetadataHistoryCache()
 			return
 		}
-		const legacyTask = this.findLegacyTask(sessionId)
-		try {
-			await this.withHistoryHost(async (host) => {
-				await host.delete(sessionId)
-			})
-		} catch (error) {
-			if (!legacyTask) {
-				throw error
-			}
-			Logger.warn(`[SdkTaskHistory] SDK session missing while deleting legacy task: ${sessionId}`, error)
-		}
-		if (legacyTask) {
-			deleteLegacyTask(sessionId, legacyTask.dataDir)
-		}
+		await this.withHistoryHost(async (host) => {
+			await host.delete(sessionId)
+		})
 		this.invalidateMetadataHistoryCache()
 	}
 
@@ -674,8 +543,7 @@ export class SdkTaskHistory {
 			return sdkHistoryItem
 		}
 
-		const legacyItem = this.findLegacyTask(taskId)?.item
-		return legacyItem ? { ...legacyItem, isLegacy: true } : undefined
+		return undefined
 	}
 
 	async deleteTaskFromState(id: string): Promise<HistoryItem[]> {

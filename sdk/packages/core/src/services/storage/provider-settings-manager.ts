@@ -7,7 +7,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { basename, dirname } from "node:path";
+import { dirname } from "node:path";
 import {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
@@ -44,7 +44,6 @@ import {
 	ensureCustomProvidersLoadedSync,
 	registerConfiguredProvidersFromSettings,
 } from "../providers/local-provider-registry";
-import { migrateLegacyProviderSettings } from "./provider-settings-legacy-migration";
 import {
 	normalizePersistedProviderId,
 	normalizeStoredProviderSettingsAliases,
@@ -56,7 +55,6 @@ function nowIso(): string {
 
 export interface ProviderSettingsManagerOptions {
 	filePath?: string;
-	dataDir?: string;
 }
 
 export interface SaveProviderSettingsOptions {
@@ -134,17 +132,6 @@ function sanitizeCredentialFields(
 	return next;
 }
 
-function inferLegacyDataDir(filePath: string): string | undefined {
-	if (basename(filePath) !== "providers.json") {
-		return undefined;
-	}
-	const settingsDir = dirname(filePath);
-	if (basename(settingsDir) !== "settings") {
-		return undefined;
-	}
-	return dirname(settingsDir);
-}
-
 function normalizeLocalProfiles(
 	state: StoredProviderSettings,
 ): StoredProviderSettings {
@@ -188,17 +175,9 @@ function normalizeLocalProfiles(
 
 export class ProviderSettingsManager {
 	private readonly filePath: string;
-	private readonly dataDir?: string;
 
 	constructor(options: ProviderSettingsManagerOptions = {}) {
 		this.filePath = options.filePath ?? resolveProviderSettingsPath();
-		this.dataDir = options.dataDir ?? inferLegacyDataDir(this.filePath);
-		if (this.dataDir || !options.filePath) {
-			migrateLegacyProviderSettings({
-				providerSettingsManager: this,
-				dataDir: this.dataDir,
-			});
-		}
 		ensureCustomProvidersLoadedSync(this);
 		registerConfiguredProvidersFromSettings(this.read());
 		// Harden permissions on any existing file at startup so that

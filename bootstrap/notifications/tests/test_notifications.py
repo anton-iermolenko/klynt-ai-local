@@ -28,7 +28,7 @@ class Notifications(unittest.TestCase):
         for event, status in [("agent_end", "completed"), ("agent_error", "error")]:
             text = self.invoke({"hookName": event, "taskId": "PRIVATE", "workspaceRoots": ["PRIVATE"],
                                 "error": "PRIVATE", "turn": {"outputText": "PRIVATE"}},
-                               {"CLINE_NOTIFY_DRY_RUN": "1"})
+                               {"KLYNT_NOTIFY_DRY_RUN": "1"})
             value = json.loads(text)
             self.assertEqual(value["status"], status)
             self.assertEqual(set(value), {"source", "status", "message", "timestamp"})
@@ -38,7 +38,7 @@ class Notifications(unittest.TestCase):
         for name in ("ask_question", "ask_followup_question", "plan_mode_respond"):
             text = self.invoke({"hookName": "tool_call", "taskId": "PRIVATE", "workspaceRoots": ["PRIVATE"],
                                 "tool_call": {"name": name, "input": {"question": "PRIVATE", "response": "PRIVATE"}}},
-                               {"CLINE_NOTIFY_DRY_RUN": "1"})
+                               {"KLYNT_NOTIFY_DRY_RUN": "1"})
             value = json.loads(text)
             self.assertEqual(value["status"], "waiting")
             self.assertEqual(value["message"], "Cline is waiting for your answer.")
@@ -64,8 +64,8 @@ class Notifications(unittest.TestCase):
 
     def test_dry_run_never_sends(self):
         with patch.object(notifier, "send") as send:
-            self.invoke({"hookName": "agent_end"}, {"CLINE_NOTIFY_DRY_RUN": "1",
-                        "CLINE_NOTIFY_WEBHOOK_URL": "https://example.com/api/webhook/PLACEHOLDER"})
+            self.invoke({"hookName": "agent_end"}, {"KLYNT_NOTIFY_DRY_RUN": "1",
+                        "KLYNT_NOTIFY_WEBHOOK_URL": "https://example.com/api/webhook/PLACEHOLDER"})
             send.assert_not_called()
 
     def test_malformed_event_does_not_block_or_expose_content(self):
@@ -76,7 +76,7 @@ class Notifications(unittest.TestCase):
 
     def test_failure_does_not_print_secret_exception(self):
         with patch.object(notifier, "send", side_effect=OSError("PRIVATE_URL")):
-            text = self.invoke({"hookName": "agent_error"}, {"CLINE_NOTIFY_WEBHOOK_URL": "PRIVATE_URL"})
+            text = self.invoke({"hookName": "agent_error"}, {"KLYNT_NOTIFY_WEBHOOK_URL": "PRIVATE_URL"})
             self.assertIn("notification skipped", text)
             self.assertNotIn("PRIVATE_URL", text)
 

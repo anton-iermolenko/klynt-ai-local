@@ -39,7 +39,7 @@ export const DEFAULT_PLUGIN_TOOL_TIMEOUT_MS = 60_000;
 /** Consecutive call failures after which a plugin is turned off. */
 export const DEFAULT_PLUGIN_FAILURE_THRESHOLD = 5;
 
-const PLUGIN_IMPORT_TIMEOUT_ENV = "CLINE_PLUGIN_IMPORT_TIMEOUT_MS";
+const PLUGIN_IMPORT_TIMEOUT_ENV = "KLYNT_PLUGIN_IMPORT_TIMEOUT_MS";
 
 export type PluginHookErrorMode = "ignore" | "throw";
 
@@ -194,7 +194,7 @@ function resolvePluginRoot(pluginPath: string): string {
 		if (existsSync(manifestPath)) {
 			try {
 				const pkg = JSON.parse(readFileSync(manifestPath, "utf8"));
-				if (pkg && typeof pkg === "object" && "cline" in pkg) {
+				if (pkg && typeof pkg === "object" && "klynt" in pkg) {
 					return current;
 				}
 			} catch {

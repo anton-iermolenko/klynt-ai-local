@@ -38,9 +38,9 @@ bun src/dev/mcp-oauth-test-server/server.ts --verbose
 ```
 
 On startup the server prints a **paste-ready `mcpServers` JSON fragment** (in
-the nested `transport` shape used by `cline_mcp_settings.json`) in addition to
+the nested `transport` shape used by `klynt_mcp_settings.json`) in addition to
 the banner — merge it under `mcpServers` in
-`~/.cline/data/settings/cline_mcp_settings.json`. Or add an MCP server
+`~/.klynt/data/settings/klynt_mcp_settings.json`. Or add an MCP server
 (StreamableHTTP) in Cline by hand, pointing at:
 
 ```
@@ -74,7 +74,7 @@ OAuth flows / multiple authenticated servers:
 bun src/dev/mcp-oauth-test-server/server.ts --instances 3 --verbose
 ```
 
-Because OAuth state is keyed by **server name** in `cline_mcp_settings.json`,
+Because OAuth state is keyed by **server name** in `klynt_mcp_settings.json`,
 each Cline server entry gets its own independent tokens — even if two point at
 the same URL.
 
@@ -100,7 +100,7 @@ The server can be driven from the debug harness without a real browser:
 - `TestServer`, `TestServerOptions`, and `parseArgs` are exported, so the
   harness can `import` and start an instance in-process (the module only
   auto-starts when run as the main script).
-- Under `CLINE_CAPTURE_BROWSER=1` (see `src/utils/env.ts`), the authorization URL
+- Under `KLYNT_CAPTURE_BROWSER=1` (see `src/utils/env.ts`), the authorization URL
   Cline tries to open is captured instead of launched. The harness `curl`s the
   captured `/authorize` URL (append `decision=approve` or `decision=deny` to
   skip the consent page) to get the `vscode://` callback, then delivers it to the

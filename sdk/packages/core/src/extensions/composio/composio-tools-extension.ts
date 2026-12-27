@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { AgentExtension, AgentTool, BasicLogger } from "@cline/shared";
 import { createTool } from "@cline/shared";
-import { resolveClineDataDir } from "@cline/shared/storage";
+import { resolveKlyntDataDir } from "@cline/shared/storage";
 import {
 	type ConnectorsRequest,
 	createComposioMetaToolSession,
@@ -21,7 +21,7 @@ const COMPOSIO_TOOL_TIMEOUT_MS = 120_000;
 
 export function resolveComposioConnectionStatePath(accountId: string): string {
 	const key = createHash("sha256").update(accountId).digest("hex");
-	return join(resolveClineDataDir(), "settings", "composio", `${key}.json`);
+	return join(resolveKlyntDataDir(), "settings", "composio", `${key}.json`);
 }
 
 

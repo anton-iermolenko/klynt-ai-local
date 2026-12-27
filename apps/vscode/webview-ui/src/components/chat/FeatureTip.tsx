@@ -8,7 +8,7 @@ interface FeatureTipItem {
 
 const FEATURE_TIPS: FeatureTipItem[] = [
 	{
-		text: "Add a .clinerules file to your project root to give Klynt project-specific instructions.",
+		text: "Add a .klynt/rules file to your project root to give Klynt project-specific instructions.",
 	},
 	{
 		text: "Switch to Plan Mode to discuss and plan an approach before Klynt takes action.",

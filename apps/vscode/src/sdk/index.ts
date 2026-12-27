@@ -6,9 +6,8 @@
 // between gRPC handlers and SDK calls.
 
 export * from "./cline-session-factory"
-export * from "./legacy-state-reader"
 export * from "./message-translator"
-export * from "./provider-migration"
+export * from "./provider-settings"
 export { Controller } from "./SdkController"
 export * from "./sdk-followup-coordinator"
 export * from "./sdk-interaction-coordinator"

@@ -120,8 +120,8 @@ describe("DefaultRuntimeBuilder configured agent execution", () => {
 		setHomeDir(tempHome);
 		mkdirSync(cwd, { recursive: true });
 
-		const agentsDir = join(workspaceRoot, ".cline", "agents");
-		const skillDir = join(workspaceRoot, ".cline", "skills", "commit");
+		const agentsDir = join(workspaceRoot, ".klynt", "agents");
+		const skillDir = join(workspaceRoot, ".klynt", "skills", "commit");
 		mkdirSync(agentsDir, { recursive: true });
 		mkdirSync(skillDir, { recursive: true });
 		writeFileSync(
@@ -348,7 +348,7 @@ Write a concise commit message.`,
 		const { DefaultRuntimeBuilder } = await import("./runtime-builder");
 		const workspaceRoot = mkdtempSync(join(tmpdir(), "cline-agent-compat-"));
 		tempDirs.push(workspaceRoot);
-		const agentsDir = join(workspaceRoot, ".cline", "agents");
+		const agentsDir = join(workspaceRoot, ".klynt", "agents");
 		mkdirSync(agentsDir, { recursive: true });
 		writeFileSync(
 			join(agentsDir, "reviewer.yml"),

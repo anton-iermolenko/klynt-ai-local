@@ -13,13 +13,11 @@ import {
 	buildStartSessionInput,
 	createHistoryItemFromSession,
 	getDefaultModelIdForProvider,
-	getHistoryItemById,
 	normalizeProviderReasoningSettings,
 	normalizeSdkBaseUrl,
 	resolveApiKey,
 	resolveAzureProviderConfig,
 	resolveProviderFetch,
-	updateHistoryItem,
 } from "./cline-session-factory"
 import { parseProviderId } from "./model-catalog/provider-id"
 import { createProviderConfigStore } from "./model-catalog/store"
@@ -66,7 +64,7 @@ vi.mock("@/services/logging/distinctId", () => ({
 	getDistinctId: mocks.getDistinctId,
 }))
 
-vi.mock("./provider-migration", () => ({
+vi.mock("./provider-settings", () => ({
 	getProviderSettingsManager: mocks.getProviderSettingsManager,
 }))
 
@@ -84,13 +82,13 @@ vi.mock("@shared/services/Logger", () => ({
 // ---------------------------------------------------------------------------
 
 let tempDir: string
-const previousGlobalSettingsPath = process.env.CLINE_GLOBAL_SETTINGS_PATH
-const previousDataDir = process.env.CLINE_DATA_DIR
+const previousGlobalSettingsPath = process.env.KLYNT_GLOBAL_SETTINGS_PATH
+const previousDataDir = process.env.KLYNT_DATA_DIR
 
 beforeEach(() => {
 	tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "cline-session-factory-"))
-	process.env.CLINE_DATA_DIR = tempDir
-	process.env.CLINE_GLOBAL_SETTINGS_PATH = path.join(tempDir, "global-settings.json")
+	process.env.KLYNT_DATA_DIR = tempDir
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH = path.join(tempDir, "global-settings.json")
 	vi.clearAllMocks()
 	LlmsModels.resetRegistry()
 	mocks.stateManager.getApiConfiguration.mockReturnValue({
@@ -113,8 +111,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-	process.env.CLINE_GLOBAL_SETTINGS_PATH = previousGlobalSettingsPath
-	process.env.CLINE_DATA_DIR = previousDataDir
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousGlobalSettingsPath
+	process.env.KLYNT_DATA_DIR = previousDataDir
 	fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
@@ -666,7 +664,6 @@ it("falls back to the providers.json AskSage base URL when legacy state has none
 		const { ProviderSettingsManager } = await import("../../node_modules/@cline/core/dist/index.js")
 		const realManager = new ProviderSettingsManager({
 			filePath: path.join(tempDir, "settings", "providers.json"),
-			dataDir: tempDir,
 		})
 		mocks.getProviderSettingsManager.mockReturnValue(realManager as never)
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
@@ -1039,7 +1036,7 @@ it("always enables agentic SDK compaction", async () => {
 })
 
 it("ignores persisted legacy compaction settings and always uses agentic compaction", async () => {
-	writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, { compactionStrategy: "basic", compactionEnabled: false })
+	writeJson(process.env.KLYNT_GLOBAL_SETTINGS_PATH!, { compactionStrategy: "basic", compactionEnabled: false })
 	mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
 		if (key === "useAutoCondense") {
 			return false
@@ -1060,7 +1057,7 @@ it("ignores persisted legacy compaction settings and always uses agentic compact
 })
 
 it("applies the CLI's persisted full-request compaction targets", async () => {
-	writeJson(process.env.CLINE_GLOBAL_SETTINGS_PATH!, {
+	writeJson(process.env.KLYNT_GLOBAL_SETTINGS_PATH!, {
 		compaction: { targetTokens: 61000, maxTargetTokens: 94000, bufferTokens: 2048 },
 	})
 	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
@@ -1172,105 +1169,3 @@ describe("createHistoryItemFromSession", () => {
 })
 
 // ---------------------------------------------------------------------------
-// getHistoryItemById
-// ---------------------------------------------------------------------------
-
-describe("getHistoryItemById", () => {
-	it("returns undefined when task is not found", () => {
-		const result = getHistoryItemById("nonexistent", tempDir)
-		expect(result).toBeUndefined()
-	})
-
-	it("finds a task by ID", () => {
-		const history = [
-			{ id: "task-1", ts: Date.now(), task: "First task", tokensIn: 0, tokensOut: 0, totalCost: 0 },
-			{ id: "task-2", ts: Date.now(), task: "Second task", tokensIn: 0, tokensOut: 0, totalCost: 0 },
-		]
-		writeJson(path.join(tempDir, "state", "taskHistory.json"), history)
-
-		const result = getHistoryItemById("task-2", tempDir)
-		expect(result).toBeDefined()
-		expect(result?.id).toBe("task-2")
-		expect(result?.task).toBe("Second task")
-	})
-
-	it("returns undefined for empty history", () => {
-		writeJson(path.join(tempDir, "state", "taskHistory.json"), [])
-
-		const result = getHistoryItemById("task-1", tempDir)
-		expect(result).toBeUndefined()
-	})
-})
-
-// ---------------------------------------------------------------------------
-// updateHistoryItem
-// ---------------------------------------------------------------------------
-
-describe("updateHistoryItem", () => {
-	it("adds a new item to history", () => {
-		writeJson(path.join(tempDir, "state", "taskHistory.json"), [])
-
-		const newItem: import("@shared/HistoryItem").HistoryItem = {
-			id: "task-new",
-			ts: Date.now(),
-			task: "New task",
-			tokensIn: 100,
-			tokensOut: 50,
-			totalCost: 0.01,
-		}
-
-		const result = updateHistoryItem(newItem, tempDir)
-		expect(result).toHaveLength(1)
-		expect(result[0].id).toBe("task-new")
-	})
-
-	it("updates an existing item in history", () => {
-		const existingItem = {
-			id: "task-1",
-			ts: Date.now(),
-			task: "Original task",
-			tokensIn: 0,
-			tokensOut: 0,
-			totalCost: 0,
-		}
-		writeJson(path.join(tempDir, "state", "taskHistory.json"), [existingItem])
-
-		const updatedItem = {
-			...existingItem,
-			tokensIn: 500,
-			tokensOut: 250,
-			totalCost: 0.05,
-		}
-
-		const result = updateHistoryItem(updatedItem, tempDir)
-		expect(result).toHaveLength(1)
-		expect(result[0].tokensIn).toBe(500)
-		expect(result[0].totalCost).toBe(0.05)
-	})
-
-	it("prepends new items to the beginning of history", () => {
-		const existingItem = {
-			id: "task-old",
-			ts: Date.now() - 1000,
-			task: "Old task",
-			tokensIn: 0,
-			tokensOut: 0,
-			totalCost: 0,
-		}
-		writeJson(path.join(tempDir, "state", "taskHistory.json"), [existingItem])
-
-		const newItem = {
-			id: "task-new",
-			ts: Date.now(),
-			task: "New task",
-			tokensIn: 0,
-			tokensOut: 0,
-			totalCost: 0,
-		}
-
-		const result = updateHistoryItem(newItem, tempDir)
-		expect(result).toHaveLength(2)
-		expect(result[0].id).toBe("task-new")
-		expect(result[1].id).toBe("task-old")
-	})
-})

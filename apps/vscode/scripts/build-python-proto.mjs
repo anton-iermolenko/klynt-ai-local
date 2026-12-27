@@ -390,12 +390,12 @@ async function main() {
 	// Ensure package structure (__init__.py) for imports
 	await ensureInitPy(PY_OUT_DIR)
 	try {
-		const clineDir = path.join(PY_OUT_DIR, "cline")
+		const klyntDir = path.join(PY_OUT_DIR, "cline")
 		const hostDir = path.join(PY_OUT_DIR, "host")
 		// These may or may not exist depending on which protos are present
 		await fs
-			.stat(clineDir)
-			.then(() => ensureInitPy(clineDir))
+			.stat(klyntDir)
+			.then(() => ensureInitPy(klyntDir))
 			.catch(() => {})
 		await fs
 			.stat(hostDir)

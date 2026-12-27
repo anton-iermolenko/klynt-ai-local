@@ -375,7 +375,7 @@ const ServerRow = ({
 							</VSCodeDropdown>
 							<p className="mt-1 mb-0 text-xs text-description">
 								Applies to every request this server handles, in VS Code and the CLI. For other values, set
-								"timeout" (seconds) in cline_mcp_settings.json.
+								"timeout" (seconds) in klynt_mcp_settings.json.
 							</p>
 						</div>
 						<Button

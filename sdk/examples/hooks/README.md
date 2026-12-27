@@ -42,9 +42,9 @@ For file hooks, successful task completion maps to the `agent_end` event. For a 
 Log every tool call and its inputs. Useful for auditing what the agent is about to do.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse.sh .cline/hooks/
-chmod +x .cline/hooks/PreToolUse.sh
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse.sh .klynt/hooks/
+chmod +x .klynt/hooks/PreToolUse.sh
 cline -i "do something"  # See tool calls logged to stderr
 ```
 
@@ -53,9 +53,9 @@ cline -i "do something"  # See tool calls logged to stderr
 Inspect tool results and add supplementary context.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PostToolUse.sh .cline/hooks/
-chmod +x .cline/hooks/PostToolUse.sh
+mkdir -p .klynt/hooks
+cp examples/hooks/PostToolUse.sh .klynt/hooks/
+chmod +x .klynt/hooks/PostToolUse.sh
 cline -i "do something"  # See tool results logged and enriched
 ```
 
@@ -64,34 +64,34 @@ cline -i "do something"  # See tool results logged and enriched
 Prevent destructive operations like force pushes or bulk deletes.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse_BlockDestructive.sh .cline/hooks/PreToolUse.sh
-chmod +x .cline/hooks/PreToolUse.sh
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse_BlockDestructive.sh .klynt/hooks/PreToolUse.sh
+chmod +x .klynt/hooks/PreToolUse.sh
 cline -i "clean up the repo"  # Destructive operations will be blocked
 ```
 
 #### `PreToolUse_ClineignoreGuard.sh`
 
-Block file reads, edits, and shell commands whose paths match gitignore-style patterns in a workspace `.clineignore` file — an enforced replacement for the legacy `.clineignore` feature. Handles both the CLI and VS Code extension hook payload shapes, and protects `.clineignore` itself from modification. See the [.clineignore docs](https://docs.cline.bot/customization/clineignore) for the full walkthrough.
+Block file reads, edits, and shell commands whose paths match gitignore-style patterns in a workspace `.klyntignore` file — an enforced replacement for the legacy `.klyntignore` feature. Handles both the CLI and VS Code extension hook payload shapes, and protects `.klyntignore` itself from modification. See the [.klyntignore docs](https://docs.cline.bot/customization/clineignore) for the full walkthrough.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse_ClineignoreGuard.sh .cline/hooks/PreToolUse.sh
-chmod +x .cline/hooks/PreToolUse.sh
-echo ".env" >> .clineignore
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse_ClineignoreGuard.sh .klynt/hooks/PreToolUse.sh
+chmod +x .klynt/hooks/PreToolUse.sh
+echo ".env" >> .klyntignore
 cline -i "read the .env file"  # The read is cancelled before it runs
 ```
 
-For the VS Code extension, copy it to `.clinerules/hooks/PreToolUse` (no file extension) instead and check "Enable Hooks" in Cline's feature settings.
+For the VS Code extension, copy it to `.klynt/hooks/PreToolUse` (no file extension) instead and check "Enable Hooks" in Cline's feature settings.
 
 #### `PreToolUse_RequireReview.sh`
 
 Require user review before certain operations (file writes to critical files).
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse_RequireReview.sh .cline/hooks/PreToolUse.sh
-chmod +x .cline/hooks/PreToolUse.sh
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse_RequireReview.sh .klynt/hooks/PreToolUse.sh
+chmod +x .klynt/hooks/PreToolUse.sh
 cline -i "update dependencies"  # Critical file writes will pause for review
 ```
 
@@ -100,9 +100,9 @@ cline -i "update dependencies"  # Critical file writes will pause for review
 Extract and inject file context before tool execution (related test files, lock files, environment context).
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse_InjectFileContext.sh .cline/hooks/PreToolUse.sh
-chmod +x .cline/hooks/PreToolUse.sh
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse_InjectFileContext.sh .klynt/hooks/PreToolUse.sh
+chmod +x .klynt/hooks/PreToolUse.sh
 cline -i "review the configuration"  # Related files will be mentioned automatically
 ```
 
@@ -111,11 +111,11 @@ cline -i "review the configuration"  # Related files will be mentioned automatic
 Track agent session lifecycle events (start, end, shutdown).
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/TaskStart.sh .cline/hooks/
-cp examples/hooks/TaskComplete.sh .cline/hooks/
-cp examples/hooks/SessionShutdown.sh .cline/hooks/
-chmod +x .cline/hooks/Task*.sh .cline/hooks/SessionShutdown.sh
+mkdir -p .klynt/hooks
+cp examples/hooks/TaskStart.sh .klynt/hooks/
+cp examples/hooks/TaskComplete.sh .klynt/hooks/
+cp examples/hooks/SessionShutdown.sh .klynt/hooks/
+chmod +x .klynt/hooks/Task*.sh .klynt/hooks/SessionShutdown.sh
 cline -i "do something"  # Session lifecycle will be logged
 ```
 
@@ -126,9 +126,9 @@ cline -i "do something"  # Session lifecycle will be logged
 Python-based hook to log and filter tool calls.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse.py .cline/hooks/
-chmod +x .cline/hooks/PreToolUse.py
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse.py .klynt/hooks/
+chmod +x .klynt/hooks/PreToolUse.py
 cline -i "do something"  # Python hook will log tool calls
 ```
 
@@ -137,9 +137,9 @@ cline -i "do something"  # Python hook will log tool calls
 Python-based post-tool-use hook for result enrichment.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PostToolUse.py .cline/hooks/
-chmod +x .cline/hooks/PostToolUse.py
+mkdir -p .klynt/hooks
+cp examples/hooks/PostToolUse.py .klynt/hooks/
+chmod +x .klynt/hooks/PostToolUse.py
 cline -i "do something"  # Python hook will enrich tool results
 ```
 
@@ -148,9 +148,9 @@ cline -i "do something"  # Python hook will enrich tool results
 Python-based context injection with file analysis (test files, config files, lock files, Node.js version, git branch).
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse_InjectContext.py .cline/hooks/PreToolUse.py
-chmod +x .cline/hooks/PreToolUse.py
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse_InjectContext.py .klynt/hooks/PreToolUse.py
+chmod +x .klynt/hooks/PreToolUse.py
 cline -i "add a new feature"  # Related files and environment will be injected
 ```
 
@@ -161,9 +161,9 @@ cline -i "add a new feature"  # Related files and environment will be injected
 TypeScript hook for advanced tool call filtering and logging.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse.ts .cline/hooks/
-chmod +x .cline/hooks/PreToolUse.ts
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse.ts .klynt/hooks/
+chmod +x .klynt/hooks/PreToolUse.ts
 cline -i "do something"  # TypeScript hook will execute via bun
 ```
 
@@ -172,9 +172,9 @@ cline -i "do something"  # TypeScript hook will execute via bun
 TypeScript hook for post-execution actions.
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PostToolUse.ts .cline/hooks/
-chmod +x .cline/hooks/PostToolUse.ts
+mkdir -p .klynt/hooks
+cp examples/hooks/PostToolUse.ts .klynt/hooks/
+chmod +x .klynt/hooks/PostToolUse.ts
 cline -i "do something"  # TypeScript hook will execute via bun
 ```
 
@@ -183,9 +183,9 @@ cline -i "do something"  # TypeScript hook will execute via bun
 Modify tool inputs before execution (normalize paths, add defaults, sanitize).
 
 ```bash
-mkdir -p .cline/hooks
-cp examples/hooks/PreToolUse_ModifyInput.ts .cline/hooks/PreToolUse.ts
-chmod +x .cline/hooks/PreToolUse.ts
+mkdir -p .klynt/hooks
+cp examples/hooks/PreToolUse_ModifyInput.ts .klynt/hooks/PreToolUse.ts
+chmod +x .klynt/hooks/PreToolUse.ts
 cline -i "install dependencies"  # npm install will have --save-exact added automatically
 ```
 
@@ -193,27 +193,27 @@ cline -i "install dependencies"  # npm install will have --save-exact added auto
 
 ### 1. Copy a hook to your project
 
-**File hooks** go in `.cline/hooks/` and must be named after the event they handle:
+**File hooks** go in `.klynt/hooks/` and must be named after the event they handle:
 
 ```bash
-mkdir -p .cline/hooks
+mkdir -p .klynt/hooks
 
 # Copy PreToolUse example (pick your language)
-cp examples/hooks/PreToolUse.sh .cline/hooks/PreToolUse.sh      # Bash
-cp examples/hooks/PreToolUse.py .cline/hooks/PreToolUse.py      # Python
-cp examples/hooks/PreToolUse.ts .cline/hooks/PreToolUse.ts      # TypeScript
+cp examples/hooks/PreToolUse.sh .klynt/hooks/PreToolUse.sh      # Bash
+cp examples/hooks/PreToolUse.py .klynt/hooks/PreToolUse.py      # Python
+cp examples/hooks/PreToolUse.ts .klynt/hooks/PreToolUse.ts      # TypeScript
 
 # Copy PostToolUse example
-cp examples/hooks/PostToolUse.sh .cline/hooks/PostToolUse.sh    # Bash
-cp examples/hooks/PostToolUse.py .cline/hooks/PostToolUse.py    # Python
-cp examples/hooks/PostToolUse.ts .cline/hooks/PostToolUse.ts    # TypeScript
+cp examples/hooks/PostToolUse.sh .klynt/hooks/PostToolUse.sh    # Bash
+cp examples/hooks/PostToolUse.py .klynt/hooks/PostToolUse.py    # Python
+cp examples/hooks/PostToolUse.ts .klynt/hooks/PostToolUse.ts    # TypeScript
 ```
 
 ### 2. Make it executable
 
 ```bash
-chmod +x .cline/hooks/PreToolUse.*
-chmod +x .cline/hooks/PostToolUse.*
+chmod +x .klynt/hooks/PreToolUse.*
+chmod +x .klynt/hooks/PostToolUse.*
 ```
 
 ### 3. Test it
@@ -234,7 +234,7 @@ All hooks receive a detailed JSON event on stdin and must return JSON on stdout.
 ```json
 {
   "hookName": "tool_call",
-  "clineVersion": "1.0.0",
+  "klyntVersion": "1.0.0",
   "timestamp": "2026-01-15T10:30:00Z",
   "taskId": "conv-123",
   "workspaceRoots": ["/path/to/repo"],
@@ -252,7 +252,7 @@ All hooks receive a detailed JSON event on stdin and must return JSON on stdout.
 ```json
 {
   "hookName": "tool_result",
-  "clineVersion": "1.0.0",
+  "klyntVersion": "1.0.0",
   "timestamp": "2026-01-15T10:30:00Z",
   "tool_result": {
     "id": "call-456",
@@ -269,7 +269,7 @@ All hooks receive a detailed JSON event on stdin and must return JSON on stdout.
 ```json
 {
   "hookName": "agent_start",
-  "clineVersion": "1.0.0",
+  "klyntVersion": "1.0.0",
   "timestamp": "2026-01-15T10:30:00Z",
   "taskId": "conv-123",
   "workspaceRoots": ["/path/to/repo"],
@@ -410,12 +410,12 @@ cline --verbose "your prompt"
 
 ### Test a hook manually
 ```bash
-echo '{"tool_call": {"name": "read_files", "input": {"filePath": "test.ts"}}}' | .cline/hooks/PreToolUse.sh
+echo '{"tool_call": {"name": "read_files", "input": {"filePath": "test.ts"}}}' | .klynt/hooks/PreToolUse.sh
 ```
 
 ### Check hook output
 ```bash
-.cline/hooks/PreToolUse.sh < input.json | jq .
+.klynt/hooks/PreToolUse.sh < input.json | jq .
 ```
 
 ## Runtime Hooks: Custom Compaction
@@ -434,7 +434,7 @@ This example uses `hooks.beforeModel` to estimate request size and replace older
 
 | Example | Extension Point | Message Shape | Best For |
 | ------- | --------------- | ------------- | -------- |
-| `custom-compaction-hook.example.ts` (in `.cline/plugins/`) | `hooks.beforeModel` runtime hook | Agent runtime request messages with runtime parts such as `tool-call`, `tool-result`, `reasoning`, `image`, and `file` | Cases needing runtime-hook context, current runtime snapshot, or direct request mutation |
+| `custom-compaction-hook.example.ts` (in `.klynt/plugins/`) | `hooks.beforeModel` runtime hook | Agent runtime request messages with runtime parts such as `tool-call`, `tool-result`, `reasoning`, `image`, and `file` | Cases needing runtime-hook context, current runtime snapshot, or direct request mutation |
 | `plugins/custom-compaction.ts` | `api.registerMessageBuilder()` | SDK/provider-bound `Message[]` after runtime messages are converted for model delivery | Most reusable plugin-owned message rewrites and compaction policies |
 
 **Prefer `registerMessageBuilder()`** for normal plugin-owned provider-message rewrites because it runs in the core message pipeline before the built-in provider-safety builder. **Use `beforeModel`** when the compaction logic needs runtime hook context or needs to inspect the exact runtime request object.
@@ -445,5 +445,5 @@ This example uses `hooks.beforeModel` to estimate request size and replace older
 - **Use stderr for logging** — stdout is reserved for JSON output
 - **Keep hooks fast** — they run before every tool call, so performance matters
 - **Test with `jq`** — JSON parsing is finicky; use `jq` for safe extraction
-- **Use multiple hooks** — different event files can coexist in `.cline/hooks/`
+- **Use multiple hooks** — different event files can coexist in `.klynt/hooks/`
 - **Load from custom dirs** — use `--hooks-dir ./ci/hooks` to load from elsewhere

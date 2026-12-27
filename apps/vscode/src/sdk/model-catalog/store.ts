@@ -12,11 +12,10 @@ import {
 import { getGeneratedModelsForProvider, MODEL_COLLECTIONS_BY_PROVIDER_ID } from "@cline/llms"
 import { isLocalHostingProvider, ModelCapabilitySchema, resolveLocalModelBudget } from "@cline/shared"
 import { type ApiConfiguration, type ApiProvider, type ModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
-import { Logger } from "@shared/services/Logger"
 import { getProviderModelIdKey } from "@shared/storage/provider-keys"
 import { isSecretKey, isSettingsKey, type SecretKey, type SettingsKey } from "@shared/storage/state-keys"
 import { StateManager } from "@/core/storage/StateManager"
-import { getProviderSettingsManager } from "../provider-migration"
+import { getProviderSettingsManager } from "../provider-settings"
 import type {
 	Disposable,
 	EffectiveProviderConfig,
@@ -721,86 +720,6 @@ function writeSelectionToProviderSettings(providerId: ProviderId, selection: Mod
 	)
 }
 
-type MutableModelSelectionOverrides = { -readonly [Key in keyof ModelSelectionOverrides]: ModelSelectionOverrides[Key] }
-
-function legacyModelInfoToOverrides(modelInfo: ModelInfo, fallback: ModelInfo): ModelSelectionOverrides | undefined {
-	const overrides: MutableModelSelectionOverrides = {}
-	if (modelInfo.name !== undefined && modelInfo.name !== fallback.name) overrides.name = modelInfo.name
-	if (modelInfo.maxTokens !== undefined && modelInfo.maxTokens !== fallback.maxTokens) overrides.maxTokens = modelInfo.maxTokens
-	if (modelInfo.contextWindow !== undefined && modelInfo.contextWindow !== fallback.contextWindow)
-		overrides.contextWindow = modelInfo.contextWindow
-	if (modelInfo.maxInputTokens !== undefined && modelInfo.maxInputTokens !== fallback.maxInputTokens)
-		overrides.maxInputTokens = modelInfo.maxInputTokens
-
-	const supportsVision = modelInfo.supportsImages ?? fallback.supportsImages
-	if (Boolean(supportsVision) !== Boolean(fallback.supportsImages)) overrides.supportsVision = Boolean(supportsVision)
-	if (Boolean(modelInfo.supportsReasoning) !== Boolean(fallback.supportsReasoning))
-		overrides.supportsReasoning = Boolean(modelInfo.supportsReasoning)
-	if (modelInfo.supportsPromptCache !== fallback.supportsPromptCache) {
-		// Legacy ModelInfo has no tool-calling boolean, so this projection
-		// carries no "no tools" signal. Persisting the list without "tools"
-		// would read as an authoritative tool-less capability list to the SDK
-		// runtime once stored in models.json, silently disabling tool calling
-		// (#13463). Match the providers.json migration, which always writes
-		// "tools" for OpenAI-compatible custom models.
-		const capabilities: string[] = ["tools"]
-		if (supportsVision) capabilities.push("images")
-		if (modelInfo.supportsPromptCache) capabilities.push("prompt-cache")
-		overrides.capabilities = capabilities
-	}
-
-	if (modelInfo.inputPrice !== undefined && modelInfo.inputPrice !== fallback.inputPrice)
-		overrides.inputPrice = modelInfo.inputPrice
-	if (modelInfo.outputPrice !== undefined && modelInfo.outputPrice !== fallback.outputPrice)
-		overrides.outputPrice = modelInfo.outputPrice
-	if (modelInfo.cacheReadsPrice !== undefined && modelInfo.cacheReadsPrice !== fallback.cacheReadsPrice)
-		overrides.cacheReadsPrice = modelInfo.cacheReadsPrice
-	if (modelInfo.cacheWritesPrice !== undefined && modelInfo.cacheWritesPrice !== fallback.cacheWritesPrice)
-		overrides.cacheWritesPrice = modelInfo.cacheWritesPrice
-	if (modelInfo.temperature !== undefined && modelInfo.temperature !== fallback.temperature)
-		overrides.temperature = modelInfo.temperature
-	if (modelInfo.apiFormat !== undefined && modelInfo.apiFormat !== fallback.apiFormat) overrides.apiFormat = modelInfo.apiFormat
-	return normalizeModelSelectionOverrides(overrides)
-}
-
-// Providers/models whose legacy-state migration has already been attempted in
-// this process. The migration runs from the read path, so it must be cheap on
-// repeat reads and must never run more than once per selection — including
-// when the legacy snapshot diffs to an empty override set and nothing is
-// written.
-const attemptedLegacyMigrations = new Set<string>()
-
-function migrateLegacyModelOverridesIfNeeded(providerId: ProviderId, modelId: string, modelInfo: ModelInfo): void {
-	if (providerSettingsProviderId(providerId) !== "openai-compatible") {
-		return
-	}
-	const migrationKey = `${providerId}:${modelId}`
-	if (attemptedLegacyMigrations.has(migrationKey)) {
-		return
-	}
-	attemptedLegacyMigrations.add(migrationKey)
-	if (readStoredModelEntry(providerId, modelId).exists) {
-		return
-	}
-	if (readBaseModelInfoForProvider(providerId, modelId) !== undefined) {
-		return
-	}
-	const overrides = legacyModelInfoToOverrides(modelInfo, fallbackModelInfo(modelId))
-	if (overrides) {
-		try {
-			writeModelOverrides(providerId, modelId, overrides)
-		} catch (error) {
-			// The migration is best-effort and runs inside read paths; a
-			// failed write (read-only fs, disk full) must not fail read RPCs.
-			Logger.warn(
-				`[ModelCatalog] Failed to migrate legacy overrides for provider=${providerId} model=${modelId}: ${
-					error instanceof Error ? error.message : String(error)
-				}`,
-			)
-		}
-	}
-}
-
 /**
  * The host persists live model metadata to the mode-specific `*ModeModelInfo`
  * state key when a selection is committed. When the state still refers to the
@@ -808,9 +727,8 @@ function migrateLegacyModelOverridesIfNeeded(providerId: ProviderId, modelId: st
  * dynamic-list models the static catalog does not know. Pre-existing snapshots
  * from older picker flows remain valid inputs here.
  *
- * openai-compatible is excluded: its legacy state snapshot is user-authored
- * metadata that {@link migrateLegacyModelOverridesIfNeeded} converts into
- * models.json overrides, which are the source of truth there. Feeding the
+ * openai-compatible is excluded: its state snapshot is user-authored metadata
+ * while models.json overrides are the source of truth there. Feeding the
  * snapshot back as a base would resurrect overrides the user deleted.
  */
 function usesStateModelInfoHint(providerId: ProviderId): boolean {
@@ -862,12 +780,8 @@ function readSelectionFromState(providerId: ProviderId, mode: Mode): ResolvedMod
 			return readSelectionFromProviderSettings(providerId)
 		}
 		// The mode-specific model id alone identifies the selection; the state
-		// modelInfo snapshot is optional input for legacy migration and, for
-		// dynamic-list providers, the base-metadata hint. Fallback-tier commits
-		// intentionally leave it unset.
-		if (isModelInfo(modelInfo)) {
-			migrateLegacyModelOverridesIfNeeded(providerId, modelId, modelInfo)
-		}
+		// modelInfo snapshot is optional base-metadata input for dynamic-list
+		// providers. Fallback-tier commits intentionally leave it unset.
 		const stateModelInfoHint = readStateModelInfoHint(providerId, mode, modelId)
 		return resolveSelection(
 			{ providerId, modelId },

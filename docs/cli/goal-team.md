@@ -39,10 +39,10 @@ including corrections; raise it explicitly when more work is authorized.
 
 ## One repository and a worktree per role
 
-Cline adds the launch folder's `.cline-goals/` directory to the project's
+Cline adds the launch folder's `.klynt-goals/` directory to the project's
 `.gitignore` before creating linked worktrees. Commit the goal and ignore setup
 in the central checkout before workers integrate. Each role gets a branch and
-worktree under `.cline-goals/<goal>/roles/<id>/<checkout>/worktree`, plus separate
+worktree under `.klynt-goals/<goal>/roles/<id>/<checkout>/worktree`, plus separate
 tool/cache and MCP-download directories. All worktrees share the same Git history.
 New worktrees start from committed project code, not uncommitted project files.
 
@@ -95,7 +95,7 @@ Goal sessions reuse the SDK's AgentTeamsRuntime board and native team task/log
 tool implementations as `goal_task` and `goal_mission_log`. This does not start
 another team of agents. All roles share task IDs, owners, dependency checks,
 statuses and evidence history while retaining full goal sessions and compaction.
-The board persists in `.cline-goals/<goal>/board.json` and has a generated
+The board persists in `.klynt-goals/<goal>/board.json` and has a generated
 `board.md` view; `goal_status` returns these paths and a bounded snapshot. Use the
 tools to update it, rather than editing either generated runtime file.
 
