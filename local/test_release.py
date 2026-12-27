@@ -33,16 +33,29 @@ class ReleaseTests(unittest.TestCase):
     def test_pitch_is_synced_across_readme_about_release_and_extension_manifest(self):
         root = Path(__file__).resolve().parent.parent
         pitch = release.read_release(root)["description"]
-        self.assertTrue(pitch.startswith("Long execution, done right — Local AI first."))
+        self.assertTrue(pitch.startswith("Klynt is a local-first coding agent"))
         self.assertLessEqual(len(pitch), 350)
         self.assertNotIn("A workflow for sustained coding and investigation", pitch)
+        self.assertNotIn("Long execution, done right", pitch)
+        self.assertNotIn("Klynt pairs", pitch)
 
         def normalized(relative):
             return " ".join((root / relative).read_text().split())
 
         self.assertIn(pitch, normalized("README.md"))
+        self.assertEqual(normalized("README.md").count(pitch), 1)
         self.assertIn(pitch, normalized("apps/vscode/webview-ui/src/components/settings/sections/AboutSection.tsx"))
         self.assertEqual(json.loads((root / release.MANIFESTS["extension"]).read_text())["description"], pitch)
+        readme = normalized("README.md")
+        for removed in ["Built for Local AI. Long execution, done right.",
+                        "Long execution, done right — Local AI first.",
+                        "Klynt pairs polished lossy history compaction",
+                        "Runs on single-GPU RTX 3090 (Qwen3.8 27B, Qwen4 35B MoE) and multi-GPU"]:
+            self.assertNotIn(removed, readme)
+        about = normalized("apps/vscode/webview-ui/src/components/settings/sections/AboutSection.tsx")
+        self.assertEqual(about.count(pitch), 1)
+        self.assertNotIn("Long execution, done right", about)
+        self.assertNotIn("Klynt pairs", about)
         for relative in ["README.md", "apps/vscode/webview-ui/src/components/settings/sections/AboutSection.tsx",
                          "apps/vscode/package.json", "docs/klynt/differences.md", "docs/klynt/compaction.md"]:
             self.assertNotIn("A workflow for sustained coding and investigation", normalized(relative))

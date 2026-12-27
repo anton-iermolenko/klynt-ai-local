@@ -62,6 +62,10 @@ detailed evidence in Git, linked from cards; the board owns status and ownership
 
 Work in the existing code-server project. Verify available tooling and configured
 research access; on later runs, reuse suitable project tools after checking them.
+Use longer estimated wait intervals for long-running operations (solution builds,
+long commands, or commands that return a `wait_for_process` recommendation).
+Adjust intervals from observed and historical durations; avoid repeated short
+polls or wake-ups that consume context and tokens without adding information.
 
 Default to dependencies installed from manifests/lockfiles in your own worktree
 and a local Python environment when appropriate. Put role-specific CLI/browser

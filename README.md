@@ -5,16 +5,9 @@
   <img src="assets/branding/klynt-banner.png" width="100%" alt="Klynt — Built for Local AI banner" />
 </p>
 
-<p align="center">
-  <strong>Built for Local AI.</strong><br />
-  Long execution, done right.<br />
-  <sub>Compaction · Selective reads · Stable editing · Goals</sub>
-</p>
-
-Long execution, done right — Local AI first. Klynt pairs polished lossy history compaction, selective reads into context, and stable background editing with goal-oriented, self-coordinated multi-role workflows on Epic/Feature requirements. Runs on single-GPU RTX 3090 (Qwen3.8 27B, Qwen4 35B MoE) and multi-GPU (Muse Ember 1.1, DeepSeek v4.1 1214).
-
-Klynt is a local-first coding agent for the CLI and VS Code. Bring your own model
-endpoint — no account or sign-in required.
+Klynt is a local-first coding agent for your terminal and VS Code. Connect the
+model provider you already run — local or remote — and Klynt plans, edits, runs
+commands and tracks changes without an account or sign-in step.
 
 ## What Klynt provides
 
