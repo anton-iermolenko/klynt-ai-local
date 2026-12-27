@@ -30,7 +30,12 @@ import type { ClineCompactionInfo, ClineMessage } from "@shared/ExtensionMessage
 import type { Mode } from "@shared/storage/types"
 import type { StateManager } from "@/core/storage/StateManager"
 import { Logger } from "@/shared/services/Logger"
-import { buildCompactionMessage, parseCompactionNoticeMetadata } from "./message-translator"
+import {
+	buildCompactionFailureMessage,
+	buildCompactionMessage,
+	parseCompactionNoticeMetadata,
+	VSCODE_COMPACTION_LOG_HINT,
+} from "./message-translator"
 import { compactSessionMessages } from "./sdk-compaction"
 import type { SdkMessageCoordinator } from "./sdk-message-coordinator"
 import type { SdkSessionConfigBuilder } from "./sdk-session-config-builder"
@@ -40,7 +45,6 @@ import type { SdkTaskHistory } from "./sdk-task-history"
 import { prepareTaskResumeStartInput } from "./sdk-task-resume"
 import type { SdkSessionHost } from "./session-host"
 
-const COMPACTION_LOG_HINT = "See the Klynt Output panel for details."
 const COMPACTION_NOTHING_TO_COMPACT_MESSAGE = "Nothing to compact yet"
 
 class CompactionFailureReportedError extends Error {
@@ -50,19 +54,6 @@ class CompactionFailureReportedError extends Error {
 	}
 }
 
-function compactionFailureInfo(info: CompactionFailureInfo): ClineCompactionInfo {
-	return {
-		status: "failed",
-		mode: "manual",
-		message: info.message,
-		failureClass: info.failureClass,
-		httpStatus: info.httpStatus,
-		detail: info.detail,
-		logHint: COMPACTION_LOG_HINT,
-		retryable: info.retryable,
-		attempts: info.retryable ? 2 : 1,
-	}
-}
 const COMPACTION_UNSUPPORTED_MESSAGE = "Compaction is not supported by this runtime yet. Please update Klynt and try again."
 const COMPACTION_TURN_RUNNING_MESSAGE =
 	"Cannot compact while a response is in progress. Try again once the current turn finishes."
@@ -136,7 +127,7 @@ export class SdkCompactionCoordinator {
 					return
 				}
 				this.logCompactionFailure("manual", error, activeSession.sessionId)
-				const failure = classifyCompactionError(error, { logHint: COMPACTION_LOG_HINT })
+				const failure = classifyCompactionError(error, { logHint: VSCODE_COMPACTION_LOG_HINT })
 				this.emitInfo(failure.message, activeSession.sessionId)
 				await this.options.postStateToWebview()
 			} finally {
@@ -162,7 +153,7 @@ export class SdkCompactionCoordinator {
 				return
 			}
 			this.logCompactionFailure("manual", error, displayedTaskId)
-			const failure = classifyCompactionError(error, { logHint: COMPACTION_LOG_HINT })
+			const failure = classifyCompactionError(error, { logHint: VSCODE_COMPACTION_LOG_HINT })
 			this.emitInfo(failure.message, displayedTaskId)
 			await this.options.postStateToWebview()
 		} finally {
@@ -331,10 +322,10 @@ export class SdkCompactionCoordinator {
 			// events — keep the terminal-state rules of the two in sync.
 			const failure = classifyCompactionError(error, {
 				attempts: 2,
-				logHint: COMPACTION_LOG_HINT,
+				logHint: VSCODE_COMPACTION_LOG_HINT,
 			})
 			this.logCompactionFailure("manual", error, sessionId, failure)
-			this.emitCompactionRow(compactionFailureInfo(failure), compactionTs, sessionId)
+			this.emitCompactionRow(buildCompactionFailureMessage(failure, "manual"), compactionTs, sessionId)
 			await this.options.postStateToWebview()
 			throw new CompactionFailureReportedError(failure)
 		}
@@ -350,7 +341,7 @@ export class SdkCompactionCoordinator {
 			failureInput ??
 			classifyCompactionError(error, {
 				attempts: 2,
-				logHint: COMPACTION_LOG_HINT,
+				logHint: VSCODE_COMPACTION_LOG_HINT,
 			})
 		const fields = [
 			`trigger=${trigger}`,

@@ -85,6 +85,16 @@ RETIRED_PATHS = (
     "apps/vscode/tests/specs",
 )
 PINNED_PROTOBUFJS = "7.6.6"
+BUNDLED_SAMPLE_PLUGIN_FILES = (
+    "searxng-search.ts",
+    "deepseek-v41-tokenizer.ts",
+    "deepseek-v41-tokenizer/tokenizer.json",
+)
+BUNDLED_SAMPLE_PLUGIN_MARKERS = (
+    b"searxng-search",
+    b"DeepSeek v4.1 Tokenizer",
+    b"klynt-synthetic-deepseek-v41",
+)
 
 
 def run(root, *args, env=None):
@@ -316,6 +326,29 @@ def write_provenance(root, record, package):
         target.write_text(json.dumps(record, indent=2) + "\n")
 
 
+def verify_bundled_sample_plugins(root, *, archive, package):
+    """Ensure release artifacts carry the sample plugins listed in Plugins."""
+    source_root = root / "sdk/examples/plugins"
+    bundle_root = root / "apps/cli/dist/sample-plugins"
+    for relative in BUNDLED_SAMPLE_PLUGIN_FILES:
+        expected = (source_root / relative).read_bytes()
+        bundled = bundle_root / relative
+        if not bundled.is_file() or bundled.read_bytes() != expected:
+            raise ValueError(f"CLI bundle is missing bundled sample plugin: {relative}")
+        archive_name = f"extension/dist/sample-plugins/{relative}"
+        try:
+            packaged = archive.read(archive_name)
+        except KeyError as error:
+            raise ValueError(f"VSIX is missing bundled sample plugin: {relative}") from error
+        if packaged != expected:
+            raise ValueError(f"VSIX bundled sample plugin does not match source: {relative}")
+    binary = package / "bin/klynt"
+    with binary.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
+        for marker in BUNDLED_SAMPLE_PLUGIN_MARKERS:
+            if content.find(marker) < 0:
+                raise ValueError("Compiled CLI is missing bundled sample plugins")
+
+
 def verify_artifacts(root, record, package, vsix):
     import zipfile
     expected = record["forkVersion"]
@@ -343,6 +376,7 @@ def verify_artifacts(root, record, package, vsix):
         runtime = record["coreRuntimeBuildId"].encode()
         if runtime not in archive.read("extension/dist/extension.js"):
             raise ValueError("Extension runtime identity does not match provenance")
+        verify_bundled_sample_plugins(root, archive=archive, package=package)
     bundle_version = subprocess.check_output(["bun", str(root / "apps/cli/dist/index.js"), "--version"], cwd=root, text=True).strip()
     if bundle_version != expected:
         raise ValueError("CLI bundle version does not match the fork release")
@@ -350,6 +384,11 @@ def verify_artifacts(root, record, package, vsix):
         with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
             if content.find(runtime) < 0:
                 raise ValueError("CLI runtime identity does not match provenance")
+        if path == package / "bin/klynt":
+            with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
+                for marker in BUNDLED_SAMPLE_PLUGIN_MARKERS:
+                    if content.find(marker) < 0:
+                        raise ValueError("Compiled CLI is missing bundled sample plugins")
     files = [package / "bin/klynt", root / "apps/cli/dist/index.js", vsix]
     artifacts = []
     for path in files:

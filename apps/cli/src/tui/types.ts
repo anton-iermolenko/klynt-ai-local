@@ -55,6 +55,12 @@ export type ChatEntry = (
 			messagesBefore?: number;
 			messagesAfter?: number;
 			message?: string;
+			failureClass?: string;
+			httpStatus?: number;
+			detail?: string;
+			logHint?: string;
+			retryable?: boolean;
+			attempts?: number;
 	  }
 	| { kind: "team"; text: string }
 	| { kind: "user_submitted"; text: string; delivery?: "queue" | "steer" }

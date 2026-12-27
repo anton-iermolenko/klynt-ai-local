@@ -118,6 +118,12 @@ export {
 export { createShellExecutor } from "../../../../sdk/packages/core/src/extensions/tools/executors/bash"
 
 export { augmentMcpTimeoutError } from "../../../../sdk/packages/core/src/extensions/mcp/timeout"
+export { classifyCompactionError } from "../../../../sdk/packages/core/src/extensions/context/compaction-failure"
+export type {
+	CompactionFailureClass,
+	CompactionFailureInfo,
+	CompactionFailureOptions,
+} from "../../../../sdk/packages/core/src/extensions/context/compaction-failure"
 // The real createShellTool, so tests exercise the actual description
 // building and shell classification (getShellKind) rather than a stub that
 // would have to duplicate those invariants.
@@ -479,6 +485,6 @@ export { resolveDisabledPluginPaths } from "../../../../sdk/packages/core/src/se
 export { createCoreSettingsService } from "../../../../sdk/packages/core/src/settings/settings-service"
 export { isPluginUninstallable, uninstallPlugin } from "../../../../sdk/packages/core/src/services/plugin-uninstall"
 export { listPluginToolsWithDiagnostics } from "../../../../sdk/packages/core/src/services/plugin-tools"
-export { resolveAgentPluginPathsWithDiagnostics } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-config-loader"
-export { resolvePluginConfigSearchPaths } from "../../../../sdk/packages/shared/src/storage/paths"
+export { resolveAgentPluginPathsWithDiagnostics, resolvePluginConfigSearchPaths } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-config-loader"
+export { resolveBundledSamplePluginsDirectory } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-runtime"
 export type { PluginInitializationFailure } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-load-report"

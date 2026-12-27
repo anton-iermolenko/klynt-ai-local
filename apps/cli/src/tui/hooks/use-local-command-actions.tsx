@@ -1,9 +1,7 @@
-import { classifyCompactionError } from "@cline/core";
 import { useTerminalDimensions } from "@opentui/react";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialog } from "@opentui-ui/dialog/react";
 import { useCallback } from "react";
-import { resolveCliLogPath } from "../../logging/log-path";
 import type { SlashCommandRegistry } from "../commands/slash-command-registry";
 import { resolveSlashCommand } from "../commands/slash-command-registry";
 import { ForkConfirmContent } from "../components/dialogs/fork-confirm";
@@ -11,6 +9,10 @@ import { HelpDialogContent } from "../components/dialogs/help-dialog";
 import { withLoadingDialog } from "../components/dialogs/loading-dialog";
 import { useSession } from "../contexts/session-context";
 import type { AppView, TuiProps } from "../types";
+import {
+	buildCompactionFailureFields,
+	logCliCompactionFailure,
+} from "../utils/compaction-status";
 import { hydrateSessionMessages } from "../utils/hydrate-messages";
 import type { LocalSlashCommandInvocation } from "../utils/skill-command-input";
 import { HistoryDialogContent } from "../views/history-view";
@@ -154,24 +156,17 @@ export function useLocalCommandActions(input: {
 					: entry,
 			);
 		} catch (error) {
-			const failure = classifyCompactionError(error, {
-				attempts: 2,
-				logHint: `See ${resolveCliLogPath()} for details.`,
-			});
-			const cancelled = failure.failureClass === "cancelled";
+			const failure = buildCompactionFailureFields(error, { attempts: 2 });
+			logCliCompactionFailure("manual", failure);
 			session.updateLastEntry((entry) =>
 				entry.kind === "compaction" && entry.status === "started"
-					? {
-							...entry,
-							status: cancelled ? "cancelled" : "failed",
-							message: cancelled ? undefined : failure.message,
-						}
+					? { ...entry, ...failure }
 					: entry,
 			);
-			if (!cancelled) {
+			if (failure.status === "failed") {
 				session.appendEntry({
 					kind: "error",
-					text: failure.message,
+					text: failure.message ?? "Compaction failed",
 				});
 			}
 		} finally {

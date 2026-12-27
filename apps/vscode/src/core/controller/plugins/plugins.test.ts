@@ -51,12 +51,16 @@ describe("Plugins Customize RPCs", () => {
 			CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
 			CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
 			CLINE_SEARXNG_CONFIG: process.env.CLINE_SEARXNG_CONFIG,
+			CLINE_SAMPLE_PLUGINS_DIR: process.env.CLINE_SAMPLE_PLUGINS_DIR,
+			DEEPSEEK_V41_TOKENIZER_PATH: process.env.DEEPSEEK_V41_TOKENIZER_PATH,
 		}
 		process.env.HOME = home
 		process.env.CLINE_DIR = clineDir
 		process.env.CLINE_DATA_DIR = join(clineDir, "data")
 		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(clineDir, "data", "settings", "global-settings.json")
 		delete process.env.CLINE_SEARXNG_CONFIG
+		delete process.env.CLINE_SAMPLE_PLUGINS_DIR
+		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH
 		setHomeDir(home)
 		setClineDir(clineDir)
 	})
@@ -106,6 +110,33 @@ describe("Plugins Customize RPCs", () => {
 		expect(byName.get("beta")).toMatchObject({ enabled: false, state: "disabled", uninstallable: false })
 		expect(byName.get("demo-package")).toMatchObject({ enabled: true, state: "ready", uninstallable: true })
 		expect(response.discoveryPaths.some((path) => path.includes(join(".cline", "plugins")))).toBe(true)
+	})
+
+	it("lists bundled sample plugins from the packaged samples directory", async () => {
+		const bundled = join(root, "sample-plugins")
+		mkdirSync(join(bundled, "deepseek-v41-tokenizer"), { recursive: true })
+		writeMockPlugin(join(bundled, "searxng-search.ts"), "searxng-search", "web_search")
+		writeMockPlugin(join(bundled, "deepseek-v41-tokenizer.ts"), "deepseek-v41-tokenizer", "token_counter_probe")
+		writeFileSync(join(bundled, "deepseek-v41-tokenizer", "tokenizer.json"), "{}")
+		process.env.CLINE_SAMPLE_PLUGINS_DIR = bundled
+
+		const { controller } = makeController(workspace)
+		const response = await listPlugins(controller, {} as never)
+		const byName = new Map(response.plugins.map((plugin) => [plugin.name, plugin]))
+
+		expect(byName.get("searxng-search")).toMatchObject({
+			state: "needs_config",
+			source: "bundled",
+			isSample: true,
+			uninstallable: false,
+		})
+		expect(byName.get("deepseek-v41-tokenizer")).toMatchObject({
+			state: "ready",
+			source: "bundled",
+			isSample: true,
+			uninstallable: false,
+		})
+		expect(response.discoveryPaths).toContain(bundled)
 	})
 
 	it("toggles a plugin through shared global settings and refreshes the session", async () => {

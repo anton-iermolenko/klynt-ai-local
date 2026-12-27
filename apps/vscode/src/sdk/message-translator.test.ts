@@ -1997,12 +1997,13 @@ describe("translateSessionEvent — agent_event notice", () => {
 			state,
 		).messages
 
+		const error = Object.assign(new Error("rate limit exceeded"), { status: 429 })
 		const errored = translateSessionEvent(
 			{
 				type: "agent_event",
 				payload: {
 					sessionId: "session-1",
-					event: { type: "error", error: new Error("boom"), recoverable: false } as unknown as AgentEvent,
+					event: { type: "error", error, recoverable: false } as unknown as AgentEvent,
 				},
 			},
 			state,
@@ -2011,7 +2012,47 @@ describe("translateSessionEvent — agent_event notice", () => {
 		const divider = errored.find((message) => message.say === "compaction")
 		expect(divider).toBeDefined()
 		expect(divider?.ts).toBe(started[0].ts)
-		expect(JSON.parse(divider?.text ?? "{}")).toMatchObject({ status: "failed" })
+		const info = JSON.parse(divider?.text ?? "{}")
+		expect(info).toMatchObject({
+			status: "failed",
+			mode: "auto",
+			failureClass: "provider_transient",
+			httpStatus: 429,
+			attempts: 2,
+			retryable: true,
+			logHint: "See the Klynt Output panel for details.",
+		})
+		expect(info.message).toContain("Tried twice.")
+	})
+
+	it("finalizes a dangling compaction divider as failed when done reports an error", () => {
+		const state = new MessageTranslatorState()
+		const started = translateSessionEvent(
+			noticeEvent("auto-compacting", { kind: "auto_compaction", phase: "started" }),
+			state,
+		).messages
+
+		const done = translateSessionEvent(
+			{
+				type: "agent_event",
+				payload: {
+					sessionId: "session-1",
+					event: { type: "done", reason: "error", text: "rate limit exceeded" } as unknown as AgentEvent,
+				},
+			},
+			state,
+		).messages
+
+		const divider = done.find((message) => message.say === "compaction")
+		expect(divider).toBeDefined()
+		expect(divider?.ts).toBe(started[0].ts)
+		expect(JSON.parse(divider?.text ?? "{}")).toMatchObject({
+			status: "failed",
+			mode: "auto",
+			failureClass: "provider_transient",
+			retryable: true,
+			logHint: "See the Klynt Output panel for details.",
+		})
 	})
 
 	it("finalizes a dangling compaction divider as cancelled when the turn ends", () => {

@@ -26,8 +26,14 @@
 // - SDK "agent_event" usage → ClineMessage say="api_req_started" with ClineApiReqInfo JSON
 // - SDK "ended" event → finalizes the session
 
-import type { CoreSessionEvent } from "@cline/core"
-import { PATCH_MARKERS, projectSessionMessagesForDisplay, resolveMessageDisplayRole, truncateCommandOutput } from "@cline/core"
+import type { CompactionFailureInfo, CoreSessionEvent } from "@cline/core"
+import {
+	classifyCompactionError,
+	PATCH_MARKERS,
+	projectSessionMessagesForDisplay,
+	resolveMessageDisplayRole,
+	truncateCommandOutput,
+} from "@cline/core"
 import type { MessageWithMetadata as SdkMessage } from "@cline/llms"
 import { type AgentEvent, formatDisplayUserInput, type ProviderErrorClass } from "@cline/shared"
 import { COMMAND_OUTPUT_STRING } from "@shared/combineCommandSequences"
@@ -1304,6 +1310,26 @@ export function buildCompactionMessage(info: ClineCompactionInfo, ts: number): C
 	}
 }
 
+export const VSCODE_COMPACTION_LOG_HINT = "See the Klynt Output panel for details."
+
+/** Shared manual/auto payload builder so both paths show the same failure UX. */
+export function buildCompactionFailureMessage(
+	info: CompactionFailureInfo,
+	mode: "auto" | "manual",
+): ClineCompactionInfo {
+	return {
+		status: "failed",
+		mode,
+		message: info.message,
+		failureClass: info.failureClass,
+		httpStatus: info.httpStatus,
+		detail: info.detail,
+		logHint: VSCODE_COMPACTION_LOG_HINT,
+		retryable: info.retryable,
+		attempts: info.retryable ? 2 : 1,
+	}
+}
+
 /**
  * Finalize a dangling "started" compaction divider when the turn ends without
  * the completed/skipped notice (mid-compaction abort or error).
@@ -1317,12 +1343,32 @@ function finalizeDanglingCompaction(
 	state: MessageTranslatorState,
 	messages: ClineMessage[],
 	status: "cancelled" | "failed",
+	error?: unknown,
 ): void {
 	const ts = state.takeOpenCompactionTs()
 	if (ts === undefined) {
 		return
 	}
-	messages.push(buildCompactionMessage({ status, mode: "auto" }, ts))
+	if (status === "cancelled") {
+		messages.push(buildCompactionMessage({ status, mode: "auto" }, ts))
+		return
+	}
+	const failure = classifyCompactionError(error, {
+		attempts: 2,
+		logHint: VSCODE_COMPACTION_LOG_HINT,
+	})
+	const info = buildCompactionFailureMessage(failure, "auto")
+	const fields = [
+		"trigger=auto",
+		`class=${failure.failureClass}`,
+		`attempt=${info.attempts ?? 1}`,
+		failure.httpStatus !== undefined ? `status=${failure.httpStatus}` : undefined,
+		failure.detail ? `detail=${failure.detail}` : undefined,
+	]
+		.filter(Boolean)
+		.join(" ")
+	Logger.error(`[MessageTranslator] compaction_failure ${fields}`)
+	messages.push(buildCompactionMessage(info, ts))
 }
 
 /**
@@ -1973,8 +2019,13 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 			// Agent turn is complete. Footer/buttons come from the authoritative TurnState the
 			// session-event coordinator sets on turn end (completed when the completion tool was
 			// used this turn, otherwise awaiting_followup) — never from the message tail.
-			// A compaction divider still open here means the turn was aborted mid-compaction.
-			finalizeDanglingCompaction(state, messages, "cancelled")
+			// A compaction divider still open on an error/abort means compaction failed or was
+			// cancelled before a terminal notice; classify the error like the manual path.
+			if (event.reason === "error") {
+				finalizeDanglingCompaction(state, messages, "failed", { message: event.text || undefined })
+			} else {
+				finalizeDanglingCompaction(state, messages, "cancelled")
+			}
 
 			// A turn can terminate with done(reason:"error") without a separate
 			// "error" event: a Hub-hosted (cloud) session forwards only the run's
@@ -2032,7 +2083,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 				break
 			}
 
-			finalizeDanglingCompaction(state, messages, "failed")
+			finalizeDanglingCompaction(state, messages, "failed", event.error)
 			// An errored turn didn't end on its text response — no completion retag.
 			state.clearTurnFinalText()
 			if (state.isSuppressedToolApprovalDenial(event.error)) {

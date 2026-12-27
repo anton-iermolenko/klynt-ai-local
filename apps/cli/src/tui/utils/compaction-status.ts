@@ -1,6 +1,77 @@
+import {
+	classifyCompactionError,
+	type CompactionFailureClass,
+} from "@cline/core";
+import {
+	createCliLoggerAdapter,
+	flushCliLoggerAdapters,
+} from "../../logging/adapter";
+import { resolveCliLogPath } from "../../logging/log-path";
 import type { ChatEntry, InteractiveCompactionResult } from "../types";
 
 export type CompactionDividerEntry = Extract<ChatEntry, { kind: "compaction" }>;
+
+export interface CompactionFailureFields {
+	status: "failed" | "cancelled";
+	failureClass: CompactionFailureClass;
+	httpStatus?: number;
+	detail?: string;
+	logHint?: string;
+	retryable: boolean;
+	attempts: number;
+	message?: string;
+}
+
+/**
+ * Classify an auto or manual compaction failure with the CLI log pointer so
+ * both hosts surface the same class, retry outcome and log hint. Uses the
+ * shared classifier in @cline/core (same as VS Code).
+ */
+export function buildCompactionFailureFields(
+	error: unknown,
+	options: { attempts?: number; logPath?: string } = {},
+): CompactionFailureFields {
+	const attempts = options.attempts ?? 2;
+	const logPath = options.logPath ?? resolveCliLogPath();
+	const logHint = `See ${logPath} for details.`;
+	const failure = classifyCompactionError(error, { attempts, logHint });
+	const cancelled = failure.failureClass === "cancelled";
+	return {
+		status: cancelled ? "cancelled" : "failed",
+		failureClass: failure.failureClass,
+		httpStatus: failure.httpStatus,
+		detail: failure.detail,
+		logHint,
+		retryable: failure.retryable,
+		attempts: failure.retryable ? Math.max(attempts, 2) : 1,
+		message: cancelled ? undefined : failure.message,
+	};
+}
+
+/** Append a structured compaction_failure entry to the CLI log (best effort). */
+export function logCliCompactionFailure(
+	mode: "auto" | "manual" | "overflow_recovery",
+	fields: CompactionFailureFields,
+): void {
+	try {
+		const logger = createCliLoggerAdapter({
+			runtime: "cli",
+			component: "compaction",
+		});
+		logger.core.log("compaction_failure", {
+			severity: "error",
+			trigger: mode,
+			failureClass: fields.failureClass,
+			attempt: fields.attempts,
+			httpStatus: fields.httpStatus,
+			detail: fields.detail,
+			retryable: fields.retryable,
+		});
+		flushCliLoggerAdapters();
+	} catch {
+		// Failure logging is best-effort; the divider still shows the log pointer.
+	}
+}
 
 function formatMessageCount(count: number): string {
 	return `${count} ${count === 1 ? "message" : "messages"}`;

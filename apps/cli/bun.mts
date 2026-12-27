@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import { resolveSdkRuntimeBuildId } from "../../sdk/packages/core/scripts/runtime-build-id";
+import { copyBundledSamplePlugins } from "../../sdk/scripts/sample-plugins";
 
 const sourcemap = Bun.env.CLINE_SOURCEMAPS === "1" ? "linked" : "none";
 const rootDir = dirname(fileURLToPath(import.meta.url));
@@ -126,6 +127,7 @@ const corePluginRuntimePath = join(
 const cliPluginRuntimePath = join(rootDir, "dist/plugin-runtime");
 rmSync(cliPluginRuntimePath, { recursive: true, force: true });
 cpSync(corePluginRuntimePath, cliPluginRuntimePath, { recursive: true });
+copyBundledSamplePlugins(join(rootDir, "dist/sample-plugins"));
 
 if (existsSync(hubWebviewDistPath)) {
 	mkdirSync(dirname(cliHubWebviewDistPath), { recursive: true });

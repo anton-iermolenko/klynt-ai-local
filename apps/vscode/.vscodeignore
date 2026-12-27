@@ -102,3 +102,8 @@ storybook-static
 # AI Local release outputs are not extension runtime assets.
 **/*.vsix
 dist/release-artifacts.json
+
+# Bundled sample plugins are runtime assets loaded by the plugin host, despite
+# the global **/*.ts ignore above.
+!dist/sample-plugins/**
+!dist/sample-plugins/**/*.ts

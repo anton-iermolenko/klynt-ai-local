@@ -9,6 +9,8 @@ What a plugin can do:
 - **Rewrite provider messages** — custom compaction, redaction, context shaping
 - **Emit automation events** — push normalized events into the runtime
 
+Published Klynt CLI and VS Code builds bundle the `searxng-search.ts` and `deepseek-v41-tokenizer.ts` samples (with its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture) in `dist/sample-plugins`, so they appear in **Plugins** on a fresh install. Source checkouts can copy these files into `<CLINE_DIR>/plugins`.
+
 ## Examples
 
 | Example | What it shows | What it does |

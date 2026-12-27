@@ -14,7 +14,11 @@ import {
 	truncate,
 } from "../../utils/helpers";
 import type { ChatEntry, InlineStream, TuiProps } from "../types";
-import { parseCompactionNoticeMetadata } from "../utils/compaction-status";
+import {
+	buildCompactionFailureFields,
+	logCliCompactionFailure,
+	parseCompactionNoticeMetadata,
+} from "../utils/compaction-status";
 import { ReasoningStreamBuffer } from "../utils/reasoning-preview";
 
 interface AgentEventDeps {
@@ -103,14 +107,25 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 	}, [appendEntry, updateEntry]);
 
 	const finalizeDanglingCompactionEntry = useCallback(
-		(status: "failed" | "cancelled") => {
-			if (!openCompactionEntryRef.current) return;
+		(status: "failed" | "cancelled", error?: unknown) => {
+			if (!openCompactionEntryRef.current) return undefined;
 			openCompactionEntryRef.current = false;
+			if (status === "cancelled") {
+				updateEntry((entry) =>
+					entry.kind === "compaction" && entry.status === "started"
+						? { ...entry, status }
+						: entry,
+				);
+				return undefined;
+			}
+			const failure = buildCompactionFailureFields(error, { attempts: 2 });
+			logCliCompactionFailure("auto", failure);
 			updateEntry((entry) =>
 				entry.kind === "compaction" && entry.status === "started"
-					? { ...entry, status }
+					? { ...entry, ...failure }
 					: entry,
 			);
+			return failure;
 		},
 		[updateEntry],
 	);
@@ -263,9 +278,20 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 					setIsStreaming(false);
 					closeInlineStream();
 					flushPendingCompactionEntries();
-					finalizeDanglingCompactionEntry("cancelled");
+					if (event.reason === "error") {
+						const failure = finalizeDanglingCompactionEntry(
+							"failed",
+							new Error(event.text || "Compaction failed"),
+						);
+						if (failure && !worker) {
+							turnErrorReportedRef.current = true;
+							onTurnErrorReported(true);
+						}
+					} else {
+						finalizeDanglingCompactionEntry("cancelled");
+					}
 					break;
-				case "error":
+				case "error": {
 					// Recoverable errors are in-run notices (the MistakeTracker
 					// emits one for every recorded mistake, e.g. a plan-mode
 					// guard-blocked command) — the run continues, so the footer
@@ -275,7 +301,11 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 						if (verbose) {
 							appendAgentEntry({
 								kind: "error",
-								text: String((event.error) instanceof Error ? (event.error).message : (event.error)),
+								text: String(
+									event.error instanceof Error
+										? event.error.message
+										: event.error,
+								),
 							});
 						}
 						break;
@@ -288,12 +318,22 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 					setIsStreaming(false);
 					closeInlineStream();
 					flushPendingCompactionEntries();
-					finalizeDanglingCompactionEntry("failed");
+					const compactionFailure = finalizeDanglingCompactionEntry(
+						"failed",
+						event.error,
+					);
 					appendAgentEntry({
 						kind: "error",
-						text: String((event.error) instanceof Error ? (event.error).message : (event.error)),
+						text:
+							compactionFailure?.message ??
+							String(
+								event.error instanceof Error
+									? event.error.message
+									: event.error,
+							),
 					});
 					break;
+				}
 				case "notice":
 					if (event.metadata?.kind === "input_token_count") {
 						if (!worker && typeof event.metadata.inputTokens === "number")

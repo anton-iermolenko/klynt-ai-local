@@ -44,6 +44,28 @@ describe("CompactionRow A3-4 failure UX", () => {
 		await waitFor(() => expect(condense).toHaveBeenCalledTimes(1))
 	})
 
+	it("renders an auto-compaction failure with the same retry action", async () => {
+		condense.mockClear()
+		render(
+			<CompactionRow
+				message={message({
+					status: "failed",
+					mode: "auto",
+					failureClass: "provider_transient",
+					httpStatus: 503,
+					attempts: 2,
+					retryable: true,
+					message: "Compaction failed: the model endpoint did not respond. Tried twice.",
+					logHint: "See the Klynt Output panel for details.",
+				})}
+			/>,
+		)
+		expect(screen.getByText("Compaction failed")).toBeInTheDocument()
+		expect(screen.getByText(/Tried twice/)).toBeInTheDocument()
+		fireEvent.click(screen.getByRole("button", { name: "Retry compaction" }))
+		await waitFor(() => expect(condense).toHaveBeenCalledTimes(1))
+	})
+
 	it("renders a tiny conversation as a neutral skipped notice, not a failure", () => {
 		render(<CompactionRow message={message({ status: "skipped", message: "Nothing to compact yet" })} />)
 		expect(screen.getByText("Compaction skipped: Nothing to compact yet")).toBeInTheDocument()

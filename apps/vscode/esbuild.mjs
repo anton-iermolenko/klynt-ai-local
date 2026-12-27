@@ -4,6 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
 import { generateNotices, PLUGIN_RUNTIME_INPUTS } from "../../scripts/third-party-notices/index.ts"
+import { copyBundledSamplePlugins } from "../../sdk/scripts/sample-plugins.ts"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -172,6 +173,7 @@ function copyPluginRuntime() {
 	const destination = path.join(destDir, "plugin-runtime")
 	fs.rmSync(destination, { recursive: true, force: true })
 	fs.cpSync(source, destination, { recursive: true })
+	copyBundledSamplePlugins(path.join(destDir, "sample-plugins"))
 }
 
 async function main() {

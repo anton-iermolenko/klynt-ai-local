@@ -7,20 +7,30 @@
  * tokenizer used for tests; replace it with a real DeepSeek tokenizer export
  * under the same path to count production traffic.
  *
- * Install: copy this file to `<CLINE_DIR>/plugins/deepseek-v41-tokenizer.ts` and
- * copy `tokenizer.json` to
- * `<CLINE_DIR>/data/tokenizers/deepseek-v41/tokenizer.json`.
+ * Install: published CLI/VSIX builds list this sample automatically from their
+ * bundled `sample-plugins` folder, where the tokenizer fixture sits beside it.
+ * In a source checkout, copy this file to
+ * `<CLINE_DIR>/plugins/deepseek-v41-tokenizer.ts` and copy `tokenizer.json` to
+ * `<CLINE_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or place the
+ * fixture next to the plugin). Set `DEEPSEEK_V41_TOKENIZER_PATH` to override.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 type MarkerSet = {
 	format: string;
 	charsPerToken: number;
 	markers: Record<
-		"system" | "user" | "assistant" | "tool" | "tools_open" | "tools_close" | "end",
+		| "system"
+		| "user"
+		| "assistant"
+		| "tool"
+		| "tools_open"
+		| "tools_close"
+		| "end",
 		string
 	>;
 };
@@ -30,10 +40,25 @@ function clineDir(): string {
 }
 
 function tokenizerPath(): string {
-	return (
-		process.env.DEEPSEEK_V41_TOKENIZER_PATH ||
-		join(clineDir(), "data", "tokenizers", "deepseek-v41", "tokenizer.json")
+	const configured = process.env.DEEPSEEK_V41_TOKENIZER_PATH?.trim();
+	if (configured) return configured;
+	const userPath = join(
+		clineDir(),
+		"data",
+		"tokenizers",
+		"deepseek-v41",
+		"tokenizer.json",
 	);
+	if (existsSync(userPath)) return userPath;
+	try {
+		const bundledPath = fileURLToPath(
+			new URL("./deepseek-v41-tokenizer/tokenizer.json", import.meta.url),
+		);
+		if (existsSync(bundledPath)) return bundledPath;
+	} catch {
+		// A virtual module location without a file URL falls back to the error below.
+	}
+	return userPath;
 }
 
 function loadTokenizer(): { raw: Buffer; parsed: MarkerSet } {
@@ -105,7 +130,11 @@ function renderTranscript(
 	const messages = Array.isArray(input.messages) ? input.messages : [];
 	for (const entry of messages) {
 		if (!entry || typeof entry !== "object") continue;
-		const message = entry as { role?: string; content?: unknown; tool_calls?: unknown };
+		const message = entry as {
+			role?: string;
+			content?: unknown;
+			tool_calls?: unknown;
+		};
 		const role =
 			message.role === "assistant"
 				? markers.assistant
@@ -170,8 +199,7 @@ const plugin = {
 					{
 						model: String(input.model ?? ""),
 						messages: input.messages,
-						system:
-							typeof input.system === "string" ? input.system : undefined,
+						system: typeof input.system === "string" ? input.system : undefined,
 						tools: input.tools,
 					},
 					parsed.markers,

@@ -6,6 +6,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 from types import SimpleNamespace
 
@@ -200,6 +201,29 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(record["sourceCommit"], "new-source")
                 self.assertEqual(record["extensionId"], "aiermolenko.klynt")
                 self.assertTrue(all(call.args[0][1:3] == ["rev-parse", "--verify"] for call in command.call_args_list))
+
+    def test_bundled_sample_plugins_are_verified_in_cli_bundle_vsix_and_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            vsix = root / "fixture.vsix"
+            package = root / "package"
+            (package / "bin").mkdir(parents=True)
+            (package / "bin/klynt").write_bytes(b"binary\n" + b"\n".join(release.BUNDLED_SAMPLE_PLUGIN_MARKERS))
+            with zipfile.ZipFile(vsix, "w") as archive:
+                for relative in release.BUNDLED_SAMPLE_PLUGIN_FILES:
+                    payload = ("sample:" + relative).encode()
+                    source = root / "sdk/examples/plugins" / relative
+                    source.parent.mkdir(parents=True, exist_ok=True)
+                    source.write_bytes(payload)
+                    bundled = root / "apps/cli/dist/sample-plugins" / relative
+                    bundled.parent.mkdir(parents=True, exist_ok=True)
+                    bundled.write_bytes(payload)
+                    archive.writestr(f"extension/dist/sample-plugins/{relative}", payload)
+            with zipfile.ZipFile(vsix) as archive:
+                release.verify_bundled_sample_plugins(root, archive=archive, package=package)
+                (root / "apps/cli/dist/sample-plugins/searxng-search.ts").unlink()
+                with self.assertRaisesRegex(ValueError, "CLI bundle is missing bundled sample plugin"):
+                    release.verify_bundled_sample_plugins(root, archive=archive, package=package)
 
     def test_version_rejects_invalid_month_leading_zero_and_suffix(self):
         with tempfile.TemporaryDirectory() as directory:

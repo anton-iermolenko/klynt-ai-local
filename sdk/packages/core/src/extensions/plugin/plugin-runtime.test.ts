@@ -36,4 +36,31 @@ describe("plugin runtime discovery", () => {
 			"does not contain a complete plugin runtime",
 		);
 	});
+
+	it("finds bundled sample plugins next to the plugin runtime", async () => {
+		vi.stubEnv("CLINE_PLUGIN_RUNTIME_DIR", "./configured-runtime");
+		vi.stubEnv("CLINE_SAMPLE_PLUGINS_DIR", "");
+		vi.mocked(existsSync).mockReturnValue(true);
+		const { resolveBundledSamplePluginsDirectory } = await import(
+			"./plugin-runtime"
+		);
+		expect(resolveBundledSamplePluginsDirectory()).toBe(
+			resolve("./sample-plugins"),
+		);
+	});
+
+	it("accepts an explicit sample plugins directory and rejects an invalid one", async () => {
+		const { resolveBundledSamplePluginsDirectory } = await import(
+			"./plugin-runtime"
+		);
+		vi.stubEnv("CLINE_SAMPLE_PLUGINS_DIR", "./configured-samples");
+		vi.mocked(existsSync).mockReturnValue(true);
+		expect(resolveBundledSamplePluginsDirectory()).toBe(
+			resolve("./configured-samples"),
+		);
+		vi.mocked(existsSync).mockReturnValue(false);
+		expect(resolveBundledSamplePluginsDirectory).toThrow(
+			"CLINE_SAMPLE_PLUGINS_DIR does not contain bundled sample plugins",
+		);
+	});
 });

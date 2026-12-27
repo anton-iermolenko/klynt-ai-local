@@ -275,16 +275,43 @@ function CompactionDividerRow(props: {
 	// box: a single fixed-content text row keeps the renderer's diffing stable.
 	const ruleWidth = Math.max(2, Math.min(40, terminalWidth - label.length - 8));
 	return (
-		<box flexDirection="row">
-			{inProgress ? (
-				<box width={2}>
-					<spinner name="dots" color={labelColor} />
-				</box>
-			) : (
-				<text fg="gray" content="── " />
-			)}
-			<text fg={labelColor} selectable content={label} />
-			<text fg="gray" content={` ${"─".repeat(ruleWidth)}`} />
+		<box flexDirection="column">
+			<box flexDirection="row">
+				{inProgress ? (
+					<box width={2}>
+						<spinner name="dots" color={labelColor} />
+					</box>
+				) : (
+					<text fg="gray" content="── " />
+				)}
+				<text fg={labelColor} selectable content={label} />
+				<text fg="gray" content={` ${"─".repeat(ruleWidth)}`} />
+			</box>
+			{entry.status === "failed" &&
+				(entry.message || entry.detail || entry.logHint || entry.retryable) && (
+					<box flexDirection="column" paddingLeft={2}>
+						{entry.message && (
+							<text fg="red" selectable>
+								{entry.message}
+							</text>
+						)}
+						{entry.detail && entry.detail !== entry.message && (
+							<text fg="gray" selectable>
+								{`Details: ${entry.detail}`}
+							</text>
+						)}
+						{entry.retryable && (
+							<text fg="yellow" selectable>
+								{"Transient failure — send a message or run /compact to retry."}
+							</text>
+						)}
+						{entry.logHint && (
+							<text fg="gray" selectable>
+								{entry.logHint}
+							</text>
+						)}
+					</box>
+				)}
 		</box>
 	);
 }

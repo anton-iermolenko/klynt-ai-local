@@ -21,6 +21,7 @@ import {
 	type PluginHookErrorMode,
 	type PluginRegistry,
 } from "./plugin-registry";
+import { resolveBundledSamplePluginsDirectory } from "./plugin-runtime";
 import { loadSandboxedPlugins } from "./plugin-sandbox";
 import type { PluginTargeting } from "./plugin-targeting";
 
@@ -34,7 +35,12 @@ const INSTALLED_PACKAGE_DIRECTORY_NAME = "package";
 export function resolvePluginConfigSearchPaths(
 	workspacePath?: string,
 ): string[] {
-	return resolvePluginConfigSearchPathsFromShared(workspacePath);
+	const paths = [...resolvePluginConfigSearchPathsFromShared(workspacePath)];
+	const bundledSamples = resolveBundledSamplePluginsDirectory();
+	if (bundledSamples) {
+		paths.push(bundledSamples);
+	}
+	return dedupePaths(paths);
 }
 
 export function discoverPluginModulePaths(directoryPath: string): string[] {
@@ -384,7 +390,6 @@ export async function resolveAndLoadAgentPlugins(
 				workspaceInfo: options.workspaceInfo,
 				automation: options.automation,
 				logger: options.logger,
-
 			},
 		});
 		return {

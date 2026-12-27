@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { basename, join } from "node:path"
+import { basename, dirname, join, resolve, sep } from "node:path"
 import {
 	type CoreSettingsItem,
 	createCoreSettingsService,
 	isPluginUninstallable,
+	resolveBundledSamplePluginsDirectory,
 	resolvePluginConfigSearchPaths,
 } from "@cline/core"
 import { PluginInfo, PluginListResponse, PluginToolInfo } from "@shared/proto/cline/plugins"
@@ -61,29 +62,50 @@ function searxngConfigPresent(): boolean {
 	}
 }
 
-function tokenizerFixturePresent(): boolean {
+function tokenizerFixturePresent(pluginPath: string | undefined): boolean {
 	const configured = process.env.DEEPSEEK_V41_TOKENIZER_PATH?.trim()
 	if (configured) {
 		return existsSync(configured)
 	}
 	const clineDir = process.env.CLINE_DIR?.trim() || join(homedir(), ".cline")
-	return existsSync(join(clineDir, "data", "tokenizers", "deepseek-v41", "tokenizer.json"))
+	if (existsSync(join(clineDir, "data", "tokenizers", "deepseek-v41", "tokenizer.json"))) {
+		return true
+	}
+	// Bundled and source-adjacent copies carry the fixture beside the plugin file.
+	return Boolean(pluginPath && existsSync(join(dirname(pluginPath), "deepseek-v41-tokenizer", "tokenizer.json")))
 }
 
-function pluginNeedsConfig(name: string): string | undefined {
-	const lower = name.toLowerCase()
+function pluginNeedsConfig(item: CoreSettingsItem): string | undefined {
+	const lower = item.name.toLowerCase()
 	if (lower.includes("searxng-search") && !searxngConfigPresent()) {
 		return "Set baseUrl in searxng.json (or CLINE_SEARXNG_CONFIG) to use SearXNG search."
 	}
-	if (lower.includes("deepseek-v41-tokenizer") && !tokenizerFixturePresent()) {
+	if (lower.includes("deepseek-v41-tokenizer") && !tokenizerFixturePresent(item.path)) {
 		return "Tokenizer fixture is missing. Add data/tokenizers/deepseek-v41/tokenizer.json or set DEEPSEEK_V41_TOKENIZER_PATH."
 	}
 	return undefined
 }
 
+function isBundledSamplePluginPath(pluginPath: string): boolean {
+	try {
+		const bundledDirectory = resolveBundledSamplePluginsDirectory()
+		if (!bundledDirectory) {
+			return false
+		}
+		const root = resolve(bundledDirectory)
+		const normalized = resolve(pluginPath)
+		return normalized === root || normalized.startsWith(`${root}${sep}`)
+	} catch {
+		return false
+	}
+}
+
 function pluginSource(item: CoreSettingsItem): string {
 	if (item.source === "workspace" || item.source === "workspace-plugin") {
 		return "workspace"
+	}
+	if (isBundledSamplePluginPath(item.path)) {
+		return "bundled"
 	}
 	if (item.path.includes(`${join("plugins", "_installed")}`) || item.path.includes("/_installed/")) {
 		return "installed"
@@ -120,7 +142,7 @@ function toPluginInfo(item: CoreSettingsItem, pluginTools: CoreSettingsItem[], w
 		capabilities.add("tokenCounter")
 	}
 	const failed = contributions?.inspectionStatus === "failed"
-	const needsConfig = enabled && !failed ? pluginNeedsConfig(item.name) : undefined
+	const needsConfig = enabled && !failed ? pluginNeedsConfig(item) : undefined
 	const state = !enabled ? "disabled" : failed ? "failed" : needsConfig ? "needs_config" : "ready"
 	const error = failed
 		? sanitizePluginError(item.loadError ?? "Plugin failed to initialize.")

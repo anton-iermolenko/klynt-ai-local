@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	buildCompactionFailureFields,
 	formatCompactionDividerLabel,
 	formatTokenCount,
 	parseCompactionNoticeMetadata,
@@ -164,5 +165,53 @@ describe("formatCompactionDividerLabel", () => {
 				status: "completed",
 			}),
 		).toBe("Context compacted (manual)");
+	});
+});
+
+describe("buildCompactionFailureFields", () => {
+	it("classifies a transient auto failure with retry outcome and log pointer", () => {
+		const error = Object.assign(new Error("upstream timeout"), { status: 503 });
+		const fields = buildCompactionFailureFields(error, {
+			attempts: 2,
+			logPath: "/tmp/klynt.log",
+		});
+		expect(fields).toMatchObject({
+			status: "failed",
+			failureClass: "provider_transient",
+			httpStatus: 503,
+			retryable: true,
+			attempts: 2,
+			logHint: "See /tmp/klynt.log for details.",
+		});
+		expect(fields.message).toContain("Tried twice.");
+		expect(fields.message).toContain("See /tmp/klynt.log for details.");
+	});
+
+	it("maps cancellation to cancelled without an error message", () => {
+		const fields = buildCompactionFailureFields(
+			Object.assign(new Error("aborted"), { name: "AbortError" }),
+			{ logPath: "/tmp/klynt.log" },
+		);
+		expect(fields).toMatchObject({
+			status: "cancelled",
+			failureClass: "cancelled",
+			retryable: false,
+			attempts: 1,
+			message: undefined,
+		});
+	});
+
+	it("classifies auth failures as non-retryable", () => {
+		const fields = buildCompactionFailureFields(
+			Object.assign(new Error("unauthorized"), { status: 401 }),
+			{ logPath: "/tmp/klynt.log" },
+		);
+		expect(fields).toMatchObject({
+			status: "failed",
+			failureClass: "provider_auth",
+			httpStatus: 401,
+			retryable: false,
+			attempts: 1,
+		});
 	});
 });

@@ -11,6 +11,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { $ } from "bun";
 import { resolveSdkRuntimeBuildId } from "../../../sdk/packages/core/scripts/runtime-build-id";
+import { copyBundledSamplePlugins } from "../../../sdk/scripts/sample-plugins";
 
 import { buildDashboardRuntimeDirectory } from "./dashboard-runtime";
 
@@ -102,6 +103,8 @@ export async function compileCliBinary(
 		tmpDir,
 		input.outfile.endsWith(".exe") ? "klynt.exe" : "klynt",
 	);
+	const bundledSamples = join(tmpDir, "sample-plugins");
+	copyBundledSamplePlugins(bundledSamples);
 
 	const previousCwd = process.cwd();
 	process.chdir(scratchRoot);
@@ -116,7 +119,7 @@ export async function compileCliBinary(
 			compile: {
 				target: input.bunTarget,
 				outfile: tmpOutfile,
-				assets: [pluginRuntime, dashboardRuntime],
+				assets: [pluginRuntime, dashboardRuntime, bundledSamples],
 				// Plugins import SDK packages from the runtime tree; let Bun resolve
 				// their package exports without falling back to transpiling the SDK.
 				autoloadPackageJson: true,
@@ -137,6 +140,9 @@ export async function compileCliBinary(
 				// compile.assets keeps each directory tree under its basename.
 				__CLINE_PLUGIN_RUNTIME_DIR__: JSON.stringify(
 					`${bunfsRoot}plugin-runtime`,
+				),
+				__CLINE_SAMPLE_PLUGINS_DIR__: JSON.stringify(
+					`${bunfsRoot}sample-plugins`,
 				),
 				__CLINE_DASHBOARD_RUNTIME_DIR__: JSON.stringify(`${bunfsRoot}webview`),
 			},
