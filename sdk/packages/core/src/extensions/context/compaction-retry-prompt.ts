@@ -163,7 +163,7 @@ export function parseCompactionRetryPromptSections(text: string): {
 function readPromptFile(path: string):
 	| { ok: true; text: string; bytes: number; modifiedMs: number }
 	| { ok: false; reason: CompactionRetryPromptFallbackReason; modifiedMs?: number } {
-	let stat;
+	let stat: ReturnType<typeof statSync>;
 	try {
 		stat = statSync(path);
 	} catch {

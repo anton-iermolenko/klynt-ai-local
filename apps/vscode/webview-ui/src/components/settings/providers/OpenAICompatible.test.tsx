@@ -33,6 +33,45 @@ vi.mock("@/services/grpc-client", () => ({
 	ModelsServiceClient: {
 		refreshOpenAiCompatibleModels: mocks.refreshOpenAiCompatibleModels,
 	},
+	StateServiceClient: {
+		acknowledgeLocalInferenceP2Migration: vi.fn(async () => undefined),
+		editCompactionRetryPrompt: vi.fn(async () => ({ path: "" })),
+		getCompactionRetryPrompt: vi.fn(async () => ({
+			engine: "openai-compatible",
+			enabled: false,
+			path: "",
+			exists: false,
+			source: "builtin",
+			usingBuiltin: true,
+			fallbackReason: "missing",
+		})),
+		getTokenCounterPlugins: vi.fn(async () => ({ plugins: [] })),
+		probeLocalInferenceTokenCounting: vi.fn(async () => ({
+			status: "not_supported",
+			source: "estimate",
+			httpStatus: 404,
+			elapsedMs: 1,
+			engine: "openai-compatible",
+		})),
+		resetCompactionRetryPrompt: vi.fn(async () => ({
+			engine: "openai-compatible",
+			enabled: false,
+			path: "",
+			exists: false,
+			source: "builtin",
+			usingBuiltin: true,
+			fallbackReason: "missing",
+		})),
+		setCompactionRetryPromptEnabled: vi.fn(async () => ({
+			engine: "openai-compatible",
+			enabled: true,
+			path: "",
+			exists: false,
+			source: "builtin",
+			usingBuiltin: true,
+			fallbackReason: "missing",
+		})),
+	},
 }))
 
 vi.mock("../utils/useApiConfigurationHandlers", () => ({

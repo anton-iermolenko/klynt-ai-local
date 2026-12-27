@@ -23,6 +23,26 @@ vi.mock("@/services/grpc-client", () => ({
 		refreshOpenAiCompatibleModels: mocks.refreshOpenAiCompatibleModels,
 		writeProviderConfig: mocks.writeProviderConfig,
 	},
+	StateServiceClient: {
+		getTokenCounterPlugins: vi.fn(async () => ({ plugins: [] })),
+		probeLocalInferenceTokenCounting: vi.fn(async () => ({
+			status: "not_supported",
+			source: "estimate",
+			httpStatus: 404,
+			elapsedMs: 1,
+			engine: "litellm",
+		})),
+		getCompactionRetryPrompt: vi.fn(async () => ({
+			engine: "litellm",
+			enabled: false,
+			path: "",
+			exists: false,
+			source: "builtin",
+			usingBuiltin: true,
+			fallbackReason: "missing",
+		})),
+		acknowledgeLocalInferenceP2Migration: vi.fn(async () => undefined),
+	},
 }))
 
 vi.mock("@/context/ExtensionStateContext", () => ({
