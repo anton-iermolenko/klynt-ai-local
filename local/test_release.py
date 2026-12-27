@@ -27,6 +27,23 @@ class ReleaseTests(unittest.TestCase):
             if relative != "assets/branding/klynt-banner.png":
                 self.assertTrue((root / relative).with_suffix(".svg").exists())
 
+    def test_pitch_is_synced_across_readme_about_release_and_extension_manifest(self):
+        root = Path(__file__).resolve().parent.parent
+        pitch = release.read_release(root)["description"]
+        self.assertTrue(pitch.startswith("Long execution, done right — Local AI first."))
+        self.assertLessEqual(len(pitch), 350)
+        self.assertNotIn("A workflow for sustained coding and investigation", pitch)
+
+        def normalized(relative):
+            return " ".join((root / relative).read_text().split())
+
+        self.assertIn(pitch, normalized("README.md"))
+        self.assertIn(pitch, normalized("apps/vscode/webview-ui/src/components/settings/sections/AboutSection.tsx"))
+        self.assertEqual(json.loads((root / release.MANIFESTS["extension"]).read_text())["description"], pitch)
+        for relative in ["README.md", "apps/vscode/webview-ui/src/components/settings/sections/AboutSection.tsx",
+                         "apps/vscode/package.json", "docs/klynt/differences.md", "docs/klynt/compaction.md"]:
+            self.assertNotIn("A workflow for sustained coding and investigation", normalized(relative))
+
     def test_current_tree_release_identity_and_packaging_surface(self):
         root = Path(__file__).resolve().parent.parent
         config = release.read_release(root)

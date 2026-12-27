@@ -15,7 +15,13 @@ describe("AboutSection", () => {
 		render(<AboutSection renderSectionHeader={() => null} version="2026.12.19" />)
 
 		expect(screen.getByText(/Klynt v2026\.12\.19/)).toBeInTheDocument()
-		expect(screen.getByText(/Built for Local AI\. — A workflow for sustained coding and investigation\./)).toBeInTheDocument()
+		expect(screen.getByText(/Built for Local AI\. — Long execution, done right\./)).toBeInTheDocument()
+		expect(
+			screen.getByText(
+				/Long execution, done right — Local AI first\. Klynt pairs polished lossy history compaction, selective reads into context, and stable background editing with goal-oriented, self-coordinated multi-role workflows on Epic\/Feature requirements\. Runs on single-GPU RTX 3090 \(Qwen3\.8 27B, Qwen4 35B MoE\) and multi-GPU \(Muse Ember 1\.1, DeepSeek v4\.1 1214\)\./,
+			),
+		).toBeInTheDocument()
+		expect(screen.queryByText(/A workflow for sustained coding and investigation/)).not.toBeInTheDocument()
 		expect(screen.getByText(/originally created by Cline Bot Inc\. and contributors/)).toBeInTheDocument()
 
 		const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"))

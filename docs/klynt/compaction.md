@@ -1,7 +1,8 @@
 # Compaction deep dive
 
-Klynt keeps a bounded working context for long coding and investigation
-sessions. Compaction is **always on and always agentic**: there is no Auto
+Klynt is built for long execution, and polished lossy history compaction is how
+it keeps long coding and investigation sessions inside the model's context
+window. Compaction is **always on and always agentic**: there is no Auto
 Compact on/off setting, no basic strategy selector and no CLI flag to disable
 it. The CLI TUI and the VS Code extension both run the same SDK compaction
 implementation.

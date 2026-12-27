@@ -33,11 +33,17 @@ const AboutSection = ({ version, extensionVariant, renderSectionHeader }: AboutS
 						)}
 					</h2>
 					<p className="text-sm text-description">
-						Built for Local AI. — A workflow for sustained coding and investigation.
+						Built for Local AI. — Long execution, done right.
 					</p>
 					<div className="flex justify-center my-2">
 						<img alt="Klynt artwork" className="max-w-[280px] rounded-lg" src={aboutArt} />
 					</div>
+					<p>
+						Long execution, done right — Local AI first. Klynt pairs polished lossy history compaction, selective
+						reads into context, and stable background editing with goal-oriented, self-coordinated multi-role
+						workflows on Epic/Feature requirements. Runs on single-GPU RTX 3090 (Qwen3.8 27B, Qwen4 35B MoE) and
+						multi-GPU (Muse Ember 1.1, DeepSeek v4.1 1214).
+					</p>
 					<p>
 						Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you already
 						run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or

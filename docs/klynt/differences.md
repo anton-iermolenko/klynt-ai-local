@@ -1,10 +1,13 @@
 # What makes Klynt different
 
-Klynt is a local-first derivative of Cline, reworked around local model endpoints,
-always-on context management and background execution. This page summarizes the
-differences that matter when you install, configure or use Klynt. For the exact
-flags and JSON schema, see [CLI flags](cli-flags.md) and
-[Configuration](configuration.md).
+Klynt is a local-first derivative of Cline, reworked for long execution:
+polished lossy history compaction, selective reads into context, stable
+background editing and goal-oriented, self-coordinated multi-role workflows on
+Epic/Feature requirements. It puts Local AI first — from single-GPU RTX 3090
+models such as Qwen3.8 27B and Qwen4 35B MoE to multi-GPU stacks such as Muse
+Ember 1.1 and DeepSeek v4.1 1214. This page summarizes the differences that
+matter when you install, configure or use Klynt. For the exact flags and JSON
+schema, see [CLI flags](cli-flags.md) and [Configuration](configuration.md).
 
 ## Local-first providers
 
