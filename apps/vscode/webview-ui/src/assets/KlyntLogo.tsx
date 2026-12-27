@@ -4,14 +4,15 @@ const KlyntLogo = (props: SVGProps<SVGSVGElement>) => (
 	<svg fill="none" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
 		<title>Klynt</title>
 		<path
-			d="M5.2 3.1V20.9M5.2 12L18.9 3.1M5.2 12L18.9 20.9"
+			d="M4.4 2.8V21.2M4.4 12L19.6 2.8M4.4 12L19.6 21.2"
 			fill="none"
 			stroke="currentColor"
-			strokeLinecap="square"
-			strokeWidth={3}
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeWidth={1.6}
 		/>
 		<path
-			d="M14.60 8.40 Q15.266 11.352 18.30 12.00 Q15.266 12.648 14.60 15.60 Q13.934 12.648 10.90 12.00 Q13.934 11.352 14.60 8.40 Z"
+			d="M14.70 8.80 Q15.34 11.36 17.90 12.00 Q15.34 12.64 14.70 15.20 Q14.06 12.64 11.50 12.00 Q14.06 11.36 14.70 8.80 Z"
 			fill="currentColor"
 		/>
 	</svg>

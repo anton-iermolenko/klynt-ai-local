@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img" aria-labelledby="title desc">
   <title id="title">Klynt</title>
-  <desc id="desc">Re-weighted monochrome Klynt glyph: light-stroke geometric K with a four-point flint spark in the open counter. Use the light variant on light backgrounds and the dark variant on dark backgrounds; the currentColor master follows the theme.</desc>
-  <path d="M5.2 3.1V20.9M5.2 12L18.9 3.1M5.2 12L18.9 20.9" fill="none" stroke="#FFF4E6" stroke-width="3.0" stroke-linecap="square"/>
-  <path fill="#FFF4E6" d="M14.60 8.40 Q15.266 11.352 18.30 12.00 Q15.266 12.648 14.60 15.60 Q13.934 12.648 10.90 12.00 Q13.934 11.352 14.60 8.40 Z"/>
+  <desc id="desc">Codicon-aligned Klynt monochrome glyph: thin-stroke geometric K with a small four-point flint spark in the open counter. Use the light variant on light backgrounds and the dark variant on dark backgrounds; the currentColor master follows the theme.</desc>
+  <path d="M4.4 2.8V21.2M4.4 12L19.6 2.8M4.4 12L19.6 21.2" fill="none" stroke="#FFF4E6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.70 8.80 Q15.34 11.36 17.90 12.00 Q15.34 12.64 14.70 15.20 Q14.06 12.64 11.50 12.00 Q14.06 11.36 14.70 8.80 Z" fill="#FFF4E6"/>
 </svg>

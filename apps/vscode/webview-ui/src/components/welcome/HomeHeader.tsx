@@ -1,5 +1,5 @@
 import { EmptyRequest } from "@shared/proto/cline/common"
-import KlyntLogo from "@/assets/KlyntLogo"
+import klyntMascotHero from "@/assets/klynt-mascot-hero.png"
 import { UiServiceClient } from "@/services/grpc-client"
 
 interface HomeHeaderProps {
@@ -19,9 +19,15 @@ const HomeHeader = ({ shouldShowQuickWins = false }: HomeHeaderProps) => {
 
 	return (
 		<div className="flex flex-col items-center mb-5">
-			<div className="my-7 flex flex-col items-center gap-3">
-				<KlyntLogo className="size-16" />
-				<span className="text-xl font-bold tracking-[-0.01em]">Klynt</span>
+			<div className="my-7 flex w-full justify-center">
+				<img
+					alt="Klynt mascot"
+					className="h-auto w-[168px] max-w-full select-none"
+					draggable={false}
+					height={888}
+					src={klyntMascotHero}
+					width={1024}
+				/>
 			</div>
 			<div className="text-center flex items-center justify-center px-4">
 				<h1 className="m-0 font-bold">{headingText}</h1>

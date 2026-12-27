@@ -100,16 +100,16 @@ describe("Klynt CLI mascot frames (schema 2)", () => {
 		const expectedAscii = [
 			"Klynt - local-first coding agent",
 			"",
-			"            .-.",
-			"           (fan)",
-			"             |",
-			"      .------+------.",
-			"     /   .-.   .-.   \\",
-			"    |    |o|   |o|    |",
-			"    |    '-'   '-'    |",
-			"    |       ___       |",
-			"     \\     '---'     /",
-			"      '-------------'",
+			"     .-----------------.",
+			"    /  .-.       .-.   \\",
+			"   |  ( o )     ( o )   |",
+			"   |   '-'       '-'    |",
+			"   |         _          |",
+			"   |        (_)         |",
+			"    \\    .---------.   /",
+			"     '-----------------'",
+			"        |         |",
+			"       '-----------'",
 			"",
 		].join("\n");
 		expect(KLYNT_MASCOT_ASCII).toBe(expectedAscii);
@@ -121,9 +121,9 @@ describe("Klynt CLI mascot frames (schema 2)", () => {
 		expect(asciiLines).toHaveLength(12);
 		const artRows = asciiLines.slice(2);
 		expect(artRows).toHaveLength(10);
-		expect(artRows).toContain("     /   .-.   .-.   \\");
-		expect(artRows).toContain("     \\     '---'     /");
-		for (const row of artRows) expect(row.length).toBeLessThanOrEqual(23);
+		expect(artRows).toContain("   |  ( o )     ( o )   |");
+		expect(artRows).toContain("    \\    .---------.   /");
+		for (const row of artRows) expect(row.length).toBeLessThanOrEqual(25);
 	});
 
 	it("rejects malformed schema-2 payloads with descriptive errors", () => {
