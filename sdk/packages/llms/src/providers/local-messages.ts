@@ -1,15 +1,34 @@
 import {
 	COMPACTION_MODEL_PROFILE_ID,
+	type EngineDescriptor,
 	type LocalInferenceSettings,
 } from "@cline/shared";
+import { applyOpenAiStyleControls } from "./local-openai";
 
-/** These counters accept typed Messages controls, not arbitrary template kwargs. */
-export function normalizeCountedMessagesRequest(
+/** Shared Anthropic Messages codec, driven by the engine descriptor. */
+export function normalizeAnthropicMessagesRequest(
 	body: Record<string, unknown>,
-	engine: "seppia" | "omlx" | "anthropic-compatible",
+	descriptor: EngineDescriptor,
 	settings: LocalInferenceSettings,
 ): Record<string, unknown> {
 	const out = { ...body };
+	if (descriptor.thinking.transport === "chat-template") {
+		// Native Messages endpoints that still accept chat-template controls.
+		delete out.thinking;
+		if (descriptor.thinking.loopGuard !== undefined)
+			out.loop_guard = descriptor.thinking.loopGuard;
+		applyOpenAiStyleControls(out, descriptor, settings, false);
+		return out;
+	}
+	return normalizeTypedMessagesRequest(out, descriptor, settings);
+}
+
+/** Typed Messages controls: thinking objects, output_config effort and OpenAI samplers. */
+function normalizeTypedMessagesRequest(
+	out: Record<string, unknown>,
+	descriptor: EngineDescriptor,
+	settings: LocalInferenceSettings,
+): Record<string, unknown> {
 	const supplied =
 		out.max_completion_tokens ?? out.max_tokens ?? settings.maxOutputTokens;
 	if (typeof supplied === "number")
@@ -19,10 +38,12 @@ export function normalizeCountedMessagesRequest(
 	delete out.thinking;
 	delete out.reasoning_effort;
 	const format =
-		engine === "anthropic-compatible"
-			? (settings.reasoningFormat ?? "thinking")
-			: "thinking";
-	if (engine === "anthropic-compatible") {
+		descriptor.thinking.reasoningFormatOptions !== undefined
+			? (settings.reasoningFormat ??
+				descriptor.thinking.defaultReasoningFormat ??
+				"thinking")
+			: (descriptor.thinking.defaultReasoningFormat ?? "thinking");
+	if (descriptor.thinking.normalizeOutputConfig) {
 		delete out.reasoning;
 		if (out.output_config && typeof out.output_config === "object") {
 			const outputConfig = {
@@ -42,7 +63,7 @@ export function normalizeCountedMessagesRequest(
 	delete kwargs.reasoning_effort;
 	if (Object.keys(kwargs).length)
 		throw new Error(
-			`${engine} counted Messages does not support per-request chat template overrides`,
+			`${descriptor.engine} counted Messages does not support per-request chat template overrides`,
 		);
 	delete out.chat_template_kwargs;
 
@@ -64,7 +85,7 @@ export function normalizeCountedMessagesRequest(
 				? 0
 				: settings.thinkingBudgetTokens;
 		if (
-			engine === "anthropic-compatible" &&
+			descriptor.thinking.normalizeOutputConfig &&
 			budget &&
 			effort &&
 			!["none", "off"].includes(effort)
@@ -84,15 +105,18 @@ export function normalizeCountedMessagesRequest(
 		else if (budget) out.thinking = { type: "enabled", budget_tokens: budget };
 		else if (enabled === true) out.thinking = { type: "adaptive" };
 		if (enabled !== false && effort && !["none", "off"].includes(effort)) {
-			if (engine === "seppia")
+			if (descriptor.thinking.rejectsReasoningEffort)
 				throw new Error(
-					"Seppia Messages supports thinking on/off and a budget, not reasoning effort",
+					`${descriptor.displayName} Messages supports thinking on/off and a budget, not reasoning effort`,
 				);
-			out.output_config = { ...((out.output_config as object) ?? {}), effort };
+			if (descriptor.thinking.effortField === "output_config")
+				out.output_config = {
+					...((out.output_config as object) ?? {}),
+					effort,
+				};
 		}
 	}
-	// Generic Messages endpoints and oMLX expose the standard Anthropic samplers.
-	const sampling = {
+	const samplingWire: Record<string, string> = {
 		temperature: "temperature",
 		topP: "top_p",
 		topK: "top_k",
@@ -100,15 +124,22 @@ export function normalizeCountedMessagesRequest(
 		presencePenalty: "presence_penalty",
 		frequencyPenalty: "frequency_penalty",
 		repeatPenalty: "repeat_penalty",
-	} as const;
-	for (const [key, wire] of Object.entries(sampling)) {
-		const value = settings[key as keyof typeof sampling];
-		if (engine !== "seppia" && !["temperature", "topP", "topK"].includes(key)) {
-			if (value !== undefined || out[wire] !== undefined)
-				throw new Error(
-					`${engine === "omlx" ? "oMLX" : "Anthropic-compatible"} Messages does not support ${wire}; configure it on the server instead`,
-				);
-		} else if (value !== undefined) out[wire] = value;
+	};
+	for (const [key, wire] of Object.entries(samplingWire)) {
+		const value = settings[key as keyof LocalInferenceSettings];
+		if (
+			descriptor.sampling.fields.includes(
+				key as (typeof descriptor.sampling.fields)[number],
+			)
+		) {
+			if (value !== undefined) out[wire] = value;
+		} else if (
+			descriptor.sampling.rejectUnsupported &&
+			(value !== undefined || out[wire] !== undefined)
+		)
+			throw new Error(
+				`${descriptor.displayName} Messages does not support ${wire}; configure it on the server instead`,
+			);
 	}
 	return out;
 }

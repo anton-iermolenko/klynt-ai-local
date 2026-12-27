@@ -201,8 +201,10 @@ explicit values remain overrides.
   active execution profile. It shows the history summary output allowance as
   read-only (fixed to `7.5%` of the selected profile's context), exposes chunk
   size (default `max(12,000, 10% × C)`) and notes to merge (default 3), keeps
-  sampling parameters editable, and lists the provider-specific thinking-off
-  forcing parameters read-only. The misleading target/summarized-history input
+  sampling parameters the engine accepts editable (engine-defined settings from
+  the descriptor table in [configuration.md](configuration.md#engine-descriptor-contract)
+  are hidden), and lists the provider-specific thinking-off forcing parameters
+  read-only. The misleading target/summarized-history input
   fields and the context breakdown were removed; the counting margin is
   `bufferTokens`.
 - The task header's context-window display shows current usage and, when

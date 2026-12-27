@@ -25,6 +25,7 @@ import {
 	generatedMediaModalityFromMediaType,
 	modelSupportsToolCalling,
 	parseJsonStream,
+	resolveEngineDescriptor,
 	sanitizeSurrogates,
 	usesImageGenerationOperation,
 	validateAndReserveBase64Media,
@@ -2028,14 +2029,15 @@ function createAiSdkProvider(
 			// Keep native and local CLI transports authoritative for their models.
 			const kind = resolveModelProviderKind(defaultKind, context);
 			const declaredEngine = context.provider.metadata?.localInferenceEngine;
+			const declaredDescriptor = declaredEngine
+				? resolveEngineDescriptor(declaredEngine)
+				: undefined;
 			const nativeEngine =
-				declaredEngine &&
-				(["vllm", "llama.cpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-					declaredEngine,
-				) ||
+				declaredDescriptor &&
+				(declaredDescriptor.tokenCount.kind === "tokenized" ||
 					config.options?.localInference ||
 					context.model.metadata?.localInference)
-					? declaredEngine
+					? declaredDescriptor.engine
 					: undefined;
 			const nativeSettings = {
 				...((config.options?.localInference ??
@@ -2292,44 +2294,41 @@ function createAiSdkProvider(
 					},
 				});
 				stream = (await streamText({
-							model: withEmptyResponseRetry(
-								provider.operations.language(context.model.id),
-								request.inputTokenCountOnly
-									? false
-									: provider.retryEmptyResponses,
-								context.logger,
-							) as never,
-							messages: messages as never,
-							...(useSystemOption ? { system: systemPrompt } : {}),
-							...(tools ? { tools } : {}),
-							abortSignal: request.signal,
-							maxRetries: request.inputTokenCountOnly
-								? 0
-								: MODEL_REQUEST_MAX_RETRIES,
-							experimental_repairToolCall: repairMalformedToolCall as never,
+					model: withEmptyResponseRetry(
+						provider.operations.language(context.model.id),
+						request.inputTokenCountOnly ? false : provider.retryEmptyResponses,
+						context.logger,
+					) as never,
+					messages: messages as never,
+					...(useSystemOption ? { system: systemPrompt } : {}),
+					...(tools ? { tools } : {}),
+					abortSignal: request.signal,
+					maxRetries: request.inputTokenCountOnly
+						? 0
+						: MODEL_REQUEST_MAX_RETRIES,
+					experimental_repairToolCall: repairMalformedToolCall as never,
 
-							providerOptions: providerOptions as never,
-							...(provider.executesModelTools && activeModelTools.length
-								? { stopWhen: stepCountIs(8) }
-								: {}),
-							...requestConfig,
-							streamRetries: MODEL_STREAM_MAX_RETRIES,
-							...(portableReasoning ? { reasoning: portableReasoning } : {}),
-							onLanguageModelCallStart: () => {
-								capturedError.current = undefined;
-							},
-							onError: ({ error: streamError }) => {
-								const captured = captureStreamError(streamError);
-								capturedError.current = captured;
-							},
-							onAbort: async ({ reason }) => {
-								if (!isTimeoutReason(reason)) return;
-								const captured = captureStreamError(reason, "timeout");
-								capturedError.current = captured;
-								await reportError(captured);
-							},
-					}
-				)) as unknown as AiSdkStreamResult;
+					providerOptions: providerOptions as never,
+					...(provider.executesModelTools && activeModelTools.length
+						? { stopWhen: stepCountIs(8) }
+						: {}),
+					...requestConfig,
+					streamRetries: MODEL_STREAM_MAX_RETRIES,
+					...(portableReasoning ? { reasoning: portableReasoning } : {}),
+					onLanguageModelCallStart: () => {
+						capturedError.current = undefined;
+					},
+					onError: ({ error: streamError }) => {
+						const captured = captureStreamError(streamError);
+						capturedError.current = captured;
+					},
+					onAbort: async ({ reason }) => {
+						if (!isTimeoutReason(reason)) return;
+						const captured = captureStreamError(reason, "timeout");
+						capturedError.current = captured;
+						await reportError(captured);
+					},
+				})) as unknown as AiSdkStreamResult;
 
 				// Suppress dangling promise rejections (finishReason, totalUsage, steps, etc.)
 				// BEFORE iterating. The AI SDK rejects these DelayedPromises inside the stream's

@@ -11,9 +11,9 @@ import { basename, dirname } from "node:path";
 import {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
+	getEngineDescriptor,
 	type LocalModelProfileId,
 	LocalModelProfileIdSchema,
-	localInferenceEngine,
 	resolveLocalModelBudget,
 } from "@cline/shared";
 import { resolveProviderSettingsPath } from "@cline/shared/storage";
@@ -150,7 +150,7 @@ function normalizeLocalProfiles(
 ): StoredProviderSettings {
 	let migratedFromP2 = false;
 	for (const [providerId, entry] of Object.entries(state.providers)) {
-		if (!localInferenceEngine(providerId)) continue;
+		if (!getEngineDescriptor(providerId)) continue;
 		for (const slots of Object.values(entry.localModelProfileSlots ?? {})) {
 			if (slots.selected === COMPACTION_MODEL_PROFILE_ID) {
 				slots.selected = "default";
@@ -308,14 +308,14 @@ export class ProviderSettingsManager {
 		if (
 			(options.localModelProfile !== undefined ||
 				options.localModelProfileSlot !== undefined) &&
-			!localInferenceEngine(providerId)
+			!getEngineDescriptor(providerId)
 		)
 			throw new Error("Model profiles require a native local provider");
 		if (options.localModelProfile === COMPACTION_MODEL_PROFILE_ID)
 			throw new Error(
 				"Compaction is not an execution profile; choose Default or Profile 1.",
 			);
-		if (localInferenceEngine(providerId)) {
+		if (getEngineDescriptor(providerId)) {
 			const old = previousEntry?.settings;
 			const oldKey = old?.model
 				? localModelProfileKey(old.baseUrl, old.model)
@@ -352,15 +352,8 @@ export class ProviderSettingsManager {
 					mergeLocalDefaults(
 						getLocalModelDefaults(validatedSettings.baseUrl, model, providerId),
 						{
-							...(![
-								"vllm",
-								"llamacpp",
-								"qengine",
-								"ninfer",
-								"ninfer-all",
-								"seppia",
-								"omlx",
-							].includes(providerId)
+							...(getEngineDescriptor(providerId)?.tokenCount.kind !==
+							"tokenized"
 								? { inputTokenCounting: false }
 								: {}),
 							...(oldKey === undefined || oldKey === key
@@ -440,7 +433,7 @@ export class ProviderSettingsManager {
 				...previous.providers,
 				[providerId]: {
 					settings: validatedSettings,
-					...(localInferenceEngine(providerId)
+					...(getEngineDescriptor(providerId)
 						? {
 								localModelProfiles,
 								...(Object.keys(localModelProfileSlots).length
@@ -550,7 +543,7 @@ export class ProviderSettingsManager {
 		const normalizedProviderId = normalizePersistedProviderId(providerId);
 		const entry = this.read().providers[normalizedProviderId];
 		const model = modelId ?? entry?.settings.model;
-		return entry && model && localInferenceEngine(normalizedProviderId)
+		return entry && model && getEngineDescriptor(normalizedProviderId)
 			? (entry.localModelProfileSlots?.[
 					localModelProfileKey(entry.settings.baseUrl, model)
 				]?.selected ?? "default")
@@ -573,7 +566,7 @@ export class ProviderSettingsManager {
 	): import("@cline/shared").LocalInferenceSettings | undefined {
 		const normalizedProviderId = normalizePersistedProviderId(providerId);
 		const entry = this.read().providers[normalizedProviderId];
-		if (!entry || !localInferenceEngine(normalizedProviderId)) return undefined;
+		if (!entry || !getEngineDescriptor(normalizedProviderId)) return undefined;
 		if (entry.settings.model === modelId) return entry.settings.localInference;
 		const key = localModelProfileKey(entry.settings.baseUrl, modelId);
 		const slots = entry.localModelProfileSlots?.[key];
@@ -597,7 +590,7 @@ export class ProviderSettingsManager {
 	): import("@cline/shared").LocalInferenceSettings | undefined {
 		const normalizedProviderId = normalizePersistedProviderId(providerId);
 		const entry = this.read().providers[normalizedProviderId];
-		if (!entry || !localInferenceEngine(normalizedProviderId)) return undefined;
+		if (!entry || !getEngineDescriptor(normalizedProviderId)) return undefined;
 		const key = localModelProfileKey(entry.settings.baseUrl, modelId);
 		const slots = entry.localModelProfileSlots?.[key];
 		if (profileId === "default") {
@@ -613,7 +606,7 @@ export class ProviderSettingsManager {
 		config: ProviderConfig,
 		profileId: LocalModelProfileId,
 	): ProviderConfig {
-		if (!localInferenceEngine(config.providerId)) return config;
+		if (!getEngineDescriptor(config.providerId)) return config;
 		const state = this.read();
 		const entry = state.providers[config.providerId];
 		const baseUrl = config.baseUrl ?? entry?.settings.baseUrl;
@@ -642,15 +635,8 @@ export class ProviderSettingsManager {
 					: slots?.[profileId];
 		const settings = applyLocalModelProfile(
 			{
-				...(![
-					"vllm",
-					"llamacpp",
-					"qengine",
-					"ninfer",
-					"ninfer-all",
-					"seppia",
-					"omlx",
-				].includes(config.providerId)
+				...(getEngineDescriptor(config.providerId)?.tokenCount.kind !==
+				"tokenized"
 					? { inputTokenCounting: false }
 					: {}),
 				...structuredClone(saved ?? defaultSettings),
@@ -687,7 +673,7 @@ export class ProviderSettingsManager {
 			return undefined;
 		}
 		const defaults =
-			localInferenceEngine(normalizedProviderId) && settings.model
+			getEngineDescriptor(normalizedProviderId) && settings.model
 				? getLocalModelDefaults(
 						settings.baseUrl,
 						settings.model,
@@ -706,22 +692,14 @@ export class ProviderSettingsManager {
 				: undefined;
 		const config = toProviderConfig({ ...settings, localInference }, options);
 		applyLocalModelLimits(config, this);
-		if (localInferenceEngine(normalizedProviderId) && settings.model) {
+		if (getEngineDescriptor(normalizedProviderId) && settings.model) {
 			const previousModel = config.knownModels?.[settings.model];
 			const local = {
 				...config.localInference,
 				contextWindow:
 					config.localInference?.contextWindow ?? previousModel?.contextWindow,
-				...(![
-					"vllm",
-					"llamacpp",
-					"qengine",
-					"ninfer",
-					"ninfer-all",
-					"seppia",
-					"omlx",
-				].includes(normalizedProviderId) &&
-				config.localInference?.inputTokenCounting === undefined
+				...(getEngineDescriptor(normalizedProviderId)?.tokenCount.kind !==
+					"tokenized" && config.localInference?.inputTokenCounting === undefined
 					? { inputTokenCounting: false }
 					: {}),
 			};

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	assertEngineDescriptorInvariants,
+	getEngineDescriptor,
+} from "./engine-descriptors";
 
 export const DEFAULT_LOCAL_OUTPUT_TOKENS = 8_000;
 /** Default normal output share of the profile context window. */
@@ -203,6 +207,8 @@ export const LOCAL_FIRST_PROVIDER_IDS = [
 ] as const;
 export type LocalFirstProviderId = (typeof LOCAL_FIRST_PROVIDER_IDS)[number];
 
+assertEngineDescriptorInvariants(LOCAL_FIRST_PROVIDER_IDS);
+
 /** Legacy provider ID aliases normalized to the canonical D2 IDs. */
 export const LOCAL_PROVIDER_ALIASES: Readonly<
 	Record<string, LocalFirstProviderId>
@@ -238,11 +244,8 @@ export function localInferenceEngine(
 	provider: string,
 ): LocalInferenceEngine | undefined {
 	const canonical = normalizeLocalProviderId(provider);
-	if (canonical === "llamacpp") return "llama.cpp";
-	if (canonical === "ninfer-all") return "ninfer";
-	return isLocalHostingProvider(canonical)
-		? (canonical as LocalInferenceEngine)
-		: undefined;
+	if (!isLocalHostingProvider(canonical)) return undefined;
+	return getEngineDescriptor(canonical)?.engine;
 }
 
 /** Declared counting APIs are separate from local provider/profile support. */
@@ -250,16 +253,13 @@ export function hasLocalInferenceTokenCounter(
 	provider: string,
 	settings?: LocalInferenceSettings,
 ): boolean {
-	const canonical = normalizeLocalProviderId(provider);
-	if (canonical === "litellm") return settings?.useServerTokenCounter === true;
-	if (canonical === "llama.cpp") {
+	const descriptor = getEngineDescriptor(provider);
+	if (!descriptor) return false;
+	if (descriptor.tokenCount.kind === "tokenized")
 		return settings?.inputTokenCounting !== false;
-	}
-	return (
-		["vllm", "llamacpp", "qengine", "ninfer-all", "seppia", "omlx"].includes(
-			canonical,
-		) && settings?.inputTokenCounting !== false
-	);
+	if (descriptor.tokenCount.kind === "bounded")
+		return settings?.useServerTokenCounter === true;
+	return false;
 }
 
 /** Retain reverse proxy mount paths when finding versionless native endpoints. */

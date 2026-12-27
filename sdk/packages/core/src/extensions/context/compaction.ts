@@ -2,6 +2,7 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	estimateRequestInputTokens,
+	getEngineDescriptor,
 	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
 	type RequestInputTokenCount,
@@ -329,9 +330,7 @@ export function createContextCompactionPrepareTurn(
 	const isLocal =
 		isLocalHostingProvider(providerId) &&
 		(localSettings !== undefined ||
-			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-				providerId,
-			));
+			getEngineDescriptor(providerId)?.tokenCount.kind === "tokenized");
 	const missingLocalContextMessage =
 		"Maximum context size is required: discover it from the server or enter it manually.";
 	const baseEstimateMessageTokens = createTokenEstimator();

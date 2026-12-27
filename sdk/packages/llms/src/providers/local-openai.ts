@@ -1,0 +1,221 @@
+import {
+	COMPACTION_MODEL_PROFILE_ID,
+	type EngineDescriptor,
+	type LocalInferenceSettings,
+} from "@cline/shared";
+import { encodeCompatibleNestedReasoning } from "./routing/reasoning-codecs";
+
+/** Shared OpenAI-compatible request codec, driven only by the engine descriptor. */
+export function normalizeOpenAiChatRequest(
+	body: Record<string, unknown>,
+	descriptor: EngineDescriptor,
+	settings: LocalInferenceSettings,
+	continueAssistantMessage = false,
+): Record<string, unknown> {
+	const out = { ...body };
+	applyOpenAiStyleControls(out, descriptor, settings, continueAssistantMessage);
+	return out;
+}
+
+/** Shared reasoning, sampling and output controls for chat-template style local APIs. */
+export function applyOpenAiStyleControls(
+	out: Record<string, unknown>,
+	descriptor: EngineDescriptor,
+	settings: LocalInferenceSettings,
+	continueAssistantMessage = false,
+): void {
+	if (continueAssistantMessage) {
+		const messages = out.messages as
+			| { role?: string; content?: unknown }[]
+			| undefined;
+		const last = messages?.at(-1);
+		if (
+			!descriptor.capabilities?.assistantContinuation ||
+			last?.role !== "assistant" ||
+			typeof last.content !== "string" ||
+			!last.content
+		)
+			throw new Error(
+				"Assistant continuation requires an intact final assistant text prefix on native vLLM",
+			);
+		out.continue_final_message = true;
+		out.add_generation_prompt = false;
+	}
+
+	const kwargs = {
+		...((out.chat_template_kwargs as Record<string, unknown>) ?? {}),
+	};
+	const samplingWire: Record<string, string> = {
+		temperature: "temperature",
+		topP: "top_p",
+		topK: "top_k",
+		minP: "min_p",
+		presencePenalty: "presence_penalty",
+		frequencyPenalty: "frequency_penalty",
+		repeatPenalty: descriptor.sampling.repeatPenaltyWire ?? "repeat_penalty",
+	};
+	for (const key of descriptor.sampling.fields) {
+		const value = settings[key as keyof LocalInferenceSettings];
+		const wire = samplingWire[key];
+		if (wire && value !== undefined && out[wire] === undefined)
+			out[wire] = value;
+	}
+	const supplied =
+		out.max_completion_tokens ?? out.max_tokens ?? settings.maxOutputTokens;
+	if (typeof supplied === "number")
+		out.max_tokens = Math.min(supplied, settings.maxOutputTokens ?? supplied);
+	delete out.max_completion_tokens;
+
+	const compatible = descriptor.thinking.transport === "generic-compatible";
+	const format =
+		descriptor.thinking.reasoningFormatOptions !== undefined
+			? (settings.reasoningFormat ??
+				descriptor.thinking.defaultReasoningFormat ??
+				"chat-template")
+			: (descriptor.thinking.defaultReasoningFormat ?? "chat-template");
+	if (
+		settings.supportsReasoning === false ||
+		(compatible && format === "none")
+	) {
+		// Keep stored controls recoverable without sending unsupported parameters.
+		delete out.thinking;
+		delete out.reasoning_effort;
+		delete out.reasoning;
+		delete out.thinking_token_budget;
+		delete out.thinking_budget;
+		delete out.reasoning_budget_tokens;
+		delete kwargs.enable_thinking;
+		delete kwargs.reasoning_effort;
+	} else if (compatible && format === "reasoning-max-tokens") {
+		delete out.thinking;
+		delete out.reasoning_effort;
+		delete out.thinking_token_budget;
+		delete out.thinking_budget;
+		delete out.reasoning_budget_tokens;
+		delete kwargs.enable_thinking;
+		delete kwargs.reasoning_effort;
+		delete out.reasoning;
+		const reasoning = encodeCompatibleNestedReasoning(settings, out.max_tokens);
+		if (reasoning) out.reasoning = reasoning;
+	} else {
+		const effort =
+			settings.reasoningEffort ??
+			(settings.thinking === true && out.reasoning_effort === "none"
+				? undefined
+				: out.reasoning_effort);
+		const enabled =
+			settings.thinking ??
+			(effort === "none" || settings.thinkingBudgetTokens === 0
+				? false
+				: undefined);
+		if (enabled !== undefined && (!compatible || format === "chat-template"))
+			kwargs.enable_thinking = enabled;
+		if (effort !== undefined) {
+			out.reasoning_effort = enabled === false ? "none" : effort;
+			// vLLM merges this field during chat inference; tokenize has no top-level effort.
+			if (!compatible || format === "chat-template")
+				kwargs.reasoning_effort = out.reasoning_effort;
+		}
+		if (enabled === false) {
+			out.reasoning_effort = "none";
+			if (!compatible || format === "chat-template")
+				kwargs.reasoning_effort = "none";
+		}
+		if (
+			compatible &&
+			format === "thinking" &&
+			enabled === true &&
+			settings.thinkingBudgetTokens === undefined
+		)
+			throw new Error(
+				"Thinking-object format requires a positive token budget to enable thinking",
+			);
+		if (
+			compatible &&
+			format === "reasoning-effort" &&
+			enabled === true &&
+			effort === undefined
+		)
+			throw new Error(
+				"Choose a supported reasoning effort to enable thinking on this server",
+			);
+		if (settings.thinkingBudgetTokens !== undefined || enabled === false) {
+			const budget = enabled === false ? 0 : settings.thinkingBudgetTokens!;
+			if (
+				typeof out.max_tokens === "number" &&
+				budget >= out.max_tokens &&
+				budget > 0
+			)
+				throw new Error(
+					"Thinking budget must leave room within the total output allowance",
+				);
+			const budgetMode = descriptor.thinking.budgetMode;
+			if (budgetMode === "anthropic-object") {
+				if (budget > 0) {
+					if (
+						descriptor.thinking.minBudgetTokens !== undefined &&
+						budget < descriptor.thinking.minBudgetTokens
+					)
+						throw new Error(
+							`${descriptor.displayName} Messages thinking budget must be at least ${descriptor.thinking.minBudgetTokens.toLocaleString("en-US")} tokens`,
+						);
+					out.thinking = { type: "enabled", budget_tokens: budget };
+				} else out.thinking = { type: "disabled" };
+			} else if (budgetMode === "compatible-field") {
+				if (format === "thinking")
+					out.thinking =
+						enabled === false
+							? { type: "disabled" }
+							: { type: "enabled", budget_tokens: budget };
+				else if (
+					settings.thinkingBudgetField &&
+					settings.thinkingBudgetField !== "none"
+				)
+					out[settings.thinkingBudgetField] = budget;
+				else if (budget > 0)
+					throw new Error(
+						"Select a supported provider thinking budget field before setting a token budget",
+					);
+			} else if (
+				descriptor.thinking.budgetField &&
+				descriptor.thinking.budgetField !== "none"
+			) {
+				out[descriptor.thinking.budgetField] = budget;
+			}
+		}
+	}
+	if (descriptor.thinking.removeReasoningEffort) {
+		delete out.reasoning_effort;
+		if (settings.thinking === false) out.thinking = { type: "disabled" };
+		if (
+			descriptor.thinking.supportsPreserveThinking &&
+			settings.preserveThinking !== undefined
+		)
+			kwargs.preserve_thinking = settings.preserveThinking;
+	}
+	if (compatible && format === "thinking") delete out.reasoning_effort;
+	if (
+		settings.profileId === COMPACTION_MODEL_PROFILE_ID &&
+		(!compatible || format === "chat-template")
+	)
+		kwargs.enable_thinking = false;
+	if (Object.keys(kwargs).length) out.chat_template_kwargs = kwargs;
+	else delete out.chat_template_kwargs;
+	if (
+		descriptor.capabilities?.stripsEmptyTools &&
+		Array.isArray(out.tools) &&
+		out.tools.length === 0
+	) {
+		if (out.tool_choice && out.tool_choice !== "none")
+			throw new Error("Tool choice requires nonempty tools");
+		delete out.tools;
+	}
+	if (
+		["truncate_prompt_tokens", "kv_transfer_params", "ec_transfer_params"].some(
+			(key) => out[key] != null,
+		)
+	)
+		throw new Error(
+			"Prompt truncation and transferred prompt inputs are unsupported by native preflight counting",
+		);
+}

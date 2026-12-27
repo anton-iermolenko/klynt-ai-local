@@ -440,4 +440,65 @@ describe("provider-specific local controls", () => {
 		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		expect(screen.getByText(/native preflight/)).toBeInTheDocument()
 	})
+	it("hides every engine-defined setting for QEngine, vLLM, oMLX and Anthropic Compatible", () => {
+		const stored = { ...defaults, reasoningFormat: "reasoning-max-tokens", thinkingBudgetField: "thinking_budget" }
+		const { unmount } = render(
+			<LocalInferenceSettingsForm
+				config={{ ...config("A", stored), providerId: "qengine" }}
+				selectedModelId="A"
+				write={vi.fn()}
+			/>,
+		)
+		expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
+		unmount()
+		const { unmount: unmountVllm } = render(
+			<LocalInferenceSettingsForm config={config("A", stored)} selectedModelId="A" write={vi.fn()} />,
+		)
+		expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
+		unmountVllm()
+		const { unmount: unmountOmlx } = render(
+			<LocalInferenceSettingsForm
+				config={{ ...config("A", stored), providerId: "omlx" }}
+				selectedModelId="A"
+				write={vi.fn()}
+			/>,
+		)
+		expect(screen.getByLabelText("Temperature")).toBeEnabled()
+		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Presence penalty")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		unmountOmlx()
+		render(
+			<LocalInferenceSettingsForm
+				config={{ ...config("A", stored), providerId: "anthropic-compatible" }}
+				selectedModelId="A"
+				write={vi.fn()}
+			/>,
+		)
+		expect(screen.getByLabelText("Thinking request format")).toBeEnabled()
+		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
+	})
+	it("shows LiteLLM-only counter control and hides it for other engines", () => {
+		const { unmount } = render(
+			<LocalInferenceSettingsForm config={{ ...config(), providerId: "litellm" }} selectedModelId="A" write={vi.fn()} />,
+		)
+		expect(screen.getByLabelText("LiteLLM server token counter")).toBeEnabled()
+		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
+		unmount()
+		render(
+			<LocalInferenceSettingsForm
+				config={{ ...config(), providerId: "openai-compatible" }}
+				selectedModelId="A"
+				write={vi.fn()}
+			/>,
+		)
+		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
+	})
 })

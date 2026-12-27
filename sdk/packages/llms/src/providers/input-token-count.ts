@@ -1,4 +1,8 @@
-import type { RequestInputTokenCount } from "@cline/shared";
+import {
+	engineInferenceSuffix,
+	type RequestInputTokenCount,
+	resolveEngineDescriptor,
+} from "@cline/shared";
 import {
 	countLocalInferenceRequest,
 	type NativeCountOptions,
@@ -51,6 +55,8 @@ export function createInputTokenCountFetch(
 	native?: NativeCountOptions,
 ): typeof fetch {
 	const countUrl = new URL(endpoint);
+	const descriptor = resolveEngineDescriptor(native?.engine);
+	const inferenceSuffix = engineInferenceSuffix(descriptor);
 	return (async (input, init) => {
 		const request =
 			input instanceof Request
@@ -60,11 +66,7 @@ export function createInputTokenCountFetch(
 			const url = new URL(request.url);
 			if (
 				url.origin !== countUrl.origin ||
-				!url.pathname.endsWith(
-					["qengine", "ninfer", "seppia", "omlx"].includes(native?.engine ?? "")
-						? "/messages"
-						: "/chat/completions",
-				)
+				!url.pathname.endsWith(inferenceSuffix)
 			)
 				throw new Error(
 					"Count-only transport refused an unexpected inference endpoint",
@@ -105,9 +107,7 @@ export function createInputTokenCountFetch(
 				);
 			const count = parseInputTokenCount(await response.json());
 			onMeasurement(count);
-			if (
-				["qengine", "ninfer", "seppia", "omlx"].includes(native?.engine ?? "")
-			) {
+			if (descriptor.apiStyle === "anthropic-messages") {
 				const events = [
 					{
 						type: "message_start",

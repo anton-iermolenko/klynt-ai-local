@@ -1,8 +1,9 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
-import type {
-	GatewayProviderContext,
-	GatewayResolvedProviderConfig,
+import {
+	type GatewayProviderContext,
+	type GatewayResolvedProviderConfig,
+	getEngineDescriptor,
 } from "@cline/shared";
 import { wrapLanguageModel } from "ai";
 import { resolveApiKey } from "../http";
@@ -22,18 +23,14 @@ export async function createAnthropicProviderModule(
 		resolvedApiKey ??
 		(context.provider.metadata?.apiKeyOptional ? "not-required" : undefined);
 	const isMiniMax = context.provider.id === "minimax";
+	const localDescriptor = getEngineDescriptor(
+		context.provider.metadata?.localInferenceEngine,
+	);
 	const provider = createAnthropic({
 		apiKey,
 		baseURL: config.baseUrl,
 		headers: {
-			...([
-				"qengine",
-				"ninfer",
-				"seppia",
-				"omlx",
-				"anthropic-compatible",
-			].includes(context.provider.metadata?.localInferenceEngine ?? "") &&
-			resolvedApiKey
+			...(localDescriptor?.apiStyle === "anthropic-messages" && resolvedApiKey
 				? { Authorization: `Bearer ${resolvedApiKey}` }
 				: {}),
 			...config.headers,
@@ -65,15 +62,7 @@ export async function createAnthropicProviderModule(
 		operations: {
 			language: (modelId) => {
 				const model = provider(modelId);
-				if (
-					[
-						"qengine",
-						"ninfer",
-						"seppia",
-						"omlx",
-						"anthropic-compatible",
-					].includes(context.provider.metadata?.localInferenceEngine ?? "")
-				)
+				if (localDescriptor?.apiStyle === "anthropic-messages")
 					return wrapLanguageModel({
 						model: model as LanguageModelV4,
 						middleware: localMessagesReasoningReplayMiddleware,

@@ -16,6 +16,7 @@ import type {
 import {
 	applyLocalModelProfile,
 	buildClineSystemPrompt,
+	getEngineDescriptor,
 	hasRuntimeConfigExtension,
 	isLocalHostingProvider,
 } from "@cline/shared";
@@ -270,9 +271,7 @@ function buildProviderConfig(
 		isLocalHostingProvider(config.providerId) &&
 		(nativeSettings ||
 			providerConfig.localInference ||
-			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-				config.providerId,
-			))
+			getEngineDescriptor(config.providerId)?.tokenCount.kind === "tokenized")
 	) {
 		providerConfig.localInference = applyLocalModelProfile(
 			providerConfig.localInference ?? {},
@@ -286,9 +285,9 @@ function buildProviderConfig(
 			contextWindow:
 				providerConfig.localInference?.contextWindow ??
 				previousModel?.contextWindow,
-			...(!["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-				config.providerId,
-			) && providerConfig.localInference?.inputTokenCounting === undefined
+			...(getEngineDescriptor(config.providerId)?.tokenCount.kind !==
+				"tokenized" &&
+			providerConfig.localInference?.inputTokenCounting === undefined
 				? { inputTokenCounting: false }
 				: {}),
 		};
@@ -403,11 +402,8 @@ export async function prepareLocalRuntimeBootstrap(
 	// Generate workspace + git metadata once, early, so it can be forwarded to
 	// hooks and extensions. The serialized string goes into CoreSessionConfig
 	// as workspaceMetadata; the structured object is kept as workspaceInfo.
-	const {
-		workspaceInfo,
-		workspaceMetadata,
-		gitState,
-	} = await buildWorkspaceMetadataWithInfo(workspacePath);
+	const { workspaceInfo, workspaceMetadata, gitState } =
+		await buildWorkspaceMetadataWithInfo(workspacePath);
 	const configuredExtensionContext = localConfig?.extensionContext;
 	const headerClientContext = configuredExtensionContext?.client
 		? undefined

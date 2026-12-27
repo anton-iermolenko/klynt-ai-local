@@ -15,6 +15,7 @@ import type {
 	ModelInfo,
 } from "@cline/shared";
 import {
+	getEngineDescriptor,
 	isLocalHostingProvider,
 	resolveEffectiveMaxInputTokens,
 } from "@cline/shared";
@@ -138,9 +139,7 @@ export function resolveKnownModelsFromConfig(
 	const nativeInputAllowance =
 		isLocalHostingProvider(config.providerId) &&
 		(pc?.localInference !== undefined ||
-			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-				config.providerId,
-			));
+			getEngineDescriptor(config.providerId)?.tokenCount.kind === "tokenized");
 	const nativeContextWindow = nativeInputAllowance
 		? (readPositiveInteger(pc?.localInference?.contextWindow) ??
 			knownModels?.[config.modelId]?.contextWindow)

@@ -6,6 +6,9 @@ import {
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	type ExecutionModelProfileId,
 	ExecutionModelProfileIdSchema,
+	formatEngineThinkingOffParameters,
+	getEngineDescriptor,
+	isEngineDefinedSetting,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	type LocalModelBudget,
@@ -49,28 +52,6 @@ const inputStyle: CSSProperties = {
 const hint: CSSProperties = { color: "var(--vscode-descriptionForeground)", fontSize: 12, margin: "6px 0 12px" }
 const format = (value: number) => Math.floor(value).toLocaleString()
 
-function describeThinkingOffParameters(providerId: string | undefined): string {
-	switch (providerId) {
-		case "vllm":
-			return "thinking_token_budget: 0, enable_thinking: false"
-		case "llamacpp":
-			return "reasoning_budget_tokens: 0"
-		case "ninfer":
-		case "ninfer-all":
-			return 'thinking: { type: "disabled" }'
-		case "qengine":
-			return "thinking_budget: 0"
-		case "seppia":
-		case "omlx":
-		case "anthropic-compatible":
-			return 'thinking: { type: "disabled" }'
-		case "ollama":
-			return "think: false"
-		default:
-			return 'enable_thinking: false, reasoning_effort: "none"'
-	}
-}
-
 export function LocalInferenceSettingsForm({
 	config,
 	selectedModelId,
@@ -105,11 +86,13 @@ export function LocalInferenceSettingsForm({
 		config?.localInferenceProfile,
 		editingCompaction,
 	])
-	const estimated = ["ollama", "lmstudio", "litellm", "openai", "openai-compatible", "anthropic-compatible"].includes(
-		config?.providerId ?? "",
+	const descriptor = getEngineDescriptor(config?.providerId)
+	const estimated = descriptor ? descriptor.tokenCount.kind !== "tokenized" : false
+	const messagesCompatible = descriptor?.thinking.normalizeOutputConfig === true
+	const showReasoningTransport = descriptor?.thinking.reasoningFormatOptions !== undefined
+	const editableSamplingFields = samplingFields.filter(
+		([key]) => descriptor?.sampling.fields.includes(key) && !isEngineDefinedSetting(descriptor, key),
 	)
-	const generic = ["lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
-	const messagesCompatible = config?.providerId === "anthropic-compatible"
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const selectedProfile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
 	const executionProfile = resolveExecutionModelProfile(selectedProfile)
@@ -140,12 +123,11 @@ export function LocalInferenceSettingsForm({
 				throw new Error("Thinking token budget must be a positive whole number.")
 			if (budgetTokens !== undefined && budgetTokens >= budget.maxOutputTokens)
 				throw new Error("Thinking must leave room for the answer within normal output tokens.")
-			if (
-				(config?.providerId === "ninfer" || config?.providerId === "ninfer-all") &&
-				budgetTokens !== undefined &&
-				budgetTokens < 1024
-			)
-				throw new Error("ninfer-all Messages thinking budget must be at least 1,024 tokens.")
+			const minThinkingBudget = descriptor?.thinking.minBudgetTokens
+			if (minThinkingBudget !== undefined && budgetTokens !== undefined && budgetTokens < minThinkingBudget)
+				throw new Error(
+					`${descriptor?.displayName ?? "ninfer-all"} Messages thinking budget must be at least ${minThinkingBudget.toLocaleString("en-US")} tokens.`,
+				)
 		}
 	} catch (e) {
 		budgetError = e instanceof Error ? e.message : String(e)
@@ -415,7 +397,7 @@ export function LocalInferenceSettingsForm({
 						)}
 					</>
 				)}
-				{config?.providerId !== "ollama" && effective.supportsReasoning !== false && (
+				{descriptor?.thinking.supportsThinkingBudget !== false && effective.supportsReasoning !== false && (
 					<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
 						<input
 							aria-label="Thinking token budget"
@@ -471,7 +453,7 @@ export function LocalInferenceSettingsForm({
 			{editingCompaction && (
 				<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 12 }}>
 					<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
-					<code style={{ fontSize: 12 }}>{describeThinkingOffParameters(config?.providerId)}</code>
+					<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
 					<p style={hint}>
 						Compaction always sends this engine-defined thinking-off form and never lets thinking consume the summary
 						budget.
@@ -485,7 +467,7 @@ export function LocalInferenceSettingsForm({
 						<h4>Thinking for normal conversation</h4>
 						<div style={grid}>
 							{select("thinking", "Thinking")}
-							{config?.providerId !== "seppia" && (
+							{descriptor?.thinking.supportsReasoningEffort !== false && (
 								<label style={{ display: "grid", gap: 4 }}>
 									<input
 										aria-label="Reasoning effort"
@@ -522,13 +504,13 @@ export function LocalInferenceSettingsForm({
 						</p>
 					</>
 				)}
-				{config?.providerId === "ollama" && (
+				{descriptor?.apiStyle === "ollama-chat" && (
 					<p style={hint}>
 						Ollama supports thinking on/off and model-specific effort levels, but has no thinking token budget. Some
 						models cannot disable thinking; Ollama uses their lowest supported level.
 					</p>
 				)}
-				{config?.providerId === "litellm" && (
+				{descriptor?.tokenCount.kind === "bounded" && (
 					<>
 						<div style={grid}>{select("useServerTokenCounter", "LiteLLM server token counter")}</div>
 						<p style={hint}>
@@ -537,10 +519,10 @@ export function LocalInferenceSettingsForm({
 						</p>
 					</>
 				)}
-				{config?.providerId === "ninfer" && (
+				{descriptor?.thinking.supportsPreserveThinking === true && (
 					<div style={grid}>{select("preserveThinking", "Preserve thinking history")}</div>
 				)}
-				{(generic || messagesCompatible) && (
+				{showReasoningTransport && (
 					<>
 						<h4>Provider-specific reasoning transport</h4>
 						<p style={hint}>
@@ -572,7 +554,7 @@ export function LocalInferenceSettingsForm({
 									],
 								] as const
 							)
-								.filter(([key]) => !messagesCompatible || key === "reasoningFormat")
+								.filter(([key]) => !isEngineDefinedSetting(descriptor, key))
 								.map(([key, label, values]) => (
 									<label key={key}>
 										<select
@@ -591,9 +573,7 @@ export function LocalInferenceSettingsForm({
 											value={
 												effective[key] ??
 												(key === "reasoningFormat"
-													? messagesCompatible || config?.providerId === "litellm"
-														? "thinking"
-														: "chat-template"
+													? (descriptor?.thinking.defaultReasoningFormat ?? "chat-template")
 													: "none")
 											}>
 											{values.map((value) => (
@@ -627,16 +607,7 @@ export function LocalInferenceSettingsForm({
 						: "Adjustment if preflight and final token counts differ.",
 				)}
 				<h4>Sampling & penalties</h4>
-				<div style={grid}>
-					{samplingFields
-						.filter(([key]) => config?.providerId !== "omlx" || ["temperature", "topP", "topK"].includes(key))
-						.filter(([key]) =>
-							config?.providerId === "anthropic-compatible"
-								? ["temperature", "topP", "topK"].includes(key)
-								: !["qengine", "ninfer"].includes(config?.providerId ?? "") || key !== "repeatPenalty",
-						)
-						.map(([key, label]) => numeric(key, label, effective[key]))}
-				</div>
+				<div style={grid}>{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}</div>
 				<h4 style={{ marginTop: 32 }}>Model capabilities</h4>
 				<div style={grid}>
 					{select("supportsVision", "Image inputs")}

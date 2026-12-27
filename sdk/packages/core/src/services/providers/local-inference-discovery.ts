@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import type { ModelInfo, ProviderConfig } from "@cline/llms";
 import {
 	applyLocalModelProfile,
+	getEngineDescriptor,
 	type LocalInferenceSettings,
 	LocalInferenceSettingsSchema,
 	type LocalModelProfileId,
-	localInferenceEngine,
 	localInferenceUrl,
 	resolveLocalInferenceInputTokens,
 	resolveLocalInferenceSettings,
@@ -206,12 +206,15 @@ export function parseLocalModelDefaults(
 export async function discoverLocalInferenceModels(
 	config: ProviderConfig,
 ): Promise<Record<string, ModelInfo>> {
-	if (!localInferenceEngine(config.providerId) || !config.baseUrl) return {};
+	const descriptor = getEngineDescriptor(config.providerId);
+	if (!descriptor || !config.baseUrl) return {};
+	const discovery = descriptor.discovery;
+	const ollama = discovery?.urlStyle === "ollama";
 	const fetcher = config.fetch ?? globalThis.fetch;
 	const headers = {
 		...config.headers,
 		...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
-		...(config.providerId === "anthropic-compatible"
+		...(discovery?.headers === "anthropic-version"
 			? {
 					"anthropic-version": "2023-06-01",
 					...(config.apiKey ? { "x-api-key": config.apiKey } : {}),
@@ -219,9 +222,12 @@ export async function discoverLocalInferenceModels(
 			: {}),
 	};
 	const response = await fetcher(
-		config.providerId === "ollama"
-			? ollamaUrl(config.baseUrl, "/api/tags")
-			: localInferenceUrl(config.baseUrl, "/v1/models"),
+		ollama
+			? ollamaUrl(config.baseUrl, discovery?.modelsPath ?? "/api/tags")
+			: localInferenceUrl(
+					config.baseUrl,
+					discovery?.modelsPath ?? "/v1/models",
+				),
 		{
 			method: "GET",
 			...(Object.keys(headers).length ? { headers } : {}),
@@ -238,10 +244,9 @@ export async function discoverLocalInferenceModels(
 		models?: Record<string, unknown>[];
 	};
 	const data = {
-		data:
-			config.providerId === "ollama"
-				? listing.models?.map((m) => ({ ...m, id: m.name ?? m.model }))
-				: listing.data,
+		data: ollama
+			? listing.models?.map((m) => ({ ...m, id: m.name ?? m.model }))
+			: listing.data,
 	};
 	if (!Array.isArray(data.data))
 		throw new Error("Invalid native model catalog");
@@ -250,15 +255,13 @@ export async function discoverLocalInferenceModels(
 		const entry = record(value);
 		if (typeof entry.id !== "string" || !entry.id) continue;
 		const settings = parseLocalModelDefaults(entry);
-		if (
-			!["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-				config.providerId,
-			)
-		)
+		if (descriptor.tokenCount.kind !== "tokenized")
 			settings.inputTokenCounting = false;
-		if (config.providerId === "qengine") {
-			settings.inputTokenCounting ??= true;
-			settings.supportsTools ??= true;
+		if (discovery?.defaultSettings) {
+			for (const [key, value] of Object.entries(discovery.defaultSettings)) {
+				if (settings[key as keyof LocalInferenceSettings] === undefined)
+					(settings as Record<string, unknown>)[key] = value;
+			}
 		}
 		if (Array.isArray(entry.input_modalities))
 			settings.supportsVision ??= entry.input_modalities.includes("image");
@@ -294,27 +297,23 @@ export async function refreshLocalModelDefaults(
 	model: string,
 ): Promise<void> {
 	if (!config.baseUrl) return;
-	const ollama = config.providerId === "ollama";
-	const props =
-		config.providerId === "llamacpp" || config.providerId === "ninfer";
-	const lmstudio = config.providerId === "lmstudio";
-	const litellm = config.providerId === "litellm";
-	if (!ollama && !props && !lmstudio && !litellm) return;
+	const descriptor = getEngineDescriptor(config.providerId);
+	const discovery = descriptor?.discovery;
+	if (!descriptor || !discovery?.selectedModelPath) return;
+	const ollama = discovery.urlStyle === "ollama";
 	const url = new URL(
 		ollama
-			? ollamaUrl(config.baseUrl, "/api/show")
-			: localInferenceUrl(
-					config.baseUrl,
-					lmstudio ? "/api/v1/models" : litellm ? "/model/info" : "/props",
-				),
+			? ollamaUrl(config.baseUrl, discovery.selectedModelPath)
+			: localInferenceUrl(config.baseUrl, discovery.selectedModelPath),
 	);
-	if (props) {
-		url.searchParams.set("model", model);
-		url.searchParams.set("autoload", "false");
-	}
-	if (litellm) url.searchParams.set("model", model);
+	for (const param of discovery.selectedModelQueryParams ?? [])
+		url.searchParams.set(param, param === "model" ? model : "false");
+	if (discovery.selectedModelAutoload !== undefined)
+		url.searchParams.set("autoload", String(discovery.selectedModelAutoload));
 	let response = await (config.fetch ?? globalThis.fetch)(url, {
-		...(ollama ? { method: "POST", body: JSON.stringify({ model }) } : {}),
+		...(discovery.selectedModelMethod === "POST"
+			? { method: "POST", body: JSON.stringify({ model }) }
+			: {}),
 		headers: {
 			"Content-Type": "application/json",
 			...config.headers,
@@ -322,9 +321,12 @@ export async function refreshLocalModelDefaults(
 		},
 		signal: AbortSignal.timeout(5000),
 	});
-	if (lmstudio && [404, 501].includes(response.status))
+	if (
+		discovery.selectedModelFallbackPath &&
+		[404, 501].includes(response.status)
+	)
 		response = await (config.fetch ?? globalThis.fetch)(
-			localInferenceUrl(config.baseUrl, "/api/v0/models"),
+			localInferenceUrl(config.baseUrl, discovery.selectedModelFallbackPath),
 			{
 				headers: {
 					...config.headers,
@@ -353,7 +355,8 @@ export async function refreshLocalModelDefaults(
 	if (raw.length > 1024 * 1024)
 		throw new Error("Model properties are too large");
 	let value = JSON.parse(raw);
-	if (lmstudio || litellm) {
+	const collection = discovery.selectedModelCollection;
+	if (collection) {
 		const entries = value.data ?? value.models;
 		const entry = Array.isArray(entries)
 			? entries.find(
@@ -366,8 +369,11 @@ export async function refreshLocalModelDefaults(
 				)
 			: undefined;
 		if (!entry) return;
-		value = litellm ? { ...record(entry.model_info), ...entry } : entry;
-		if (lmstudio && Array.isArray(entry.loaded_instances)) {
+		value =
+			collection === "litellm"
+				? { ...record(entry.model_info), ...entry }
+				: entry;
+		if (collection === "lmstudio" && Array.isArray(entry.loaded_instances)) {
 			const instances = entry.loaded_instances as Record<string, unknown>[];
 			const instance =
 				instances.find((i) => i.id === model) ??
@@ -380,7 +386,8 @@ export async function refreshLocalModelDefaults(
 		}
 	}
 	const settings = parseLocalModelDefaults(value);
-	if (ollama || lmstudio || litellm) settings.inputTokenCounting = false;
+	if (descriptor.tokenCount.kind !== "tokenized")
+		settings.inputTokenCounting = false;
 	defaults.set(
 		config.providerId + localModelProfileKey(config.baseUrl, model),
 		{

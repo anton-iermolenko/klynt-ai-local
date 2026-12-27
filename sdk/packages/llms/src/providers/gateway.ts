@@ -13,6 +13,7 @@ import type {
 } from "@cline/shared";
 import {
 	estimateRequestInputTokens,
+	getEngineDescriptor,
 	ReasoningEffortSchema,
 } from "@cline/shared";
 import { toAsyncIterable } from "./async";
@@ -382,9 +383,8 @@ export class DefaultGateway implements Gateway {
 			model: resolved.model,
 			estimatedInputTokens:
 				resolved.model.metadata?.inputTokenCountUrl ||
-				(["vllm", "llama.cpp", "qengine", "ninfer", "seppia", "omlx"].includes(
-					resolved.provider.metadata?.localInferenceEngine ?? "",
-				) &&
+				(getEngineDescriptor(resolved.provider.metadata?.localInferenceEngine)
+					?.tokenCount.kind === "tokenized" &&
 					(
 						(providerRecord.config.options?.localInference ??
 							resolved.model.metadata?.localInference) as
@@ -421,7 +421,6 @@ export class DefaultGateway implements Gateway {
 				config: providerRecord.config,
 				signal: request.signal,
 				logger: this.logger,
-
 			},
 		);
 
