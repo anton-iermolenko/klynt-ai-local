@@ -251,6 +251,7 @@ describe("SessionRuntime construction", () => {
 			rules: [],
 			messageBuilder: [],
 			providers: [],
+			tokenCounters: [],
 			automationEventTypes: [],
 			mcpServers: [],
 		});
