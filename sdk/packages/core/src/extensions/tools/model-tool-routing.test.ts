@@ -17,6 +17,17 @@ describe("model tool routing", () => {
 		expect(config.enableEditor).toBe(false);
 	});
 
+	it("does not enable apply_patch for non-codex/gpt models by default", () => {
+		const config = resolveToolRoutingConfig(
+			"anthropic",
+			"claude-sonnet-4-6",
+			"act",
+			DEFAULT_MODEL_TOOL_ROUTING_RULES,
+		);
+
+		expect(config).toEqual({});
+	});
+
 	it("does not apply default codex/gpt routing in plan mode", () => {
 		const config = resolveToolRoutingConfig(
 			"openai",

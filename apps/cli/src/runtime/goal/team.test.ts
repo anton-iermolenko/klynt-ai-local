@@ -1,7 +1,12 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ClineCore } from "@cline/core";
+import {
+	type ClineCore,
+	type CoreSessionConfig,
+	DefaultRuntimeBuilder,
+	type ToolExecutors,
+} from "@cline/core";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Config } from "../../utils/types";
 import { GoalTeam } from "./team";
@@ -297,4 +302,116 @@ test("continues named workers, routes mail, and resets only the requested role",
 		status: "done",
 		taskId: review.taskId,
 	});
+});
+
+test("goal role sessions supply processWait and allow routed apply_patch", async () => {
+	const repo = await mkdtemp(join(tmpdir(), "cline-goal-team-tools-"));
+	const settings = await mkdtemp(join(tmpdir(), "cline-goal-settings-"));
+	const previousSettings = process.env.CLINE_GLOBAL_SETTINGS_PATH;
+	process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
+		settings,
+		"global-settings.json",
+	);
+	try {
+		await git(repo, "init", "-q");
+		await git(repo, "config", "core.autocrlf", "false");
+		await git(repo, "config", "user.name", "Test");
+		await git(repo, "config", "user.email", "test@example.invalid");
+		await writeFile(join(repo, "goal.md"), goalFile);
+		await git(repo, "add", "goal.md");
+		await git(
+			repo,
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.invalid",
+			"commit",
+			"-qm",
+			"initial",
+		);
+		interface StartInput {
+			config: Config & {
+				toolPolicies?: Record<
+					string,
+					{ enabled?: boolean; autoApprove?: boolean }
+				>;
+			};
+			capabilities?: { toolExecutors?: Partial<ToolExecutors> };
+		}
+		const starts: StartInput[] = [];
+		const core = {
+			start: vi.fn(async (input: StartInput) => {
+				starts.push(input);
+			}),
+			update: vi.fn(async () => ({ updated: true })),
+			readMessages: async () => [],
+			send: async () => ({ finishReason: "completed" }),
+		} as unknown as ClineCore;
+		const execute = (config: Config, name: string, args: unknown) => {
+			const tool = config.extraTools?.find((tool) => tool.name === name);
+			if (!tool) throw new Error(`Missing tool: ${name}`);
+			return tool.execute(args, { agentId: "test", iteration: 1 });
+		};
+		const baseConfig = {
+			toolPolicies: { "*": { autoApprove: false } },
+		};
+		const codexConfig = {
+			...baseConfig,
+			providerId: "openai",
+			modelId: "openai/gpt-5.4",
+		} as unknown as Config;
+		const claudeConfig = {
+			...baseConfig,
+			providerId: "anthropic",
+			modelId: "claude-sonnet-4-6",
+		} as unknown as Config;
+		team = await GoalTeam.open("goal.md", repo);
+		for (const [config, role] of [
+			[codexConfig, "frontend"],
+			[claudeConfig, "backend"],
+		] as const) {
+			await execute(
+				{ ...config, extraTools: team.tools(core, config) },
+				"goal_assign",
+				{ role, task: "Inspect tools" },
+			);
+		}
+		expect(starts).toHaveLength(2);
+		for (const start of starts) {
+			expect(start.config.toolPolicies).toMatchObject({
+				wait_for_process: { enabled: true },
+				apply_patch: { enabled: true },
+			});
+			const executors = start.capabilities?.toolExecutors;
+			expect(typeof executors?.bash).toBe("function");
+			expect(typeof executors?.processWait).toBe("function");
+		}
+		const toolNames = async (start: StartInput) => {
+			const runtime = await new DefaultRuntimeBuilder().build({
+				config: start.config as unknown as CoreSessionConfig,
+				toolExecutors: start.capabilities?.toolExecutors,
+			});
+			try {
+				return runtime.tools.map((tool) => tool.name);
+			} finally {
+				await runtime.shutdown("test");
+			}
+		};
+		const codexTools = await toolNames(starts[0]);
+		expect(codexTools).toContain("wait_for_process");
+		expect(codexTools).toContain("apply_patch");
+		const claudeTools = await toolNames(starts[1]);
+		expect(claudeTools).toContain("wait_for_process");
+		expect(claudeTools).not.toContain("apply_patch");
+	} finally {
+		team?.close();
+		team = undefined;
+		if (previousSettings === undefined) {
+			delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+		} else {
+			process.env.CLINE_GLOBAL_SETTINGS_PATH = previousSettings;
+		}
+		await rm(repo, { recursive: true, force: true });
+		await rm(settings, { recursive: true, force: true });
+	}
 });

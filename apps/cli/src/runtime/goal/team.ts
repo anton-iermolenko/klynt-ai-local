@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:net";
 import { basename, join, relative, resolve } from "node:path";
 import {
 	type ClineCore,
+	createProcessWaitExecutor,
 	createShellExecutor,
 	FILE_EDITOR_TOOL_NAMES,
 	type ToolPolicy,
@@ -672,6 +673,7 @@ ${this.prompt}`;
 					"load_web_page",
 					"search_web_page",
 					"read_web_page_content",
+					"apply_patch",
 					...FILE_EDITOR_TOOL_NAMES,
 				]) {
 					if (config.toolPolicies[name]?.enabled !== false) {
@@ -741,7 +743,10 @@ Read current repository state before work, especially after a restart. Historica
 						checkpoint: { enabled: false },
 					},
 					capabilities: {
-						toolExecutors: { bash: createShellExecutor({ env }) },
+						toolExecutors: {
+							bash: createShellExecutor({ env }),
+							processWait: createProcessWaitExecutor(),
+						},
 					},
 					toolPolicies: policies,
 					initialMessages: prior ?? undefined,
