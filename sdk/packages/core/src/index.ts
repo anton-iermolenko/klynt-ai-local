@@ -848,6 +848,8 @@ export {
 } from "./extensions/context/compaction-failure";
 export {
 	CLINE_PLUGIN_RUNTIME_DIR_ENV,
+	CLINE_SAMPLE_PLUGINS_DIR_ENV,
+	resolveBundledSamplePluginsDirectory,
 	resolvePluginRuntimeDirectory,
 	setPluginSandboxLauncher,
 } from "./extensions/plugin/plugin-runtime";
