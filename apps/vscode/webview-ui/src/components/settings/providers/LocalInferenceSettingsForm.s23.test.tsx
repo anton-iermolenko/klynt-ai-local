@@ -110,7 +110,13 @@ describe("token counting section", () => {
 
 	it("persists editable characters per token within 1-16", async () => {
 		const write = vi.fn(async () => undefined)
-		render(<LocalInferenceSettingsForm config={config({ ...base, inputTokenCounting: false })} selectedModelId="A" write={write} />)
+		render(
+			<LocalInferenceSettingsForm
+				config={config({ ...base, inputTokenCounting: false })}
+				selectedModelId="A"
+				write={write}
+			/>,
+		)
 		const input = screen.getByLabelText("Characters per token (fixed estimate)")
 		fireEvent.change(input, { target: { value: "7" } })
 		fireEvent.blur(input)
@@ -124,7 +130,7 @@ describe("compaction retry prompt section", () => {
 		const write = vi.fn(async () => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		expect(screen.queryByTestId("compaction-retry-prompt-section")).not.toBeInTheDocument()
-		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(await screen.findByTestId("compaction-retry-prompt-section")).toBeInTheDocument()
 		const toggle = await screen.findByLabelText("Override compaction retry prompt")
 		fireEvent.click(toggle)

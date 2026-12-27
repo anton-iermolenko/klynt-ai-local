@@ -286,7 +286,7 @@ describe("OpenAICompatibleProvider", () => {
 		expect(screen.getByRole("button", { name: "Default" })).toBeInTheDocument()
 		expect(screen.getByRole("button", { name: "Profile 1" })).toBeInTheDocument()
 		expect(screen.queryByRole("button", { name: "Compaction (Non-Thinking)" })).not.toBeInTheDocument()
-		const compaction = screen.getByRole("button", { name: "Compaction settings" })
+		const compaction = screen.getByRole("tab", { name: "Compaction" })
 		expect(compaction).toBeDisabled()
 		await act(async () => fireEvent.click(screen.getByRole("button", { name: "Load model profiles" })))
 		expect(mocks.commitSelection).toHaveBeenCalledWith("act", { providerId: "openai", modelId: selected })
@@ -297,10 +297,10 @@ describe("OpenAICompatibleProvider", () => {
 		view.rerender(<OpenAICompatibleProvider currentMode="act" providerId="openai" showModelOptions={false} />)
 		expect(compaction).toBeEnabled()
 		await act(async () => fireEvent.click(compaction))
-		expect(compaction).toHaveAttribute("aria-pressed", "true")
+		expect(compaction).toHaveAttribute("aria-selected", "true")
 		expect(mocks.write).not.toHaveBeenCalled()
-		expect(screen.getByRole("button", { name: "Default" })).not.toBeDisabled()
-		expect(screen.getByRole("button", { name: "Profile 1" })).not.toBeDisabled()
+		expect(screen.queryByRole("button", { name: "Default" })).not.toBeInTheDocument()
+		expect(screen.queryByRole("button", { name: "Profile 1" })).not.toBeInTheDocument()
 	})
 
 	it("refreshes keyless endpoints and displays only the saved-key mask", async () => {

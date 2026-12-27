@@ -608,4 +608,56 @@ describe("GenericProviderSettings", () => {
 
 		await waitFor(() => expect(write).toHaveBeenCalledWith({ baseUrl: "" }))
 	})
+
+	it("renders Anthropic Compatible server URL, API key, model selection and model context settings", () => {
+		const modelId = "claude-local"
+		const info = { supportsPromptCache: false, contextWindow: 150000 }
+		const write = vi.fn(async () => undefined)
+		const commitSelection = vi.fn(async () => undefined)
+		vi.mocked(useProviderModels).mockReturnValue({
+			models: { [modelId]: info },
+			defaultModelId: modelId,
+			isLoading: false,
+			isStale: false,
+			error: undefined,
+			refresh: vi.fn(),
+			fingerprint: "fixture",
+		})
+		vi.mocked(useProviderConfig).mockReturnValue({
+			config: providerConfig({
+				providerId: "anthropic-compatible",
+				localInferenceModelId: modelId,
+				localInferenceScope: "scope",
+				localInferenceJson: JSON.stringify({
+					contextWindow: 150000,
+					maxOutputTokens: 8000,
+					serverDefaults: { contextWindow: 150000, maxOutputTokens: 8000 },
+				}),
+				actSelection: { providerId: "anthropic-compatible", modelId, modelInfo: toProtobufModelInfo(info) },
+			}),
+			write,
+			commitSelection,
+		})
+		render(
+			<GenericProviderSettings
+				allowsCustomIds
+				baseUrlField={{
+					defaultValue: "http://localhost:8080/v1",
+					label: "Server URL",
+					placeholder: "http://localhost:8080/v1",
+				}}
+				currentMode="act"
+				providerId="anthropic-compatible"
+				providerName="Anthropic Compatible"
+				showModelOptions
+			/>,
+		)
+		expect(screen.getByText("Server URL")).toBeInTheDocument()
+		expect(screen.getByPlaceholderText("http://localhost:8080/v1")).toHaveValue("http://localhost:8080/v1")
+		expect(screen.getByPlaceholderText("Enter API Key...")).toBeInTheDocument()
+		expect(screen.getByLabelText("Model")).toHaveValue(modelId)
+		expect(screen.getByRole("tab", { name: "Model profile" })).toHaveAttribute("aria-selected", "true")
+		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
+		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(8000)
+	})
 })

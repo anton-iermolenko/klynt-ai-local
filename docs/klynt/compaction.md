@@ -44,7 +44,7 @@ They do not disable compaction or restore the old strategy.
 
 Each canonical engine can override the prompt used on compaction retry attempts
 (over-budget summary rewrites and empty-summary retries) without changing the
-built-in defaults. Configure it in VS Code (**Compaction settings → Compaction
+built-in defaults. Configure it in VS Code (**Compaction tab → Compaction
 retry prompt**): the toggle enables an override file seeded on first use with
 the built-in prompt, **Edit** opens the Markdown file, and **Reset to built-in**
 restores the seed. The same state lives in
@@ -223,7 +223,7 @@ explicit values remain overrides.
 - Local model profiles can set `localInference.compaction` values
   (`bufferTokens`, `targetTokens`, `summaryTokens`, `maxTargetTokens`,
   `preserveRecentTokens`, `chunkSizeTokens` and `notesToMerge`). VS Code's
-  **Compaction settings** panel opens the shared `p2` slot without changing the
+  **Compaction** tab opens the shared `p2` slot without changing the
   active execution profile. It shows the history summary output allowance as
   read-only (fixed to `7.5%` of the selected profile's context), exposes chunk
   size (default `max(12,000, 10% × C)`) and notes to merge (default 3), keeps

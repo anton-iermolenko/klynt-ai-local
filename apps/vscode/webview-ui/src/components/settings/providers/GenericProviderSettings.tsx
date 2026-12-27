@@ -173,17 +173,17 @@ export const GenericProviderSettings = ({
 					{isLocalInference && (
 						<LocalInferenceSettingsForm
 							config={nativeConfig}
+							modelCost={
+								<LocalModelCostSettings
+									disabled={!committedSelection || !nativeModelIsActive}
+									key={`${providerId}:${selectedModel.modelId}`}
+									modelInfo={selectedModel.modelInfo}
+									onSave={(overrides) => commitModelSelection({ modelId: selectedModel.modelId, overrides })}
+									overrides={fromProtobufModelOverrides(committedSelection?.overrides)}
+								/>
+							}
 							selectedModelId={pickerSelection.modelId}
 							write={write}
-						/>
-					)}
-					{isLocalInference && (
-						<LocalModelCostSettings
-							disabled={!committedSelection || !nativeModelIsActive}
-							key={`${providerId}:${selectedModel.modelId}`}
-							modelInfo={selectedModel.modelInfo}
-							onSave={(overrides) => commitModelSelection({ modelId: selectedModel.modelId, overrides })}
-							overrides={fromProtobufModelOverrides(committedSelection?.overrides)}
 						/>
 					)}
 					{!isLocalInference && selectedModel.modelInfo.supportsReasoning === true && (

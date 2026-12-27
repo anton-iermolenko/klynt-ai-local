@@ -642,15 +642,21 @@ export const OpenAICompatibleProvider = ({
 							{profileActivationError && <p role="alert">{profileActivationError}</p>}
 						</>
 					)}
-					<LocalInferenceSettingsForm config={localConfig} selectedModelId={selectedModelId ?? ""} write={write} />
-					<LocalModelCostSettings
-						disabled={!selectedModelId}
-						modelInfo={openAiModelInfo}
-						onSave={async (overrides) => {
-							if (selectedModelId)
-								await commitSelection(currentMode, { providerId, modelId: selectedModelId, overrides })
-						}}
-						overrides={selectedModelOverrides}
+					<LocalInferenceSettingsForm
+						config={localConfig}
+						modelCost={
+							<LocalModelCostSettings
+								disabled={!selectedModelId}
+								modelInfo={openAiModelInfo}
+								onSave={async (overrides) => {
+									if (selectedModelId)
+										await commitSelection(currentMode, { providerId, modelId: selectedModelId, overrides })
+								}}
+								overrides={selectedModelOverrides}
+							/>
+						}
+						selectedModelId={selectedModelId ?? ""}
+						write={write}
 					/>
 				</>
 			)}

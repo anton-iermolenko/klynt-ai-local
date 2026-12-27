@@ -1,11 +1,17 @@
+import { isLocalHostingProvider } from "@cline/shared"
 import { UpdateSettingsRequest } from "@shared/proto/cline/state"
 import { Mode } from "@shared/storage/types"
 import { VSCodeCheckbox } from "@vscode/webview-ui-toolkit/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { StateServiceClient } from "@/services/grpc-client"
 import { TabButton } from "../../mcp/configuration/McpConfigurationView"
 import ApiOptions from "../ApiOptions"
+import {
+	DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB,
+	LocalInferenceSettingsTabContext,
+	type LocalInferenceSettingsTab,
+} from "../providers/LocalInferenceSettingsTabs"
 import Section from "../Section"
 import { syncModeConfigurations } from "../utils/providerUtils"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
@@ -36,8 +42,46 @@ const LocalModelSettings = ({
 }: Pick<ApiConfigurationSectionProps, "initialModelTab"> & { currentTab: Mode; setCurrentTab: (tab: Mode) => void }) => {
 	const { planActSeparateModelsSetting, mode, apiConfiguration } = useExtensionState()
 	const { handleFieldsChange } = useApiConfigurationHandlers()
+	const [localInferenceTab, setLocalInferenceTab] = useState<LocalInferenceSettingsTab>(DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB)
+	const activeMode = planActSeparateModelsSetting ? currentTab : mode
+	const selectedProvider =
+		(activeMode === "plan" ? apiConfiguration?.planModeApiProvider : apiConfiguration?.actModeApiProvider) ||
+		"openai-compatible"
+	const isLocalProvider = isLocalHostingProvider(selectedProvider)
+	useEffect(() => {
+		setLocalInferenceTab(DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB)
+	}, [selectedProvider])
+	const modeSettings = (
+		<div className="mb-[5px]">
+			<VSCodeCheckbox
+				checked={planActSeparateModelsSetting}
+				className="mb-[5px]"
+				onChange={async (e: any) => {
+					const checked = e.target.checked === true
+					try {
+						// If unchecking the toggle, wait a bit for state to update, then sync configurations
+						if (!checked) {
+							await syncModeConfigurations(apiConfiguration, currentTab, handleFieldsChange)
+						}
+						await StateServiceClient.updateSettings(
+							UpdateSettingsRequest.create({
+								planActSeparateModelsSetting: checked,
+							}),
+						)
+					} catch (error) {
+						console.error("Failed to update separate models setting:", error)
+					}
+				}}>
+				Use different models for Plan and Act modes
+			</VSCodeCheckbox>
+			<p className="text-xs mt-[5px] text-(--vscode-descriptionForeground)">
+				Switching between Plan and Act mode will persist the API and model used in the previous mode. This may be helpful
+				e.g. when using a strong reasoning model to architect a plan for a cheaper coding model to act on.
+			</p>
+		</div>
+	)
 	return (
-		<>
+		<LocalInferenceSettingsTabContext.Provider value={{ activeTab: localInferenceTab, setActiveTab: setLocalInferenceTab }}>
 			{/* Tabs container */}
 			{planActSeparateModelsSetting ? (
 				<div className="rounded-md mb-5">
@@ -73,36 +117,9 @@ const LocalModelSettings = ({
 				<ApiOptions currentMode={mode} initialModelTab={initialModelTab} showModelOptions={true} />
 			)}
 
-			<div className="mb-[5px]">
-				<VSCodeCheckbox
-					checked={planActSeparateModelsSetting}
-					className="mb-[5px]"
-					onChange={async (e: any) => {
-						const checked = e.target.checked === true
-						try {
-							// If unchecking the toggle, wait a bit for state to update, then sync configurations
-							if (!checked) {
-								await syncModeConfigurations(apiConfiguration, currentTab, handleFieldsChange)
-							}
-							await StateServiceClient.updateSettings(
-								UpdateSettingsRequest.create({
-									planActSeparateModelsSetting: checked,
-								}),
-							)
-						} catch (error) {
-							console.error("Failed to update separate models setting:", error)
-						}
-					}}>
-					Use different models for Plan and Act modes
-				</VSCodeCheckbox>
-				<p className="text-xs mt-[5px] text-(--vscode-descriptionForeground)">
-					Switching between Plan and Act mode will persist the API and model used in the previous mode. This may be
-					helpful e.g. when using a strong reasoning model to architect a plan for a cheaper coding model to act on.
-				</p>
-			</div>
-		</>
+			{!(isLocalProvider && localInferenceTab === "compaction") && modeSettings}
+		</LocalInferenceSettingsTabContext.Provider>
 	)
 }
-
 
 export default ApiConfigurationSection

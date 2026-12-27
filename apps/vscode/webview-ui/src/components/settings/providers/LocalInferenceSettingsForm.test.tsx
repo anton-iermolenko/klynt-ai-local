@@ -61,6 +61,10 @@ describe("native model controls", () => {
 	})
 	it("shows editable execution defaults without the removed compaction breakdown", () => {
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn()} />)
+		expect(screen.getByRole("tab", { name: "Model profile" })).toHaveAttribute("aria-selected", "true")
+		expect(screen.getByRole("tab", { name: "Compaction" })).toHaveAttribute("aria-selected", "false")
+		expect(screen.queryByRole("button", { name: "Compaction settings" })).not.toBeInTheDocument()
+		expect(screen.queryByText(/Use Compaction settings/)).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
 		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(8000)
 		expect(screen.queryByLabelText("Compaction: Target Tokens")).not.toBeInTheDocument()
@@ -77,6 +81,20 @@ describe("native model controls", () => {
 		expect(budget).toBeEnabled()
 		expect(budget).toHaveValue(5200)
 		expect(screen.getByText("Advanced settings").closest("details")?.contains(budget)).toBe(false)
+		const context = screen.getByLabelText("Maximum context size (tokens)")
+		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		expect(context.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		expect(output.compareDocumentPosition(budget) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		const advancedHeadings = [...screen.getByText("Advanced settings").closest("details")!.querySelectorAll("h4")].map(
+			(heading) => heading.textContent,
+		)
+		expect(advancedHeadings).toEqual([
+			"Thinking controls",
+			"Provider-specific reasoning transport",
+			"Sampling & penalties",
+			"Model capabilities",
+		])
+		expect(screen.queryByText("Thinking for normal conversation")).not.toBeInTheDocument()
 	})
 	it("does not save unchanged fields when moving focus", () => {
 		const write = vi.fn()
@@ -181,7 +199,7 @@ describe("native model controls", () => {
 			localInferenceCompactionJson: JSON.stringify(compaction(200000)),
 		})
 		const view = render(<LocalInferenceSettingsForm config={configA} selectedModelId="A" write={write} />)
-		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByLabelText("Compaction chunk size (tokens)")).toHaveValue(15000)
 		expect(screen.getByLabelText("Compaction summary output tokens (read-only)")).toHaveValue(11250)
 		view.rerender(<LocalInferenceSettingsForm config={configB} selectedModelId="B" write={write} />)
@@ -283,8 +301,12 @@ describe("model profile buttons", () => {
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 		expect(screen.queryByRole("button", { name: /Compaction \(Non-Thinking\)/ })).not.toBeInTheDocument()
 		expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute("aria-pressed", "true")
-		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
-		expect(screen.getByRole("button", { name: "Compaction settings" })).toHaveAttribute("aria-pressed", "true")
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		expect(screen.getByRole("tab", { name: "Compaction" })).toHaveAttribute("aria-selected", "true")
+		expect(screen.queryByRole("button", { name: "Default" })).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Normal output tokens (including thinking)")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Maximum context size (tokens)")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
 		const summaryOutput = screen.getByLabelText("Compaction summary output tokens (read-only)")
 		expect(summaryOutput).toBeDisabled()
 		expect(summaryOutput).toHaveAttribute("readonly")
@@ -299,12 +321,9 @@ describe("model profile buttons", () => {
 		expect(screen.getByText("thinking_token_budget: 0, enable_thinking: false")).toBeInTheDocument()
 		expect(screen.getByText(/never lets thinking consume the summary/)).toBeInTheDocument()
 		expect(screen.getByLabelText("Temperature")).toBeEnabled()
-		expect(screen.getByLabelText("Thinking")).toBeDisabled()
-		expect(screen.getByLabelText("Thinking")).toHaveValue("false")
-		expect(screen.getByLabelText("Thinking token budget")).toBeDisabled()
-		expect(screen.getByLabelText("Thinking token budget")).toHaveValue(0)
-		expect(screen.getByLabelText("Reasoning effort")).toBeDisabled()
-		expect(screen.getByLabelText("Reasoning effort")).toHaveValue("none")
+		expect(screen.queryByLabelText("Thinking")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Reasoning effort")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Tool calling")).not.toBeInTheDocument()
 		fireEvent.change(screen.getByLabelText("Temperature"), { target: { value: "0.37" } })
 		fireEvent.blur(screen.getByLabelText("Temperature"))
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
@@ -323,7 +342,7 @@ describe("model profile buttons", () => {
 			localInferenceCompactionJson: JSON.stringify(defaults),
 		})
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
-		fireEvent.click(screen.getByRole("button", { name: "Compaction settings" }))
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		const chunk = screen.getByLabelText("Compaction chunk size (tokens)")
 		fireEvent.change(chunk, { target: { value: "18000" } })
 		fireEvent.blur(chunk)
@@ -501,4 +520,50 @@ describe("provider-specific local controls", () => {
 		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
 	})
+})
+
+it("retains per-tab drafts across tab switches and keeps profile edits out of the compaction slot", async () => {
+	const write = vi.fn(async (_patch: unknown) => undefined)
+	const saved = ProviderConfigResponse.create({
+		...config("A"),
+		localInferenceCompactionJson: JSON.stringify({ ...defaults, temperature: 0.2 }),
+	})
+	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+	const output = screen.getByLabelText("Normal output tokens (including thinking)")
+	fireEvent.change(output, { target: { value: "12000" } })
+	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+	const temperature = screen.getByLabelText("Temperature")
+	fireEvent.change(temperature, { target: { value: "0.4" } })
+	fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
+	expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(12000)
+	expect(write).not.toHaveBeenCalled()
+	fireEvent.blur(screen.getByLabelText("Normal output tokens (including thinking)"))
+	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+	expect(parse(write.mock.calls[0][0]).maxOutputTokens).toBe(12000)
+	expect(write.mock.calls[0][0]).toMatchObject({ localInferenceProfile: "default" })
+	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+	expect(screen.getByLabelText("Temperature")).toHaveValue(0.4)
+	fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
+	expect(screen.getByRole("tab", { name: "Model profile" })).toHaveAttribute("aria-selected", "true")
+})
+
+it("supports arrow-key tab navigation without changing the active profile", () => {
+	const write = vi.fn()
+	render(
+		<LocalInferenceSettingsForm
+			config={ProviderConfigResponse.create({ ...config(), localInferenceProfile: "p1" })}
+			selectedModelId="A"
+			write={write}
+		/>,
+	)
+	const profileTab = screen.getByRole("tab", { name: "Model profile" })
+	const compactionTab = screen.getByRole("tab", { name: "Compaction" })
+	profileTab.focus()
+	fireEvent.keyDown(profileTab, { key: "ArrowRight" })
+	expect(compactionTab).toHaveAttribute("aria-selected", "true")
+	expect(compactionTab).toHaveFocus()
+	fireEvent.keyDown(compactionTab, { key: "ArrowLeft" })
+	expect(profileTab).toHaveAttribute("aria-selected", "true")
+	expect(screen.getByRole("button", { name: "Profile 1" })).toHaveAttribute("aria-pressed", "true")
+	expect(write).not.toHaveBeenCalled()
 })

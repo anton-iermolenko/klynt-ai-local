@@ -36,8 +36,14 @@ import {
 	type TokenCountingProbeResponse,
 	type TokenCounterPluginEntry,
 } from "@shared/proto/cline/state"
-import { type CSSProperties, useEffect, useState } from "react"
+import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react"
 import { StateServiceClient } from "@/services/grpc-client"
+import {
+	DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB,
+	LocalInferenceSettingsTabContext,
+	type LocalInferenceSettingsTab,
+	LocalInferenceSettingsTabs,
+} from "./LocalInferenceSettingsTabs"
 
 const samplingFields = [
 	["temperature", "Temperature"],
@@ -69,9 +75,11 @@ export function LocalInferenceSettingsForm({
 	config,
 	selectedModelId,
 	write,
+	modelCost,
 }: {
 	config: ProviderConfigResponse | undefined
 	selectedModelId: string
+	modelCost?: ReactNode
 	write: (patch: {
 		localInferenceJson?: string
 		localInferenceModelId: string
@@ -79,12 +87,40 @@ export function LocalInferenceSettingsForm({
 		localInferenceProfile?: string
 	}) => Promise<unknown>
 }) {
-	const [settings, setSettings] = useState<LocalInferenceSettings>({})
+	type TabSettingsState = {
+		settings: LocalInferenceSettings
+		drafts: Partial<Record<LocalInferenceOverrideField, string>>
+	}
+	const tabContext = useContext(LocalInferenceSettingsTabContext)
+	const [localActiveTab, setLocalActiveTab] = useState<LocalInferenceSettingsTab>(DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB)
+	const activeTab = tabContext?.activeTab ?? localActiveTab
+	const setActiveTab = tabContext?.setActiveTab ?? setLocalActiveTab
+	const editingCompaction = activeTab === "compaction"
+	const [tabStates, setTabStates] = useState<Record<LocalInferenceSettingsTab, TabSettingsState>>({
+		profile: { settings: {}, drafts: {} },
+		compaction: { settings: {}, drafts: {} },
+	})
+	const activeTabState = tabStates[activeTab]
+	const settings = activeTabState.settings
+	const fieldDrafts = activeTabState.drafts
+	const setSettings = (next: LocalInferenceSettings) =>
+		setTabStates((states) => ({
+			...states,
+			[activeTab]: { ...states[activeTab], settings: next },
+		}))
+	const setFieldDrafts = (
+		updater:
+			| Partial<Record<LocalInferenceOverrideField, string>>
+			| ((drafts: TabSettingsState["drafts"]) => TabSettingsState["drafts"]),
+	) =>
+		setTabStates((states) => {
+			const current = states[activeTab]
+			const drafts = typeof updater === "function" ? updater(current.drafts) : updater
+			return { ...states, [activeTab]: { ...current, drafts } }
+		})
 	const [error, setError] = useState<string>()
 	const [saving, setSaving] = useState(false)
-	const [editingCompaction, setEditingCompaction] = useState(false)
 	const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false)
-	const [fieldDrafts, setFieldDrafts] = useState<Partial<Record<LocalInferenceOverrideField, string>>>({})
 	const [probe, setProbe] = useState<TokenCountingProbeResponse>()
 	const [probeBusy, setProbeBusy] = useState(false)
 	const [probeRefresh, setProbeRefresh] = useState(0)
@@ -92,19 +128,29 @@ export function LocalInferenceSettingsForm({
 	const [retryPromptState, setRetryPromptState] = useState<CompactionRetryPromptState>()
 	const [retryPromptBusy, setRetryPromptBusy] = useState(false)
 	const [retryPromptRefresh, setRetryPromptRefresh] = useState(0)
-	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset drafts/errors on server/model changes even if JSON is identical.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset profile drafts/errors on server/model changes even if JSON is identical.
 	useEffect(() => {
-		const json = editingCompaction ? config?.localInferenceCompactionJson : config?.localInferenceJson
-		setSettings(json ? JSON.parse(json) : {})
+		setTabStates((states) => ({
+			...states,
+			profile: { settings: config?.localInferenceJson ? JSON.parse(config.localInferenceJson) : {}, drafts: {} },
+		}))
 		setError(undefined)
-		setFieldDrafts({})
+	}, [config?.localInferenceJson, config?.localInferenceModelId, config?.localInferenceScope, config?.localInferenceProfile])
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset compaction drafts/errors on server/model changes even if JSON is identical.
+	useEffect(() => {
+		setTabStates((states) => ({
+			...states,
+			compaction: {
+				settings: config?.localInferenceCompactionJson ? JSON.parse(config.localInferenceCompactionJson) : {},
+				drafts: {},
+			},
+		}))
+		setError(undefined)
 	}, [
-		config?.localInferenceJson,
 		config?.localInferenceCompactionJson,
 		config?.localInferenceModelId,
 		config?.localInferenceScope,
 		config?.localInferenceProfile,
-		editingCompaction,
 	])
 	const descriptor = getEngineDescriptor(config?.providerId)
 	const engine = descriptor?.engine ?? config?.providerId ?? ""
@@ -204,7 +250,7 @@ export function LocalInferenceSettingsForm({
 			}
 			await write({ ...scope, localInferenceProfile: selected })
 			setFieldDrafts({})
-			setEditingCompaction(false)
+			setActiveTab("profile")
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
 		} finally {
@@ -416,11 +462,7 @@ export function LocalInferenceSettingsForm({
 				true,
 			)
 		} else {
-			next = mark(
-				{ ...settings, tokenCountMode: "plugin", tokenCounterPlugin: pluginId },
-				"tokenCountMode",
-				true,
-			)
+			next = mark({ ...settings, tokenCountMode: "plugin", tokenCounterPlugin: pluginId }, "tokenCountMode", true)
 		}
 		setSettings(next)
 		void save(next)
@@ -503,90 +545,389 @@ export function LocalInferenceSettingsForm({
 					</button>
 				</div>
 			)}
-			<div
-				aria-label="Model profiles"
-				role="group"
-				style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 12px" }}>
-				{ExecutionModelProfileIdSchema.options.map((id) => (
-					<button
-						aria-pressed={executionProfile === id}
-						disabled={disabled || (!editingCompaction && executionProfile === id)}
-						key={id}
-						onClick={() => void activateProfile(id)}
-						onMouseDown={(event) => event.preventDefault()}
-						style={{
-							flex: "1 1 100px",
-							padding: "6px 8px",
-							cursor: "pointer",
-							border: "1px solid var(--vscode-button-border, transparent)",
-							background:
-								executionProfile === id
-									? "var(--vscode-button-background)"
-									: "var(--vscode-button-secondaryBackground)",
-							color:
-								executionProfile === id
-									? "var(--vscode-button-foreground)"
-									: "var(--vscode-button-secondaryForeground)",
-						}}
-						title={
-							id === "default"
-								? "Use this model's Default settings"
-								: "Activate saved settings; first use copies Default"
-						}
-						type="button">
-						{id === "default" ? "Default" : "Profile 1"}
-					</button>
-				))}
-				<button
-					aria-pressed={editingCompaction}
-					disabled={disabled}
-					onClick={() => setEditingCompaction((editing) => !editing)}
-					onMouseDown={(event) => event.preventDefault()}
-					style={{
-						flex: "1 1 100px",
-						padding: "6px 8px",
-						cursor: "pointer",
-						border: "1px solid var(--vscode-button-border, transparent)",
-						background: editingCompaction
-							? "var(--vscode-button-background)"
-							: "var(--vscode-button-secondaryBackground)",
-						color: editingCompaction ? "var(--vscode-button-foreground)" : "var(--vscode-button-secondaryForeground)",
-					}}
-					title="Edit automatic compaction settings; not an execution profile"
-					type="button">
-					Compaction settings
-				</button>
-			</div>
-			<p style={hint}>
-				Compaction runs automatically with thinking off. Use Compaction settings to edit chunk size, notes to merge,
-				sampling and thinking-off behavior; it is not selectable as an execution profile.
-			</p>
-			{editingCompaction && (
-				<p style={hint}>
-					Compaction (Non-Thinking): thinking is always off and the summary output is fixed to the selected profile's
-					history summary size while editing these settings.
-				</p>
-			)}
-			<p style={hint}>Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.</p>
-			<div style={grid}>
-				{numeric("contextWindow", "Maximum context size (tokens)", effective.contextWindow)}
-				{editingCompaction ? (
-					<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-						<input
-							aria-label="Compaction summary output tokens (read-only)"
-							disabled
-							readOnly
-							style={{ ...inputStyle, fontStyle: "normal" }}
-							type="number"
-							value={budget?.summaryTokens ?? ""}
-						/>
-						<span>Compaction summary output tokens (read-only)</span>
-					</label>
-				) : (
-					numeric("maxOutputTokens", "Normal output tokens (including thinking)", effective.maxOutputTokens)
-				)}
-				{editingCompaction && (
-					<>
+			<LocalInferenceSettingsTabs activeTab={activeTab} disabled={disabled} onTabChange={setActiveTab} />
+			{activeTab === "profile" ? (
+				<div
+					aria-labelledby="local-inference-tab-profile"
+					id="local-inference-panel-profile"
+					role="tabpanel"
+					style={{ minWidth: 0 }}>
+					<div
+						aria-label="Model profiles"
+						role="group"
+						style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 12px" }}>
+						{ExecutionModelProfileIdSchema.options.map((id) => (
+							<button
+								aria-pressed={executionProfile === id}
+								disabled={disabled || executionProfile === id}
+								key={id}
+								onClick={() => void activateProfile(id)}
+								onMouseDown={(event) => event.preventDefault()}
+								style={{
+									flex: "1 1 100px",
+									padding: "6px 8px",
+									cursor: "pointer",
+									border: "1px solid var(--vscode-button-border, transparent)",
+									background:
+										executionProfile === id
+											? "var(--vscode-button-background)"
+											: "var(--vscode-button-secondaryBackground)",
+									color:
+										executionProfile === id
+											? "var(--vscode-button-foreground)"
+											: "var(--vscode-button-secondaryForeground)",
+								}}
+								title={
+									id === "default"
+										? "Use this model's Default settings"
+										: "Activate saved settings; first use copies Default"
+								}
+								type="button">
+								{id === "default" ? "Default" : "Profile 1"}
+							</button>
+						))}
+					</div>
+					<p style={hint}>
+						Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
+					</p>
+					<div style={grid}>
+						{numeric("contextWindow", "Maximum context size (tokens)", effective.contextWindow)}
+						{numeric("maxOutputTokens", "Normal output tokens (including thinking)", effective.maxOutputTokens)}
+						{descriptor?.thinking.supportsThinkingBudget !== false && effective.supportsReasoning !== false && (
+							<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+								<input
+									aria-label="Thinking token budget"
+									disabled={disabled || thinkingOff}
+									onBlur={() => commitField("thinkingBudgetTokens")}
+									onChange={(event) => {
+										const text = event.target.value
+										setFieldDrafts((drafts) => ({ ...drafts, thinkingBudgetTokens: text }))
+										const value = text === "" ? undefined : Number(text)
+										setSettings(
+											mark(
+												{ ...settings, thinkingBudgetTokens: value },
+												"thinkingBudgetTokens",
+												value !== undefined,
+											),
+										)
+									}}
+									placeholder="0"
+									step="1"
+									style={{
+										...inputStyle,
+										color:
+											thinkingOff || explicitThinkingBudget !== undefined
+												? "var(--vscode-input-foreground)"
+												: "var(--vscode-descriptionForeground)",
+										fontStyle: thinkingOff || explicitThinkingBudget !== undefined ? "normal" : "italic",
+									}}
+									type="number"
+									value={thinkingOff ? 0 : (fieldDrafts.thinkingBudgetTokens ?? thinkingBudgetValue ?? "")}
+								/>
+								<span>Thinking token budget</span>
+								{!thinkingOff && explicitThinkingBudget === undefined && (
+									<span style={{ ...hint, margin: 0 }}>
+										Default:{" "}
+										{thinkingBudgetValue !== undefined ? format(thinkingBudgetValue) : "65% of output"} (65%
+										of normal output)
+									</span>
+								)}
+								{thinkingOff && <span style={{ ...hint, margin: 0 }}>Thinking is off, so the budget is 0.</span>}
+							</label>
+						)}
+					</div>
+					{modelCost}
+					{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
+						<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+							Compaction target subtotal is smaller than the instruction allowance plus summarized history budget.
+						</p>
+					)}
+					{engine && (
+						<section aria-label="Token counting" data-testid="token-counting-section" style={{ marginTop: 16 }}>
+							<h4>Token counting</h4>
+							<p style={hint}>
+								Counts input tokens before requests and compaction. Counting present uses native endpoint counts
+								with a 128-token default margin; counting not supported keeps a fixed estimate (default 3
+								characters per token) or a counting plugin.
+							</p>
+							<div style={grid}>
+								<label style={{ display: "grid", gap: 4 }}>
+									<select
+										aria-label="Token counting mode"
+										disabled={disabled}
+										onChange={(event) =>
+											updateTokenCountMode(event.target.value as LocalInferenceSettings["tokenCountMode"])
+										}
+										style={inputStyle}
+										value={tokenCountMode}>
+										<option value="auto">Auto (native when available)</option>
+										<option value="native">Native counting</option>
+										<option value="estimate">Fixed estimate</option>
+										<option value="plugin">Counting plugin</option>
+									</select>
+									<span>Token counting mode</span>
+								</label>
+								{(tokenCountMode === "estimate" ||
+									tokenCountMode === "plugin" ||
+									probe?.status === "not_supported" ||
+									probe?.status === "invalid_response") &&
+									numeric(
+										"tokenEstimateCharsPerToken",
+										"Characters per token (fixed estimate)",
+										effective.tokenEstimateCharsPerToken ?? DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+										"Whole number 1-16; default 3.",
+									)}
+								{(tokenCountMode === "estimate" ||
+									tokenCountMode === "plugin" ||
+									probe?.status === "not_supported" ||
+									probe?.status === "invalid_response") && (
+									<label style={{ display: "grid", gap: 4 }}>
+										<select
+											aria-label="Counting plugin"
+											disabled={disabled}
+											onChange={(event) => selectTokenCounterPlugin(event.target.value)}
+											style={inputStyle}
+											value={settings.tokenCounterPlugin ?? ""}>
+											<option value="">None (use fixed estimate)</option>
+											{tokenPlugins.map((plugin) => (
+												<option key={`${plugin.pluginName}:${plugin.id}`} value={plugin.id}>
+													{plugin.displayName} ({plugin.pluginName})
+												</option>
+											))}
+										</select>
+										<span>Counting plugin</span>
+									</label>
+								)}
+							</div>
+							{descriptor?.tokenCount.kind === "bounded" && (
+								<>
+									<div style={grid}>{select("useServerTokenCounter", "LiteLLM server token counter")}</div>
+									<p style={hint}>
+										Uses /utils/token_counter for complete messages and tools. LiteLLM can estimate counts;
+										conservative margins remain enabled. A failed declared counter stops the request.
+									</p>
+								</>
+							)}
+							{numeric(
+								"compaction.bufferTokens",
+								"Counting margin (tokens)",
+								effective.compaction?.bufferTokens ??
+									(estimated ? DEFAULT_COMPACTION_BUFFER_TOKENS : DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS),
+								estimated
+									? "Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."
+									: "Adjustment if preflight and final token counts differ.",
+							)}
+							<p data-testid="token-counting-status" role={probe || probeBusy ? "status" : undefined} style={hint}>
+								{probeBusy
+									? "Checking token counting…"
+									: probe?.status === "present"
+										? probe.source === "bounded"
+											? "Counting present (bounded input tokens)."
+											: "Counting present (exact input tokens; default margin 128 tokens)."
+										: probe?.status === "not_supported"
+											? "Counting not supported by this endpoint. Choose Fixed estimate or a counting plugin."
+											: probe?.status === "auth_error"
+												? `Counting check could not authenticate (HTTP ${probe.httpStatus ?? "401/403"}); keeping the configured mode.`
+												: probe?.status === "invalid_response"
+													? "Counting endpoint returned an invalid response. Choose Fixed estimate or a plugin."
+													: probe?.status === "unreachable"
+														? "Counting endpoint unreachable or timed out; keeping the configured mode. Retry when ready."
+														: descriptor?.tokenCount.kind === "none"
+															? "Counting not supported by this engine. Using the fixed estimate unless a plugin is selected."
+															: "Counting has not been checked yet."}
+							</p>
+							<button
+								data-testid="token-counting-probe-button"
+								disabled={disabled || probeBusy}
+								onClick={() => setProbeRefresh((value) => value + 1)}
+								type="button">
+								Test counting
+							</button>
+						</section>
+					)}
+					<details style={{ marginTop: 16 }}>
+						<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
+						{effective.supportsReasoning !== false && (
+							<>
+								<h4>Thinking controls</h4>
+								<div style={grid}>
+									{select("thinking", "Thinking")}
+									{descriptor?.thinking.supportsPreserveThinking === true &&
+										select("preserveThinking", "Preserve thinking history")}
+								</div>
+							</>
+						)}
+						{descriptor?.apiStyle === "ollama-chat" && (
+							<p style={hint}>
+								Ollama supports thinking on/off and model-specific effort levels, but has no thinking token
+								budget. Some models cannot disable thinking; Ollama uses their lowest supported level.
+							</p>
+						)}
+						{effective.supportsReasoning !== false &&
+							(showReasoningTransport || descriptor?.thinking.supportsReasoningEffort !== false) && (
+								<>
+									<h4>Provider-specific reasoning transport</h4>
+									{showReasoningTransport && (
+										<>
+											<p style={hint}>
+												Choose the reasoning fields your server accepts for this endpoint.
+												{messagesCompatible
+													? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
+													: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
+											</p>
+											{effective.reasoningFormat === "reasoning-max-tokens" && (
+												<p style={hint}>
+													Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an
+													effort, not both. OpenRouter may translate token budgets to effort levels for
+													models without a hard token cap.
+												</p>
+											)}
+										</>
+									)}
+									<div style={grid}>
+										{descriptor?.thinking.supportsReasoningEffort !== false && (
+											<label style={{ display: "grid", gap: 4 }}>
+												<input
+													aria-label="Reasoning effort"
+													onBlur={() => commitField("reasoningEffort")}
+													onChange={(event) => {
+														const value = event.target.value
+														setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
+														setSettings(
+															mark(
+																{ ...settings, reasoningEffort: value || undefined },
+																"reasoningEffort",
+																!!value,
+															),
+														)
+													}}
+													placeholder="Server default"
+													style={{
+														...inputStyle,
+														fontStyle: active("reasoningEffort") ? "normal" : "italic",
+														color: active("reasoningEffort")
+															? "var(--vscode-input-foreground)"
+															: "var(--vscode-descriptionForeground)",
+													}}
+													value={effective.reasoningEffort ?? ""}
+												/>
+												<span>Reasoning effort</span>
+											</label>
+										)}
+										{showReasoningTransport &&
+											(
+												[
+													[
+														"reasoningFormat",
+														"Thinking request format",
+														messagesCompatible
+															? ["thinking", "reasoning-effort", "none"]
+															: [
+																	"chat-template",
+																	"thinking",
+																	"reasoning-effort",
+																	"reasoning-max-tokens",
+																	"none",
+																],
+													],
+													[
+														"thinkingBudgetField",
+														"Thinking budget field",
+														[
+															"none",
+															"thinking_budget",
+															"thinking_token_budget",
+															"reasoning_budget_tokens",
+														],
+													],
+												] as const
+											)
+												.filter(([key]) => !isEngineDefinedSetting(descriptor, key))
+												.map(([key, label, values]) => (
+													<label key={key} style={{ display: "grid", gap: 4 }}>
+														<select
+															aria-label={label}
+															disabled={
+																disabled ||
+																(key === "thinkingBudgetField" &&
+																	effective.reasoningFormat === "reasoning-max-tokens")
+															}
+															onChange={(event) => {
+																const next = mark({ ...settings, [key]: event.target.value }, key)
+																setSettings(next)
+																void save(next)
+															}}
+															style={inputStyle}
+															value={
+																effective[key] ??
+																(key === "reasoningFormat"
+																	? (descriptor?.thinking.defaultReasoningFormat ??
+																		"chat-template")
+																	: "none")
+															}>
+															{values.map((value) => (
+																<option key={value} value={value}>
+																	{value === "reasoning-max-tokens"
+																		? "reasoning.max_tokens"
+																		: messagesCompatible && value === "thinking"
+																			? "thinking.budget_tokens"
+																			: messagesCompatible && value === "reasoning-effort"
+																				? "output_config.effort"
+																				: value}
+																</option>
+															))}
+														</select>
+														<span>{label}</span>
+													</label>
+												))}
+									</div>
+								</>
+							)}
+						<h4>Sampling & penalties</h4>
+						<div style={grid}>
+							{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}
+						</div>
+						<h4 style={{ marginTop: 32 }}>Model capabilities</h4>
+						<div style={grid}>
+							{select("supportsVision", "Image inputs")}
+							{select("supportsTools", "Tool calling")}
+							{select("supportsReasoning", "Reasoning support")}
+						</div>
+					</details>
+					<p style={hint}>
+						Input counting:{" "}
+						{estimated
+							? "estimated; 2,048 tokens per image. Estimation can trigger compaction earlier."
+							: tokenCountMode === "plugin"
+								? "plugin counting; approximate plugin counts use estimate-style margins and never reject requests."
+								: "native preflight; counting errors stop the request."}
+					</p>
+				</div>
+			) : (
+				<div
+					aria-labelledby="local-inference-tab-compaction"
+					id="local-inference-panel-compaction"
+					role="tabpanel"
+					style={{ minWidth: 0 }}>
+					<p style={hint}>
+						Compaction (Non-Thinking): thinking is always off and the summary output is fixed to the selected
+						profile's history summary size while editing these settings.
+					</p>
+					<p style={hint}>
+						Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
+					</p>
+					<div style={grid}>
+						<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+							<input
+								aria-label="Compaction summary output tokens (read-only)"
+								disabled
+								readOnly
+								style={{ ...inputStyle, fontStyle: "normal" }}
+								type="number"
+								value={budget?.summaryTokens ?? ""}
+							/>
+							<span>Compaction summary output tokens (read-only)</span>
+						</label>
 						{numeric(
 							"compaction.chunkSizeTokens",
 							"Compaction chunk size (tokens)",
@@ -598,366 +939,75 @@ export function LocalInferenceSettingsForm({
 							"Notes to merge (2-8)",
 							effective.compaction?.notesToMerge ?? DEFAULT_COMPACTION_NOTES_TO_MERGE,
 						)}
-					</>
-				)}
-				{descriptor?.thinking.supportsThinkingBudget !== false && effective.supportsReasoning !== false && (
-					<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-						<input
-							aria-label="Thinking token budget"
-							disabled={disabled || thinkingOff}
-							onBlur={() => commitField("thinkingBudgetTokens")}
-							onChange={(event) => {
-								const text = event.target.value
-								setFieldDrafts((drafts) => ({ ...drafts, thinkingBudgetTokens: text }))
-								const value = text === "" ? undefined : Number(text)
-								setSettings(
-									mark(
-										{ ...settings, thinkingBudgetTokens: value },
-										"thinkingBudgetTokens",
-										value !== undefined,
-									),
-								)
-							}}
-							placeholder="0"
-							step="1"
-							style={{
-								...inputStyle,
-								color:
-									thinkingOff || explicitThinkingBudget !== undefined
-										? "var(--vscode-input-foreground)"
-										: "var(--vscode-descriptionForeground)",
-								fontStyle: thinkingOff || explicitThinkingBudget !== undefined ? "normal" : "italic",
-							}}
-							type="number"
-							value={thinkingOff ? 0 : (fieldDrafts.thinkingBudgetTokens ?? thinkingBudgetValue ?? "")}
-						/>
-						<span>Thinking token budget</span>
-						{!thinkingOff && explicitThinkingBudget === undefined && (
-							<span style={{ ...hint, margin: 0 }}>
-								Default: {thinkingBudgetValue !== undefined ? format(thinkingBudgetValue) : "65% of output"} (65%
-								of normal output)
-							</span>
-						)}
-						{thinkingOff && (
-							<span style={{ ...hint, margin: 0 }}>
-								{thinkingLocked
-									? "Compaction always runs with thinking off."
-									: "Thinking is off, so the budget is 0."}
-							</span>
-						)}
-					</label>
-				)}
-			</div>
-			{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
-				<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-					Compaction target subtotal is smaller than the instruction allowance plus summarized history budget.
-				</p>
-			)}
-			{editingCompaction && (
-				<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 12 }}>
-					<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
-					<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
-					<p style={hint}>
-						Compaction always sends this engine-defined thinking-off form and never lets thinking consume the summary
-						budget.
-					</p>
-				</section>
-			)}
-			{!editingCompaction && engine && (
-				<section aria-label="Token counting" data-testid="token-counting-section" style={{ marginTop: 16 }}>
-					<h4>Token counting</h4>
-					<p style={hint}>
-						Counts input tokens before requests and compaction. Counting present uses native endpoint counts with a
-						128-token default margin; counting not supported keeps a fixed estimate (default 3 characters per token)
-						or a counting plugin.
-					</p>
-					<div style={grid}>
-						<label style={{ display: "grid", gap: 4 }}>
-							<select
-								aria-label="Token counting mode"
-								disabled={disabled}
-								onChange={(event) => updateTokenCountMode(event.target.value as LocalInferenceSettings["tokenCountMode"])}
-								style={inputStyle}
-								value={tokenCountMode}>
-								<option value="auto">Auto (native when available)</option>
-								<option value="native">Native counting</option>
-								<option value="estimate">Fixed estimate</option>
-								<option value="plugin">Counting plugin</option>
-							</select>
-							<span>Token counting mode</span>
-						</label>
-						{(tokenCountMode === "estimate" ||
-							tokenCountMode === "plugin" ||
-							probe?.status === "not_supported" ||
-							probe?.status === "invalid_response") &&
-							numeric(
-								"tokenEstimateCharsPerToken",
-								"Characters per token (fixed estimate)",
-								effective.tokenEstimateCharsPerToken ?? DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-								"Whole number 1-16; default 3.",
-							)}
-						{(tokenCountMode === "estimate" ||
-							tokenCountMode === "plugin" ||
-							probe?.status === "not_supported" ||
-							probe?.status === "invalid_response") && (
-							<label style={{ display: "grid", gap: 4 }}>
-								<select
-									aria-label="Counting plugin"
-									disabled={disabled}
-									onChange={(event) => selectTokenCounterPlugin(event.target.value)}
-									style={inputStyle}
-									value={settings.tokenCounterPlugin ?? ""}>
-									<option value="">None (use fixed estimate)</option>
-									{tokenPlugins.map((plugin) => (
-										<option key={`${plugin.pluginName}:${plugin.id}`} value={plugin.id}>
-											{plugin.displayName} ({plugin.pluginName})
-										</option>
-									))}
-									</select>
-								<span>Counting plugin</span>
-							</label>
-						)}
 					</div>
-					<p data-testid="token-counting-status" role={probe || probeBusy ? "status" : undefined} style={hint}>
-						{probeBusy
-							? "Checking token counting…"
-							: probe?.status === "present"
-								? probe.source === "bounded"
-									? "Counting present (bounded input tokens)."
-									: "Counting present (exact input tokens; default margin 128 tokens)."
-								: probe?.status === "not_supported"
-									? "Counting not supported by this endpoint. Choose Fixed estimate or a counting plugin."
-								: probe?.status === "auth_error"
-									? `Counting check could not authenticate (HTTP ${probe.httpStatus ?? "401/403"}); keeping the configured mode.`
-								: probe?.status === "invalid_response"
-									? "Counting endpoint returned an invalid response. Choose Fixed estimate or a plugin."
-								: probe?.status === "unreachable"
-									? "Counting endpoint unreachable or timed out; keeping the configured mode. Retry when ready."
-								: descriptor?.tokenCount.kind === "none"
-									? "Counting not supported by this engine. Using the fixed estimate unless a plugin is selected."
-								: "Counting has not been checked yet."}
-					</p>
-					<button
-						data-testid="token-counting-probe-button"
-						disabled={disabled || probeBusy}
-						onClick={() => setProbeRefresh((value) => value + 1)}
-						type="button">
-						Test counting
-					</button>
-				</section>
-			)}
-			{editingCompaction && engine && (
-				<section aria-label="Compaction retry prompt" data-testid="compaction-retry-prompt-section" style={{ marginTop: 16 }}>
-					<h4>Compaction retry prompt</h4>
-					<p style={hint}>
-						Override the prompt used only on compaction retry attempts for {engine}. Enabling seeds a Markdown file with
-						placeholders {"{{"}maxWords{"}}"}, {"{{"}maxChars{"}}"}, {"{{"}targetTokens{"}}"}, {"{{"}summaryTokens{"}}"};
-						resetting restores the built-in
-						seed.
-					</p>
-					<label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-						<input
-							aria-label="Override compaction retry prompt"
-							checked={retryPromptState?.enabled ?? false}
-							disabled={retryPromptBusy}
-							onChange={(event) => void toggleRetryPrompt(event.target.checked)}
-							type="checkbox"
-						/>
-						<span>Use custom retry prompt</span>
-					</label>
-					{retryPromptState && (
-						<>
-							<p style={hint}>
-								File: <code>{retryPromptState.path}</code>
-								{retryPromptState.exists && retryPromptState.bytes !== undefined
-									? ` · ${Number(retryPromptState.bytes).toLocaleString("en-US")} bytes`
-									: ""}
-								{retryPromptState.exists && retryPromptState.modifiedMs !== undefined
-									? ` · modified ${new Date(Number(retryPromptState.modifiedMs)).toLocaleString()}`
-									: ""}
-							</p>
-							{retryPromptState.enabled && retryPromptState.usingBuiltin && (
-								<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-									{retryPromptState.fallbackReason === "missing"
-										? "Override file missing — using built-in; Edit to create."
-										: `Override file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; Edit to fix.`}
-								</p>
-							)}
-							<div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-								<button disabled={retryPromptBusy} onClick={() => void editRetryPrompt()} type="button">
-									Edit
-								</button>
-								<button disabled={retryPromptBusy} onClick={() => void resetRetryPrompt()} type="button">
-									Reset to built-in
-								</button>
-							</div>
-						</>
+					{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
+						<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+							Compaction target subtotal is smaller than the instruction allowance plus summarized history budget.
+						</p>
 					)}
-				</section>
-			)}
-			<details style={{ marginTop: 16 }}>
-				<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
-				{effective.supportsReasoning !== false && (
-					<>
-						<h4>Thinking for normal conversation</h4>
-						<div style={grid}>
-							{select("thinking", "Thinking")}
-							{descriptor?.thinking.supportsReasoningEffort !== false && (
-								<label style={{ display: "grid", gap: 4 }}>
-									<input
-										aria-label="Reasoning effort"
-										disabled={disabled || thinkingLocked}
-										onBlur={() => commitField("reasoningEffort")}
-										onChange={(event) => {
-											const value = event.target.value
-											setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
-											setSettings(
-												mark(
-													{ ...settings, reasoningEffort: value || undefined },
-													"reasoningEffort",
-													!!value,
-												),
-											)
-										}}
-										placeholder="Server default"
-										style={{
-											...inputStyle,
-											fontStyle: active("reasoningEffort") ? "normal" : "italic",
-											color: active("reasoningEffort")
-												? "var(--vscode-input-foreground)"
-												: "var(--vscode-descriptionForeground)",
-										}}
-										value={effective.reasoningEffort ?? ""}
-									/>
-									<span>Reasoning effort</span>
-								</label>
-							)}
-						</div>
+					<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 12 }}>
+						<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
+						<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
 						<p style={hint}>
-							Thinking consumes part of normal output. The budget above is disabled at 0 when thinking is off;
-							compaction summaries always run with thinking off.
+							Compaction always sends this engine-defined thinking-off form and never lets thinking consume the
+							summary budget.
 						</p>
-					</>
-				)}
-				{descriptor?.apiStyle === "ollama-chat" && (
-					<p style={hint}>
-						Ollama supports thinking on/off and model-specific effort levels, but has no thinking token budget. Some
-						models cannot disable thinking; Ollama uses their lowest supported level.
-					</p>
-				)}
-				{descriptor?.tokenCount.kind === "bounded" && (
-					<>
-						<div style={grid}>{select("useServerTokenCounter", "LiteLLM server token counter")}</div>
-						<p style={hint}>
-							Uses /utils/token_counter for complete messages and tools. LiteLLM can estimate counts; conservative
-							margins remain enabled. A failed declared counter stops the request.
-						</p>
-					</>
-				)}
-				{descriptor?.thinking.supportsPreserveThinking === true && (
-					<div style={grid}>{select("preserveThinking", "Preserve thinking history")}</div>
-				)}
-				{showReasoningTransport && (
-					<>
-						<h4>Provider-specific reasoning transport</h4>
-						<p style={hint}>
-							Choose the reasoning fields your server accepts for this endpoint.
-							{messagesCompatible
-								? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
-								: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
-						</p>
-						{effective.reasoningFormat === "reasoning-max-tokens" && (
+					</section>
+					{engine && (
+						<section
+							aria-label="Compaction retry prompt"
+							data-testid="compaction-retry-prompt-section"
+							style={{ marginTop: 16 }}>
+							<h4>Compaction retry prompt</h4>
 							<p style={hint}>
-								Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an effort, not both.
-								OpenRouter may translate token budgets to effort levels for models without a hard token cap.
+								Override the prompt used only on compaction retry attempts for {engine}. Enabling seeds a Markdown
+								file with placeholders {"{{"}maxWords{"}}"}, {"{{"}maxChars{"}}"}, {"{{"}targetTokens{"}}"},{" "}
+								{"{{"}summaryTokens{"}}"}; resetting restores the built-in seed.
 							</p>
-						)}
-						<div style={grid}>
-							{(
-								[
-									[
-										"reasoningFormat",
-										"Thinking request format",
-										messagesCompatible
-											? ["thinking", "reasoning-effort", "none"]
-											: ["chat-template", "thinking", "reasoning-effort", "reasoning-max-tokens", "none"],
-									],
-									[
-										"thinkingBudgetField",
-										"Thinking budget field",
-										["none", "thinking_budget", "thinking_token_budget", "reasoning_budget_tokens"],
-									],
-								] as const
-							)
-								.filter(([key]) => !isEngineDefinedSetting(descriptor, key))
-								.map(([key, label, values]) => (
-									<label key={key}>
-										<select
-											aria-label={label}
-											disabled={
-												disabled ||
-												(key === "thinkingBudgetField" &&
-													effective.reasoningFormat === "reasoning-max-tokens")
-											}
-											onChange={(event) => {
-												const next = mark({ ...settings, [key]: event.target.value }, key)
-												setSettings(next)
-												void save(next)
-											}}
-											style={inputStyle}
-											value={
-												effective[key] ??
-												(key === "reasoningFormat"
-													? (descriptor?.thinking.defaultReasoningFormat ?? "chat-template")
-													: "none")
-											}>
-											{values.map((value) => (
-												<option key={value} value={value}>
-													{value === "reasoning-max-tokens"
-														? "reasoning.max_tokens"
-														: messagesCompatible && value === "thinking"
-															? "thinking.budget_tokens"
-															: messagesCompatible && value === "reasoning-effort"
-																? "output_config.effort"
-																: value}
-												</option>
-											))}
-										</select>
-										<span>{label}</span>
-									</label>
-								))}
-						</div>
-					</>
-				)}
-				<h4>Counting margin</h4>
-				{numeric(
-					"compaction.bufferTokens",
-					"Counting margin (tokens)",
-					effective.compaction?.bufferTokens ??
-						(estimated
-							? DEFAULT_COMPACTION_BUFFER_TOKENS
-							: DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS),
-					estimated
-						? "Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."
-						: "Adjustment if preflight and final token counts differ.",
-				)}
-				<h4>Sampling & penalties</h4>
-				<div style={grid}>{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}</div>
-				<h4 style={{ marginTop: 32 }}>Model capabilities</h4>
-				<div style={grid}>
-					{select("supportsVision", "Image inputs")}
-					{select("supportsTools", "Tool calling")}
-					{select("supportsReasoning", "Reasoning support")}
+							<label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+								<input
+									aria-label="Override compaction retry prompt"
+									checked={retryPromptState?.enabled ?? false}
+									disabled={retryPromptBusy}
+									onChange={(event) => void toggleRetryPrompt(event.target.checked)}
+									type="checkbox"
+								/>
+								<span>Use custom retry prompt</span>
+							</label>
+							{retryPromptState && (
+								<>
+									<p style={hint}>
+										File: <code>{retryPromptState.path}</code>
+										{retryPromptState.exists && retryPromptState.bytes !== undefined
+											? ` · ${Number(retryPromptState.bytes).toLocaleString("en-US")} bytes`
+											: ""}
+										{retryPromptState.exists && retryPromptState.modifiedMs !== undefined
+											? ` · modified ${new Date(Number(retryPromptState.modifiedMs)).toLocaleString()}`
+											: ""}
+									</p>
+									{retryPromptState.enabled && retryPromptState.usingBuiltin && (
+										<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+											{retryPromptState.fallbackReason === "missing"
+												? "Override file missing — using built-in; Edit to create."
+												: `Override file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; Edit to fix.`}
+										</p>
+									)}
+									<div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+										<button disabled={retryPromptBusy} onClick={() => void editRetryPrompt()} type="button">
+											Edit
+										</button>
+										<button disabled={retryPromptBusy} onClick={() => void resetRetryPrompt()} type="button">
+											Reset to built-in
+										</button>
+									</div>
+								</>
+							)}
+						</section>
+					)}
+					<h4>Sampling & penalties</h4>
+					<div style={grid}>{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}</div>
 				</div>
-			</details>
-			<p style={hint}>
-				Input counting:{" "}
-				{estimated
-					? "estimated; 2,048 tokens per image. Estimation can trigger compaction earlier."
-					: tokenCountMode === "plugin"
-						? "plugin counting; approximate plugin counts use estimate-style margins and never reject requests."
-						: "native preflight; counting errors stop the request."}
-			</p>
+			)}
 			{(error ?? budgetError) && (
 				<p role="alert" style={{ color: "var(--vscode-errorForeground)" }}>
 					{error ?? budgetError}

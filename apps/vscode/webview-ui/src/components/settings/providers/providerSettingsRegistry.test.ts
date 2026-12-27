@@ -1,6 +1,6 @@
 import type { ProviderListing } from "@shared/proto/cline/models"
 import { describe, expect, it } from "vitest"
-import { getGenericProviderSettings, isGenericProviderListing } from "./providerSettingsRegistry"
+import { getGenericProviderSettings, hasCustomProviderSettings, isGenericProviderListing } from "./providerSettingsRegistry"
 
 function listing(overrides: Partial<ProviderListing>): ProviderListing {
 	return {
@@ -39,5 +39,27 @@ describe("providerSettingsRegistry", () => {
 		expect(
 			getGenericProviderSettings("other", listing({ id: "unknown", name: "Unknown", protocol: "openai-chat" })),
 		).toBeUndefined()
+	})
+
+	it("resolves Anthropic Compatible through its generic presentation and Server URL", () => {
+		const anthropicCompatible = listing({
+			allowsCustomModelIds: false,
+			id: "anthropic-compatible",
+			name: "Anthropic Compatible",
+			protocol: "anthropic",
+		})
+
+		expect(hasCustomProviderSettings("anthropic-compatible")).toBe(false)
+		expect(isGenericProviderListing(anthropicCompatible)).toBe(true)
+		expect(getGenericProviderSettings("anthropic-compatible", anthropicCompatible)).toEqual({
+			allowsCustomIds: true,
+			baseUrlField: {
+				defaultValue: "http://localhost:8080/v1",
+				label: "Server URL",
+				placeholder: "http://localhost:8080/v1",
+			},
+			providerId: "anthropic-compatible",
+			providerName: "Anthropic Compatible",
+		})
 	})
 })
