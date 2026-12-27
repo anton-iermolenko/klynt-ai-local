@@ -6,8 +6,10 @@ import {
 	estimateTokens,
 	type MessageWithMetadata,
 	resolveEffectiveMaxInputTokens,
+	resolveEngineDescriptor,
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
+	resolveThinkingOffFormat,
 	usesNativeTokenBudget,
 } from "@cline/shared";
 import {
@@ -972,6 +974,12 @@ export function resolveSummarizerConfig(options: {
 					nativeCounting: usesNativeTokenBudget(config.localInference),
 				})
 			: undefined;
+		const thinkingOff = config.localInference
+			? resolveThinkingOffFormat(
+					resolveEngineDescriptor(config.providerId),
+					config.localInference.compaction,
+				)
+			: undefined;
 		return {
 			...config,
 			maxOutputTokens,
@@ -1004,6 +1012,9 @@ export function resolveSummarizerConfig(options: {
 						localInference: {
 							...config.localInference,
 							maxOutputTokens,
+							...(thinkingOff?.selectable
+								? { reasoningFormat: thinkingOff.format }
+								: {}),
 							// The summary is a standalone request. Its output allowance
 							// must not revalidate normal-turn compaction targets against
 							// a different output reservation; retain only counting policy.

@@ -40,14 +40,13 @@ const setRetry = vi.fn(async (_request: unknown) => ({
 	usingBuiltin: false,
 }))
 const editRetry = vi.fn(async () => ({ path: "/tmp/data/prompts/compaction-retry.md" }))
-const resetRetry = vi.fn(async () => ({
+const deleteRetry = vi.fn(async () => ({
 	engine: "qengine",
-	enabled: true,
+	enabled: false,
 	path: "/tmp/data/prompts/compaction-retry.md",
-	exists: true,
-	bytes: 120,
-	source: "custom",
-	usingBuiltin: false,
+	exists: false,
+	source: "builtin",
+	usingBuiltin: true,
 }))
 const acknowledge = vi.fn(async () => undefined)
 
@@ -58,7 +57,7 @@ vi.mock("@/services/grpc-client", () => ({
 		getCompactionRetryPrompt: (...args: unknown[]) => (getRetry as (...a: unknown[]) => unknown)(...args),
 		setCompactionRetryPromptEnabled: (...args: unknown[]) => (setRetry as (...a: unknown[]) => unknown)(...args),
 		editCompactionRetryPrompt: (...args: unknown[]) => (editRetry as (...a: unknown[]) => unknown)(...args),
-		resetCompactionRetryPrompt: (...args: unknown[]) => (resetRetry as (...a: unknown[]) => unknown)(...args),
+		deleteCompactionRetryPrompt: (...args: unknown[]) => (deleteRetry as (...a: unknown[]) => unknown)(...args),
 		acknowledgeLocalInferenceP2Migration: (...args: unknown[]) => (acknowledge as (...a: unknown[]) => unknown)(...args),
 	},
 }))
@@ -92,7 +91,7 @@ describe("token counting section", () => {
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
 		expect(screen.queryByTestId("token-counting-probe-button")).not.toBeInTheDocument()
 		expect(probe).not.toHaveBeenCalled()
-		const margin = screen.getByLabelText("Counting Margin (tokens)")
+		const margin = screen.getByLabelText("Counting margin")
 		expect(margin).toHaveValue(128)
 		fireEvent.change(margin, { target: { value: "64" } })
 		fireEvent.blur(margin)
@@ -150,23 +149,32 @@ describe("token counting section", () => {
 })
 
 describe("compaction retry prompt section", () => {
-	it("shows the styled retry row with switch, pencil edit and trash reset in compaction settings", async () => {
+	it("shows the styled retry row with switch, pencil edit and trash delete in compaction settings", async () => {
 		const write = vi.fn(async () => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		expect(screen.queryByTestId("compaction-retry-prompt-section")).not.toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(await screen.findByTestId("compaction-retry-prompt-section")).toBeInTheDocument()
 		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
-		const toggle = await screen.findByRole("switch", { name: "Override compaction retry prompt" })
+		expect(screen.getByText("Compaction retry prompt")).toBeInTheDocument()
+		expect(screen.getByText("Custom prompt")).toBeInTheDocument()
+		expect(screen.queryByText(/File:/)).not.toBeInTheDocument()
+		const toggle = await screen.findByRole("switch", { name: "Custom prompt" })
+		const deleteButton = screen.getByRole("button", { name: "Delete custom prompt" })
+		expect(deleteButton).toBeDisabled()
 		fireEvent.click(toggle)
 		await waitFor(() => expect(setRetry).toHaveBeenCalled())
 		await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"))
 		const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
-		fireEvent.click(screen.getByRole("button", { name: "Reset to built-in prompt" }))
-		await waitFor(() => expect(resetRetry).toHaveBeenCalled())
+		await waitFor(() => expect(deleteButton).toBeEnabled())
+		fireEvent.click(deleteButton)
+		await waitFor(() => expect(deleteRetry).toHaveBeenCalled())
+		await waitFor(() => expect(deleteButton).toBeDisabled())
+		expect(confirm).toHaveBeenCalledWith("Delete custom compaction retry prompt?")
 		confirm.mockRestore()
-		fireEvent.click(screen.getByRole("button", { name: "Edit compaction retry prompt" }))
+		fireEvent.click(screen.getByRole("button", { name: "Edit custom prompt" }))
 		await waitFor(() => expect(editRetry).toHaveBeenCalled())
-		expect(screen.getByText(/File:/)).toHaveTextContent("/tmp/data/prompts/compaction-retry.md")
+		expect(screen.queryByText(/File:/)).not.toBeInTheDocument()
+		expect(screen.queryByText(/\/tmp\/data\/prompts/)).not.toBeInTheDocument()
 	})
 })

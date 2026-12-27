@@ -26,7 +26,7 @@ service StateService {
   rpc getCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptState);
   rpc setCompactionRetryPromptEnabled(CompactionRetryPromptToggleRequest) returns (CompactionRetryPromptState);
   rpc editCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptEditResult);
-  rpc resetCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptState);
+  rpc deleteCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptState);
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);

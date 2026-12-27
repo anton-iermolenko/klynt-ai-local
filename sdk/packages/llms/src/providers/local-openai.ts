@@ -2,6 +2,7 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	type EngineDescriptor,
 	type LocalInferenceSettings,
+	resolveReasoningTransportFormat,
 } from "@cline/shared";
 import { encodeCompatibleNestedReasoning } from "./routing/reasoning-codecs";
 
@@ -67,12 +68,12 @@ export function applyOpenAiStyleControls(
 	delete out.max_completion_tokens;
 
 	const compatible = descriptor.thinking.transport === "generic-compatible";
-	const format =
-		descriptor.thinking.reasoningFormatOptions !== undefined
-			? (settings.reasoningFormat ??
-				descriptor.thinking.defaultReasoningFormat ??
-				"chat-template")
-			: (descriptor.thinking.defaultReasoningFormat ?? "chat-template");
+	const selectableOffFormat =
+		(descriptor.thinking.offFormatOptions?.length ?? 0) > 0;
+	const format = resolveReasoningTransportFormat(
+		descriptor,
+		settings.reasoningFormat,
+	);
 	if (
 		settings.supportsReasoning === false ||
 		(compatible && format === "none")
@@ -86,6 +87,24 @@ export function applyOpenAiStyleControls(
 		delete out.reasoning_budget_tokens;
 		delete kwargs.enable_thinking;
 		delete kwargs.reasoning_effort;
+	} else if (
+		(selectableOffFormat || compatible) &&
+		settings.profileId === COMPACTION_MODEL_PROFILE_ID
+	) {
+		// Compaction selects exactly one thinking-off wire shape.
+		delete out.thinking;
+		delete out.reasoning_effort;
+		delete out.reasoning;
+		delete out.thinking_token_budget;
+		delete out.thinking_budget;
+		delete out.reasoning_budget_tokens;
+		delete kwargs.enable_thinking;
+		delete kwargs.reasoning_effort;
+		if (format === "chat-template") kwargs.enable_thinking = false;
+		else if (format === "thinking") out.thinking = { type: "disabled" };
+		else if (format === "reasoning-effort") out.reasoning_effort = "none";
+		else if (format === "reasoning-max-tokens")
+			out.reasoning = { enabled: false };
 	} else if (compatible && format === "reasoning-max-tokens") {
 		delete out.thinking;
 		delete out.reasoning_effort;

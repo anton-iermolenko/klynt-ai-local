@@ -8,6 +8,7 @@ import {
 	buildCompactionRetryPromptText,
 	COMPACTION_RETRY_PROMPT_MAX_BYTES,
 	COMPACTION_RETRY_PROMPT_SEED,
+	deleteCompactionRetryPrompt,
 	expandCompactionRetryPromptTemplate,
 	getCompactionRetryPromptState,
 	prepareCompactionRetryPromptForEdit,
@@ -59,6 +60,43 @@ describe("compaction retry prompt", () => {
 		resetCompactionRetryPrompt("qengine");
 		expect(readFileSync(path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
 		expect(getCompactionRetryPromptState("qengine").enabled).toBe(true);
+	});
+
+	it("deletes an enabled custom prompt file, disables it, and reseeds on re-enable", () => {
+		setCompactionRetryPromptEnabled("qengine", true);
+		const path = join(dir, "data", "prompts", "compaction-retry.md");
+		expect(readFileSync(path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
+		const deleted = deleteCompactionRetryPrompt("qengine");
+		expect(deleted).toMatchObject({
+			enabled: false,
+			exists: false,
+			source: "builtin",
+			usingBuiltin: true,
+			fallbackReason: "missing",
+		});
+		expect(() => readFileSync(path)).toThrow();
+		const reenabled = setCompactionRetryPromptEnabled("qengine", true);
+		expect(reenabled).toMatchObject({
+			enabled: true,
+			exists: true,
+			source: "custom",
+			usingBuiltin: false,
+		});
+		expect(readFileSync(path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
+	});
+
+	it("deleting a disabled custom prompt only unlinks its file and leaves it disabled", () => {
+		const path = join(dir, "data", "prompts", "compaction-retry.md");
+		prepareCompactionRetryPromptForEdit("qengine");
+		expect(readFileSync(path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
+		const deleted = deleteCompactionRetryPrompt("qengine");
+		expect(deleted).toMatchObject({
+			enabled: false,
+			exists: false,
+			source: "builtin",
+			usingBuiltin: true,
+		});
+		expect(() => readFileSync(path)).toThrow();
 	});
 
 	it("falls back to built-in when enabled but the file is missing", () => {

@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
 	assertEngineDescriptorInvariants,
+	describeEngineThinkingArguments,
+	describeThinkingOffArguments,
 	ENGINE_DESCRIPTOR_BY_PROVIDER_ID,
 	ENGINE_DESCRIPTORS,
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
 	resolveEngineDescriptor,
+	resolveThinkingOffFormat,
 } from "./engine-descriptors";
 import { LOCAL_FIRST_PROVIDER_IDS } from "./local-inference";
 
@@ -78,6 +81,154 @@ describe("engine descriptors", () => {
 			expect(formatEngineThinkingOffParameters(id)).toBe(
 				'thinking: { type: "disabled" }',
 			);
+	});
+
+	it("offers transport and thinking-off selection only for generic compatible endpoints", () => {
+		for (const id of ["openai-compatible", "anthropic-compatible"] as const) {
+			const descriptor = ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id];
+			expect(descriptor.thinking.selectableReasoningTransport).toBe(true);
+			expect(descriptor.thinking.offFormatOptions?.length).toBeGreaterThan(0);
+		}
+		for (const descriptor of ENGINE_DESCRIPTORS) {
+			if (
+				descriptor.providerId === "openai-compatible" ||
+				descriptor.providerId === "anthropic-compatible"
+			)
+				continue;
+			expect(descriptor.thinking.selectableReasoningTransport).toBeUndefined();
+			expect(descriptor.thinking.offFormatOptions).toBeUndefined();
+			expect(
+				resolveThinkingOffFormat(descriptor, { thinkingOffFormat: "none" })
+					.format,
+			).toBe(
+				descriptor.thinking.offFormatOptions?.[0] ??
+					resolveThinkingOffFormat(descriptor).defaultFormat,
+			);
+		}
+	});
+
+	it("derives selected JSON arguments and thinking-off summaries from descriptors", () => {
+		expect(describeEngineThinkingArguments("vllm")).toMatchObject({
+			formatLabel: "chat-template",
+			budgetArgument: "thinking_token_budget",
+			enableArgument: "chat_template_kwargs.enable_thinking",
+		});
+		expect(describeEngineThinkingArguments("ollama")).toMatchObject({
+			enableArgument: "think",
+		});
+		expect(
+			describeEngineThinkingArguments("ollama").budgetArgument,
+		).toBeUndefined();
+		expect(describeEngineThinkingArguments("qengine")).toMatchObject({
+			budgetArgument: "thinking_budget",
+		});
+		expect(
+			describeEngineThinkingArguments("openai-compatible", {
+				thinkingBudgetField: "reasoning_budget_tokens",
+			}),
+		).toMatchObject({
+			budgetArgument: "reasoning_budget_tokens",
+		});
+
+		const openai = ENGINE_DESCRIPTOR_BY_PROVIDER_ID["openai-compatible"];
+		const anthropic = ENGINE_DESCRIPTOR_BY_PROVIDER_ID["anthropic-compatible"];
+		expect(
+			resolveThinkingOffFormat(openai, {
+				thinkingOffFormat: "reasoning-effort",
+			}),
+		).toMatchObject({
+			selectable: true,
+			format: "reasoning-effort",
+			defaultFormat: "chat-template",
+		});
+		expect(
+			resolveThinkingOffFormat(openai, { thinkingOffFormat: "none" }),
+		).toMatchObject({ format: "none" });
+		expect(
+			resolveThinkingOffFormat(anthropic, {
+				thinkingOffFormat: "reasoning-effort",
+			}),
+		).toMatchObject({
+			selectable: true,
+			format: "reasoning-effort",
+		});
+		expect(
+			resolveThinkingOffFormat(ENGINE_DESCRIPTOR_BY_PROVIDER_ID.vllm, {
+				thinkingOffFormat: "none",
+			}),
+		).toMatchObject({
+			selectable: false,
+			format: "chat-template",
+		});
+
+		expect(describeThinkingOffArguments(openai, "chat-template")).toEqual({
+			arguments: 'chat_template_kwargs: { "enable_thinking": false }',
+		});
+		expect(describeThinkingOffArguments(openai, "thinking")).toEqual({
+			arguments: 'thinking: { "type": "disabled" }',
+		});
+		expect(describeThinkingOffArguments(openai, "reasoning-effort")).toEqual({
+			arguments: 'reasoning_effort: "none"',
+		});
+		expect(describeThinkingOffArguments(anthropic, "reasoning-effort")).toEqual(
+			{
+				arguments: 'output_config: { "effort": "none" }',
+			},
+		);
+		expect(
+			describeThinkingOffArguments(openai, "reasoning-max-tokens"),
+		).toEqual({
+			arguments: 'reasoning: { "enabled": false }',
+		});
+		expect(describeThinkingOffArguments(openai, "none").warning).toMatch(
+			/endpoint default/,
+		);
+	});
+
+	it("gates sampling penalties by descriptor capability", () => {
+		const all = [
+			"temperature",
+			"topP",
+			"topK",
+			"minP",
+			"presencePenalty",
+			"frequencyPenalty",
+			"repeatPenalty",
+		];
+		for (const id of [
+			"seppia",
+			"vllm",
+			"llamacpp",
+			"lmstudio",
+			"openai-compatible",
+			"ollama",
+		] as const)
+			expect(ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id].sampling.fields).toEqual(all);
+		for (const id of ["ninfer-all", "qengine"] as const)
+			expect(ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id].sampling.fields).toEqual([
+				"temperature",
+				"topP",
+				"topK",
+			]);
+		for (const id of ["omlx", "anthropic-compatible"] as const) {
+			const descriptor = ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id];
+			expect(descriptor.sampling.fields).toEqual([
+				"temperature",
+				"topP",
+				"topK",
+			]);
+			expect(descriptor.sampling.rejectUnsupported).toBe(true);
+			expect(descriptor.engineDefinedSettings).toEqual(
+				expect.arrayContaining([
+					"presencePenalty",
+					"frequencyPenalty",
+					"repeatPenalty",
+				]),
+			);
+		}
+		expect(
+			ENGINE_DESCRIPTOR_BY_PROVIDER_ID.vllm.sampling.repeatPenaltyWire,
+		).toBe("repetition_penalty");
 	});
 
 	it("resolves aliases and falls back by declared protocol", () => {

@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { createHandler } from "@cline/llms";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
+import type { CoreCompactionContext } from "../../types/config";
 import { createContextCompactionPrepareTurn } from "./compaction";
+import { resolveSummarizerConfig } from "./compaction-shared";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -72,7 +74,149 @@ function transport() {
 	return { requests, fetch: fetcher as unknown as typeof fetch };
 }
 
+describe("Compaction summarizer thinking-off projection", () => {
+	it.each([
+		"openai-compatible",
+		"anthropic-compatible",
+	] as const)("projects the selected thinking-off format onto the %s summary request only", (providerId) => {
+		const activeProviderConfig = {
+			providerId,
+			modelId: "fixture",
+			baseUrl: "http://fixture/v1",
+			maxOutputTokens: 8000,
+			localInference: {
+				contextWindow: 100_000,
+				maxOutputTokens: 8000,
+				userOverrides: [],
+				profileId: "p2" as const,
+				thinking: true,
+				thinkingBudgetTokens: 500,
+				reasoningEffort: "high",
+				reasoningFormat: "reasoning-effort" as const,
+				compaction: {
+					rawHistoryTokens: 30_000,
+					summaryTokens: 7_500,
+					bufferTokens: 128,
+					thinkingOffFormat: "none" as const,
+				},
+			},
+			modelInfo: { id: "fixture", contextWindow: 100_000, maxTokens: 8000 },
+			knownModels: {
+				fixture: { id: "fixture", contextWindow: 100_000, maxTokens: 8000 },
+			},
+		};
+		const snapshot = structuredClone(activeProviderConfig);
+		const summary = resolveSummarizerConfig({
+			activeProviderConfig,
+			summaryTokens: 7500,
+		});
+		expect(summary.localInference).toMatchObject({
+			profileId: "p2",
+			maxOutputTokens: 7500,
+			thinking: false,
+			thinkingBudgetTokens: 0,
+			reasoningEffort: "none",
+			reasoningFormat: "none",
+		});
+		expect(summary.localInference?.compaction).toEqual({ bufferTokens: 128 });
+		expect(summary.localInference?.compaction).not.toHaveProperty(
+			"thinkingOffFormat",
+		);
+		expect(activeProviderConfig).toEqual(snapshot);
+	});
+
+	it("ignores a stored thinking-off format for known engines", () => {
+		const activeProviderConfig = {
+			providerId: "vllm",
+			modelId: "fixture",
+			baseUrl: "http://fixture/v1",
+			localInference: {
+				contextWindow: 100_000,
+				maxOutputTokens: 8000,
+				profileId: "p2" as const,
+				compaction: { thinkingOffFormat: "none" as const },
+			},
+		};
+		const summary = resolveSummarizerConfig({
+			activeProviderConfig,
+			summaryTokens: 7500,
+		});
+		expect(summary.localInference?.reasoningFormat).toBeUndefined();
+		expect(summary.localInference?.thinking).toBe(false);
+	});
+});
+
 describe("Compaction (Non-Thinking) profile", () => {
+	it("applies p2 raw and summarized history budgets to automatic compaction", async () => {
+		const root = mkdtempSync(join(tmpdir(), "compaction-budget-"));
+		roots.push(root);
+		const manager = new ProviderSettingsManager({
+			filePath: join(root, "providers.json"),
+		});
+		manager.saveProviderSettings({
+			provider: "vllm",
+			model: "fixture",
+			baseUrl: "http://fixture/v1",
+			localInference: {
+				contextWindow: 100_000,
+				maxOutputTokens: 5_000,
+				inputTokenCounting: false,
+				userOverrides: [],
+			},
+		});
+		manager.saveProviderSettings(
+			{
+				...manager.getProviderSettings("vllm"),
+				localInference: {
+					contextWindow: 100_000,
+					maxOutputTokens: 7_500,
+					inputTokenCounting: false,
+					compaction: { rawHistoryTokens: 30_000, summaryTokens: 7_500 },
+				},
+			},
+			{ localModelProfileSlot: "p2" },
+		);
+		const active = manager.getProviderConfig("vllm")!;
+		const compact = vi.fn(async (_context: CoreCompactionContext) => undefined);
+		const prepare = createContextCompactionPrepareTurn(
+			{
+				providerId: "vllm",
+				modelId: "fixture",
+				providerConfig: active,
+				compaction: { enabled: true, compact },
+			},
+			{ mode: "auto", providerSettingsManager: manager },
+		)!;
+		const messages = [
+			{
+				role: "user" as const,
+				content: "Observed evidence. ".repeat(20_000),
+			},
+			{ role: "user" as const, content: "Keep my latest instruction." },
+		];
+		await prepare({
+			agentId: "fixture",
+			conversationId: "fixture",
+			parentAgentId: null,
+			iteration: 1,
+			messages,
+			apiMessages: messages,
+			abortSignal: new AbortController().signal,
+			systemPrompt: "Rules",
+			tools: [],
+			model: {
+				id: "fixture",
+				provider: "vllm",
+				info: { id: "fixture", contextWindow: 100_000, maxInputTokens: 92_000 },
+			},
+		});
+		expect(compact).toHaveBeenCalledTimes(1);
+		const requestBudget = compact.mock.calls[0][0].budget.request;
+		expect(requestBudget.summaryTokens).toBe(7_500);
+		expect(requestBudget.targetTokens - requestBudget.overheadTokens).toBe(37_500);
+		expect(compact.mock.calls[0][0].budget.messages.targetTokens).toBe(37_500);
+		expect(active.localInference?.compaction).toBeUndefined();
+	});
 	it.each([
 		"vllm",
 		"llamacpp",

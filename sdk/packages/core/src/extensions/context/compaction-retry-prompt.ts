@@ -431,6 +431,21 @@ export function setCompactionRetryPromptEnabled(
 	return getCompactionRetryPromptState(engine);
 }
 
+/** Delete the custom prompt file and disable the engine override. */
+export function deleteCompactionRetryPrompt(
+	engineOrProviderId: string,
+): CompactionRetryPromptState {
+	const { engine, path } = resolveCompactionRetryPromptPath(engineOrProviderId);
+	try {
+		unlinkSync(path);
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		if (code !== "ENOENT") throw error;
+	}
+	updateEngineSetting(engine, { enabled: false, path: null });
+	return getCompactionRetryPromptState(engine);
+}
+
 /** UI Edit action: seeds when missing and returns the absolute path to open. */
 export function prepareCompactionRetryPromptForEdit(
 	engineOrProviderId: string,

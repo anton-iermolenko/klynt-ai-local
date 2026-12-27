@@ -8,6 +8,7 @@ import {
 } from "./local-inference";
 import {
 	COMPACTION_HISTORY_TARGET_RATIO,
+	COMPACTION_RAW_HISTORY_RATIO,
 	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_SUMMARY_CONTEXT_RATIO,
 	DEFAULT_COMPACTION_CHUNK_SIZE_TOKENS,
@@ -149,6 +150,7 @@ describe("percentage local compaction budgets", () => {
 
 	it("uses integer floor percentages without old anchor plateaus", () => {
 		expect(resolveCompactionDefaults(82_000)).toEqual({
+			rawHistoryTokens: 24_600,
 			summaryTokens: 6_150,
 			recentTokens: 24_600,
 			historyBudgetTokens: 30_750,
@@ -355,9 +357,9 @@ describe("percentage local compaction budgets", () => {
 		expect(b).toMatchObject({
 			contextWindow: 150_000,
 			maxOutputTokens: 8_000,
-			targetTokens: 66_250,
+			targetTokens: 67_000,
 			summaryTokens: 12_000,
-			recentTokens: 44_250,
+			recentTokens: 45_000,
 		});
 		expect(raw.compaction?.targetTokens).toBe(50_000);
 		expect(raw.contextWindow).toBe(120_000);
@@ -450,7 +452,8 @@ it("uses 128 tokens only with native preflight and 2048 when counts are estimate
 describe("Option B target field and summarized history budget", () => {
 	it("derives the summary default from an explicit history target and honors overrides", () => {
 		expect(COMPACTION_HISTORY_TARGET_RATIO).toBe(0.375);
-		expect(COMPACTION_SUMMARIZED_HISTORY_RATIO).toBe(0.2);
+		expect(COMPACTION_RAW_HISTORY_RATIO).toBe(0.3);
+		expect(COMPACTION_SUMMARIZED_HISTORY_RATIO).toBe(0.075);
 		const contextWindow = 300_000;
 		const targetField = Math.floor(contextWindow * 0.375);
 		const targetTokens = ESTIMATED_INSTRUCTION_TOKENS + targetField;
@@ -476,8 +479,8 @@ describe("Option B target field and summarized history budget", () => {
 			contextWindow,
 			compaction: { targetTokens: 130_000 },
 		});
-		expect(raised.summaryTokens).toBe(24_000);
-		expect(raised.recentTokens).toBe(96_000);
+		expect(raised.summaryTokens).toBe(22_500);
+		expect(raised.recentTokens).toBe(97_500);
 		const runtime = resolveLocalModelBudget(
 			{
 				contextWindow,
@@ -485,9 +488,9 @@ describe("Option B target field and summarized history budget", () => {
 			},
 			{ overheadTokens: 75 },
 		);
-		expect(runtime.summaryTokens).toBe(24_000);
+		expect(runtime.summaryTokens).toBe(22_500);
 		expect(runtime.overheadTokens).toBe(75);
-		expect(runtime.recentTokens).toBe(105_925);
+		expect(runtime.recentTokens).toBe(107_425);
 
 		const overridden = resolveLocalModelBudget({
 			contextWindow,
@@ -495,6 +498,43 @@ describe("Option B target field and summarized history budget", () => {
 		});
 		expect(overridden.summaryTokens).toBe(15_000);
 		expect(overridden.recentTokens).toBe(105_000);
+	});
+
+	it("resolves independent raw and summarized history budgets and clears legacy target on edit", () => {
+		const contextWindow = 300_000;
+		const defaultBudget = resolveLocalModelBudget({ contextWindow });
+		expect(defaultBudget).toMatchObject({
+			rawHistoryTokens: 90_000,
+			recentTokens: 90_000,
+			summaryTokens: 22_500,
+			historyBudgetTokens: 112_500,
+			targetTokens: 122_500,
+		});
+		const editedRaw = resolveLocalModelBudget({
+			contextWindow,
+			compaction: { rawHistoryTokens: 100_000, summaryTokens: 22_500 },
+		});
+		expect(editedRaw).toMatchObject({
+			rawHistoryTokens: 100_000,
+			recentTokens: 100_000,
+			summaryTokens: 22_500,
+			targetTokens: 132_500,
+		});
+		const editedSummary = resolveLocalModelBudget({
+			contextWindow,
+			compaction: { rawHistoryTokens: 90_000, summaryTokens: 30_000 },
+		});
+		expect(editedSummary).toMatchObject({
+			rawHistoryTokens: 90_000,
+			summaryTokens: 30_000,
+			targetTokens: 130_000,
+		});
+		expect(
+			LocalInferenceSettingsSchema.parse({
+				contextWindow,
+				compaction: { rawHistoryTokens: 100_000, thinkingOffFormat: "none" },
+			}).compaction,
+		).toEqual({ rawHistoryTokens: 100_000, thinkingOffFormat: "none" });
 	});
 
 	it("resolves an explicit compaction max output cap only when overridden", () => {

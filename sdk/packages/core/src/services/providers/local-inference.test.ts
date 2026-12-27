@@ -90,8 +90,8 @@ describe("native local model profiles", () => {
 		expect(resolveLocalModelBudget(settings ?? {})).toMatchObject({
 			maxOutputTokens: 8000,
 			summaryTokens: 14000,
-			targetTokens: 66250,
-			recentTokens: 42250,
+			targetTokens: 69000,
+			recentTokens: 45000,
 		});
 		const raw = JSON.parse(readFileSync(store.getFilePath(), "utf8"));
 		expect(raw.providers.vllm.settings.localInference.compaction).toEqual({

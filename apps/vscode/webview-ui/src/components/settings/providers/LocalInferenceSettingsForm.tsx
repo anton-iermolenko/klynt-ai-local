@@ -5,7 +5,8 @@ import {
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-	ESTIMATED_INSTRUCTION_TOKENS,
+	describeEngineThinkingArguments,
+	describeThinkingOffArguments,
 	type ExecutionModelProfileId,
 	ExecutionModelProfileIdSchema,
 	formatEngineThinkingOffParameters,
@@ -23,6 +24,8 @@ import {
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolveReasoningTransportFormat,
+	resolveThinkingOffFormat,
 	resolveTokenCountMode,
 } from "@cline/shared"
 import { EmptyRequest } from "@shared/proto/cline/common"
@@ -158,10 +161,20 @@ export function LocalInferenceSettingsForm({
 	const effectiveTokenCountMode = isDescriptorNative ? "native" : tokenCountMode === "native" ? "auto" : tokenCountMode
 	const estimated = isDescriptorNative ? false : effectiveTokenCountMode === "auto" || effectiveTokenCountMode === "estimate"
 	const messagesCompatible = descriptor?.thinking.normalizeOutputConfig === true
-	const showReasoningTransport = descriptor?.thinking.reasoningFormatOptions !== undefined
-	const editableSamplingFields = samplingFields.filter(
-		([key]) => descriptor?.sampling.fields.includes(key) && !isEngineDefinedSetting(descriptor, key),
-	)
+	const selectableReasoningTransport = descriptor?.thinking.selectableReasoningTransport === true
+	const reasoningFormatOptions = descriptor?.thinking.reasoningFormatOptions ?? []
+	const budgetFieldOptions = descriptor?.thinking.budgetFieldOptions ?? []
+	const editableSamplingFields = samplingFields
+		.filter(([key]) => descriptor?.sampling.fields.includes(key) && !isEngineDefinedSetting(descriptor, key))
+		.map(
+			([key, fallback]) =>
+				[
+					key,
+					key === "repeatPenalty" && descriptor?.sampling.repeatPenaltyWire === "repetition_penalty"
+						? "Repetition penalty"
+						: fallback,
+				] as const,
+		)
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const selectedProfile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
 	const executionProfile = resolveExecutionModelProfile(selectedProfile)
@@ -172,6 +185,13 @@ export function LocalInferenceSettingsForm({
 	)
 	const thinkingOff = thinkingLocked || resolvedEffective.thinking === false
 	const effective = thinkingOff ? { ...resolvedEffective, thinking: false, thinkingBudgetTokens: 0 } : resolvedEffective
+	const thinkingArguments = descriptor ? describeEngineThinkingArguments(config?.providerId, effective) : undefined
+	const thinkingOffFormat = descriptor ? resolveThinkingOffFormat(descriptor, resolvedEffective.compaction) : undefined
+	const thinkingOffArguments =
+		descriptor && thinkingOffFormat ? describeThinkingOffArguments(descriptor, thinkingOffFormat.format) : undefined
+	const effectiveReasoningFormat = descriptor
+		? resolveReasoningTransportFormat(descriptor, effective.reasoningFormat)
+		: undefined
 	const explicitThinkingBudget =
 		!thinkingOff && resolvedEffective.thinkingBudgetTokens !== undefined ? resolvedEffective.thinkingBudgetTokens : undefined
 	const derivedThinkingBudget = resolveDefaultThinkingBudgetTokens(resolvedEffective.maxOutputTokens)
@@ -191,6 +211,20 @@ export function LocalInferenceSettingsForm({
 	const activeEffective = resolveLocalInferenceSettings(applyLocalModelProfile(activeProfileSettings, executionProfile))
 	const activeProfileUserOverrides = localInferenceUserOverrides(activeProfileSettings)
 	const compactionUserOverrides = localInferenceUserOverrides(settings)
+	const combinedDisabledOverrides = [
+		...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(settings.disabledOverrides ?? [])]),
+	]
+	const resolveMergedCompaction = (
+		override: LocalInferenceSettings["compaction"] | undefined,
+		disabled: readonly string[] = combinedDisabledOverrides,
+	): LocalInferenceSettings["compaction"] | undefined => {
+		const merged = { ...activeEffective.compaction, ...(override ?? {}) }
+		for (const field of disabled) {
+			if (field.startsWith("compaction."))
+				delete merged[field.slice(11) as keyof NonNullable<LocalInferenceSettings["compaction"]>]
+		}
+		return Object.keys(merged).length > 0 ? merged : undefined
+	}
 	const budgetSettings: LocalInferenceSettings = editingCompaction
 		? {
 				...activeEffective,
@@ -199,10 +233,8 @@ export function LocalInferenceSettingsForm({
 				contextWindow: activeEffective.contextWindow,
 				maxOutputTokens: activeEffective.maxOutputTokens,
 				userOverrides: [...new Set([...activeProfileUserOverrides, ...compactionUserOverrides])],
-				disabledOverrides: [
-					...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(settings.disabledOverrides ?? [])]),
-				],
-				compaction: { ...activeEffective.compaction, ...settings.compaction },
+				disabledOverrides: combinedDisabledOverrides,
+				compaction: resolveMergedCompaction(settings.compaction),
 			}
 		: { ...(estimated ? { inputTokenCounting: false } : {}), ...settings }
 	let budget: LocalModelBudget | undefined
@@ -238,6 +270,9 @@ export function LocalInferenceSettingsForm({
 			)
 				throw new Error("Characters per token must be a whole number from 1 to 16.")
 			next = applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...next }, profile)
+			const validationDisabledOverrides = [
+				...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(next.disabledOverrides ?? [])]),
+			]
 			const validationSettings: LocalInferenceSettings = editingCompaction
 				? {
 						...activeEffective,
@@ -246,19 +281,10 @@ export function LocalInferenceSettingsForm({
 						contextWindow: activeEffective.contextWindow,
 						maxOutputTokens: activeEffective.maxOutputTokens,
 						userOverrides: [...new Set([...activeProfileUserOverrides, ...localInferenceUserOverrides(next)])],
-						disabledOverrides: [
-							...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(next.disabledOverrides ?? [])]),
-						],
-						compaction: { ...activeEffective.compaction, ...next.compaction },
+						disabledOverrides: validationDisabledOverrides,
+						compaction: resolveMergedCompaction(next.compaction, validationDisabledOverrides),
 					}
 				: { ...(estimated ? { inputTokenCounting: false } : {}), ...next }
-			if (
-				editingCompaction &&
-				next.compaction?.targetTokens !== undefined &&
-				!(next.disabledOverrides ?? []).includes("compaction.targetTokens") &&
-				next.compaction.targetTokens <= ESTIMATED_INSTRUCTION_TOKENS
-			)
-				throw new Error("Compaction target tokens must be a positive whole number.")
 			resolveLocalModelBudget(validationSettings)
 			setSaving(true)
 			await write({
@@ -341,11 +367,33 @@ export function LocalInferenceSettingsForm({
 							(key === "contextWindow" || key === "maxOutputTokens" || key.startsWith("compaction."))
 						// Clearing a budget restores its default while retaining the old
 						// number in storage; the next explicit edit activates its new value.
-						const next = restoreDefault
-							? { ...settings, disabledOverrides: [...new Set([...(settings.disabledOverrides ?? []), key])] }
-							: key.startsWith("compaction.")
-								? { ...settings, compaction: { ...settings.compaction, [key.slice(11)]: storedValue } }
-								: { ...settings, [key]: storedValue }
+						let next: LocalInferenceSettings
+						if (key === "compaction.rawHistoryTokens" || key === "compaction.summaryTokens") {
+							// First edit converts legacy targetTokens into the two independent
+							// budgets using the currently resolved values.
+							const currentRaw = budget?.rawHistoryTokens ?? 0
+							const currentSummary = budget?.summaryTokens ?? 0
+							const compaction: NonNullable<LocalInferenceSettings["compaction"]> = { ...settings.compaction }
+							delete compaction.targetTokens
+							if (key === "compaction.rawHistoryTokens") {
+								compaction.rawHistoryTokens = storedValue ?? settings.compaction?.rawHistoryTokens ?? currentRaw
+								compaction.summaryTokens = currentSummary
+							} else {
+								compaction.rawHistoryTokens = currentRaw
+								compaction.summaryTokens = storedValue ?? settings.compaction?.summaryTokens ?? currentSummary
+							}
+							next = { ...settings, compaction }
+							if (restoreDefault)
+								next = {
+									...next,
+									disabledOverrides: [...new Set([...(settings.disabledOverrides ?? []), key])],
+								}
+						} else
+							next = restoreDefault
+								? { ...settings, disabledOverrides: [...new Set([...(settings.disabledOverrides ?? []), key])] }
+								: key.startsWith("compaction.")
+									? { ...settings, compaction: { ...settings.compaction, [key.slice(11)]: storedValue } }
+									: { ...settings, [key]: storedValue }
 						setSettings(mark(next, key, value !== undefined))
 					}}
 					placeholder={key === "contextWindow" ? "Required" : "Server default"}
@@ -508,16 +556,16 @@ export function LocalInferenceSettingsForm({
 			setRetryPromptBusy(false)
 		}
 	}
-	const resetRetryPrompt = async () => {
+	const deleteRetryPrompt = async () => {
 		const client = StateServiceClient as unknown as {
-			resetCompactionRetryPrompt?: (request: CompactionRetryPromptRequest) => Promise<CompactionRetryPromptState>
+			deleteCompactionRetryPrompt?: (request: CompactionRetryPromptRequest) => Promise<CompactionRetryPromptState>
 		}
-		if (!engine || typeof client.resetCompactionRetryPrompt !== "function") return
-		if (!window.confirm("Reset the compaction retry prompt to the built-in seed?")) return
+		if (!engine || typeof client.deleteCompactionRetryPrompt !== "function") return
+		if (!window.confirm("Delete custom compaction retry prompt?")) return
 		setRetryPromptBusy(true)
 		setError(undefined)
 		try {
-			const next = await client.resetCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
+			const next = await client.deleteCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
 			setRetryPromptState(next)
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
@@ -525,13 +573,41 @@ export function LocalInferenceSettingsForm({
 			setRetryPromptBusy(false)
 		}
 	}
+	const updateThinkingOffFormat = (value: string) => {
+		const key = "compaction.thinkingOffFormat" as const
+		const compaction = { ...settings.compaction }
+		const selected = thinkingOffFormat?.options?.find((candidate) => candidate === value)
+		let next: LocalInferenceSettings
+		if (!selected) {
+			delete compaction.thinkingOffFormat
+			next = {
+				...settings,
+				compaction: Object.keys(compaction).length > 0 ? compaction : undefined,
+				disabledOverrides: [...new Set([...(settings.disabledOverrides ?? []), key])],
+			}
+			next = mark(next, key, false)
+		} else {
+			compaction.thinkingOffFormat = selected
+			next = mark({ ...settings, compaction }, key, true)
+		}
+		setSettings(next)
+		void save(next)
+	}
 	const compactionExplicitMaxOutput = editingCompaction
 		? resolveExplicitCompactionMaxOutputTokens(settings, activeEffective.contextWindow)
 		: undefined
 	const compactionMaxOutputValue = editingCompaction
 		? (compactionExplicitMaxOutput ?? budget?.summaryTokens)
 		: effective.maxOutputTokens
-	const compactionTargetFieldValue = budget ? Math.max(1, budget.targetTokens - budget.overheadTokens) : undefined
+	const compactionRawFieldValue = budget?.rawHistoryTokens
+	const thinkingFormatOptionLabel = (value: string) =>
+		value === "reasoning-max-tokens"
+			? "reasoning.max_tokens"
+			: messagesCompatible && value === "thinking"
+				? "thinking.budget_tokens"
+				: messagesCompatible && value === "reasoning-effort"
+					? "output_config.effort"
+					: value
 	const compactionMarginValue =
 		budget?.marginTokens ?? (estimated ? DEFAULT_COMPACTION_BUFFER_TOKENS : DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS)
 	const tokenCountingDescription = "Counts tokens before input is sent so Klynt knows when to compact."
@@ -656,7 +732,8 @@ export function LocalInferenceSettingsForm({
 					{modelCost}
 					{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
 						<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-							Compaction target subtotal is smaller than the instruction allowance plus summarized history budget.
+							Compaction target subtotal is smaller than the instruction allowance plus summarized history budget
+							(no raw history budget remains).
 						</p>
 					)}
 					<details style={{ marginTop: 16 }}>
@@ -665,7 +742,7 @@ export function LocalInferenceSettingsForm({
 							<>
 								<h4>Thinking controls</h4>
 								<div style={grid}>
-									{select("thinking", "Thinking")}
+									{selectableReasoningTransport && select("thinking", "Thinking")}
 									{descriptor?.thinking.supportsPreserveThinking === true &&
 										select("preserveThinking", "Preserve thinking history")}
 								</div>
@@ -677,27 +754,118 @@ export function LocalInferenceSettingsForm({
 								budget. Some models cannot disable thinking; Ollama uses their lowest supported level.
 							</p>
 						)}
-						{effective.supportsReasoning !== false &&
-							(showReasoningTransport || descriptor?.thinking.supportsReasoningEffort !== false) && (
-								<>
-									<h4>Provider-specific reasoning transport</h4>
-									{showReasoningTransport && (
-										<>
+						{effective.supportsReasoning !== false && (selectableReasoningTransport || descriptor) && (
+							<section aria-label="Reasoning transport">
+								{selectableReasoningTransport ? (
+									<>
+										<p style={hint}>
+											Choose the reasoning fields your server accepts for this endpoint.
+											{messagesCompatible
+												? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
+												: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
+										</p>
+										{effectiveReasoningFormat === "reasoning-max-tokens" && (
 											<p style={hint}>
-												Choose the reasoning fields your server accepts for this endpoint.
-												{messagesCompatible
-													? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
-													: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
+												Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an
+												effort, not both. OpenRouter may translate token budgets to effort levels for
+												models without a hard token cap.
 											</p>
-											{effective.reasoningFormat === "reasoning-max-tokens" && (
-												<p style={hint}>
-													Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an
-													effort, not both. OpenRouter may translate token budgets to effort levels for
-													models without a hard token cap.
-												</p>
+										)}
+										<div style={grid}>
+											{descriptor?.thinking.supportsReasoningEffort !== false && (
+												<label style={{ display: "grid", gap: 4 }}>
+													<input
+														aria-label="Reasoning effort"
+														onBlur={() => commitField("reasoningEffort")}
+														onChange={(event) => {
+															const value = event.target.value
+															setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
+															setSettings(
+																mark(
+																	{ ...settings, reasoningEffort: value || undefined },
+																	"reasoningEffort",
+																	!!value,
+																),
+															)
+														}}
+														placeholder="Server default"
+														style={{
+															...inputStyle,
+															fontStyle: active("reasoningEffort") ? "normal" : "italic",
+															color: active("reasoningEffort")
+																? "var(--vscode-input-foreground)"
+																: "var(--vscode-descriptionForeground)",
+														}}
+														value={effective.reasoningEffort ?? ""}
+													/>
+													<span>Reasoning effort</span>
+												</label>
 											)}
-										</>
-									)}
+											{descriptor &&
+												!isEngineDefinedSetting(descriptor, "reasoningFormat") &&
+												reasoningFormatOptions.length > 0 && (
+													<label style={{ display: "grid", gap: 4 }}>
+														<select
+															aria-label="Thinking request format"
+															disabled={disabled}
+															onChange={(event) => {
+																const selected = reasoningFormatOptions.find(
+																	(option) => option === event.target.value,
+																)
+																if (!selected) return
+																const next = mark(
+																	{ ...settings, reasoningFormat: selected },
+																	"reasoningFormat",
+																)
+																setSettings(next)
+																void save(next)
+															}}
+															style={inputStyle}
+															value={effectiveReasoningFormat ?? ""}>
+															{reasoningFormatOptions.map((value) => (
+																<option key={value} value={value}>
+																	{thinkingFormatOptionLabel(value)}
+																</option>
+															))}
+														</select>
+														<span>Thinking request format</span>
+													</label>
+												)}
+											{descriptor &&
+												!isEngineDefinedSetting(descriptor, "thinkingBudgetField") &&
+												budgetFieldOptions.length > 0 && (
+													<label style={{ display: "grid", gap: 4 }}>
+														<select
+															aria-label="Thinking budget field"
+															disabled={
+																disabled || effectiveReasoningFormat === "reasoning-max-tokens"
+															}
+															onChange={(event) => {
+																const selected = budgetFieldOptions.find(
+																	(option) => option === event.target.value,
+																)
+																if (!selected) return
+																const next = mark(
+																	{ ...settings, thinkingBudgetField: selected },
+																	"thinkingBudgetField",
+																)
+																setSettings(next)
+																void save(next)
+															}}
+															style={inputStyle}
+															value={effective.thinkingBudgetField ?? "none"}>
+															{budgetFieldOptions.map((value) => (
+																<option key={value} value={value}>
+																	{value}
+																</option>
+															))}
+														</select>
+														<span>Thinking budget field</span>
+													</label>
+												)}
+										</div>
+									</>
+								) : (
 									<div style={grid}>
 										{descriptor?.thinking.supportsReasoningEffort !== false && (
 											<label style={{ display: "grid", gap: 4 }}>
@@ -728,75 +896,54 @@ export function LocalInferenceSettingsForm({
 												<span>Reasoning effort</span>
 											</label>
 										)}
-										{showReasoningTransport &&
-											(
-												[
-													[
-														"reasoningFormat",
-														"Thinking request format",
-														messagesCompatible
-															? ["thinking", "reasoning-effort", "none"]
-															: [
-																	"chat-template",
-																	"thinking",
-																	"reasoning-effort",
-																	"reasoning-max-tokens",
-																	"none",
-																],
-													],
-													[
-														"thinkingBudgetField",
-														"Thinking budget field",
-														[
-															"none",
-															"thinking_budget",
-															"thinking_token_budget",
-															"reasoning_budget_tokens",
-														],
-													],
-												] as const
-											)
-												.filter(([key]) => !isEngineDefinedSetting(descriptor, key))
-												.map(([key, label, values]) => (
-													<label key={key} style={{ display: "grid", gap: 4 }}>
-														<select
-															aria-label={label}
-															disabled={
-																disabled ||
-																(key === "thinkingBudgetField" &&
-																	effective.reasoningFormat === "reasoning-max-tokens")
+										<div style={{ display: "grid", gap: 4, alignContent: "start" }}>
+											<span>Selected JSON argument</span>
+											{thinkingArguments?.budgetArgument && (
+												<p style={{ margin: 0 }}>
+													Budget setting: <code>{thinkingArguments.budgetArgument}</code>
+												</p>
+											)}
+											{thinkingArguments?.enableArgument && (
+												<p style={{ margin: 0 }}>
+													Thinking switch: <code>{thinkingArguments.enableArgument}</code>
+												</p>
+											)}
+											<span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+												<Switch
+													aria-label="Send budget setting"
+													checked={effective.thinking !== false}
+													disabled={disabled}
+													onCheckedChange={(checked) => {
+														let updated: LocalInferenceSettings = { ...settings, thinking: checked }
+														if (!checked)
+															updated = { ...updated, thinking: false, thinkingBudgetTokens: 0 }
+														else if (
+															settings.thinkingBudgetTokens === 0 ||
+															settings.thinkingBudgetTokens === undefined
+														) {
+															updated = {
+																...updated,
+																thinking: true,
+																thinkingBudgetTokens: undefined,
 															}
-															onChange={(event) => {
-																const next = mark({ ...settings, [key]: event.target.value }, key)
-																setSettings(next)
-																void save(next)
-															}}
-															style={inputStyle}
-															value={
-																effective[key] ??
-																(key === "reasoningFormat"
-																	? (descriptor?.thinking.defaultReasoningFormat ??
-																		"chat-template")
-																	: "none")
-															}>
-															{values.map((value) => (
-																<option key={value} value={value}>
-																	{value === "reasoning-max-tokens"
-																		? "reasoning.max_tokens"
-																		: messagesCompatible && value === "thinking"
-																			? "thinking.budget_tokens"
-																			: messagesCompatible && value === "reasoning-effort"
-																				? "output_config.effort"
-																				: value}
-																</option>
-															))}
-														</select>
-														<span>{label}</span>
-													</label>
-												))}
+															setFieldDrafts((drafts) => {
+																const copy = { ...drafts }
+																delete copy.thinkingBudgetTokens
+																return copy
+															})
+														}
+														const next = mark(updated, "thinking", true)
+														setSettings(next)
+														void save(next)
+													}}
+												/>
+												<span>Send budget setting</span>
+											</span>
+										</div>
 									</div>
-								</>
-							)}
+								)}
+							</section>
+						)}
 						<h4>Sampling & penalties</h4>
 						<div style={grid}>
 							{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}
@@ -824,18 +971,11 @@ export function LocalInferenceSettingsForm({
 					</p>
 					<div style={grid}>
 						{numeric(
-							"compaction.targetTokens",
-							"Compaction: Target tokens",
-							compactionTargetFieldValue,
-							"History target, excluding the 10,000-token instruction allowance.",
-							{ transform: (value) => value + (budget?.overheadTokens ?? ESTIMATED_INSTRUCTION_TOKENS) },
+							"compaction.rawHistoryTokens",
+							"Raw history budget (messages retained)",
+							compactionRawFieldValue,
 						)}
-						{numeric(
-							"compaction.summaryTokens",
-							"Compaction: Summarized History Budget",
-							budget?.summaryTokens,
-							"Defaults to 20% of Target tokens until overridden.",
-						)}
+						{numeric("compaction.summaryTokens", "Summarized history budget", budget?.summaryTokens)}
 					</div>
 					{budget && <ContextBudgetBreakdown budget={budget} />}
 					<details style={{ marginTop: 16 }}>
@@ -879,12 +1019,7 @@ export function LocalInferenceSettingsForm({
 											/>
 											<span>Token counting mode</span>
 										</label>
-										{numeric(
-											"compaction.bufferTokens",
-											"Counting Margin (tokens)",
-											compactionMarginValue,
-											"Adjustment if preflight and final token counts differ.",
-										)}
+										{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
 									</div>
 								) : (
 									<>
@@ -934,14 +1069,15 @@ export function LocalInferenceSettingsForm({
 											)}
 										</div>
 										<div style={{ ...grid, marginTop: 12 }}>
-											{numeric(
-												"compaction.bufferTokens",
-												"Counting Margin (tokens)",
-												compactionMarginValue,
-												estimated
-													? "Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."
-													: "Adjustment if preflight and final token counts differ. Default: 128.",
-											)}
+											<div style={{ display: "grid", gap: 4 }}>
+												{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
+												{estimated && (
+													<span style={{ ...hint, margin: 0 }}>
+														Tokens reserved in case the server counts more input than the local
+														estimate. Default: 2,048.
+													</span>
+												)}
+											</div>
 										</div>
 									</>
 								)}
@@ -956,7 +1092,7 @@ export function LocalInferenceSettingsForm({
 								<div className="flex items-center gap-2 rounded bg-text-block-background px-2 py-1.5 mb-2">
 									<span className="flex flex-1 items-center gap-1.5 min-w-0 overflow-hidden">
 										<FileTextIcon className="size-4 shrink-0 opacity-80" />
-										<span className="truncate">Compaction retry prompt</span>
+										<span className="truncate">Custom prompt</span>
 										<Tooltip>
 											<TooltipTrigger asChild className="cursor-help">
 												<InfoIcon className="size-[0.85rem] shrink-0 opacity-70" />
@@ -964,75 +1100,102 @@ export function LocalInferenceSettingsForm({
 											<TooltipContent>
 												Used only on compaction retry attempts for {engine}. Enabling seeds a Markdown
 												file with placeholders {"{{"}maxWords{"}}"}, {"{{"}maxChars{"}}"}, {"{{"}
-												targetTokens{"}}"}, {"{{"}summaryTokens{"}}"}; resetting restores the built-in
-												seed.
+												targetTokens{"}}"}, {"{{"}summaryTokens{"}}"}. Deleting removes the file from disk
+												and disables the custom prompt; Edit seeds the built-in prompt when the file is
+												absent.
 											</TooltipContent>
 										</Tooltip>
 									</span>
 									<div className="flex shrink-0 items-center gap-1">
 										<Switch
-											aria-label="Override compaction retry prompt"
+											aria-label="Custom prompt"
 											checked={retryPromptState?.enabled ?? false}
 											disabled={retryPromptBusy}
 											onCheckedChange={(checked) => void toggleRetryPrompt(checked)}
-											title={
-												retryPromptState?.enabled
-													? "Disable custom retry prompt"
-													: "Enable custom retry prompt"
-											}
+											title={retryPromptState?.enabled ? "Disable custom prompt" : "Enable custom prompt"}
 										/>
 										<Button
-											aria-label="Edit compaction retry prompt"
+											aria-label="Edit custom prompt"
 											disabled={retryPromptBusy}
 											onClick={() => void editRetryPrompt()}
 											size="xs"
-											title="Edit compaction retry prompt"
+											title="Edit custom prompt"
 											type="button"
 											variant="icon">
 											<PenIcon />
 										</Button>
 										<Button
-											aria-label="Reset to built-in prompt"
-											disabled={retryPromptBusy || !retryPromptState?.enabled}
-											onClick={() => void resetRetryPrompt()}
+											aria-label="Delete custom prompt"
+											disabled={retryPromptBusy || !retryPromptState?.exists}
+											onClick={() => void deleteRetryPrompt()}
 											size="xs"
-											title="Reset to built-in prompt"
+											title="Delete custom prompt"
 											type="button"
 											variant="icon">
 											<Trash2Icon />
 										</Button>
 									</div>
 								</div>
-								{retryPromptState && (
-									<>
-										<p style={hint}>
-											File: <code>{retryPromptState.path}</code>
-											{retryPromptState.exists && retryPromptState.bytes !== undefined
-												? ` · ${Number(retryPromptState.bytes).toLocaleString("en-US")} bytes`
-												: ""}
-											{retryPromptState.exists && retryPromptState.modifiedMs !== undefined
-												? ` · modified ${new Date(Number(retryPromptState.modifiedMs)).toLocaleString()}`
-												: ""}
-										</p>
-										{retryPromptState.enabled && retryPromptState.usingBuiltin && (
-											<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-												{retryPromptState.fallbackReason === "missing"
-													? "Override file missing — using built-in; use Edit to create."
-													: `Override file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; use Edit to fix.`}
-											</p>
-										)}
-									</>
+								{retryPromptState?.enabled && retryPromptState.usingBuiltin && (
+									<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+										{retryPromptState.fallbackReason === "missing"
+											? "Custom prompt file missing — using built-in; use Edit to create."
+											: `Custom prompt file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; use Edit to fix.`}
+									</p>
 								)}
 							</section>
 						)}
-						<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
-							<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
-							<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
-							<p style={hint}>
-								Compaction always sends this engine-defined thinking-off form and never lets thinking consume the
-								summary budget.
-							</p>
-						</section>
+						{descriptor && thinkingOffFormat?.selectable && thinkingOffFormat.options?.length ? (
+							<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
+								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
+								<label style={{ display: "grid", gap: 4, maxWidth: 320 }}>
+									<select
+										aria-label="Thinking off format"
+										disabled={disabled}
+										onChange={(event) => updateThinkingOffFormat(event.target.value)}
+										style={inputStyle}
+										value={
+											resolvedEffective.compaction?.thinkingOffFormat &&
+											thinkingOffFormat.options?.includes(resolvedEffective.compaction.thinkingOffFormat)
+												? resolvedEffective.compaction.thinkingOffFormat
+												: ""
+										}>
+										<option value="">
+											Default ({thinkingFormatOptionLabel(thinkingOffFormat.defaultFormat)})
+										</option>
+										{thinkingOffFormat.options.map((value) => (
+											<option key={value} value={value}>
+												{thinkingFormatOptionLabel(value)}
+											</option>
+										))}
+									</select>
+									<span>Thinking off format</span>
+								</label>
+								{thinkingOffArguments && (
+									<p style={{ ...hint, marginBottom: 4 }}>
+										Selected JSON argument: <code>{thinkingOffArguments.arguments}</code>
+									</p>
+								)}
+								{thinkingOffArguments?.warning && (
+									<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+										{thinkingOffArguments.warning}
+									</p>
+								)}
+								<p style={hint}>
+									Compaction always applies this thinking-off format and never lets thinking consume the summary
+									budget.
+								</p>
+							</section>
+						) : descriptor ? (
+							<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
+								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
+								<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
+								<p style={hint}>
+									Compaction always sends this engine-defined thinking-off form and never lets thinking consume
+									the summary budget.
+								</p>
+							</section>
+						) : null}
 						<h4 style={{ marginTop: 16 }}>Sampling & penalties</h4>
 						<div style={grid}>
 							{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}

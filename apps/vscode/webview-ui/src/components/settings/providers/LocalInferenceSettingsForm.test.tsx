@@ -35,7 +35,7 @@ const setCompactionRetryPromptEnabled = vi.fn(async () => ({
 	usingBuiltin: false,
 }))
 const editCompactionRetryPrompt = vi.fn(async () => ({ path: "/tmp/data/prompts/compaction-retry.md" }))
-const resetCompactionRetryPrompt = vi.fn(async () => ({
+const deleteCompactionRetryPrompt = vi.fn(async () => ({
 	engine: "vllm",
 	enabled: false,
 	path: "/tmp/data/prompts/compaction-retry.md",
@@ -56,8 +56,8 @@ vi.mock("@/services/grpc-client", () => ({
 			(setCompactionRetryPromptEnabled as (...args: unknown[]) => unknown)(...args),
 		editCompactionRetryPrompt: (...args: unknown[]) =>
 			(editCompactionRetryPrompt as (...args: unknown[]) => unknown)(...args),
-		resetCompactionRetryPrompt: (...args: unknown[]) =>
-			(resetCompactionRetryPrompt as (...args: unknown[]) => unknown)(...args),
+		deleteCompactionRetryPrompt: (...args: unknown[]) =>
+			(deleteCompactionRetryPrompt as (...args: unknown[]) => unknown)(...args),
 	},
 }))
 
@@ -116,7 +116,7 @@ describe("native model controls", () => {
 		expect(screen.queryByTestId("token-counting-probe-button")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
 		expect(screen.queryByRole("combobox", { name: "Token counting mode" })).not.toBeInTheDocument()
-		expect(screen.getByLabelText("Counting Margin (tokens)")).toHaveValue(128)
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
 		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		expect(probeLocalInferenceTokenCounting).not.toHaveBeenCalled()
 	})
@@ -128,8 +128,8 @@ describe("native model controls", () => {
 		expect(screen.queryByText(/Use Compaction settings/)).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
 		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(8000)
-		expect(screen.queryByLabelText("Compaction: Target tokens")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Compaction: Summarized History Budget")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText(/Compaction:\s+Target/i)).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Summarized history budget")).not.toBeInTheDocument()
 		expect(screen.queryByRole("region", { name: "Context budget breakdown" })).not.toBeInTheDocument()
 		expect(screen.queryByText("Compaction target subtotal")).not.toBeInTheDocument()
 		expect(screen.queryByText("Hard compaction cap")).not.toBeInTheDocument()
@@ -150,12 +150,7 @@ describe("native model controls", () => {
 		const advancedHeadings = [...screen.getByText("Advanced settings").closest("details")!.querySelectorAll("h4")].map(
 			(heading) => heading.textContent,
 		)
-		expect(advancedHeadings).toEqual([
-			"Thinking controls",
-			"Provider-specific reasoning transport",
-			"Sampling & penalties",
-			"Model capabilities",
-		])
+		expect(advancedHeadings).toEqual(["Thinking controls", "Sampling & penalties", "Model capabilities"])
 		expect(screen.queryByText("Thinking for normal conversation")).not.toBeInTheDocument()
 	})
 	it("does not save unchanged fields when moving focus", () => {
@@ -263,12 +258,12 @@ describe("native model controls", () => {
 		const view = render(<LocalInferenceSettingsForm config={configA} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByLabelText("Raw History Compaction Chunk Size")).toHaveValue(15000)
-		expect(screen.getByLabelText("Compaction: Summarized History Budget")).toHaveValue(11250)
+		expect(screen.getByLabelText("Summarized history budget")).toHaveValue(11250)
 		view.rerender(<LocalInferenceSettingsForm config={configB} selectedModelId="B" write={write} />)
 		expect(screen.getByLabelText("Raw History Compaction Chunk Size")).toHaveValue(20000)
-		expect(screen.getByLabelText("Compaction: Summarized History Budget")).toHaveValue(15000)
+		expect(screen.getByLabelText("Summarized history budget")).toHaveValue(15000)
 		view.rerender(<LocalInferenceSettingsForm config={configA} selectedModelId="A" write={write} />)
-		expect(screen.getByLabelText("Compaction: Summarized History Budget")).toHaveValue(11250)
+		expect(screen.getByLabelText("Summarized history budget")).toHaveValue(11250)
 		const chunk = screen.getByLabelText("Raw History Compaction Chunk Size")
 		expect(chunk).toHaveValue(15000)
 		fireEvent.change(chunk, { target: { value: "12000" } })
@@ -294,7 +289,7 @@ describe("native model controls", () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		const margin = screen.getByLabelText("Counting Margin (tokens)")
+		const margin = screen.getByLabelText("Counting margin")
 		expect(margin).toBeEnabled()
 		expect(margin).toHaveValue(128)
 		expect(margin).toHaveStyle({ fontStyle: "italic" })
@@ -370,11 +365,11 @@ describe("model profile buttons", () => {
 		expect(screen.queryByLabelText("Normal output tokens (including thinking)")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Maximum context size (tokens)")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
-		const target = screen.getByLabelText("Compaction: Target tokens")
-		expect(target).toBeEnabled()
-		expect(target).toHaveValue(56250)
-		expect(target).toHaveStyle({ fontStyle: "italic" })
-		const summaryBudget = screen.getByLabelText("Compaction: Summarized History Budget")
+		const rawBudget = screen.getByLabelText("Raw history budget (messages retained)")
+		expect(rawBudget).toBeEnabled()
+		expect(rawBudget).toHaveValue(45000)
+		expect(rawBudget).toHaveStyle({ fontStyle: "italic" })
+		const summaryBudget = screen.getByLabelText("Summarized history budget")
 		expect(summaryBudget).toBeEnabled()
 		expect(summaryBudget).toHaveValue(11250)
 		expect(screen.getByRole("region", { name: "Context budget breakdown" })).toBeInTheDocument()
@@ -434,32 +429,41 @@ describe("model profile buttons", () => {
 		expect(second.compaction).toMatchObject({ chunkSizeTokens: 18000, notesToMerge: 4 })
 		expect(second.profileId).toBe("p2")
 	})
-	it("edits Target tokens as history target (Option B), derives summary default, and keeps explicit overrides", async () => {
+	it("edits raw and summarized history budgets, converts a legacy target, and resets to defaults", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
-		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
+		const legacy = ProviderConfigResponse.create({
+			...config("A"),
+			localInferenceCompactionJson: JSON.stringify({
+				...defaults,
+				compaction: { targetTokens: 100000, summaryTokens: 11250 },
+			}),
+		})
+		const view = render(<LocalInferenceSettingsForm config={legacy} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		const target = screen.getByLabelText("Compaction: Target tokens")
-		const summaryBudget = screen.getByLabelText("Compaction: Summarized History Budget")
-		expect(target).toHaveValue(56250)
+		const rawBudget = screen.getByLabelText("Raw history budget (messages retained)")
+		const summaryBudget = screen.getByLabelText("Summarized history budget")
+		expect(rawBudget).toHaveValue(78750)
 		expect(summaryBudget).toHaveValue(11250)
-		fireEvent.change(target, { target: { value: "100000" } })
-		expect(summaryBudget).toHaveValue(20000)
-		fireEvent.blur(target)
+		fireEvent.change(rawBudget, { target: { value: "60000" } })
+		fireEvent.blur(rawBudget)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		const first = parse(write.mock.calls[0][0])
-		expect(first.compaction.targetTokens).toBe(110000)
-		expect(first.compaction.summaryTokens).toBeUndefined()
-		expect(summaryBudget).toHaveValue(20000)
-		fireEvent.change(summaryBudget, { target: { value: "15000" } })
+		expect(first.compaction).toMatchObject({ rawHistoryTokens: 60000, summaryTokens: 11250 })
+		expect(first.compaction.targetTokens).toBeUndefined()
+		await waitFor(() => expect(rawBudget).toBeEnabled())
+		fireEvent.change(summaryBudget, { target: { value: "12000" } })
 		fireEvent.blur(summaryBudget)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
-		expect(parse(write.mock.calls[1][0]).compaction).toMatchObject({ targetTokens: 110000, summaryTokens: 15000 })
-		await waitFor(() => expect(target).toBeEnabled())
-		fireEvent.change(target, { target: { value: "110000" } })
-		fireEvent.blur(target)
+		expect(parse(write.mock.calls[1][0]).compaction).toMatchObject({ rawHistoryTokens: 60000, summaryTokens: 12000 })
+		await waitFor(() => expect(rawBudget).toBeEnabled())
+		fireEvent.change(rawBudget, { target: { value: "" } })
+		fireEvent.blur(rawBudget)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(3))
-		const third = parse(write.mock.calls[2][0])
-		expect(third.compaction).toMatchObject({ targetTokens: 120000, summaryTokens: 15000 })
+		const cleared = parse(write.mock.calls[2][0])
+		expect(cleared.disabledOverrides).toContain("compaction.rawHistoryTokens")
+		expect(cleared.compaction.rawHistoryTokens).toBe(60000)
+		expect(rawBudget).toHaveValue(45000)
+		view.unmount()
 	})
 	it("renders the ordered 12-row breakdown and stays coherent at 208k, 256k and 300k", () => {
 		for (const contextWindow of [208000, 256000, 300000]) {
@@ -472,8 +476,8 @@ describe("model profile buttons", () => {
 			const labels = [...breakdown.querySelectorAll("dt")].map((node) => node.textContent)
 			expect(labels).toEqual([
 				"Tools & instructions (estimate)",
-				"Summarized history (output allowance)",
-				"Raw recent history (estimate)",
+				"Summarized history budget",
+				"Raw history budget (messages retained)",
 				"Next normal output (including thinking)",
 				"Counting margin + boundary",
 				"Minimum iteration reserve",
@@ -487,9 +491,9 @@ describe("model profile buttons", () => {
 			const values = [...breakdown.querySelectorAll("dd")].map((node) =>
 				Number((node.textContent ?? "").replaceAll(",", "")),
 			)
-			const expectedTarget = 10000 + Math.floor(contextWindow * 0.375)
-			const expectedSummary = Math.floor(Math.floor(contextWindow * 0.375) * 0.2)
-			const expectedRecent = Math.floor(contextWindow * 0.375) - expectedSummary
+			const expectedSummary = Math.floor(contextWindow * 0.075)
+			const expectedRecent = Math.floor(contextWindow * 0.3)
+			const expectedTarget = 10000 + expectedSummary + expectedRecent
 			const expectedNormalOutput = Math.max(1, Math.floor(contextWindow * 0.05))
 			const reserve = Math.ceil((contextWindow * 2) / 15)
 			expect(values[0]).toBe(10000)
@@ -519,7 +523,7 @@ describe("model profile buttons", () => {
 		expect(screen.queryByRole("combobox", { name: "Token counting mode" })).not.toBeInTheDocument()
 		expect(screen.queryByTestId("token-counting-probe-button")).not.toBeInTheDocument()
 		expect(probeLocalInferenceTokenCounting).not.toHaveBeenCalled()
-		const margin = screen.getByLabelText("Counting Margin (tokens)")
+		const margin = screen.getByLabelText("Counting margin")
 		expect(margin).toHaveValue(128)
 		expect(margin).toHaveStyle({ fontStyle: "italic" })
 		fireEvent.change(margin, { target: { value: "0" } })
@@ -542,7 +546,7 @@ describe("model profile buttons", () => {
 		expect(screen.queryByText(/Native counting is automatic/)).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Characters per token (fixed estimate)")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
-		expect(screen.getByLabelText("Counting Margin (tokens)")).toHaveValue(2048)
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
 		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
 		await waitFor(() => expect(getTokenCounterPlugins).toHaveBeenCalled())
 		await act(async () => {})
@@ -600,13 +604,16 @@ describe("model profile buttons", () => {
 		const budget = screen.getByLabelText("Thinking token budget")
 		expect(details.contains(budget)).toBe(false)
 		expect(budget).toHaveValue(5200)
-		fireEvent.change(screen.getByLabelText("Thinking"), { target: { value: "false" } })
+		const sendBudget = screen.getByRole("switch", { name: "Send budget setting" })
+		expect(sendBudget).toBeChecked()
+		fireEvent.click(sendBudget)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0])).toMatchObject({ thinking: false, thinkingBudgetTokens: 0 })
 		await waitFor(() => expect(budget).toBeDisabled())
 		expect(budget).toHaveValue(0)
 		expect(screen.getByText(/the budget is 0/)).toBeInTheDocument()
-		fireEvent.change(screen.getByLabelText("Thinking"), { target: { value: "true" } })
+		await waitFor(() => expect(sendBudget).toBeEnabled())
+		fireEvent.click(sendBudget)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
 		expect(parse(write.mock.calls[1][0]).thinking).toBe(true)
 		expect(parse(write.mock.calls[1][0]).thinkingBudgetTokens).toBeUndefined()
@@ -635,7 +642,7 @@ it("explains counting discrepancies and shows the larger default without preflig
 		/>,
 	)
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-	expect(screen.getByLabelText("Counting Margin (tokens)")).toHaveValue(2048)
+	expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
 	expect(
 		screen.getByText("Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."),
 	).toBeInTheDocument()
@@ -653,15 +660,19 @@ describe("provider-specific local controls", () => {
 		render(<LocalInferenceSettingsForm config={{ ...config(), providerId }} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		expect(screen.getByLabelText("Counting Margin (tokens)")).toHaveValue(2048)
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
 		if (providerId === "anthropic-compatible") {
 			expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		} else if (providerId === "ollama") {
 			fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 			expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
-		} else {
+		} else if (providerId === "openai") {
 			fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 			expect(screen.getByLabelText("Thinking request format")).toBeEnabled()
+		} else {
+			fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
+			expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
+			expect(screen.getByText("Selected JSON argument")).toBeInTheDocument()
 		}
 	})
 	it("offers ninfer history preservation and fixed native counting", () => {
@@ -670,7 +681,7 @@ describe("provider-specific local controls", () => {
 		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
-		expect(screen.getByLabelText("Counting Margin (tokens)")).toHaveValue(128)
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
 	})
 	it("hides every engine-defined setting for QEngine, vLLM, oMLX and Anthropic Compatible", () => {
 		const stored = { ...defaults, reasoningFormat: "reasoning-max-tokens", thinkingBudgetField: "thinking_budget" }
@@ -737,26 +748,30 @@ describe("provider-specific local controls", () => {
 		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
 	})
-	it("renders the styled retry prompt row with switch, pencil edit and trash reset", async () => {
+	it("renders the styled retry prompt row with switch, pencil edit and trash delete", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		expect(screen.queryByTestId("compaction-retry-prompt-section")).not.toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(await screen.findByTestId("compaction-retry-prompt-section")).toBeInTheDocument()
 		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
-		const toggle = await screen.findByRole("switch", { name: "Override compaction retry prompt" })
+		const toggle = await screen.findByRole("switch", { name: "Custom prompt" })
 		expect(toggle).toHaveAttribute("aria-checked", "false")
-		expect(screen.getByRole("button", { name: "Reset to built-in prompt" })).toBeDisabled()
+		expect(screen.getByRole("button", { name: "Delete custom prompt" })).toBeDisabled()
 		fireEvent.click(toggle)
 		await waitFor(() => expect(setCompactionRetryPromptEnabled).toHaveBeenCalled())
 		await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"))
 		const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
-		fireEvent.click(screen.getByRole("button", { name: "Reset to built-in prompt" }))
-		await waitFor(() => expect(resetCompactionRetryPrompt).toHaveBeenCalled())
+		fireEvent.click(screen.getByRole("button", { name: "Delete custom prompt" }))
+		await waitFor(() => expect(deleteCompactionRetryPrompt).toHaveBeenCalled())
+		expect(confirm).toHaveBeenCalledWith("Delete custom compaction retry prompt?")
 		confirm.mockRestore()
-		fireEvent.click(screen.getByRole("button", { name: "Edit compaction retry prompt" }))
+		fireEvent.click(screen.getByRole("button", { name: "Edit custom prompt" }))
 		await waitFor(() => expect(editCompactionRetryPrompt).toHaveBeenCalled())
-		expect(screen.getByText(/File:/)).toHaveTextContent("/tmp/data/prompts/compaction-retry.md")
+		expect(screen.queryByText(/File:/)).not.toBeInTheDocument()
+		expect(screen.queryByText(/\/tmp\/data\/prompts/)).not.toBeInTheDocument()
+		expect(screen.getByText("Custom prompt")).toBeInTheDocument()
+		expect(screen.getByText("Compaction retry prompt")).toBeInTheDocument()
 	})
 })
 
@@ -804,4 +819,90 @@ it("supports arrow-key tab navigation without changing the active profile", () =
 	expect(profileTab).toHaveAttribute("aria-selected", "true")
 	expect(screen.getByRole("button", { name: "Profile 1" })).toHaveAttribute("aria-pressed", "true")
 	expect(write).not.toHaveBeenCalled()
+})
+
+it("shows the selected JSON argument and budget toggle without the removed transport heading", () => {
+	render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn()} />)
+	expect(screen.queryByRole("heading", { name: /reasoning transport/i })).not.toBeInTheDocument()
+	expect(screen.getByText("Selected JSON argument")).toBeInTheDocument()
+	expect(screen.getByText("thinking_token_budget")).toBeInTheDocument()
+	expect(screen.getByText("chat_template_kwargs.enable_thinking")).toBeInTheDocument()
+	expect(screen.getByRole("switch", { name: "Send budget setting" })).toBeChecked()
+})
+
+it("selects a wire-supported thinking-off format for OpenAI-compatible compaction", async () => {
+	const write = vi.fn(async (_patch: unknown) => undefined)
+	const saved = ProviderConfigResponse.create({
+		...config("A"),
+		providerId: "openai-compatible",
+		localInferenceCompactionJson: JSON.stringify(defaults),
+	})
+	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+	expect(screen.queryByText(/Thinking-off forcing parameters \(read-only\)/)).not.toBeInTheDocument()
+	const format = screen.getByLabelText("Thinking off format")
+	expect([...format.querySelectorAll("option")].map((option) => option.value)).toEqual([
+		"",
+		"chat-template",
+		"thinking",
+		"reasoning-effort",
+		"reasoning-max-tokens",
+		"none",
+	])
+	expect(format).toHaveValue("")
+	expect(screen.getByText(/chat_template_kwargs: \{ "enable_thinking": false \}/)).toBeInTheDocument()
+	fireEvent.change(format, { target: { value: "reasoning-effort" } })
+	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+	expect(parse(write.mock.calls[0][0]).compaction.thinkingOffFormat).toBe("reasoning-effort")
+	expect(screen.getByText(/reasoning_effort: "none"/)).toBeInTheDocument()
+	await waitFor(() => expect(format).toBeEnabled())
+	fireEvent.change(format, { target: { value: "none" } })
+	await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+	expect(parse(write.mock.calls[1][0]).compaction.thinkingOffFormat).toBe("none")
+	expect(screen.getByText(/endpoint default may allow reasoning/)).toBeInTheDocument()
+})
+
+it("selects a Messages thinking-off format for Anthropic-compatible compaction", async () => {
+	const write = vi.fn(async (_patch: unknown) => undefined)
+	const saved = ProviderConfigResponse.create({
+		...config("A"),
+		providerId: "anthropic-compatible",
+		localInferenceCompactionJson: JSON.stringify(defaults),
+	})
+	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+	const format = screen.getByLabelText("Thinking off format")
+	expect([...format.querySelectorAll("option")].map((option) => option.value)).toEqual([
+		"",
+		"thinking",
+		"reasoning-effort",
+		"none",
+	])
+	expect(screen.getByText(/thinking: \{ "type": "disabled" \}/)).toBeInTheDocument()
+	fireEvent.change(format, { target: { value: "reasoning-effort" } })
+	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+	expect(parse(write.mock.calls[0][0]).compaction.thinkingOffFormat).toBe("reasoning-effort")
+	expect(screen.getByText(/output_config: \{ "effort": "none" \}/)).toBeInTheDocument()
+})
+
+it("shows penalties and sampler controls according to each engine capability", () => {
+	const { unmount } = render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn()} />)
+	expect(screen.getByLabelText("Presence penalty")).toBeEnabled()
+	expect(screen.getByLabelText("Frequency penalty")).toBeEnabled()
+	expect(screen.getByLabelText("Repetition penalty")).toBeEnabled()
+	expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+	unmount()
+	const { unmount: unmountOllama } = render(
+		<LocalInferenceSettingsForm config={{ ...config(), providerId: "ollama" }} selectedModelId="A" write={vi.fn()} />,
+	)
+	expect(screen.getByLabelText("Presence penalty")).toBeEnabled()
+	expect(screen.getByLabelText("Frequency penalty")).toBeEnabled()
+	expect(screen.getByLabelText("Repeat penalty")).toBeEnabled()
+	expect(screen.queryByLabelText("Repetition penalty")).not.toBeInTheDocument()
+	unmountOllama()
+	render(<LocalInferenceSettingsForm config={{ ...config(), providerId: "ninfer" }} selectedModelId="A" write={vi.fn()} />)
+	expect(screen.getByLabelText("Temperature")).toBeEnabled()
+	expect(screen.queryByLabelText("Presence penalty")).not.toBeInTheDocument()
+	expect(screen.queryByLabelText("Frequency penalty")).not.toBeInTheDocument()
+	expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 })

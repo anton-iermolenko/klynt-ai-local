@@ -130,6 +130,7 @@ export {
 	type EngineReasoningFormat,
 	type EngineSamplingDescriptor,
 	type EngineSamplingField,
+	type EngineThinkingArgumentsSummary,
 	type EngineThinkingBudgetField,
 	type EngineThinkingBudgetMode,
 	type EngineThinkingDescriptor,
@@ -139,11 +140,17 @@ export {
 	type EngineTokenCountContextSource,
 	type EngineTokenCountDescriptor,
 	type EngineTransportAdapter,
+	describeEngineThinkingArguments,
+	describeThinkingOffArguments,
 	engineInferenceSuffix,
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
 	isEngineDefinedSetting,
+	type ResolvedThinkingOffFormat,
 	resolveEngineDescriptor,
+	resolveReasoningTransportFormat,
+	resolveThinkingOffFormat,
+	type ThinkingOffArgumentsSummary,
 	type TokenCountKind,
 } from "./llms/engine-descriptors";
 export * from "./llms/gateway";
@@ -179,6 +186,7 @@ export {
 export {
 	COMPACTION_CHUNK_CONTEXT_RATIO,
 	COMPACTION_HISTORY_TARGET_RATIO,
+	COMPACTION_RAW_HISTORY_RATIO,
 	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_TRIGGER_RATIO,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,

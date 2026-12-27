@@ -828,6 +828,7 @@ export {
 	logCompactionRetryPromptUse,
 	parseCompactionRetryPromptSections,
 	prepareCompactionRetryPromptForEdit,
+	deleteCompactionRetryPrompt,
 	redactHomePath,
 	resetCompactionRetryPrompt,
 	resolveCompactionRetryPrompt,

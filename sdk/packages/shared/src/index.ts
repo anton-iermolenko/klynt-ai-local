@@ -153,6 +153,8 @@ export {
 } from "./llms/ai-sdk-format";
 export {
 	assertEngineDescriptorInvariants,
+	describeEngineThinkingArguments,
+	describeThinkingOffArguments,
 	ENGINE_DESCRIPTOR_BY_PROVIDER_ID,
 	ENGINE_DESCRIPTORS,
 	type EngineApiStyle,
@@ -163,6 +165,7 @@ export {
 	type EngineReasoningFormat,
 	type EngineSamplingDescriptor,
 	type EngineSamplingField,
+	type EngineThinkingArgumentsSummary,
 	type EngineThinkingBudgetField,
 	type EngineThinkingBudgetMode,
 	type EngineThinkingDescriptor,
@@ -176,7 +179,11 @@ export {
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
 	isEngineDefinedSetting,
+	type ResolvedThinkingOffFormat,
 	resolveEngineDescriptor,
+	resolveReasoningTransportFormat,
+	resolveThinkingOffFormat,
+	type ThinkingOffArgumentsSummary,
 	type TokenCountKind,
 } from "./llms/engine-descriptors";
 export * from "./llms/gateway";

@@ -29,7 +29,7 @@ LM Studio reads the compatible model list and enriches selected-model context fr
 
 **Anthropic Compatible** generates through `/v1/messages`, while **OpenAI Compatible** generates through `/v1/chat/completions`. Both discover `/v1/models`, allow manual model IDs, and retain per-server/model profiles. Anthropic Compatible uses typed `thinking` and `output_config.effort` controls; its sampling controls are temperature, top P and top K. It sends proxy Bearer authentication alongside the Anthropic API-key header. Choosing it does not declare a `/messages/count_tokens` endpoint. For a routed OpenRouter model, use the router's `/v1` URL, router API key and full routed model ID.
 
-Both compatible providers run the same chronological history windows, protected recent context and balanced summary merges as native providers. Complete summary requests and retry conversations are estimated before sending and reserve **Counting margin (tokens)**, which defaults to 2,048 and can be increased per profile if remote usage exceeds local estimates. Normal output is reserved separately. Prior response usage can conservatively calibrate estimated input allowances. The buffer reduces overflow risk but cannot guarantee agreement with the remote tokenizer. Failed semantic summaries preserve the original context.
+Both compatible providers run the same chronological history windows, protected recent context and balanced summary merges as native providers. Complete summary requests and retry conversations are estimated before sending and reserve **Counting margin**, which defaults to 2,048 and can be increased per profile if remote usage exceeds local estimates. Normal output is reserved separately. Prior response usage can conservatively calibrate estimated input allowances. The buffer reduces overflow risk but cannot guarantee agreement with the remote tokenizer. Failed semantic summaries preserve the original context.
 
 LiteLLM additionally offers **LiteLLM server token counter** for deployments exposing `/utils/token_counter`. It counts the complete serialized messages/tools request, retains conservative estimated margins because LiteLLM may use a local tokenizer, and stops generation if the explicitly enabled counter fails. It is off by default. See [LiteLLM token counting](https://docs.litellm.ai/docs/tokenize).
 
@@ -37,11 +37,11 @@ Seppia and oMLX use `/v1/messages` with `/v1/messages/count_tokens`, passing the
 
 oMLX runs on Apple Silicon macOS and can be reached directly or through a router preserving these endpoints. It is not interchangeable with the standalone `mlx-lm` server: that server does not expose this full-request counter. Use OpenAI Compatible with estimated counting for plain `mlx-lm`. Reference contracts: [Seppia counter](https://github.com/sfumato-ai/seppia/blob/main/src/serve/chat.cpp), [oMLX counter](https://github.com/jundot/omlx/blob/main/omlx/server.py).
 
-**Provider-specific reasoning transport** selects the wire contract for LM Studio, LiteLLM, OpenAI Compatible and Anthropic Compatible. OpenAI-compatible choices include template kwargs, a `thinking` object, `reasoning_effort`, `reasoning.max_tokens`, and none. A numeric budget on a template or effort server requires an explicitly selected budget field. LiteLLM defaults to its `thinking` object contract. Choose the format supported by the server and model route. Custom headers and OpenAI-compatible Azure and streaming controls remain provider connection settings.
+**Reasoning transport** is chosen per endpoint without a separate provider-specific heading. Generic OpenAI Compatible and Anthropic Compatible endpoints show a transport dropdown; known engines instead show the selected JSON argument derived from their engine descriptor and a **Send budget setting** toggle. OpenAI-compatible choices include template kwargs, a `thinking` object, `reasoning_effort`, `reasoning.max_tokens`, and none. A numeric budget on a template or effort server requires an explicitly selected budget field. Known engines keep their fixed transport. Choose the format supported by the server and model route. Custom headers and OpenAI-compatible Azure and streaming controls remain provider connection settings.
 
 For OpenRouter through **OpenAI Compatible**, select **reasoning.max_tokens** to send `reasoning: { enabled: true, max_tokens: N }`. Leave effort unset when using a numeric budget. If only effort is set, this transport sends `reasoning.effort`. The separate thinking-budget-field selector is unused in this format. Compaction sends `reasoning: { enabled: false }`.
 
-Through **Anthropic Compatible**, select **thinking.budget_tokens** to send a numeric budget through Messages, **output_config.effort** to use effort, or **none** to defer reasoning behavior to the server. The thinking transport is the default and also supports adaptive thinking when no budget is set. Compaction sends `thinking: { type: "disabled" }` when a reasoning transport is selected. OpenRouter translates these Messages fields to its unified reasoning options. It may translate a budget to an effort level if the model does not advertise a hard token cap. See [OpenRouter reasoning controls](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#reasoning-with-the-anthropic-messages-api).
+Through **Anthropic Compatible**, select **thinking.budget_tokens** to send a numeric budget through Messages, **output_config.effort** to use effort, or **none** to defer reasoning behavior to the server. The thinking transport is the default and also supports adaptive thinking when no budget is set. For compaction, Anthropic Compatible chooses among **thinking** (`thinking: { type: "disabled" }`, the default), **reasoning-effort** (`output_config: { effort: "none" }`), and **none** (omit thinking-off fields; the endpoint default may allow reasoning). OpenRouter translates these Messages fields to its unified reasoning options. It may translate a budget to an effort level if the model does not advertise a hard token cap. See [OpenRouter reasoning controls](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#reasoning-with-the-anthropic-messages-api).
 
 **Local only** is enabled by default. Toggle it in VS Code **Settings → Features →
 Advanced** or CLI **Settings → General** (`/settings`) to show the full provider
@@ -58,7 +58,7 @@ Verify maximum context and normal output before use. Context, output, thinking, 
 capabilities and compaction controls are saved separately for each provider,
 server and model. Clearing a control restores a reported default where available.
 The main settings are **Maximum context size**, **Normal output (including
-thinking)**, **Compaction: Target Tokens**, and **Compaction: Summarized History Budget**.
+thinking)**, **Raw history budget (messages retained)**, and **Summarized history budget**.
 All numeric controls are editable directly. Server/calculated defaults are grey
 italic; editing a value creates an override in normal text. Clearing a value
 returns to its default. Clearing a budget keeps its previous number inactive in
@@ -106,28 +106,32 @@ retain their own conservative counting policy. An explicit margin override still
 takes precedence. These allowances are separate from the iteration reserve. Neither the
 hard cap nor raw recent-history allocation needs a user-entered limit.
 
-Defaults use continuous linear interpolation between these reference values
-(decimal tokens); from 200K upward they stay at the last allocation. There is no
-message-count threshold.
+Defaults use direct linear ratios of the profile context window `C`, rounded
+down with integer `floor`: raw history is `max(1, floor(0.30 × C))`, summarized
+history is `max(1, floor(0.075 × C))`, and the preferred target subtotal is
+`10,000 + raw + summarized`. There is no message-count threshold. A legacy
+explicit `compaction.targetTokens` subtotal is converted to the two budgets on
+first edit.
 
-| Maximum context | Tools/instructions estimate | Summary allowance | Raw recent history estimate | Preferred compaction target |
+| Maximum context | Tools/instructions estimate | Summarized history budget | Raw history budget | Preferred compaction target |
 | ---: | ---: | ---: | ---: | ---: |
-| 40,000 | 10,000 | 4,000 | 10,000 | 24,000 |
-| 64,000 | 10,000 | 8,000 | 14,000 | 32,000 |
-| 100,000 | 10,000 | 10,000 | 25,000 | 45,000 |
-| 150,000 | 10,000 | 14,000 | 40,000 | 64,000 |
-| 200,000 | 10,000 | 16,000 | 60,000 | 86,000 |
-| 300,000 | 10,000 | 16,000 | 60,000 | 86,000 |
+| 40,000 | 10,000 | 3,000 | 12,000 | 25,000 |
+| 64,000 | 10,000 | 4,800 | 19,200 | 34,000 |
+| 100,000 | 10,000 | 7,500 | 30,000 | 47,500 |
+| 150,000 | 10,000 | 11,250 | 45,000 | 66,250 |
+| 200,000 | 10,000 | 15,000 | 60,000 | 85,000 |
+| 300,000 | 10,000 | 22,500 | 90,000 | 122,500 |
 
 The context breakdown includes normal output, boundary/margin and the remaining
 iterative problem-solving space, split into the guaranteed minimum reserve and
 additional space. At 150K with 8K normal output, the trigger is 141,871, the hard
-compaction cap is 121,871 and the default 64K target leaves 77,871 iteration tokens
-(20,000 minimum plus 57,871 additional). The UI assumes 10K tokens for tools and
-instructions; runtime retention substitutes calibrated overhead estimates, and native counting
-verifies the complete assembled request. The
-recent-history budget is `target - summary allowance - actual overhead`, then
-reduced by any protected current instruction outside the retained suffix.
+compaction cap is 121,871 and the default 66,250 target subtotal leaves 75,621
+iteration tokens (20,000 minimum plus 55,621 additional). The UI assumes 10K
+tokens for tools and instructions; runtime retention substitutes calibrated
+overhead estimates, and native counting verifies the complete assembled request.
+The raw-history budget is the configured raw history allowance or `target -
+summarized history - actual overhead`, then reduced by any protected current
+instruction outside the retained suffix.
 
 Only the **latest human instruction** is explicitly protected verbatim. Older
 user messages can be summarized. Protected instructions consume raw-history
@@ -135,8 +139,10 @@ space, not the summary allowance. Whole messages and tool pairs remain intact,
 and a large protected instruction can make the actual result exceed the preferred
 target while still fitting the hard cap. The original transcript is retained.
 
-The summary has its **own output cap**, selected by the summary allowance rather
-than normal response output. Summary requests disable native thinking. Actual
+The summary has its **own output cap**, selected by the summarized history budget
+rather than normal response output. Summary requests disable thinking; generic
+compatible endpoints choose the thinking-off wire format while known engines keep
+their fixed thinking-off form. Actual
 summary text can be shorter; unused summary space is not automatically backfilled.
 Measured compaction results must shrink the request and fit the derived hard cap.
 Legacy local input, maximum-target and explicit recent-history limit values stay

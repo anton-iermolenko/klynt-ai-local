@@ -53,7 +53,7 @@ vi.mock("@/services/grpc-client", () => ({
 			elapsedMs: 1,
 			engine: "openai-compatible",
 		})),
-		resetCompactionRetryPrompt: vi.fn(async () => ({
+		deleteCompactionRetryPrompt: vi.fn(async () => ({
 			engine: "openai-compatible",
 			enabled: false,
 			path: "",

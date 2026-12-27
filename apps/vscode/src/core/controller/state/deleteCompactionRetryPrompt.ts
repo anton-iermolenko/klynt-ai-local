@@ -1,13 +1,12 @@
-import { resetCompactionRetryPrompt as resetPrompt } from "@cline/core"
+import { deleteCompactionRetryPrompt as deletePrompt, getCompactionRetryPromptState } from "@cline/core"
 import { CompactionRetryPromptRequest, CompactionRetryPromptState } from "@shared/proto/cline/state"
 import type { Controller } from ".."
-import { getCompactionRetryPromptState } from "@cline/core"
 import { toCompactionRetryPromptProto } from "./compactionRetryPromptProto"
 
-export async function resetCompactionRetryPrompt(
+export async function deleteCompactionRetryPrompt(
 	_controller: Controller,
 	request: CompactionRetryPromptRequest,
 ): Promise<CompactionRetryPromptState> {
-	resetPrompt(request.engine)
+	deletePrompt(request.engine)
 	return toCompactionRetryPromptProto(getCompactionRetryPromptState(request.engine))
 }

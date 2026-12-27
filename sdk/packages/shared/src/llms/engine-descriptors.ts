@@ -77,6 +77,11 @@ export interface EngineThinkingDescriptor {
 	supportsThinkingBudget?: boolean;
 	defaultReasoningFormat?: EngineReasoningFormat;
 	reasoningFormatOptions?: readonly EngineReasoningFormat[];
+	/** Explicit capability: generic endpoints may select a transport; known engines are fixed. */
+	selectableReasoningTransport?: boolean;
+	budgetFieldOptions?: readonly EngineThinkingBudgetField[];
+	offFormatOptions?: readonly EngineReasoningFormat[];
+	defaultOffFormat?: EngineReasoningFormat;
 	loopGuard?: boolean;
 	removeReasoningEffort?: boolean;
 	effortField?: "output_config";
@@ -284,6 +289,9 @@ export const ENGINE_DESCRIPTORS = [
 			supportsThinkingBudget: true,
 			defaultReasoningFormat: "thinking",
 			reasoningFormatOptions: ["thinking", "reasoning-effort", "none"],
+			selectableReasoningTransport: true,
+			offFormatOptions: ["thinking", "reasoning-effort", "none"],
+			defaultOffFormat: "thinking",
 			effortField: "output_config",
 			normalizeOutputConfig: true,
 		},
@@ -430,13 +438,6 @@ export const ENGINE_DESCRIPTORS = [
 			supportsReasoningEffort: true,
 			supportsThinkingBudget: true,
 			defaultReasoningFormat: "chat-template",
-			reasoningFormatOptions: [
-				"chat-template",
-				"thinking",
-				"reasoning-effort",
-				"reasoning-max-tokens",
-				"none",
-			],
 		},
 		sampling: {
 			fields: ALL_SAMPLING_FIELDS,
@@ -471,13 +472,6 @@ export const ENGINE_DESCRIPTORS = [
 			supportsReasoningEffort: true,
 			supportsThinkingBudget: true,
 			defaultReasoningFormat: "thinking",
-			reasoningFormatOptions: [
-				"chat-template",
-				"thinking",
-				"reasoning-effort",
-				"reasoning-max-tokens",
-				"none",
-			],
 		},
 		sampling: {
 			fields: ALL_SAMPLING_FIELDS,
@@ -513,6 +507,21 @@ export const ENGINE_DESCRIPTORS = [
 				"reasoning-max-tokens",
 				"none",
 			],
+			selectableReasoningTransport: true,
+			budgetFieldOptions: [
+				"none",
+				"thinking_budget",
+				"thinking_token_budget",
+				"reasoning_budget_tokens",
+			],
+			offFormatOptions: [
+				"chat-template",
+				"thinking",
+				"reasoning-effort",
+				"reasoning-max-tokens",
+				"none",
+			],
+			defaultOffFormat: "chat-template",
 		},
 		sampling: {
 			fields: ALL_SAMPLING_FIELDS,
@@ -573,6 +582,152 @@ export function engineInferenceSuffix(descriptor: EngineDescriptor): string {
 	return descriptor.inferencePath.replace(/^\/(?:v1|api)/, "");
 }
 
+export interface EngineThinkingArgumentsSummary {
+	formatLabel: EngineReasoningFormat;
+	budgetArgument?: string;
+	enableArgument?: string;
+}
+
+/** Effective normal-turn transport format; stored values invalid for this engine fall back. */
+export function resolveReasoningTransportFormat(
+	descriptor: EngineDescriptor,
+	requested?: EngineReasoningFormat,
+): EngineReasoningFormat {
+	const fallback =
+		descriptor.thinking.defaultReasoningFormat ??
+		(descriptor.thinking.transport === "typed-messages" ||
+		descriptor.apiStyle === "anthropic-messages"
+			? "thinking"
+			: "chat-template");
+	const options = descriptor.thinking.reasoningFormatOptions;
+	if (
+		descriptor.thinking.selectableReasoningTransport &&
+		options?.length &&
+		requested &&
+		options.includes(requested)
+	)
+		return requested;
+	return fallback;
+}
+
+/** Descriptor-derived wire arguments used to send a budget and toggle thinking. */
+export function describeEngineThinkingArguments(
+	providerOrEngine: string | undefined,
+	settings?: Pick<LocalInferenceSettings, "thinkingBudgetField">,
+): EngineThinkingArgumentsSummary {
+	const descriptor = resolveEngineDescriptor(providerOrEngine);
+	const thinking = descriptor.thinking;
+	const formatLabel =
+		thinking.defaultReasoningFormat ??
+		(descriptor.apiStyle === "anthropic-messages"
+			? "thinking"
+			: "chat-template");
+	let budgetArgument: string | undefined;
+	if (thinking.supportsThinkingBudget !== false) {
+		if (thinking.budgetMode === "anthropic-object") {
+			budgetArgument = "thinking.budget_tokens";
+		} else if (thinking.budgetMode === "top-level-field") {
+			budgetArgument =
+				thinking.budgetField && thinking.budgetField !== "none"
+					? thinking.budgetField
+					: undefined;
+		} else if (thinking.budgetMode === "compatible-field") {
+			const selected = settings?.thinkingBudgetField;
+			const fixed = thinking.budgetField;
+			budgetArgument =
+				selected && selected !== "none"
+					? selected
+					: fixed && fixed !== "none"
+						? fixed
+						: undefined;
+		}
+	}
+	let enableArgument: string | undefined;
+	if (thinking.offMode === "ollama-think-false") {
+		enableArgument = "think";
+	} else if (thinking.transport === "generic-compatible") {
+		enableArgument =
+			formatLabel === "thinking"
+				? "thinking"
+				: formatLabel === "reasoning-effort"
+					? "reasoning_effort"
+					: formatLabel === "reasoning-max-tokens"
+						? "reasoning"
+						: "chat_template_kwargs.enable_thinking";
+	} else if (thinking.transport === "chat-template") {
+		enableArgument = "chat_template_kwargs.enable_thinking";
+	} else {
+		enableArgument = "thinking";
+	}
+	return { formatLabel, budgetArgument, enableArgument };
+}
+
+export interface ResolvedThinkingOffFormat {
+	selectable: boolean;
+	format: EngineReasoningFormat;
+	defaultFormat: EngineReasoningFormat;
+	options?: readonly EngineReasoningFormat[];
+}
+
+/** Effective compaction thinking-off format; known engines ignore stored selections. */
+export function resolveThinkingOffFormat(
+	descriptor: EngineDescriptor,
+	compaction?: { thinkingOffFormat?: EngineReasoningFormat },
+): ResolvedThinkingOffFormat {
+	const options = descriptor.thinking.offFormatOptions;
+	const selectable = options !== undefined && options.length > 0;
+	const defaultFormat =
+		descriptor.thinking.defaultOffFormat ??
+		descriptor.thinking.defaultReasoningFormat ??
+		(descriptor.apiStyle === "anthropic-messages"
+			? "thinking"
+			: "chat-template");
+	const requested = compaction?.thinkingOffFormat;
+	const format =
+		selectable && requested && options.includes(requested)
+			? requested
+			: defaultFormat;
+	return {
+		selectable,
+		format,
+		defaultFormat,
+		...(selectable ? { options } : {}),
+	};
+}
+
+export interface ThinkingOffArgumentsSummary {
+	arguments: string;
+	warning?: string;
+}
+
+/** Wire fields sent for a selected thinking-off format, independent of provider id. */
+export function describeThinkingOffArguments(
+	descriptor: EngineDescriptor,
+	format: EngineReasoningFormat,
+): ThinkingOffArgumentsSummary {
+	switch (format) {
+		case "chat-template":
+			return {
+				arguments: 'chat_template_kwargs: { "enable_thinking": false }',
+			};
+		case "thinking":
+			return { arguments: 'thinking: { "type": "disabled" }' };
+		case "reasoning-effort":
+			return descriptor.thinking.effortField === "output_config" ||
+				descriptor.thinking.normalizeOutputConfig
+				? { arguments: 'output_config: { "effort": "none" }' }
+				: { arguments: 'reasoning_effort: "none"' };
+		case "reasoning-max-tokens":
+			return { arguments: 'reasoning: { "enabled": false }' };
+		case "none":
+			return {
+				arguments: "None",
+				warning:
+					"No thinking-off fields are sent; the endpoint default may allow reasoning during compaction.",
+			};
+	}
+}
+
 /** Human-readable form of the engine-owned thinking-off wire controls. */
 export function formatEngineThinkingOffParameters(
 	providerOrEngine: string | undefined,
@@ -598,7 +753,8 @@ export function formatEngineThinkingOffParameters(
 export function assertEngineDescriptorInvariants(
 	expectedProviderIds: readonly string[],
 ): void {
-	const ids = ENGINE_DESCRIPTORS.map((descriptor) => descriptor.providerId);
+	const descriptors: readonly EngineDescriptor[] = ENGINE_DESCRIPTORS;
+	const ids = descriptors.map((descriptor) => descriptor.providerId);
 	if (new Set(ids).size !== ids.length)
 		throw new Error("Duplicate engine descriptor provider id");
 	const expected = [...expectedProviderIds].sort();
@@ -607,7 +763,7 @@ export function assertEngineDescriptorInvariants(
 		throw new Error(
 			"Engine descriptors must cover exactly the frozen provider ids",
 		);
-	for (const descriptor of ENGINE_DESCRIPTORS) {
+	for (const descriptor of descriptors) {
 		const tokenCount = descriptor.tokenCount;
 		if (tokenCount.kind === "tokenized" || tokenCount.kind === "bounded") {
 			if (!tokenCount.route)
@@ -626,5 +782,31 @@ export function assertEngineDescriptorInvariants(
 			throw new Error(
 				`${descriptor.providerId} Ollama needs the Ollama thinking adapter`,
 			);
+		if (
+			descriptor.thinking.selectableReasoningTransport &&
+			!descriptor.thinking.reasoningFormatOptions?.length
+		)
+			throw new Error(
+				`${descriptor.providerId} selectable transport needs format options`,
+			);
+		if (descriptor.thinking.offFormatOptions) {
+			if (!descriptor.thinking.offFormatOptions.length)
+				throw new Error(
+					`${descriptor.providerId} off-format options are empty`,
+				);
+			if (
+				descriptor.thinking.defaultOffFormat &&
+				!descriptor.thinking.offFormatOptions.includes(
+					descriptor.thinking.defaultOffFormat,
+				)
+			)
+				throw new Error(
+					`${descriptor.providerId} default off format must be selectable`,
+				);
+			if (!descriptor.thinking.selectableReasoningTransport)
+				throw new Error(
+					`${descriptor.providerId} off-format options need selectable transport`,
+				);
+		}
 	}
 }

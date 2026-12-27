@@ -86,11 +86,13 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"thinkingBudgetField",
 	"compaction.bufferTokens",
 	"compaction.targetTokens",
+	"compaction.rawHistoryTokens",
 	"compaction.summaryTokens",
 	"compaction.maxTargetTokens",
 	"compaction.preserveRecentTokens",
 	"compaction.chunkSizeTokens",
 	"compaction.notesToMerge",
+	"compaction.thinkingOffFormat",
 ] as const;
 export type LocalInferenceOverrideField =
 	(typeof LOCAL_INFERENCE_OVERRIDE_FIELDS)[number];
@@ -134,9 +136,7 @@ export const LocalInferenceSettingsSchema = z
 		/** LiteLLM server counting can use a local tokenizer, so it keeps estimated margins. */
 		useServerTokenCounter: z.boolean().optional(),
 		/** Explicit counting strategy; absent falls back to legacy inputTokenCounting. */
-		tokenCountMode: z
-			.enum(["auto", "native", "estimate", "plugin"])
-			.optional(),
+		tokenCountMode: z.enum(["auto", "native", "estimate", "plugin"]).optional(),
 		/** Fixed-estimate density; whole number of characters per token. */
 		tokenEstimateCharsPerToken: z.number().int().min(1).max(16).optional(),
 		/** Selected token-counting plugin id when tokenCountMode is "plugin". */
@@ -166,11 +166,21 @@ export const LocalInferenceSettingsSchema = z
 			.object({
 				bufferTokens: z.number().int().nonnegative().optional(),
 				targetTokens: z.number().int().positive().optional(),
+				rawHistoryTokens: z.number().int().nonnegative().optional(),
 				summaryTokens: z.number().int().positive().optional(),
 				maxTargetTokens: z.number().int().positive().optional(),
 				preserveRecentTokens: z.number().int().nonnegative().optional(),
 				chunkSizeTokens: z.number().int().positive().optional(),
 				notesToMerge: z.number().int().min(2).max(8).optional(),
+				thinkingOffFormat: z
+					.enum([
+						"chat-template",
+						"thinking",
+						"reasoning-effort",
+						"reasoning-max-tokens",
+						"none",
+					])
+					.optional(),
 			})
 			.optional(),
 	})
@@ -272,7 +282,10 @@ export function hasLocalInferenceTokenCounter(
 	if (mode === "estimate" || mode === "plugin") return false;
 	if (descriptor.tokenCount.kind === "bounded")
 		return settings?.useServerTokenCounter === true;
-	if (settings?.tokenCountMode === undefined && settings?.inputTokenCounting === false)
+	if (
+		settings?.tokenCountMode === undefined &&
+		settings?.inputTokenCounting === false
+	)
 		return false;
 	if (mode === "auto" || mode === undefined) {
 		if (probeStatus === "not_supported" || probeStatus === "invalid_response")

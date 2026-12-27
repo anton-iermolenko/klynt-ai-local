@@ -5,13 +5,13 @@ import {
 	getEngineDescriptor,
 	getTokenCountProbe,
 	hasLocalInferenceTokenCounter,
-	resolveTokenCountMode,
-	resolveTokenEstimateCharsPerToken,
 	isLocalHostingProvider,
 	type RequestInputTokenCount,
 	resolveAutoCompactionTargetTokens,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolveTokenCountMode,
+	resolveTokenEstimateCharsPerToken,
 } from "@cline/shared";
 import { messagesToAgentMessages } from "../../runtime/config/agent-message-codec";
 import {
@@ -19,7 +19,10 @@ import {
 	resolveConnectionProviderConfig,
 	resolveKnownModelsFromConfig,
 } from "../../services/llms/handler-factory";
-import { countWithPluginTokenCounter, pluginTokenCountToMeasurement } from "../../services/plugin-token-counters";
+import {
+	countWithPluginTokenCounter,
+	pluginTokenCountToMeasurement,
+} from "../../services/plugin-token-counters";
 import { localModelProfileConfig } from "../../services/providers/local-inference-discovery";
 import type { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import {
@@ -123,7 +126,7 @@ export interface ContextCompactionPrepareTurnOptions {
 	/** The host's settings store; never infer another user's persistence directory. */
 	providerSettingsManager?: Pick<
 		ProviderSettingsManager,
-		"getLocalModelProfileConfig"
+		"getLocalModelProfileConfig" | "getLocalModelProfileSettings"
 	>;
 	mode?: CoreCompactionMode;
 	manualTargetRatio?: number;
@@ -278,21 +281,49 @@ export function createContextCompactionPrepareTurn(
 			context: ContextPipelinePrepareTurnInput,
 	  ) => Promise<ContextPipelinePrepareTurnResult | undefined>)
 	| undefined {
+	const providerId =
+		config.providerId ?? config.providerConfig?.providerId ?? "";
+	const providerLocalInference = (
+		config.providerConfig as
+			| { localInference?: import("@cline/shared").LocalInferenceSettings }
+			| undefined
+	)?.localInference;
+	const compactionProfileSettings =
+		providerLocalInference &&
+		typeof options.providerSettingsManager?.getLocalModelProfileSettings ===
+			"function"
+			? options.providerSettingsManager.getLocalModelProfileSettings(
+					providerId,
+					config.modelId ?? config.providerConfig?.modelId ?? "",
+					COMPACTION_MODEL_PROFILE_ID,
+				)
+			: undefined;
+	// The Compaction tab stores its budget fields in the model's p2 slot. Merge
+	// those over the active execution profile while honoring disabled overrides
+	// from both slots.
+	const providerCompaction: NonNullable<
+		import("@cline/shared").LocalInferenceSettings["compaction"]
+	> = {
+		...providerLocalInference?.compaction,
+		...compactionProfileSettings?.compaction,
+	};
+	for (const field of new Set([
+		...(providerLocalInference?.disabledOverrides ?? []),
+		...(compactionProfileSettings?.disabledOverrides ?? []),
+	])) {
+		if (field.startsWith("compaction."))
+			delete providerCompaction[
+				field.slice(11) as keyof typeof providerCompaction
+			];
+	}
 	const userCompaction: CoreCompactionConfig = {
 		...config.compaction,
-		...(
-			config.providerConfig as
-				| { localInference?: import("@cline/shared").LocalInferenceSettings }
-				| undefined
-		)?.localInference?.compaction,
+		...providerCompaction,
 		...options.compaction,
 	};
 	if (userCompaction.enabled !== true) {
 		return undefined;
 	}
-
-	const providerId =
-		config.providerId ?? config.providerConfig?.providerId ?? "";
 	const localProbe = config.providerConfig?.localInference
 		? getTokenCountProbe(
 				providerId,
@@ -315,12 +346,15 @@ export function createContextCompactionPrepareTurn(
 	// options, so apply that same merged result to local profile budgets.
 	const localCompaction = localSettings
 		? {
-				...localSettings.compaction,
+				...providerCompaction,
 				...(userCompaction.bufferTokens !== undefined
 					? { bufferTokens: userCompaction.bufferTokens }
 					: {}),
 				...(userCompaction.targetTokens !== undefined
 					? { targetTokens: userCompaction.targetTokens }
+					: {}),
+				...(userCompaction.rawHistoryTokens !== undefined
+					? { rawHistoryTokens: userCompaction.rawHistoryTokens }
 					: {}),
 				...(userCompaction.summaryTokens !== undefined
 					? { summaryTokens: userCompaction.summaryTokens }
@@ -337,6 +371,9 @@ export function createContextCompactionPrepareTurn(
 				...(userCompaction.notesToMerge !== undefined
 					? { notesToMerge: userCompaction.notesToMerge }
 					: {}),
+				...(userCompaction.thinkingOffFormat !== undefined
+					? { thinkingOffFormat: userCompaction.thinkingOffFormat }
+					: {}),
 			}
 		: undefined;
 	const isLocal =
@@ -345,7 +382,8 @@ export function createContextCompactionPrepareTurn(
 			getEngineDescriptor(providerId)?.tokenCount.kind === "tokenized");
 	const missingLocalContextMessage =
 		"Maximum context size is required: discover it from the server or enter it manually.";
-	const estimateCharsPerToken = resolveTokenEstimateCharsPerToken(localSettings);
+	const estimateCharsPerToken =
+		resolveTokenEstimateCharsPerToken(localSettings);
 	const tokenCountMode = resolveTokenCountMode(localSettings);
 	const tokenCounterPluginId =
 		tokenCountMode === "plugin" ? localSettings?.tokenCounterPlugin : undefined;
@@ -392,7 +430,9 @@ export function createContextCompactionPrepareTurn(
 							engine:
 								getEngineDescriptor(
 									context.model.provider ?? config.providerId ?? "",
-								)?.engine ?? config.providerId ?? "",
+								)?.engine ??
+								config.providerId ??
+								"",
 							messages: new MessageBuilder(
 								getMessageBuilderOptionsFromEnv(),
 							).buildPreviewForApi(messages),
@@ -412,7 +452,8 @@ export function createContextCompactionPrepareTurn(
 							compactionBufferTokens: localSettings?.compaction?.bufferTokens,
 						});
 					}
-				: typeof context.model.info?.metadata?.inputTokenCountUrl !== "string" &&
+				: typeof context.model.info?.metadata?.inputTokenCountUrl !==
+							"string" &&
 						!hasLocalInferenceTokenCounter(
 							context.model.provider ?? config.providerId ?? "",
 							localSettings,
@@ -571,6 +612,14 @@ export function createContextCompactionPrepareTurn(
 			if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0))
 				throw new Error(`Compaction ${name} must be a positive integer`);
 		}
+		if (
+			userCompaction.rawHistoryTokens !== undefined &&
+			(!Number.isSafeInteger(userCompaction.rawHistoryTokens) ||
+				userCompaction.rawHistoryTokens < 0)
+		)
+			throw new Error(
+				"Compaction rawHistoryTokens must be a nonnegative integer",
+			);
 		if (
 			userCompaction.notesToMerge !== undefined &&
 			(!Number.isSafeInteger(userCompaction.notesToMerge) ||

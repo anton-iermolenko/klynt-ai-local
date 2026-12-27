@@ -2,6 +2,7 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	type EngineDescriptor,
 	type LocalInferenceSettings,
+	resolveReasoningTransportFormat,
 } from "@cline/shared";
 import { applyOpenAiStyleControls } from "./local-openai";
 
@@ -37,12 +38,10 @@ function normalizeTypedMessagesRequest(
 	// SDK defaults must not override an unknown local model's thinking default.
 	delete out.thinking;
 	delete out.reasoning_effort;
-	const format =
-		descriptor.thinking.reasoningFormatOptions !== undefined
-			? (settings.reasoningFormat ??
-				descriptor.thinking.defaultReasoningFormat ??
-				"thinking")
-			: (descriptor.thinking.defaultReasoningFormat ?? "thinking");
+	const format = resolveReasoningTransportFormat(
+		descriptor,
+		settings.reasoningFormat,
+	);
 	if (descriptor.thinking.normalizeOutputConfig) {
 		delete out.reasoning;
 		if (out.output_config && typeof out.output_config === "object") {
@@ -79,7 +78,23 @@ function normalizeTypedMessagesRequest(
 				: typeof templateThinking === "boolean"
 					? templateThinking
 					: undefined));
-	if (format !== "none" && (locked || settings.supportsReasoning !== false)) {
+	if (locked && format === "reasoning-effort") {
+		// Compaction selection: Anthropic-compatible effort-off uses output_config
+		// and never sends a thinking object alongside it.
+		delete out.thinking;
+		delete out.reasoning_effort;
+		if (
+			descriptor.thinking.effortField === "output_config" ||
+			descriptor.thinking.normalizeOutputConfig
+		)
+			out.output_config = {
+				...((out.output_config as Record<string, unknown> | undefined) ?? {}),
+				effort: "none",
+			};
+	} else if (
+		format !== "none" &&
+		(locked || settings.supportsReasoning !== false)
+	) {
 		const budget =
 			enabled === false || format === "reasoning-effort"
 				? 0
@@ -123,7 +138,7 @@ function normalizeTypedMessagesRequest(
 		minP: "min_p",
 		presencePenalty: "presence_penalty",
 		frequencyPenalty: "frequency_penalty",
-		repeatPenalty: "repeat_penalty",
+		repeatPenalty: descriptor.sampling.repeatPenaltyWire ?? "repeat_penalty",
 	};
 	for (const [key, wire] of Object.entries(samplingWire)) {
 		const value = settings[key as keyof LocalInferenceSettings];

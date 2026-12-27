@@ -9,6 +9,7 @@ import type {
 	ConsecutiveMistakeLimitDecision,
 	ExtensionContext,
 	HookErrorMode,
+	LocalInferenceSettings,
 	MessageWithMetadata,
 	RequestInputTokenCount,
 	SessionExecutionConfig,
@@ -169,12 +170,18 @@ export interface CoreCompactionSummarizerConfig {
 export type CoreCompactionStrategy = "basic" | "agentic";
 
 export interface CoreCompactionConfig {
-	/** Preferred full-request size after automatic or overflow compaction. */
+	/** Preferred full-request size after automatic or overflow compaction (legacy subtotal override). */
 	targetTokens?: number;
+	/** Separate retained raw-history budget (messages kept verbatim). */
+	rawHistoryTokens?: number;
 	/** Maximum full-request size after compaction; automatic results may exceed the preferred target up to this cap. */
 	maxTargetTokens?: number;
 	/** Separate maximum output budget for the generated history summary. */
 	summaryTokens?: number;
+	/** Thinking-off wire format for generic OpenAI-compatible and Anthropic-compatible compaction requests. */
+	thinkingOffFormat?: NonNullable<
+		LocalInferenceSettings["compaction"]
+	>["thinkingOffFormat"];
 	/** Proactive input headroom for providers with token counting. Defaults to 128. */
 	bufferTokens?: number;
 	enabled?: boolean;
