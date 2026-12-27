@@ -904,6 +904,10 @@ export class PluginRegistry {
 				requireCapability("mcp", "registerMcpServer");
 				pending.calls.push((target) => target.registerMcpServer(server));
 			},
+			registerTokenCounter: (counter) => {
+				requireCapability("tokenCounter", "registerTokenCounter");
+				pending.calls.push((target) => target.registerTokenCounter(counter));
+			},
 		};
 		const failSetup = (error: unknown) => {
 			// Setup failure only costs this session its copy of the plugin;

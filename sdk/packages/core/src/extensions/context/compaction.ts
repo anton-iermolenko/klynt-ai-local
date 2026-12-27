@@ -3,7 +3,10 @@ import {
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	estimateRequestInputTokens,
 	getEngineDescriptor,
+	getTokenCountProbe,
 	hasLocalInferenceTokenCounter,
+	resolveTokenCountMode,
+	resolveTokenEstimateCharsPerToken,
 	isLocalHostingProvider,
 	type RequestInputTokenCount,
 	resolveAutoCompactionTargetTokens,
@@ -16,6 +19,7 @@ import {
 	resolveConnectionProviderConfig,
 	resolveKnownModelsFromConfig,
 } from "../../services/llms/handler-factory";
+import { countWithPluginTokenCounter, pluginTokenCountToMeasurement } from "../../services/plugin-token-counters";
 import { localModelProfileConfig } from "../../services/providers/local-inference-discovery";
 import type { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import {
@@ -289,12 +293,20 @@ export function createContextCompactionPrepareTurn(
 
 	const providerId =
 		config.providerId ?? config.providerConfig?.providerId ?? "";
+	const localProbe = config.providerConfig?.localInference
+		? getTokenCountProbe(
+				providerId,
+				config.providerConfig.baseUrl ?? "",
+				config.providerConfig.modelId ?? "",
+			)
+		: undefined;
 	const localSettings = config.providerConfig?.localInference
 		? resolveLocalInferenceSettings({
 				...config.providerConfig.localInference,
 				inputTokenCounting: hasLocalInferenceTokenCounter(
 					providerId,
 					config.providerConfig.localInference,
+					localProbe?.status,
 				),
 			})
 		: undefined;
@@ -333,7 +345,14 @@ export function createContextCompactionPrepareTurn(
 			getEngineDescriptor(providerId)?.tokenCount.kind === "tokenized");
 	const missingLocalContextMessage =
 		"Maximum context size is required: discover it from the server or enter it manually.";
-	const baseEstimateMessageTokens = createTokenEstimator();
+	const estimateCharsPerToken = resolveTokenEstimateCharsPerToken(localSettings);
+	const tokenCountMode = resolveTokenCountMode(localSettings);
+	const tokenCounterPluginId =
+		tokenCountMode === "plugin" ? localSettings?.tokenCounterPlugin : undefined;
+	const estimateRequestTokens = (
+		request: Parameters<typeof estimateRequestInputTokens>[0],
+	) => estimateRequestInputTokens(request, estimateCharsPerToken);
+	const baseEstimateMessageTokens = createTokenEstimator(estimateCharsPerToken);
 	const irreducibleRequests = new Set<string>();
 	const strategy = userCompaction?.strategy ?? "agentic";
 	const runBuiltinStrategy = BUILTIN_COMPACTION_STRATEGIES[strategy];
@@ -362,46 +381,78 @@ export function createContextCompactionPrepareTurn(
 			: mode;
 		const countRequest =
 			context.countRequestInputTokens ??
-			(typeof context.model.info?.metadata?.inputTokenCountUrl !== "string" &&
-			!hasLocalInferenceTokenCounter(
-				context.model.provider ?? config.providerId ?? "",
-				localSettings,
-			)
-				? async () => undefined
-				: async (
+			(tokenCounterPluginId
+				? async (
 						messages: CoreCompactionContext["messages"],
 						systemPrompt = context.systemPrompt,
-					) => {
-						const model = createAgentModelFromConfig(
-							{
-								...config,
-								systemPrompt: context.systemPrompt,
-								tools: [],
-								providerConfig: resolveConnectionProviderConfig(config),
-							},
-							undefined,
-						);
-						return model.countInputTokens?.({
-							systemPrompt,
-							messages: messagesToAgentMessages(
-								new MessageBuilder(
-									getMessageBuilderOptionsFromEnv(),
-								).buildPreviewForApi(messages),
-							),
-							tools: context.tools as never,
-							signal: context.abortSignal,
-							options: {
-								maxTokens: config.providerConfig?.maxOutputTokens,
-								thinking: config.providerConfig?.thinking,
-								reasoningEffort: config.providerConfig?.reasoningEffort,
-								thinkingBudgetTokens:
-									config.providerConfig?.thinkingBudgetTokens,
-							},
+					): Promise<RequestInputTokenCount | undefined> => {
+						const counted = await countWithPluginTokenCounter({
+							pluginId: tokenCounterPluginId,
+							model: config.modelId ?? "local-model",
+							engine:
+								getEngineDescriptor(
+									context.model.provider ?? config.providerId ?? "",
+								)?.engine ?? config.providerId ?? "",
+							messages: new MessageBuilder(
+								getMessageBuilderOptionsFromEnv(),
+							).buildPreviewForApi(messages),
+							system: systemPrompt,
+							tools: context.tools,
+							cwd: process.cwd(),
 						});
-					});
+						const contextWindow = localSettings?.contextWindow;
+						if (!contextWindow) return undefined;
+						return pluginTokenCountToMeasurement(counted, {
+							modelId: config.modelId ?? "local-model",
+							contextWindow,
+							maxOutputTokens:
+								config.providerConfig?.maxOutputTokens ??
+								localSettings?.maxOutputTokens ??
+								1,
+							compactionBufferTokens: localSettings?.compaction?.bufferTokens,
+						});
+					}
+				: typeof context.model.info?.metadata?.inputTokenCountUrl !== "string" &&
+						!hasLocalInferenceTokenCounter(
+							context.model.provider ?? config.providerId ?? "",
+							localSettings,
+							localProbe?.status,
+						)
+					? async () => undefined
+					: async (
+							messages: CoreCompactionContext["messages"],
+							systemPrompt = context.systemPrompt,
+						) => {
+							const model = createAgentModelFromConfig(
+								{
+									...config,
+									systemPrompt: context.systemPrompt,
+									tools: [],
+									providerConfig: resolveConnectionProviderConfig(config),
+								},
+								undefined,
+							);
+							return model.countInputTokens?.({
+								systemPrompt,
+								messages: messagesToAgentMessages(
+									new MessageBuilder(
+										getMessageBuilderOptionsFromEnv(),
+									).buildPreviewForApi(messages),
+								),
+								tools: context.tools as never,
+								signal: context.abortSignal,
+								options: {
+									maxTokens: config.providerConfig?.maxOutputTokens,
+									thinking: config.providerConfig?.thinking,
+									reasoningEffort: config.providerConfig?.reasoningEffort,
+									thinkingBudgetTokens:
+										config.providerConfig?.thinkingBudgetTokens,
+								},
+							});
+						});
 		const beforeMeasurement = await countRequest(context.messages);
 		context.abortSignal.throwIfAborted();
-		const estimatedRequestTokens = estimateRequestInputTokens({
+		const estimatedRequestTokens = estimateRequestTokens({
 			systemPrompt: context.systemPrompt,
 			messages: context.apiMessages,
 			tools: context.tools,
@@ -694,7 +745,7 @@ export function createContextCompactionPrepareTurn(
 						countRequest(messages)
 				: localBudget
 					? async (messages: CoreCompactionContext["messages"]) => ({
-							inputTokens: estimateRequestInputTokens({
+							inputTokens: estimateRequestTokens({
 								systemPrompt: context.systemPrompt,
 								messages: new MessageBuilder(
 									getMessageBuilderOptionsFromEnv(),
@@ -937,7 +988,7 @@ export function createContextCompactionPrepareTurn(
 			!beforeMeasurement && localBudget && executedStrategy === "agentic";
 		if (estimatedSemantic) {
 			const candidateTokens = result?.messages?.length
-				? estimateRequestInputTokens({
+				? estimateRequestTokens({
 						systemPrompt: result.systemPrompt ?? context.systemPrompt,
 						messages: new MessageBuilder(
 							getMessageBuilderOptionsFromEnv(),
@@ -1226,7 +1277,7 @@ export function createContextCompactionPrepareTurn(
 			maxResultTokens !== undefined &&
 			result?.messages
 		) {
-			const candidateTokens = estimateRequestInputTokens({
+			const candidateTokens = estimateRequestTokens({
 				systemPrompt: result.systemPrompt ?? context.systemPrompt,
 				messages: result.messages,
 				tools: context.tools,
@@ -1246,7 +1297,7 @@ export function createContextCompactionPrepareTurn(
 			);
 			const afterRequestTokens =
 				afterMeasurement?.inputTokens ??
-				estimateRequestInputTokens({
+				estimateRequestTokens({
 					systemPrompt: result.systemPrompt ?? context.systemPrompt,
 					messages: result.messages,
 					tools: context.tools,

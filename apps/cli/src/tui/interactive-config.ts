@@ -7,12 +7,14 @@ import {
 	relative,
 	resolve,
 } from "node:path";
+import { ENGINE_DESCRIPTORS } from "@cline/shared";
 import {
 	type BuiltinToolAvailabilityContext,
 	type CoreSettingsItem,
 	type CoreSettingsSnapshot,
 	DEFAULT_MCP_CONNECT_TIMEOUT_MS,
 	discoverPluginModulePaths,
+	getCompactionRetryPromptState,
 	getPluginDisplayName,
 	hasMcpSettingsFile,
 	listHookConfigFiles,
@@ -50,7 +52,8 @@ export type InteractiveConfigTab =
 	| "hooks"
 	| "skills"
 	| "rules"
-	| "mcp";
+	| "mcp"
+	| "engine";
 
 export type InteractiveConfigItemKind =
 	| "workflow"
@@ -60,7 +63,8 @@ export type InteractiveConfigItemKind =
 	| "agent"
 	| "plugin"
 	| "mcp"
-	| "tool";
+	| "tool"
+	| "retryPrompt";
 
 export interface InteractiveConfigItem {
 	id: string;
@@ -99,6 +103,7 @@ export interface InteractiveConfigData {
 	plugins: InteractiveConfigItem[];
 	mcp: InteractiveConfigItem[];
 	tools: InteractiveConfigItem[];
+	engine: InteractiveConfigItem[];
 	workflowSlashCommands: InteractiveSlashCommand[];
 	pluginDiagnosticsLoaded?: boolean;
 }
@@ -582,6 +587,25 @@ export async function loadInteractiveConfigData(input: {
 	const existsLocallyOrComesFromHub = (item: InteractiveConfigItem) =>
 		item.agentPlugin === true || existsSync(item.path);
 
+	const engine: InteractiveConfigItem[] = ENGINE_DESCRIPTORS.map((descriptor) => {
+		const state = getCompactionRetryPromptState(descriptor.engine);
+		const stateLabel = !state.enabled
+			? "override off"
+			: state.usingBuiltin
+				? `using built-in (${state.fallbackReason ?? "fallback"})`
+				: `custom override (${state.bytes ?? 0} bytes)`;
+		return {
+			id: `retryPrompt:${state.engine}`,
+			name: `Compaction retry prompt · ${descriptor.engine}`,
+			path: state.path,
+			enabled: state.enabled,
+			kind: "retryPrompt" as const,
+			source: "global" as const,
+			toggleable: true,
+			description: `${stateLabel} · Space toggle · e Edit · r Reset`,
+		};
+	});
+
 	return {
 		workflows: toSorted(workflows.filter(existsLocallyOrComesFromHub)),
 		rules: toSorted(rules.filter(existsLocallyOrComesFromHub)),
@@ -591,6 +615,7 @@ export async function loadInteractiveConfigData(input: {
 		plugins: toSorted(plugins.filter(existsLocallyOrComesFromHub)),
 		mcp: toSorted(mcp.filter(existsLocallyOrComesFromHub)),
 		tools: toSorted(tools),
+		engine,
 		workflowSlashCommands,
 		pluginDiagnosticsLoaded: input.includePluginTools !== false,
 	};

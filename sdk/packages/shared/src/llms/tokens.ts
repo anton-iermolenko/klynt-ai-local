@@ -7,8 +7,19 @@
 
 export const CHARS_PER_TOKEN = 3;
 
-export function estimateTokens(chars: number): number {
-	return Math.max(1, Math.ceil(chars / CHARS_PER_TOKEN));
+export function normalizeCharsPerToken(value: number | undefined): number {
+	if (
+		typeof value === "number" &&
+		Number.isSafeInteger(value) &&
+		value >= 1 &&
+		value <= 16
+	)
+		return value;
+	return CHARS_PER_TOKEN;
+}
+
+export function estimateTokens(chars: number, charsPerToken?: number): number {
+	return Math.max(1, Math.ceil(chars / normalizeCharsPerToken(charsPerToken)));
 }
 
 /**
@@ -93,6 +104,7 @@ function safeStringify(value: unknown): string {
  */
 export function estimateRequestInputTokens(
 	request: TokenEstimatedRequest,
+	charsPerToken?: number,
 ): number {
 	const { replacer, imageCount } = createImageAwareReplacer();
 	let serialized: string;
@@ -135,7 +147,8 @@ export function estimateRequestInputTokens(
 	// Deliberately over-estimate slightly to leave room for provider formatting,
 	// tool schema overhead, and tokenizer drift.
 	return (
-		estimateTokens(serialized.length) + images * ESTIMATED_TOKENS_PER_IMAGE
+		estimateTokens(serialized.length, charsPerToken) +
+		images * ESTIMATED_TOKENS_PER_IMAGE
 	);
 }
 

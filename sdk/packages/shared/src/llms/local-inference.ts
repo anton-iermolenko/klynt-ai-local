@@ -79,6 +79,9 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"thinkingBudgetTokens",
 	"preserveThinking",
 	"useServerTokenCounter",
+	"tokenCountMode",
+	"tokenEstimateCharsPerToken",
+	"tokenCounterPlugin",
 	"reasoningFormat",
 	"thinkingBudgetField",
 	"compaction.bufferTokens",
@@ -130,6 +133,14 @@ export const LocalInferenceSettingsSchema = z
 		preserveThinking: z.boolean().optional(),
 		/** LiteLLM server counting can use a local tokenizer, so it keeps estimated margins. */
 		useServerTokenCounter: z.boolean().optional(),
+		/** Explicit counting strategy; absent falls back to legacy inputTokenCounting. */
+		tokenCountMode: z
+			.enum(["auto", "native", "estimate", "plugin"])
+			.optional(),
+		/** Fixed-estimate density; whole number of characters per token. */
+		tokenEstimateCharsPerToken: z.number().int().min(1).max(16).optional(),
+		/** Selected token-counting plugin id when tokenCountMode is "plugin". */
+		tokenCounterPlugin: z.string().min(1).max(128).optional(),
 		reasoningFormat: z
 			.enum([
 				"chat-template",
@@ -252,14 +263,22 @@ export function localInferenceEngine(
 export function hasLocalInferenceTokenCounter(
 	provider: string,
 	settings?: LocalInferenceSettings,
+	probeStatus?: import("./token-counting").TokenCountProbeStatus,
 ): boolean {
 	const descriptor = getEngineDescriptor(provider);
 	if (!descriptor) return false;
-	if (descriptor.tokenCount.kind === "tokenized")
-		return settings?.inputTokenCounting !== false;
+	if (descriptor.tokenCount.kind === "none") return false;
+	const mode = settings?.tokenCountMode;
+	if (mode === "estimate" || mode === "plugin") return false;
 	if (descriptor.tokenCount.kind === "bounded")
 		return settings?.useServerTokenCounter === true;
-	return false;
+	if (settings?.tokenCountMode === undefined && settings?.inputTokenCounting === false)
+		return false;
+	if (mode === "auto" || mode === undefined) {
+		if (probeStatus === "not_supported" || probeStatus === "invalid_response")
+			return false;
+	}
+	return true;
 }
 
 /** Retain reverse proxy mount paths when finding versionless native endpoints. */

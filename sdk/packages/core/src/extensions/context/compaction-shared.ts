@@ -7,6 +7,7 @@ import {
 	type MessageWithMetadata,
 	resolveEffectiveMaxInputTokens,
 	resolveLocalInferenceInputTokens,
+	usesNativeTokenBudget,
 } from "@cline/shared";
 import {
 	FILE_INVENTORY_URI,
@@ -274,7 +275,9 @@ export function serializeConversation(
 		.trim();
 }
 
-export function createTokenEstimator(): EstimateMessageTokens {
+export function createTokenEstimator(
+	charsPerToken?: number,
+): EstimateMessageTokens {
 	const cache = new WeakMap<object, number>();
 	return (message) => {
 		const ref = message as unknown as object;
@@ -300,7 +303,8 @@ export function createTokenEstimator(): EstimateMessageTokens {
 			serialized = serializeMessage(message);
 		}
 		const value =
-			estimateTokens(serialized.length) + images * ESTIMATED_TOKENS_PER_IMAGE;
+			estimateTokens(serialized.length, charsPerToken) +
+			images * ESTIMATED_TOKENS_PER_IMAGE;
 		cache.set(ref, value);
 		return value;
 	};
@@ -957,7 +961,7 @@ export function resolveSummarizerConfig(options: {
 			? resolveLocalInferenceInputTokens({
 					contextWindow: config.localInference.contextWindow,
 					maxOutputTokens: summaryTokens,
-					nativeCounting: config.localInference.inputTokenCounting !== false,
+					nativeCounting: usesNativeTokenBudget(config.localInference),
 				})
 			: undefined;
 		return {

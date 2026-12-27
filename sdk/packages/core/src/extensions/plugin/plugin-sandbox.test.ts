@@ -39,6 +39,7 @@ function createApiCapture() {
 		registerAutomationEventType: (eventType: unknown) =>
 			automationEventTypes.push(eventType),
 		registerMcpServer: () => {},
+		registerTokenCounter: () => 0,
 	};
 	return { tools, rules, messageBuilders, automationEventTypes, api };
 }

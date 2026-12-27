@@ -5,6 +5,7 @@ import type {
 	AgentExtensionMcpServer,
 	AgentExtensionProvider,
 	AgentExtensionRule,
+	AgentExtensionTokenCounter,
 	AgentTool,
 	Message,
 	PluginStatusRecord,
@@ -37,6 +38,7 @@ export interface CollectedPluginContributions {
 	commands: AgentExtensionCommand[];
 	mcpServers: AgentExtensionMcpServer[];
 	providers: AgentExtensionProvider[];
+	tokenCounters: AgentExtensionTokenCounter[];
 }
 
 export interface CollectPluginContributionsInput extends PluginTargeting {
@@ -48,10 +50,14 @@ export interface CollectPluginContributionsInput extends PluginTargeting {
 	registry?: PluginRegistry;
 	/** Defaults to the configured execution mode (`CLINE_PLUGIN_MODE`). */
 	mode?: PluginExecutionMode;
+	/** Keep loaded plugins alive so callers can invoke contributions, then call `release`. */
+	keepAlive?: boolean;
 }
 
 export interface CollectPluginContributionsResult {
 	plugins: CollectedPluginContributions[];
+	/** Present when `keepAlive` is set; shuts down loaded plugins. */
+	release?: () => Promise<void>;
 	/** Status of every plugin that failed to import or set up. */
 	failed: PluginStatusRecord[];
 	failures: PluginInitializationFailure[];
@@ -70,6 +76,7 @@ function collectingApi(collected: CollectedPluginContributions): {
 			registerProvider: (provider) => collected.providers.push(provider),
 			registerAutomationEventType: () => {},
 			registerMcpServer: (server) => collected.mcpServers.push(server),
+			registerTokenCounter: (counter) => collected.tokenCounters.push(counter),
 		},
 	};
 }
@@ -87,6 +94,7 @@ function emptyContributions(
 		commands: [],
 		mcpServers: [],
 		providers: [],
+		tokenCounters: [],
 	};
 }
 
@@ -126,6 +134,7 @@ export async function collectPluginContributions(
 		},
 	});
 	const plugins: CollectedPluginContributions[] = [];
+	let release: (() => Promise<void>) | undefined;
 	const failures = [...loaded.failures];
 	const failed: PluginStatusRecord[] = loaded.issues.flatMap((issue) =>
 		issue.state === "failed" ? registry.get(issue.pluginPath) : [],
@@ -170,9 +179,10 @@ export async function collectPluginContributions(
 		}
 	} finally {
 		// Runs onDispose cleanup and clears timers the setups started.
-		await loaded.release();
+		if (input.keepAlive) release = loaded.release;
+		else await loaded.release();
 	}
-	return { plugins, failed, failures, warnings: loaded.warnings };
+	return { plugins, failed, failures, warnings: loaded.warnings, release };
 }
 
 async function collectSandboxedContributions(
@@ -194,6 +204,7 @@ async function collectSandboxedContributions(
 	});
 	const failures: PluginInitializationFailure[] = [...sandboxed.failures];
 	const plugins: CollectedPluginContributions[] = [];
+	let release: (() => Promise<void>) | undefined;
 	try {
 		for (const extension of sandboxed.extensions ?? []) {
 			const pluginPath = (extension as AgentExtensionWithPath)
@@ -217,9 +228,13 @@ async function collectSandboxedContributions(
 			plugins.push(collected);
 		}
 	} finally {
-		await sandboxed.shutdown().catch(() => {
-			// Best effort cleanup after contribution discovery.
-		});
+		const shutdown = async () => {
+			await sandboxed.shutdown().catch(() => {
+				// Best effort cleanup after contribution discovery.
+			});
+		};
+		if (input.keepAlive) release = shutdown;
+		else await shutdown();
 	}
 	const failed: PluginStatusRecord[] = failures.map((failure) => ({
 		name: failure.pluginName ?? derivePluginNameFromPath(failure.pluginPath),
@@ -237,5 +252,5 @@ async function collectSandboxedContributions(
 		sessionIds: [],
 		updatedAt: Date.now(),
 	}));
-	return { plugins, failed, failures, warnings: sandboxed.warnings };
+	return { plugins, failed, failures, warnings: sandboxed.warnings, release };
 }

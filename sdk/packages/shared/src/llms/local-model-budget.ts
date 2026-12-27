@@ -4,6 +4,7 @@ import {
 	resolveDefaultLocalOutputTokens,
 	resolveLocalInferenceSettings,
 } from "./local-inference";
+import { usesNativeTokenBudget } from "./token-counting";
 
 export const DEFAULT_COMPACTION_BUFFER_TOKENS = 2_048;
 export const DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS = 128;
@@ -97,7 +98,7 @@ export function resolveLocalModelBudget(
 		DEFAULT_LOCAL_OUTPUT_TOKENS;
 	if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens <= 0)
 		throw new Error("Normal output must be a positive whole number.");
-	const nativeCounting = settings.inputTokenCounting !== false;
+	const nativeCounting = usesNativeTokenBudget(settings);
 	const boundaryTokens = nativeCounting ? 1 : 0;
 	const inputTokens = resolveLocalInferenceInputTokens({
 		contextWindow,

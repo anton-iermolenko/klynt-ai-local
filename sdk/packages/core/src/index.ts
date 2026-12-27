@@ -604,6 +604,17 @@ export {
 	listPluginToolsWithDiagnostics,
 } from "./services/plugin-tools";
 export type {
+	PluginTokenCounterSummary,
+	PluginTokenCountInput,
+	PluginTokenCountResult,
+} from "./services/plugin-token-counters";
+export {
+	countWithPluginTokenCounter,
+	DEFAULT_PLUGIN_ESTIMATE_CHARS_PER_TOKEN,
+	listPluginTokenCounters,
+	pluginTokenCountToMeasurement,
+} from "./services/plugin-token-counters";
+export type {
 	PluginUninstallOptions,
 	PluginUninstallResult,
 } from "./services/plugin-uninstall";
@@ -796,6 +807,34 @@ export {
 	createCompactionStateAwarePrepareTurn,
 	createContextCompactionPrepareTurn,
 } from "./extensions/context/compaction";
+export type {
+	CompactionRetryPromptFallbackReason,
+	CompactionRetryPromptState,
+	ResolvedCompactionRetryPrompt,
+} from "./extensions/context/compaction-retry-prompt";
+export {
+	BUILTIN_COMPACTION_EMPTY_SUMMARY_INSTRUCTION,
+	BUILTIN_COMPACTION_HARD_LIMIT_SENTENCE,
+	BUILTIN_COMPACTION_OVER_BUDGET_TEMPLATE,
+	buildCompactionRetryPromptText,
+	canonicalRetryPromptEngine,
+	COMPACTION_RETRY_PROMPT_EMPTY_SUMMARY_HEADING,
+	COMPACTION_RETRY_PROMPT_MAX_BYTES,
+	COMPACTION_RETRY_PROMPT_OVER_BUDGET_HEADING,
+	COMPACTION_RETRY_PROMPT_SEED,
+	defaultCompactionRetryPromptPath,
+	expandCompactionRetryPromptTemplate,
+	getCompactionRetryPromptState,
+	logCompactionRetryPromptUse,
+	parseCompactionRetryPromptSections,
+	prepareCompactionRetryPromptForEdit,
+	redactHomePath,
+	resetCompactionRetryPrompt,
+	resolveCompactionRetryPrompt,
+	resolveCompactionRetryPromptPath,
+	seedCompactionRetryPromptIfMissing,
+	setCompactionRetryPromptEnabled,
+} from "./extensions/context/compaction-retry-prompt";
 export { summarizeConversation } from "./extensions/context/summarize-conversation";
 export {
 	COMPACTION_FAILURE_FALLBACK_MESSAGE,

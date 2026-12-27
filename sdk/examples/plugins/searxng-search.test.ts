@@ -41,6 +41,7 @@ describe("SearXNG provider adapter", () => {
 				registerProvider: vi.fn(),
 				registerAutomationEventType: vi.fn(),
 				registerMcpServer: vi.fn(),
+				registerTokenCounter: vi.fn(),
 			} satisfies Parameters<typeof setup>[0];
 			await setup(api, {});
 			expect(registerTool).toHaveBeenCalledTimes(1);

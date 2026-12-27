@@ -498,6 +498,7 @@ describe("prepareLocalRuntimeBootstrap", () => {
 				registerProvider: () => {},
 				registerAutomationEventType: () => {},
 				registerMcpServer: () => {},
+				registerTokenCounter: () => 0,
 			},
 			{},
 		);
@@ -590,6 +591,7 @@ describe("prepareLocalRuntimeBootstrap", () => {
 				registerProvider: () => {},
 				registerAutomationEventType: () => {},
 				registerMcpServer: () => {},
+				registerTokenCounter: () => 0,
 			},
 			{},
 		);
@@ -746,6 +748,7 @@ describe("prepareLocalRuntimeBootstrap", () => {
 						registerProvider: () => {},
 						registerAutomationEventType: () => {},
 						registerMcpServer: () => {},
+						registerTokenCounter: () => 0,
 					},
 					{},
 				);

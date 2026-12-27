@@ -255,7 +255,7 @@ export interface AgentTool<TInput = unknown, TOutput = unknown>
 
 export interface RequestInputTokenCount {
 	inputTokens: number;
-	source: "tokenized" | "bounded";
+	source: "tokenized" | "bounded" | "plugin";
 	fingerprint: string;
 	budgetRevision: string;
 	contextWindow: number;

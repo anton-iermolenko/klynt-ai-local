@@ -5,6 +5,7 @@ import {
 	type CoreSettingsToggleInput,
 	createCoreSettingsService,
 	disablePluginMcpServersInSettings,
+	setCompactionRetryPromptEnabled,
 	setDisabledPlugin,
 	setDisabledTools,
 	syncPluginMcpServersToSettings,
@@ -102,6 +103,12 @@ export function createInteractiveConfigDataLoader(input: {
 				userInstructionService: input.userInstructionService,
 				availabilityContext: availabilityContext(),
 			});
+			return await loadConfigData(options);
+		}
+
+		if (item.kind === "retryPrompt" && typeof item.enabled === "boolean") {
+			const engine = item.id.replace(/^retryPrompt:/, "");
+			setCompactionRetryPromptEnabled(engine, !item.enabled);
 			return await loadConfigData(options);
 		}
 

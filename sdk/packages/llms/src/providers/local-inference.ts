@@ -62,10 +62,14 @@ export function normalizeLocalInferenceRequest(
 export function nativeCountingEnabled(options: NativeCountOptions): boolean {
 	const descriptor = getEngineDescriptor(options.engine);
 	if (!descriptor) return false;
-	if (descriptor.tokenCount.kind === "tokenized")
-		return options.settings.inputTokenCounting !== false;
+	if (descriptor.tokenCount.kind === "none") return false;
+	const mode = options.settings.tokenCountMode;
+	if (mode === "estimate" || mode === "plugin") return false;
 	if (descriptor.tokenCount.kind === "bounded")
 		return options.settings.useServerTokenCounter === true;
+	if (mode === undefined && options.settings.inputTokenCounting === false)
+		return false;
+	if (descriptor.tokenCount.kind === "tokenized") return true;
 	return false;
 }
 

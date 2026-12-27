@@ -33,7 +33,9 @@ export function parseInputTokenCount(value: unknown): RequestInputTokenCount {
 			throw new Error(`Invalid input token count field: ${key}`);
 	}
 	if (
-		(v.source !== "tokenized" && v.source !== "bounded") ||
+		(v.source !== "tokenized" &&
+			v.source !== "bounded" &&
+			v.source !== "plugin") ||
 		!v.fingerprint ||
 		!v.budgetRevision
 	)

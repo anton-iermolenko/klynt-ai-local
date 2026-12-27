@@ -100,6 +100,32 @@ export interface AgentExtensionMcpServer {
 	metadata?: Record<string, unknown>;
 }
 
+export interface AgentExtensionTokenCountInput {
+	model: string;
+	messages: unknown;
+	system?: string;
+	tools?: unknown;
+	engine: string;
+	baseUrl?: string;
+}
+
+export interface AgentExtensionTokenCountResult {
+	inputTokens: number;
+	/** Defaults to true. Approximate counts are treated as estimate-style. */
+	exact?: boolean;
+	fingerprint?: string;
+}
+
+export interface AgentExtensionTokenCounter {
+	id: string;
+	engines?: string[];
+	displayName: string;
+	count: (
+		input: AgentExtensionTokenCountInput,
+		ctx: PluginSetupContext,
+	) => AgentExtensionTokenCountResult | Promise<AgentExtensionTokenCountResult>;
+}
+
 export interface AgentExtensionAutomationContext {
 	/**
 	 * Submit a normalized automation event to the host. Raw webhook or connector
@@ -140,6 +166,8 @@ export interface AgentExtensionApi<TTool = AgentTool, TMessage = unknown> {
 	) => void;
 	// Register an MCP server exposed as runtime tools. Requires the `mcp` capability.
 	registerMcpServer: (server: AgentExtensionMcpServer) => void;
+	/** Register an input token counter. Requires the `tokenCounter` capability. */
+	registerTokenCounter: (counter: AgentExtensionTokenCounter) => void;
 }
 
 export type AgentExtensionHooks = Partial<AgentRuntimeHooks>;
@@ -212,6 +240,7 @@ const ExtensionCapabilityOptions = [
 	"providers",
 	"automationEvents",
 	"mcp",
+	"tokenCounter",
 ] as const;
 
 export type AgentExtensionCapability =
@@ -232,6 +261,7 @@ export interface AgentExtensionRegistry<TTool = AgentTool, TMessage = unknown> {
 	providers: AgentExtensionProvider[];
 	automationEventTypes: AgentExtensionAutomationEventType[];
 	mcpServers: AgentExtensionMcpServer[];
+	tokenCounters: AgentExtensionTokenCounter[];
 }
 
 /**
@@ -452,6 +482,7 @@ export class ContributionRegistry<
 		providers: [],
 		automationEventTypes: [],
 		mcpServers: [],
+		tokenCounters: [],
 	};
 	private normalized: NormalizedExtension<TExtension, TTool, TMessage>[] = [];
 	private phase: "resolve" | "validate" | "setup" | "activate" | "run" =
@@ -512,6 +543,7 @@ export class ContributionRegistry<
 				providers: [],
 				automationEventTypes: [],
 				mcpServers: [],
+				tokenCounters: [],
 			};
 			const api: AgentExtensionApi<TTool, TMessage> = {
 				registerTool: (tool) => pending.tools.push(tool),
@@ -552,6 +584,14 @@ export class ContributionRegistry<
 						},
 					});
 				},
+				registerTokenCounter: (counter) => {
+					if (!entry.manifest.capabilities.has("tokenCounter")) {
+						throw new Error(
+							`Invalid setup for extension "${extensionName}": registerTokenCounter requires the "tokenCounter" capability`,
+						);
+					}
+					pending.tokenCounters.push(counter);
+				},
 			};
 			const setupContext = entry.manifest.capabilities.has("automationEvents")
 				? this.setupContext
@@ -580,6 +620,7 @@ export class ContributionRegistry<
 			this.registry.providers.push(...pending.providers);
 			this.registry.automationEventTypes.push(...pending.automationEventTypes);
 			this.registry.mcpServers.push(...pending.mcpServers);
+			this.registry.tokenCounters.push(...pending.tokenCounters);
 		}
 		this.phase = "activate";
 		if (firstSetupError) {
@@ -626,6 +667,7 @@ export class ContributionRegistry<
 			providers: [...this.registry.providers],
 			automationEventTypes: [...this.registry.automationEventTypes],
 			mcpServers: [...this.registry.mcpServers],
+			tokenCounters: [...this.registry.tokenCounters],
 		};
 	}
 

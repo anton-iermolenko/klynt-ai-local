@@ -38,13 +38,38 @@ Legacy settings (`compactionStrategy: "basic"`, `compactionEnabled: false` and
 the extension-state `useAutoCondense: false`) are accepted on load and ignored.
 They do not disable compaction or restore the old strategy.
 
+
+## Per-engine compaction retry prompts
+
+Each canonical engine can override the prompt used on compaction retry attempts
+(over-budget summary rewrites and empty-summary retries) without changing the
+built-in defaults. Configure it in VS Code (**Compaction settings → Compaction
+retry prompt**): the toggle enables an override file seeded on first use with
+the built-in prompt, **Edit** opens the Markdown file, and **Reset to built-in**
+restores the seed. The same state lives in
+`$CLINE_DIR/data/settings/global-settings.json` under
+`compactionRetryPrompt.engines.<engine>` (or an absolute `path`).
+
+The file is plain UTF-8 Markdown up to 32 KiB with optional
+`## Over-budget summary rewrite` and `## Empty summary retry` sections and
+single-pass placeholders `{{maxWords}}`, `{{maxChars}}`, `{{targetTokens}}` and
+`{{summaryTokens}}`. Missing or invalid override files never fail compaction:
+Klynt warns and uses the built-in prompt. The override applies only to retry
+attempts, not first attempts, merge/reduce folds, basic/overflow-recovery
+fallbacks, or cancelled/aborted runs. See
+[Configuration](configuration.md#compaction-retry-prompt-override) for the full
+schema and validation rules.
+
 ## How the context budget is calculated
 
 A known context size is required for local model profiles, either reported by
 discovery or entered manually. Native-counting providers use the provider's
-input token count before the request; generic OpenAI-compatible and
-Anthropic-compatible endpoints estimate complete requests locally and also use
-provider-reported usage as feedback. If provider usage shows the estimator is
+input token count before the request, after a non-blocking count-endpoint
+probe (`present` uses native counting with a 128-token default margin;
+`not_supported` offers a fixed estimate with editable characters per token or
+a counting plugin). Generic OpenAI-compatible and Anthropic-compatible
+endpoints estimate complete requests locally and also use provider-reported
+usage as feedback. If provider usage shows the estimator is
 undercounting, Klynt conservatively scales the budget down for subsequent
 requests.
 

@@ -4,15 +4,18 @@ import {
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
+	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
 	type ExecutionModelProfileId,
 	ExecutionModelProfileIdSchema,
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
+	hasLocalInferenceTokenCounter,
 	isEngineDefinedSetting,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	type LocalModelBudget,
 	type LocalModelProfileId,
+	type TokenCountProbeStatus,
 	LocalModelProfileIdSchema,
 	localInferenceUserOverrides,
 	resolveDefaultCompactionChunkSizeTokens,
@@ -20,9 +23,19 @@ import {
 	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolveTokenCountMode,
+	usesNativeTokenBudget,
 } from "@cline/shared"
 import { EmptyRequest } from "@shared/proto/cline/common"
 import type { ProviderConfigResponse } from "@shared/proto/cline/models"
+import {
+	CompactionRetryPromptRequest,
+	type CompactionRetryPromptState,
+	CompactionRetryPromptToggleRequest,
+	ProbeTokenCountingRequest,
+	type TokenCountingProbeResponse,
+	type TokenCounterPluginEntry,
+} from "@shared/proto/cline/state"
 import { type CSSProperties, useEffect, useState } from "react"
 import { StateServiceClient } from "@/services/grpc-client"
 
@@ -72,6 +85,13 @@ export function LocalInferenceSettingsForm({
 	const [editingCompaction, setEditingCompaction] = useState(false)
 	const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false)
 	const [fieldDrafts, setFieldDrafts] = useState<Partial<Record<LocalInferenceOverrideField, string>>>({})
+	const [probe, setProbe] = useState<TokenCountingProbeResponse>()
+	const [probeBusy, setProbeBusy] = useState(false)
+	const [probeRefresh, setProbeRefresh] = useState(0)
+	const [tokenPlugins, setTokenPlugins] = useState<TokenCounterPluginEntry[]>([])
+	const [retryPromptState, setRetryPromptState] = useState<CompactionRetryPromptState>()
+	const [retryPromptBusy, setRetryPromptBusy] = useState(false)
+	const [retryPromptRefresh, setRetryPromptRefresh] = useState(0)
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset drafts/errors on server/model changes even if JSON is identical.
 	useEffect(() => {
 		const json = editingCompaction ? config?.localInferenceCompactionJson : config?.localInferenceJson
@@ -87,7 +107,16 @@ export function LocalInferenceSettingsForm({
 		editingCompaction,
 	])
 	const descriptor = getEngineDescriptor(config?.providerId)
-	const estimated = descriptor ? descriptor.tokenCount.kind !== "tokenized" : false
+	const engine = descriptor?.engine ?? config?.providerId ?? ""
+	const tokenCountMode = resolveTokenCountMode(settings)
+	const estimated =
+		!usesNativeTokenBudget(settings) ||
+		(tokenCountMode !== "plugin" &&
+			!hasLocalInferenceTokenCounter(
+				config?.providerId ?? "",
+				settings,
+				probe?.status as TokenCountProbeStatus | undefined,
+			))
 	const messagesCompatible = descriptor?.thinking.normalizeOutputConfig === true
 	const showReasoningTransport = descriptor?.thinking.reasoningFormatOptions !== undefined
 	const editableSamplingFields = samplingFields.filter(
@@ -136,6 +165,15 @@ export function LocalInferenceSettingsForm({
 		if (disabled || !config?.localInferenceModelId) return
 		setError(undefined)
 		try {
+			if (next.tokenCountMode === "plugin" && !next.tokenCounterPlugin)
+				throw new Error("Select a counting plugin or choose Fixed estimate.")
+			if (
+				next.tokenEstimateCharsPerToken !== undefined &&
+				(!Number.isInteger(next.tokenEstimateCharsPerToken) ||
+					next.tokenEstimateCharsPerToken < 1 ||
+					next.tokenEstimateCharsPerToken > 16)
+			)
+				throw new Error("Characters per token must be a whole number from 1 to 16.")
 			next = applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...next }, profile)
 			resolveLocalModelBudget(next)
 			setSaving(true)
@@ -273,6 +311,171 @@ export function LocalInferenceSettingsForm({
 			<span>{label}</span>
 		</label>
 	)
+	useEffect(() => {
+		let cancelled = false
+		const client = StateServiceClient as unknown as {
+			getTokenCounterPlugins?: (request: EmptyRequest) => Promise<{ plugins: TokenCounterPluginEntry[] }>
+		}
+		if (typeof client.getTokenCounterPlugins !== "function") return
+		void client
+			.getTokenCounterPlugins(EmptyRequest.create())
+			.then((response) => {
+				if (!cancelled) setTokenPlugins(response.plugins ?? [])
+			})
+			.catch(() => {
+				if (!cancelled) setTokenPlugins([])
+			})
+		return () => {
+			cancelled = true
+		}
+	}, [])
+	// biome-ignore lint/correctness/useExhaustiveDependencies: probe inputs are explicit; settings json is read at trigger time.
+	useEffect(() => {
+		if (!engine || !config?.localInferenceModelId || editingCompaction) {
+			setProbe(undefined)
+			return
+		}
+		let cancelled = false
+		const client = StateServiceClient as unknown as {
+			probeLocalInferenceTokenCounting?: (request: ProbeTokenCountingRequest) => Promise<TokenCountingProbeResponse>
+		}
+		if (typeof client.probeLocalInferenceTokenCounting !== "function") return
+		setProbeBusy(true)
+		void client
+			.probeLocalInferenceTokenCounting(
+				ProbeTokenCountingRequest.create({
+					providerId: config.providerId,
+					modelId: config.localInferenceModelId,
+					localInferenceJson: JSON.stringify(settings),
+				}),
+			)
+			.then((result) => {
+				if (!cancelled) setProbe(result)
+			})
+			.catch(() => {
+				if (!cancelled) setProbe({ status: "unreachable", elapsedMs: 0, engine } as TokenCountingProbeResponse)
+			})
+			.finally(() => {
+				if (!cancelled) setProbeBusy(false)
+			})
+		return () => {
+			cancelled = true
+		}
+	}, [
+		engine,
+		config?.providerId,
+		config?.localInferenceModelId,
+		config?.baseUrl,
+		settings.tokenCountMode,
+		settings.useServerTokenCounter,
+		editingCompaction,
+		probeRefresh,
+	])
+	// biome-ignore lint/correctness/useExhaustiveDependencies: refresh state when engine or explicit refresh changes.
+	useEffect(() => {
+		if (!engine || !editingCompaction) {
+			setRetryPromptState(undefined)
+			return
+		}
+		let cancelled = false
+		const client = StateServiceClient as unknown as {
+			getCompactionRetryPrompt?: (request: CompactionRetryPromptRequest) => Promise<CompactionRetryPromptState>
+		}
+		if (typeof client.getCompactionRetryPrompt !== "function") return
+		void client
+			.getCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
+			.then((state) => {
+				if (!cancelled) setRetryPromptState(state)
+			})
+			.catch(() => {
+				if (!cancelled) setRetryPromptState(undefined)
+			})
+		return () => {
+			cancelled = true
+		}
+	}, [engine, editingCompaction, retryPromptRefresh])
+	const updateTokenCountMode = (mode: LocalInferenceSettings["tokenCountMode"]) => {
+		if (!mode) return
+		let next = mark({ ...settings, tokenCountMode: mode }, "tokenCountMode", true)
+		if (mode === "plugin" && !next.tokenCounterPlugin && tokenPlugins[0]) {
+			next = { ...next, tokenCounterPlugin: tokenPlugins[0].id }
+		}
+		setSettings(next)
+		void save(next)
+	}
+	const selectTokenCounterPlugin = (pluginId: string) => {
+		let next: LocalInferenceSettings
+		if (!pluginId) {
+			next = mark(
+				{
+					...settings,
+					tokenCounterPlugin: undefined,
+					tokenCountMode: tokenCountMode === "plugin" ? "estimate" : tokenCountMode,
+				},
+				"tokenCountMode",
+				true,
+			)
+		} else {
+			next = mark(
+				{ ...settings, tokenCountMode: "plugin", tokenCounterPlugin: pluginId },
+				"tokenCountMode",
+				true,
+			)
+		}
+		setSettings(next)
+		void save(next)
+	}
+	const toggleRetryPrompt = async (enabled: boolean) => {
+		const client = StateServiceClient as unknown as {
+			setCompactionRetryPromptEnabled?: (request: CompactionRetryPromptToggleRequest) => Promise<CompactionRetryPromptState>
+		}
+		if (!engine || typeof client.setCompactionRetryPromptEnabled !== "function") return
+		setRetryPromptBusy(true)
+		setError(undefined)
+		try {
+			const next = await client.setCompactionRetryPromptEnabled(
+				CompactionRetryPromptToggleRequest.create({ engine, enabled }),
+			)
+			setRetryPromptState(next)
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setRetryPromptBusy(false)
+		}
+	}
+	const editRetryPrompt = async () => {
+		const client = StateServiceClient as unknown as {
+			editCompactionRetryPrompt?: (request: CompactionRetryPromptRequest) => Promise<unknown>
+		}
+		if (!engine || typeof client.editCompactionRetryPrompt !== "function") return
+		setRetryPromptBusy(true)
+		setError(undefined)
+		try {
+			await client.editCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
+			setRetryPromptRefresh((value) => value + 1)
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setRetryPromptBusy(false)
+		}
+	}
+	const resetRetryPrompt = async () => {
+		const client = StateServiceClient as unknown as {
+			resetCompactionRetryPrompt?: (request: CompactionRetryPromptRequest) => Promise<CompactionRetryPromptState>
+		}
+		if (!engine || typeof client.resetCompactionRetryPrompt !== "function") return
+		if (!window.confirm("Reset the compaction retry prompt to the built-in seed?")) return
+		setRetryPromptBusy(true)
+		setError(undefined)
+		try {
+			const next = await client.resetCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
+			setRetryPromptState(next)
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setRetryPromptBusy(false)
+		}
+	}
 	const showMigrationNotice = config?.localInferenceP2MigrationNotice === true && !migrationNoticeDismissed
 	const dismissMigrationNotice = async () => {
 		setMigrationNoticeDismissed(true)
@@ -460,6 +663,138 @@ export function LocalInferenceSettingsForm({
 					</p>
 				</section>
 			)}
+			{!editingCompaction && engine && (
+				<section aria-label="Token counting" data-testid="token-counting-section" style={{ marginTop: 16 }}>
+					<h4>Token counting</h4>
+					<p style={hint}>
+						Counts input tokens before requests and compaction. Counting present uses native endpoint counts with a
+						128-token default margin; counting not supported keeps a fixed estimate (default 3 characters per token)
+						or a counting plugin.
+					</p>
+					<div style={grid}>
+						<label style={{ display: "grid", gap: 4 }}>
+							<select
+								aria-label="Token counting mode"
+								disabled={disabled}
+								onChange={(event) => updateTokenCountMode(event.target.value as LocalInferenceSettings["tokenCountMode"])}
+								style={inputStyle}
+								value={tokenCountMode}>
+								<option value="auto">Auto (native when available)</option>
+								<option value="native">Native counting</option>
+								<option value="estimate">Fixed estimate</option>
+								<option value="plugin">Counting plugin</option>
+							</select>
+							<span>Token counting mode</span>
+						</label>
+						{(tokenCountMode === "estimate" ||
+							tokenCountMode === "plugin" ||
+							probe?.status === "not_supported" ||
+							probe?.status === "invalid_response") &&
+							numeric(
+								"tokenEstimateCharsPerToken",
+								"Characters per token (fixed estimate)",
+								effective.tokenEstimateCharsPerToken ?? DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+								"Whole number 1-16; default 3.",
+							)}
+						{(tokenCountMode === "estimate" ||
+							tokenCountMode === "plugin" ||
+							probe?.status === "not_supported" ||
+							probe?.status === "invalid_response") && (
+							<label style={{ display: "grid", gap: 4 }}>
+								<select
+									aria-label="Counting plugin"
+									disabled={disabled}
+									onChange={(event) => selectTokenCounterPlugin(event.target.value)}
+									style={inputStyle}
+									value={settings.tokenCounterPlugin ?? ""}>
+									<option value="">None (use fixed estimate)</option>
+									{tokenPlugins.map((plugin) => (
+										<option key={`${plugin.pluginName}:${plugin.id}`} value={plugin.id}>
+											{plugin.displayName} ({plugin.pluginName})
+										</option>
+									))}
+									</select>
+								<span>Counting plugin</span>
+							</label>
+						)}
+					</div>
+					<p data-testid="token-counting-status" role={probe || probeBusy ? "status" : undefined} style={hint}>
+						{probeBusy
+							? "Checking token counting…"
+							: probe?.status === "present"
+								? probe.source === "bounded"
+									? "Counting present (bounded input tokens)."
+									: "Counting present (exact input tokens; default margin 128 tokens)."
+								: probe?.status === "not_supported"
+									? "Counting not supported by this endpoint. Choose Fixed estimate or a counting plugin."
+								: probe?.status === "auth_error"
+									? `Counting check could not authenticate (HTTP ${probe.httpStatus ?? "401/403"}); keeping the configured mode.`
+								: probe?.status === "invalid_response"
+									? "Counting endpoint returned an invalid response. Choose Fixed estimate or a plugin."
+								: probe?.status === "unreachable"
+									? "Counting endpoint unreachable or timed out; keeping the configured mode. Retry when ready."
+								: descriptor?.tokenCount.kind === "none"
+									? "Counting not supported by this engine. Using the fixed estimate unless a plugin is selected."
+								: "Counting has not been checked yet."}
+					</p>
+					<button
+						data-testid="token-counting-probe-button"
+						disabled={disabled || probeBusy}
+						onClick={() => setProbeRefresh((value) => value + 1)}
+						type="button">
+						Test counting
+					</button>
+				</section>
+			)}
+			{editingCompaction && engine && (
+				<section aria-label="Compaction retry prompt" data-testid="compaction-retry-prompt-section" style={{ marginTop: 16 }}>
+					<h4>Compaction retry prompt</h4>
+					<p style={hint}>
+						Override the prompt used only on compaction retry attempts for {engine}. Enabling seeds a Markdown file with
+						placeholders {"{{"}maxWords{"}}"}, {"{{"}maxChars{"}}"}, {"{{"}targetTokens{"}}"}, {"{{"}summaryTokens{"}}"};
+						resetting restores the built-in
+						seed.
+					</p>
+					<label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+						<input
+							aria-label="Override compaction retry prompt"
+							checked={retryPromptState?.enabled ?? false}
+							disabled={retryPromptBusy}
+							onChange={(event) => void toggleRetryPrompt(event.target.checked)}
+							type="checkbox"
+						/>
+						<span>Use custom retry prompt</span>
+					</label>
+					{retryPromptState && (
+						<>
+							<p style={hint}>
+								File: <code>{retryPromptState.path}</code>
+								{retryPromptState.exists && retryPromptState.bytes !== undefined
+									? ` · ${Number(retryPromptState.bytes).toLocaleString("en-US")} bytes`
+									: ""}
+								{retryPromptState.exists && retryPromptState.modifiedMs !== undefined
+									? ` · modified ${new Date(Number(retryPromptState.modifiedMs)).toLocaleString()}`
+									: ""}
+							</p>
+							{retryPromptState.enabled && retryPromptState.usingBuiltin && (
+								<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+									{retryPromptState.fallbackReason === "missing"
+										? "Override file missing — using built-in; Edit to create."
+										: `Override file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; Edit to fix.`}
+								</p>
+							)}
+							<div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+								<button disabled={retryPromptBusy} onClick={() => void editRetryPrompt()} type="button">
+									Edit
+								</button>
+								<button disabled={retryPromptBusy} onClick={() => void resetRetryPrompt()} type="button">
+									Reset to built-in
+								</button>
+							</div>
+						</>
+					)}
+				</section>
+			)}
 			<details style={{ marginTop: 16 }}>
 				<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
 				{effective.supportsReasoning !== false && (
@@ -599,10 +934,10 @@ export function LocalInferenceSettingsForm({
 					"compaction.bufferTokens",
 					"Counting margin (tokens)",
 					effective.compaction?.bufferTokens ??
-						(estimated || effective.inputTokenCounting === false
+						(estimated
 							? DEFAULT_COMPACTION_BUFFER_TOKENS
 							: DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS),
-					estimated || effective.inputTokenCounting === false
+					estimated
 						? "Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."
 						: "Adjustment if preflight and final token counts differ.",
 				)}
@@ -617,9 +952,11 @@ export function LocalInferenceSettingsForm({
 			</details>
 			<p style={hint}>
 				Input counting:{" "}
-				{effective.inputTokenCounting === false
+				{estimated
 					? "estimated; 2,048 tokens per image. Estimation can trigger compaction earlier."
-					: "native preflight; counting errors stop the request."}
+					: tokenCountMode === "plugin"
+						? "plugin counting; approximate plugin counts use estimate-style margins and never reject requests."
+						: "native preflight; counting errors stop the request."}
 			</p>
 			{(error ?? budgetError) && (
 				<p role="alert" style={{ color: "var(--vscode-errorForeground)" }}>

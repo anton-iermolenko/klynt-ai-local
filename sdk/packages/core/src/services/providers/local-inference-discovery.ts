@@ -9,6 +9,7 @@ import {
 	localInferenceUrl,
 	resolveLocalInferenceInputTokens,
 	resolveLocalInferenceSettings,
+	usesNativeTokenBudget,
 } from "@cline/shared";
 
 const defaults = new Map<string, LocalInferenceSettings>();
@@ -424,7 +425,7 @@ export function localInferenceModelInfo(
 		maxInputTokens: resolveLocalInferenceInputTokens({
 			contextWindow: settings.contextWindow,
 			maxOutputTokens: settings.maxOutputTokens,
-			nativeCounting: settings.inputTokenCounting !== false,
+			nativeCounting: usesNativeTokenBudget(settings),
 		}),
 		maxTokens: settings.maxOutputTokens,
 		capabilities: [...capabilities],

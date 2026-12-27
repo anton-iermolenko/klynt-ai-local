@@ -4,6 +4,7 @@ import {
 	ReasoningLevelSchema,
 	resolveLocalInferenceInputTokens,
 	resolveLocalInferenceSettings,
+	usesNativeTokenBudget,
 } from "@cline/shared";
 import { z } from "zod";
 import { getPersistedProviderApiKey } from "../../auth/provider-auth-registry";
@@ -255,7 +256,7 @@ export function toProviderConfig(
 			? resolveLocalInferenceInputTokens({
 					contextWindow: local.contextWindow,
 					maxOutputTokens: local.maxOutputTokens,
-					nativeCounting: local.inputTokenCounting !== false,
+					nativeCounting: usesNativeTokenBudget(local),
 				})
 			: settings.contextWindow,
 		thinking: local?.thinking ?? settings.reasoning?.enabled,

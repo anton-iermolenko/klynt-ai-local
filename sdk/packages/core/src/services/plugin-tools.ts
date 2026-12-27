@@ -47,6 +47,7 @@ export interface PluginContributionSummary {
 	commands: string[];
 	mcpServers: string[];
 	providers: string[];
+	tokenCounters: string[];
 	/** Runtime state; `failed` plugins are listed with empty contributions. */
 	state: PluginRuntimeState;
 	lastError?: PluginErrorRecord;
@@ -202,6 +203,7 @@ export async function listPluginToolsWithDiagnostics(input: {
 			commands: contribution.commands.map((command) => command.name).sort(),
 			mcpServers: contribution.mcpServers.map((server) => server.name).sort(),
 			providers: contribution.providers.map((provider) => provider.name).sort(),
+			tokenCounters: contribution.tokenCounters.map((counter) => counter.id).sort(),
 			state: "ready",
 		});
 	}
@@ -218,6 +220,7 @@ export async function listPluginToolsWithDiagnostics(input: {
 			commands: [],
 			mcpServers: [],
 			providers: [],
+			tokenCounters: [],
 			state: status.state,
 			...(status.lastError ? { lastError: status.lastError } : {}),
 		});

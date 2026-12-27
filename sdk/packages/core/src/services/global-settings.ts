@@ -34,6 +34,23 @@ const GlobalSettingsStringListSchema = z
 		return normalized.length > 0 ? normalized : undefined;
 	});
 
+const CompactionRetryPromptEngineSchema = z
+	.object({
+		enabled: z.boolean().optional(),
+		path: z.string().nullable().optional(),
+	})
+	.strip();
+
+const CompactionRetryPromptSettingsSchema = z
+	.object({
+		engines: z
+			.record(z.string(), CompactionRetryPromptEngineSchema)
+			.optional(),
+	})
+	.strip()
+	.optional()
+	.catch(undefined);
+
 const ModelToolSettingsSchema = z
 	.partialRecord(
 		z.enum(CONFIGURABLE_MODEL_TOOL_NAMES),
@@ -75,6 +92,7 @@ export const GlobalSettingsSchema = z
 			.string()
 			.regex(/^[a-z][a-z0-9-]*$/)
 			.optional(),
+		compactionRetryPrompt: CompactionRetryPromptSettingsSchema,
 		webPageProvider: z
 			.string()
 			.regex(/^[a-z][a-z0-9-]*$/)
@@ -114,6 +132,12 @@ export const GlobalSettingsSchema = z
 				chunkSizeTokens?: number;
 				notesToMerge?: number;
 			};
+			compactionRetryPrompt?: {
+				engines?: Record<
+					string,
+					{ enabled?: boolean; path?: string | null }
+				>;
+			};
 			planActMode?: GlobalPlanActMode;
 			toolAutoApprove?: boolean;
 			tuiTheme?: string;
@@ -143,6 +167,24 @@ export const GlobalSettingsSchema = z
 
 		if (settings.fileEditor) normalized.fileEditor = settings.fileEditor;
 		if (settings.compaction) normalized.compaction = settings.compaction;
+		if (settings.compactionRetryPrompt) {
+			const engines: Record<
+				string,
+				{ enabled?: boolean; path?: string | null }
+			> = {};
+			for (const [engine, entry] of Object.entries(
+				settings.compactionRetryPrompt.engines ?? {},
+			)) {
+				const path = entry.path?.trim();
+				engines[engine.trim().toLowerCase()] = {
+					...(entry.enabled !== undefined ? { enabled: entry.enabled } : {}),
+					path: path ? path : null,
+				};
+			}
+			if (Object.keys(engines).length > 0) {
+				normalized.compactionRetryPrompt = { engines };
+			}
+		}
 		if (settings.planActMode) {
 			normalized.planActMode = settings.planActMode;
 		}
@@ -191,6 +233,14 @@ function invalidateSettingsCache(): void {
 
 function freezeSettings(value: GlobalSettings): GlobalSettings {
 	if (value.compaction) Object.freeze(value.compaction);
+	if (value.compactionRetryPrompt) {
+		if (value.compactionRetryPrompt.engines) {
+			for (const entry of Object.values(value.compactionRetryPrompt.engines))
+				Object.freeze(entry);
+			Object.freeze(value.compactionRetryPrompt.engines);
+		}
+		Object.freeze(value.compactionRetryPrompt);
+	}
 	if (value.fileEditor) Object.freeze(value.fileEditor);
 	if (value.disabledTools) {
 		Object.freeze(value.disabledTools);

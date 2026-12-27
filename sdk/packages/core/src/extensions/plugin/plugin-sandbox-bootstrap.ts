@@ -89,6 +89,13 @@ interface PluginAutomationEventType {
 	metadata?: Record<string, unknown>;
 }
 
+interface PluginTokenCounter {
+	id: string;
+	displayName: string;
+	engines?: string[];
+	count: (input: unknown, ctx?: unknown) => unknown | Promise<unknown>;
+}
+
 interface PluginApi {
 	registerTool(tool: PluginTool): void;
 	registerCommand(command: PluginCommand): void;
@@ -97,6 +104,7 @@ interface PluginApi {
 	registerProvider(provider: PluginProvider): void;
 	registerAutomationEventType(eventType: PluginAutomationEventType): void;
 	registerMcpServer(server: AgentExtensionMcpServer): void;
+	registerTokenCounter(counter: PluginTokenCounter): void;
 }
 
 interface PluginSetupCtx {
@@ -123,6 +131,13 @@ interface PluginModule {
 	manifest: PluginManifest;
 	setup?: (api: PluginApi, ctx: PluginSetupCtx) => void | Promise<void>;
 	hooks?: Record<string, (ctx: unknown) => unknown | Promise<unknown>>;
+}
+
+interface TokenCounterContributionDescriptor {
+	id: string;
+	name: string;
+	displayName: string;
+	engines?: string[];
 }
 
 interface ContributionDescriptor {
@@ -172,6 +187,7 @@ interface PluginDescriptor {
 		providers: ContributionDescriptor[];
 		automationEventTypes: AutomationEventTypeDescriptor[];
 		mcpServers: AgentExtensionMcpServer[];
+		tokenCounters?: TokenCounterContributionDescriptor[];
 		shortcuts?: ContributionDescriptor[];
 		flags?: ContributionDescriptor[];
 	};
@@ -228,6 +244,7 @@ interface PluginState {
 		commands: Map<string, NonNullable<PluginCommand["handler"]>>;
 		rules: Map<string, () => string | Promise<string>>;
 		messageBuilders: Map<string, PluginMessageBuilder["build"]>;
+		tokenCounters: Map<string, PluginTokenCounter["count"]>;
 	};
 }
 
@@ -593,6 +610,7 @@ async function loadPluginDescriptor(args: {
 			commands: new Map(),
 			rules: new Map(),
 			messageBuilders: new Map(),
+			tokenCounters: new Map(),
 		};
 
 		const api: PluginApi = {
@@ -660,6 +678,28 @@ async function loadPluginDescriptor(args: {
 			},
 			registerMcpServer: (server) => {
 				contributions.mcpServers.push(server);
+			},
+			registerTokenCounter: (counter) => {
+				if (!counter || typeof counter.id !== "string" || !counter.id.trim()) {
+					throw new Error("Token counter contribution requires id");
+				}
+				if (typeof counter.count !== "function") {
+					throw new Error("Token counter contribution requires count");
+				}
+				const id = counter.id.trim();
+				handlers.tokenCounters.set(id, counter.count);
+				contributions.tokenCounters ??= [];
+				contributions.tokenCounters.push({
+					id,
+					name: plugin?.name ?? args.pluginId,
+					displayName:
+						typeof counter.displayName === "string" && counter.displayName.trim()
+							? counter.displayName.trim()
+							: counter.id,
+					engines: Array.isArray(counter.engines)
+						? counter.engines.filter((engine): engine is string => typeof engine === "string")
+						: undefined,
+				});
 			},
 		};
 
@@ -942,6 +982,20 @@ async function abortToolCall(args: {
 		?.abort(args.reason ? new Error(args.reason) : undefined);
 }
 
+async function executeTokenCount(args: {
+	pluginId: string;
+	contributionId: string;
+	input: unknown;
+	context?: unknown;
+}): Promise<unknown> {
+	const state = getPlugin(args.pluginId);
+	const handler = state.handlers.tokenCounters.get(args.contributionId);
+	if (typeof handler !== "function") {
+		throw new Error("Unknown sandbox token counter contribution");
+	}
+	return await handler(args.input, sanitizeObject(args.context));
+}
+
 /** Runs every plugin's `ctx.onDispose` cleanup, newest first. */
 async function dispose(): Promise<void> {
 	for (const state of pluginState.values()) {
@@ -1020,6 +1074,7 @@ const methods: Record<string, (args: never) => Promise<unknown>> = {
 	executeCommand,
 	buildMessages,
 	resolveRuleContent,
+	executeTokenCount,
 };
 
 async function onHostMessage(message: {

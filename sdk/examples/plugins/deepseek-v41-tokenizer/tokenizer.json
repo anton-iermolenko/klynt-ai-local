@@ -1,0 +1,14 @@
+{
+  "format": "klynt-synthetic-deepseek-v41",
+  "description": "Tiny synthetic fixture used by the sample token counting plugin. Not a real tokenizer vocabulary.",
+  "charsPerToken": 3,
+  "markers": {
+    "system": "<｜system｜>",
+    "user": "<｜user｜>",
+    "assistant": "<｜assistant｜>",
+    "tool": "<｜tool｜>",
+    "tools_open": "<｜tools｜>",
+    "tools_close": "</｜tools｜>",
+    "end": "<｜end｜>"
+  }
+}

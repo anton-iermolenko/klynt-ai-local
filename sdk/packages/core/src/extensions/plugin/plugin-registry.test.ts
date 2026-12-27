@@ -28,6 +28,7 @@ function noopApi(): AgentExtensionApi<AgentTool, Message[]> {
 		registerProvider: () => {},
 		registerAutomationEventType: () => {},
 		registerMcpServer: () => {},
+		registerTokenCounter: () => 0,
 	};
 }
 

@@ -46,6 +46,7 @@ export function parseCompactionNoticeMetadata(
 		countSource:
 			metadata.countSource === "tokenized" ||
 			metadata.countSource === "bounded" ||
+			metadata.countSource === "plugin" ||
 			metadata.countSource === "estimated"
 				? metadata.countSource
 				: undefined,
@@ -97,7 +98,7 @@ export function formatCompactionDividerLabel(
 		typeof entry.tokensAfter === "number"
 	) {
 		parts.push(
-			`${formatTokenCount(entry.tokensBefore)} → ${formatTokenCount(entry.tokensAfter)} ${entry.countSource === "tokenized" ? "input tokens" : entry.countSource === "bounded" ? "input tokens (bounded)" : entry.countSource === "estimated" ? "tokens (estimated)" : "tokens"}`,
+			`${formatTokenCount(entry.tokensBefore)} → ${formatTokenCount(entry.tokensAfter)} ${entry.countSource === "tokenized" ? "input tokens" : entry.countSource === "bounded" ? "input tokens (bounded)" : entry.countSource === "plugin" ? "input tokens (plugin)" : entry.countSource === "estimated" ? "tokens (estimated)" : "tokens"}`,
 		);
 	}
 	if (

@@ -148,6 +148,13 @@ type SandboxedAutomationEventTypeDescriptor =
 		id: string;
 	};
 
+type SandboxedTokenCounterDescriptor = {
+	id: string;
+	name: string;
+	displayName: string;
+	engines?: string[];
+};
+
 type SandboxedPluginDescriptor = {
 	pluginId: string;
 	pluginPath: string;
@@ -162,6 +169,7 @@ type SandboxedPluginDescriptor = {
 		providers: SandboxedContributionDescriptor[];
 		automationEventTypes: SandboxedAutomationEventTypeDescriptor[];
 		mcpServers: AgentExtensionMcpServer[];
+		tokenCounters?: SandboxedTokenCounterDescriptor[];
 		shortcuts?: SandboxedContributionDescriptor[];
 		flags?: SandboxedContributionDescriptor[];
 	};
@@ -186,6 +194,7 @@ function normalizeDescriptor(
 			automationEventTypes:
 				descriptor.contributions?.automationEventTypes ?? [],
 			mcpServers: descriptor.contributions?.mcpServers ?? [],
+			tokenCounters: descriptor.contributions?.tokenCounters ?? [],
 			shortcuts: descriptor.contributions?.shortcuts ?? [],
 			flags: descriptor.contributions?.flags ?? [],
 		},
@@ -595,6 +604,13 @@ export async function loadSandboxedPlugins(
 						contributionTimeoutMs,
 						reinitialize,
 					);
+					registerTokenCounters(
+						api,
+						sandbox,
+						descriptor,
+						contributionTimeoutMs,
+						reinitialize,
+					);
 					registerSimpleContributions(api, descriptor);
 				},
 			};
@@ -915,6 +931,41 @@ function registerRules(
 							}
 						}
 					: (rule.content ?? ""),
+		});
+	}
+}
+
+function registerTokenCounters(
+	api: AgentExtensionApi,
+	sandbox: SandboxChannel,
+	descriptor: SandboxedPluginDescriptor,
+	contributionTimeoutMs: number,
+	reinitialize: () => Promise<void>,
+): void {
+	for (const counter of descriptor.contributions?.tokenCounters ?? []) {
+		api.registerTokenCounter({
+			id: counter.id,
+			displayName: counter.displayName,
+			engines: counter.engines,
+			count: async (input, ctx) => {
+				const callArgs = {
+					pluginId: descriptor.pluginId,
+					contributionId: counter.id,
+					input,
+					context: { cwd: ctx?.cwd, workspaceInfo: ctx?.workspaceInfo },
+				};
+				try {
+					return await sandbox.call("executeTokenCount", callArgs, {
+						timeoutMs: contributionTimeoutMs,
+					});
+				} catch (error) {
+					if (!isUnknownPluginIdError(error)) throw error;
+					await reinitialize();
+					return await sandbox.call("executeTokenCount", callArgs, {
+						timeoutMs: contributionTimeoutMs,
+					});
+				}
+			},
 		});
 	}
 }

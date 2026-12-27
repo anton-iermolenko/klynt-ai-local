@@ -79,6 +79,7 @@ describe("listPluginToolsWithDiagnostics", () => {
 				registerProvider: () => {},
 				registerAutomationEventType: () => {},
 				registerMcpServer: () => {},
+				registerTokenCounter: () => 0,
 			},
 			{},
 		);

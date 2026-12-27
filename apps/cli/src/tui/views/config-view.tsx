@@ -10,6 +10,7 @@ import type {
 	LoadInteractiveConfigDataOptions,
 } from "../../tui/interactive-config";
 import type { Config } from "../../utils/types";
+import { editCompactionRetryPromptInCli, resetCompactionRetryPromptInCli } from "../../utils/compaction-retry-prompt";
 import { getMcpManagerEntryStatus } from "../components/dialogs/mcp-manager-dialog";
 import { resolveModelDisplayName } from "../components/status-bar";
 import { useDialogPalette, useThemeController } from "../hooks/use-theme";
@@ -404,6 +405,7 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 	>();
 	const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
 	const [toggleError, setToggleError] = useState<string | undefined>();
+	const [pendingResetId, setPendingResetId] = useState<string | null>(null);
 	const [navPos, setNavPos] = useState(0);
 	const themeController = useThemeController();
 	const palette = useDialogPalette();
@@ -700,6 +702,47 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 			setNavPosition(nextNavPos);
 			return;
 		}
+		const selectedRetryRow = rows[selectedRowIdx];
+		if (
+			selectedRetryRow?.kind === "ext" &&
+			selectedRetryRow.item.kind === "retryPrompt"
+		) {
+			const engine = selectedRetryRow.item.id.replace(/^retryPrompt:/, "");
+			if (key.name === "e" && !key.ctrl && !key.meta) {
+				void (async () => {
+					try {
+						editCompactionRetryPromptInCli(engine);
+						const refreshed = await loadConfigData?.({ includePluginTools: false });
+						if (refreshed) setConfigData(refreshed);
+					} catch (error) {
+						setToggleError(
+							error instanceof Error ? error.message : String(error),
+					);
+					}
+				})();
+				return;
+			}
+			if (key.name === "r" && !key.ctrl && !key.meta) {
+				setPendingResetId(engine);
+				return;
+			}
+			if (pendingResetId === engine && key.name === "y") {
+				void (async () => {
+					try {
+						resetCompactionRetryPromptInCli(engine);
+						const refreshed = await loadConfigData?.({ includePluginTools: false });
+						if (refreshed) setConfigData(refreshed);
+					} finally {
+						setPendingResetId(null);
+					}
+				})();
+				return;
+			}
+			if (pendingResetId === engine && key.name === "n") {
+				setPendingResetId(null);
+				return;
+			}
+		}
 		if (key.name === "space") {
 			handleToggleSelected();
 			return;
@@ -899,6 +942,9 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 				}
 			})}
 
+			{pendingResetId && (
+				<text fg="yellow">Reset {pendingResetId} retry prompt to built-in? Press y to confirm or n to cancel.</text>
+			)}
 			{belowCount > 0 && (
 				<text fg="gray">
 					{"▼ "}

@@ -21,6 +21,12 @@ service StateService {
   rpc getToolCatalog(EmptyRequest) returns (ToolCatalog);
   rpc updateToolEnabled(UpdateToolEnabledRequest) returns (ToolCatalog);
   rpc acknowledgeLocalInferenceP2Migration(EmptyRequest) returns (Empty);
+  rpc probeLocalInferenceTokenCounting(ProbeTokenCountingRequest) returns (TokenCountingProbeResponse);
+  rpc getTokenCounterPlugins(EmptyRequest) returns (TokenCounterPluginList);
+  rpc getCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptState);
+  rpc setCompactionRetryPromptEnabled(CompactionRetryPromptToggleRequest) returns (CompactionRetryPromptState);
+  rpc editCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptEditResult);
+  rpc resetCompactionRetryPrompt(CompactionRetryPromptRequest) returns (CompactionRetryPromptState);
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);
@@ -300,4 +306,59 @@ message TestConnectionResult {
   bool success = 1;
   optional string message = 2;
   optional string error = 3;
+}
+
+// Token counting probe and plugin selection for local engine profiles.
+message ProbeTokenCountingRequest {
+  string provider_id = 1;
+  optional string model_id = 2;
+  optional string local_inference_json = 3;
+}
+
+message TokenCountingProbeResponse {
+  string status = 1;
+  optional string source = 2;
+  optional string route = 3;
+  optional int32 http_status = 4;
+  optional string message = 5;
+  int32 elapsed_ms = 6;
+  string engine = 7;
+}
+
+message TokenCounterPluginEntry {
+  string id = 1;
+  string display_name = 2;
+  string plugin_name = 3;
+  string path = 4;
+  repeated string engines = 5;
+}
+
+message TokenCounterPluginList {
+  repeated TokenCounterPluginEntry plugins = 1;
+}
+
+// Per-engine compaction retry prompt override controls.
+message CompactionRetryPromptRequest {
+  string engine = 1;
+}
+
+message CompactionRetryPromptToggleRequest {
+  string engine = 1;
+  bool enabled = 2;
+}
+
+message CompactionRetryPromptState {
+  string engine = 1;
+  bool enabled = 2;
+  string path = 3;
+  bool exists = 4;
+  optional int64 bytes = 5;
+  optional int64 modified_ms = 6;
+  string source = 7;
+  optional string fallback_reason = 8;
+  bool using_builtin = 9;
+}
+
+message CompactionRetryPromptEditResult {
+  string path = 1;
 }

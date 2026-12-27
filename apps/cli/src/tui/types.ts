@@ -49,7 +49,7 @@ export type ChatEntry = (
 			kind: "compaction";
 			compactionMode: "auto" | "manual" | "inherited";
 			status: "started" | "completed" | "skipped" | "failed" | "cancelled";
-			countSource?: "tokenized" | "bounded" | "estimated";
+			countSource?: "tokenized" | "bounded" | "plugin" | "estimated";
 			tokensBefore?: number;
 			tokensAfter?: number;
 			messagesBefore?: number;

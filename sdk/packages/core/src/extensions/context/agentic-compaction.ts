@@ -1,7 +1,9 @@
 import type { BasicLogger } from "@cline/shared";
 import {
+	getTokenCountProbe,
 	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
+	resolveTokenEstimateCharsPerToken,
 } from "@cline/shared";
 import { countUserRunMessages } from "../../session/user-run-messages";
 import type {
@@ -32,6 +34,11 @@ import {
 import { summarizeMeasuredChunks } from "./measured-summary";
 import { normalizeSummary } from "./summary-format";
 import { generateSummary as generateSummaryOnce } from "./summary-generation";
+import {
+	logCompactionRetryPromptUse,
+	type ResolvedCompactionRetryPrompt,
+	resolveCompactionRetryPrompt,
+} from "./compaction-retry-prompt";
 
 const MIN_AGENTIC_SUMMARY_INPUT_TOKENS = 1_024;
 
@@ -48,9 +55,12 @@ export function buildAgenticSummaryInputBudget(options: {
 	});
 }
 
-/** Retry one complete empty compaction response using the exact same request. */
+/** Retry one complete empty compaction response with the retry instruction. */
 async function generateSummary(
-	options: Parameters<typeof generateSummaryOnce>[0] & { logger?: BasicLogger },
+	options: Parameters<typeof generateSummaryOnce>[0] & {
+		logger?: BasicLogger;
+		retryPrompt?: ResolvedCompactionRetryPrompt;
+	},
 ) {
 	const result = await generateSummaryOnce(options);
 	if (
@@ -62,6 +72,7 @@ async function generateSummary(
 		return result;
 	options.signal?.throwIfAborted();
 	options.providerConfig.abortSignal?.throwIfAborted();
+	const retryPrompt = options.retryPrompt;
 	options.logger?.log("Retrying empty compaction summary", {
 		severity: "warn",
 		attempt: 2,
@@ -69,7 +80,17 @@ async function generateSummary(
 		reason: "empty_summary",
 		reasoningChars: result.reasoningChars,
 		modelId: options.providerConfig.modelId,
+		source: retryPrompt?.source ?? "builtin",
 	});
+	if (retryPrompt) {
+		logCompactionRetryPromptUse(options.logger, retryPrompt, "empty_summary");
+		return generateSummaryOnce({
+			...options,
+			request: retryPrompt.emptySummaryInstruction
+				? options.request + "\n\n" + retryPrompt.emptySummaryInstruction
+				: options.request,
+		});
+	}
 	return generateSummaryOnce(options);
 }
 
@@ -101,6 +122,10 @@ export async function runAgenticCompaction(options: {
 		summarizer: options.summarizer,
 		summaryTokens: options.context.budget.request.summaryTokens,
 	});
+	const retryPrompt = resolveCompactionRetryPrompt(
+		summarizerProviderConfig.providerId,
+		{ logger: options.logger },
+	);
 	// Retain history toward the preferred full-request size, rather than a
 	// fixed 20K suffix. The caller has removed request overhead and clamped
 	// this message budget to the configured maximum and live input allowance.
@@ -241,6 +266,11 @@ export async function runAgenticCompaction(options: {
 		hasLocalInferenceTokenCounter(
 			summarizerProviderConfig.providerId,
 			summarizerProviderConfig.localInference,
+			getTokenCountProbe(
+				summarizerProviderConfig.providerId,
+				summarizerProviderConfig.baseUrl ?? "",
+				summarizerProviderConfig.modelId ?? "",
+			)?.status,
 		)
 	) {
 		const folded = messagesToSummarize;
@@ -298,12 +328,16 @@ export async function runAgenticCompaction(options: {
 		(canUseActiveContextLimit
 			? activeCompactionInputLimit
 			: MIN_AGENTIC_SUMMARY_INPUT_TOKENS);
+	const charsPerToken = resolveTokenEstimateCharsPerToken(
+		summarizerProviderConfig.localInference,
+	);
 	const summaryRequestOverheadTokens = estimateTokens(
 		buildSummaryRequest({
 			previousSummary,
 			conversationText: "",
 			fileOps: preProjectionFileOps,
 		}).length,
+		charsPerToken,
 	);
 	const availableSummaryInputTokens =
 		summarizerInputLimit - summaryRequestOverheadTokens;
@@ -354,7 +388,10 @@ export async function runAgenticCompaction(options: {
 		previousSummaryChars: previousSummary?.length ?? 0,
 		conversationTextChars: conversationText.length,
 		summaryRequestChars: summaryRequest.length,
-		summaryRequestEstimatedTokens: estimateTokens(summaryRequest.length),
+		summaryRequestEstimatedTokens: estimateTokens(
+			summaryRequest.length,
+			charsPerToken,
+		),
 		newMessagesJsonChars: safeJsonSize(newMessagesToFold),
 		summaryInputEstimatedTokens: summaryInputBudget.estimatedTokens,
 		summaryInputActions: summaryInputBudget.actions.length,
@@ -374,6 +411,7 @@ export async function runAgenticCompaction(options: {
 			"Summarize the provided coding session into a concise continuation note with detailed next steps.",
 		request: summaryRequest,
 		logger: options.logger,
+		retryPrompt,
 		signal: options.context.abortSignal,
 	});
 	options.logger?.debug("Generated compaction summary", {

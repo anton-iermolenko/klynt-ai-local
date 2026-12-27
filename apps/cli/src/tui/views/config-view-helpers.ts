@@ -26,6 +26,7 @@ const CONFIG_TABS: InteractiveConfigTab[] = [
 	"plugins",
 	"agents",
 	"hooks",
+	"engine",
 ];
 
 export function getConfigTabs(): InteractiveConfigTab[] {
@@ -68,6 +69,8 @@ export function toTabLabel(tab: InteractiveConfigTab): string {
 			return "Rules";
 		case "mcp":
 			return "MCP";
+		case "engine":
+			return "Engine";
 		case "workflows":
 			return "Workflows";
 	}
@@ -123,6 +126,8 @@ export function resolveActiveConfigItems(
 			return sortBySourceThenName(configData.rules);
 		case "mcp":
 			return sortBySourceThenName(configData.mcp);
+		case "engine":
+			return configData.engine;
 		case "workflows":
 			return sortBySourceThenName(configData.workflows);
 	}

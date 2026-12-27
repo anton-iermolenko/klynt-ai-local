@@ -13,8 +13,11 @@ import type {
 } from "@cline/shared";
 import {
 	estimateRequestInputTokens,
-	getEngineDescriptor,
+	getTokenCountProbe,
+	hasLocalInferenceTokenCounter,
+	type LocalInferenceSettings,
 	ReasoningEffortSchema,
+	resolveTokenEstimateCharsPerToken,
 } from "@cline/shared";
 import { toAsyncIterable } from "./async";
 import { BUILTIN_PROVIDER_REGISTRATIONS } from "./builtins-runtime";
@@ -378,21 +381,37 @@ export class DefaultGateway implements Gateway {
 			request.providerId,
 		);
 		const provider = await providerRecord.createProvider(providerRecord.config);
+		const gatewayLocalSettings = (providerRecord.config.options?.localInference ??
+			resolved.model.metadata?.localInference) as
+			| LocalInferenceSettings
+			| undefined;
+		const gatewayProbe = gatewayLocalSettings
+			? getTokenCountProbe(
+					resolved.provider.id,
+					providerRecord.config.baseUrl ?? "",
+					resolved.model.id,
+				)
+			: undefined;
+		const gatewayNativeCounting =
+			Boolean(gatewayLocalSettings) &&
+			hasLocalInferenceTokenCounter(
+				String(
+					resolved.provider.metadata?.localInferenceEngine ??
+						resolved.provider.id,
+				),
+				gatewayLocalSettings,
+				gatewayProbe?.status,
+			);
 		const maxTokens = resolveGatewayRequestMaxTokens({
 			requestedMaxTokens: request.maxTokens,
 			model: resolved.model,
 			estimatedInputTokens:
-				resolved.model.metadata?.inputTokenCountUrl ||
-				(getEngineDescriptor(resolved.provider.metadata?.localInferenceEngine)
-					?.tokenCount.kind === "tokenized" &&
-					(
-						(providerRecord.config.options?.localInference ??
-							resolved.model.metadata?.localInference) as
-							| { inputTokenCounting?: boolean }
-							| undefined
-					)?.inputTokenCounting !== false)
+				resolved.model.metadata?.inputTokenCountUrl || gatewayNativeCounting
 					? 0
-					: estimateRequestInputTokens(request),
+					: estimateRequestInputTokens(
+							request,
+							resolveTokenEstimateCharsPerToken(gatewayLocalSettings),
+						),
 			reasoningBudgetTokens: request.reasoning?.budgetTokens,
 			onContextOverflow: (details) => {
 				this.logger?.log(
