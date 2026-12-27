@@ -994,8 +994,8 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 		checkpoint: {
 			enabled: enableCheckpoints,
 		},
-		enableSpawnAgent: false,
-		enableAgentTeams: false,
+		enableSpawnAgent: true,
+		enableAgentTeams: true,
 		compaction: {
 			...readGlobalSettings().compaction,
 			enabled: true,

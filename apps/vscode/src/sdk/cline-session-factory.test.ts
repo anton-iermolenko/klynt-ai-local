@@ -420,7 +420,13 @@ it("resolves OpenAI Compatible API keys from migrated SDK provider settings", ()
 		expect(mocks.providerSettingsManager.getProviderSettings).toHaveBeenCalledWith("openai-compatible")
 	})
 
-	it("resolves the OpenAI Compatible base URL when the provider is stored under its SDK spelling", async () => {
+	it("enables subagents and agent teams for VS Code sessions", async () => {
+	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+	expect(config.enableSpawnAgent).toBe(true)
+	expect(config.enableAgentTeams).toBe(true)
+})
+
+it("resolves the OpenAI Compatible base URL when the provider is stored under its SDK spelling", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "openai-compatible",
 			actModeApiModelId: "openai/gpt-4o-mini",

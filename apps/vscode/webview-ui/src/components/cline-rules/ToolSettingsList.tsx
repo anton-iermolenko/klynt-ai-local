@@ -11,6 +11,7 @@ const TOOL_GROUPS: Array<{ title: string; ids: string[] }> = [
 	},
 	{ title: "Editing", ids: ["editor"] },
 	{ title: "Web", ids: ["web_search", "web_pages"] },
+	{ title: "Agents", ids: ["spawn_agent", "teams"] },
 ]
 
 const GROUPED_TOOL_IDS = new Set(TOOL_GROUPS.flatMap((group) => group.ids))
@@ -86,8 +87,17 @@ export const ToolSettingsList: React.FC<ToolSettingsListProps> = ({ active }) =>
 		)
 	}
 
-	const enabledCount = tools.filter((tool) => tool.enabled).length
-	const ungroupedTools = tools.filter((tool) => !GROUPED_TOOL_IDS.has(tool.id))
+	const builtinTools = tools.filter((tool) => tool.source !== "plugin")
+	const pluginTools = tools.filter((tool) => tool.source === "plugin" && tool.available !== false)
+	const unavailablePluginTools = tools.filter((tool) => tool.source === "plugin" && tool.available === false)
+	const toggleableTools = [...builtinTools, ...pluginTools]
+	const enabledCount = toggleableTools.filter((tool) => tool.enabled).length
+	const ungroupedTools = builtinTools.filter((tool) => !GROUPED_TOOL_IDS.has(tool.id))
+	const pluginGroups = new Map<string, ToolCatalogEntry[]>()
+	for (const tool of pluginTools) {
+		const pluginName = tool.pluginName || "Plugins"
+		pluginGroups.set(pluginName, [...(pluginGroups.get(pluginName) ?? []), tool])
+	}
 
 	return (
 		<div data-testid="tools-settings-list">
@@ -97,13 +107,13 @@ export const ToolSettingsList: React.FC<ToolSettingsListProps> = ({ active }) =>
 				</div>
 			)}
 			<div className="mb-3 text-xs text-description">
-				{enabledCount} of {tools.length} tools enabled. Changes are saved to the shared Klynt settings and apply to
-				new sessions.
+				{enabledCount} of {toggleableTools.length} tools enabled. Changes are saved to the shared Klynt settings and apply
+				to new sessions.
 			</div>
 			{[...TOOL_GROUPS, { title: "Other", ids: ungroupedTools.map((tool) => tool.id) }]
 				.map((group) => ({
 					...group,
-					tools: tools.filter((tool) => group.ids.includes(tool.id)),
+					tools: builtinTools.filter((tool) => group.ids.includes(tool.id)),
 				}))
 				.filter((group) => group.tools.length > 0)
 				.map((group) => (
@@ -131,6 +141,49 @@ export const ToolSettingsList: React.FC<ToolSettingsListProps> = ({ active }) =>
 						</div>
 					</div>
 				))}
+			{pluginGroups.size > 0 && (
+				<div className="mb-3" data-testid="tools-group-plugins">
+					<div className="mb-2 text-sm font-normal">Plugins</div>
+					{[...pluginGroups.entries()].map(([pluginName, groupTools]) => (
+						<div className="mb-2" data-testid={`tools-plugin-group-${pluginName}`} key={pluginName}>
+							<div className="mb-1 text-xs font-medium text-description">{pluginName}</div>
+							<div className="flex flex-col gap-0">
+								{groupTools.map((tool) => (
+									<div
+										className="flex items-start justify-between gap-3 border-b border-input-placeholder/10 py-2 last:border-b-0"
+										data-testid={`tool-row-${tool.id}`}
+										key={tool.id}>
+										<div className="min-w-0">
+											<div className="font-mono text-xs">{tool.toolNames?.[0] ?? tool.id}</div>
+											<div className="mt-0.5 text-xs text-description">{tool.description}</div>
+										</div>
+										<Switch
+											aria-label={`Enable ${tool.id}`}
+											checked={tool.enabled}
+											data-testid={`tool-toggle-${tool.id}`}
+											disabled={savingToolId !== undefined}
+											onCheckedChange={() => void toggleTool(tool)}
+										/>
+									</div>
+								))}
+							</div>
+						</div>
+					))}
+				</div>
+			)}
+			{unavailablePluginTools.length > 0 && (
+				<div className="mb-3" data-testid="tools-plugin-info-list">
+					{unavailablePluginTools.map((tool) => (
+						<div
+							className="border-b border-input-placeholder/10 py-2 text-xs last:border-b-0"
+							data-testid={`tool-info-${tool.id}`}
+							key={tool.id}>
+							<div className="font-mono">{tool.pluginName ?? tool.id}</div>
+							<div className="mt-0.5 text-description">{tool.unsupportedReason || tool.description}</div>
+						</div>
+					))}
+				</div>
+			)}
 			{loaded && tools.length === 0 && !error && (
 				<div className="text-xs text-description">No configurable tools are available.</div>
 			)}

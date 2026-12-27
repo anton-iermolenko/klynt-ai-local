@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setDisabledTools } from "@cline/core"
@@ -7,11 +7,12 @@ import type { Controller } from ".."
 import { getToolCatalog } from "./getToolCatalog"
 import { updateToolEnabled } from "./updateToolEnabled"
 
-function makeController() {
+function makeController(workspaceRoot = process.cwd()) {
 	const handleToolSettingsChanged = vi.fn()
 	const postStateToWebview = vi.fn().mockResolvedValue(undefined)
 	const controller = {
 		getBuiltinToolAvailability: () => ({ providerId: "openai-compatible", modelId: "local-model" }),
+		workspaceManager: { getRoots: () => [workspaceRoot] },
 		handleToolSettingsChanged,
 		postStateToWebview,
 	} as unknown as Controller
@@ -40,7 +41,7 @@ describe("Customize tool catalog RPCs", () => {
 		rmSync(tempDir, { recursive: true, force: true })
 	})
 
-	it("returns the VS Code built-in tool catalog without unavailable tools", async () => {
+	it("returns the VS Code tool catalog including subagents and teams", async () => {
 		const { controller } = makeController()
 		const catalog = await getToolCatalog(controller, {} as never)
 		const ids = catalog.tools.map((tool) => tool.id)
@@ -55,13 +56,79 @@ describe("Customize tool catalog RPCs", () => {
 			"web_pages",
 			"skills",
 			"ask_question",
+			"spawn_agent",
+			"teams",
 		])
-		expect(ids).not.toContain("spawn_agent")
-		expect(ids).not.toContain("teams")
+		expect(catalog.tools.find((tool) => tool.id === "spawn_agent")?.source).toBe("builtin")
+		expect(catalog.tools.find((tool) => tool.id === "teams")?.enabled).toBe(true)
+		expect(catalog.tools.find((tool) => tool.id === "read_files")?.source).toBe("builtin")
 		expect(ids).not.toContain("tasks")
 		const webPages = catalog.tools.find((tool) => tool.id === "web_pages")
 		expect(webPages?.enabled).toBe(true)
 		expect(webPages?.toolNames).toEqual(["web_pages", "load_web_page", "search_web_page", "read_web_page_content"])
+	})
+
+	it("lists plugin tools with plugin metadata and toggles them through disabledTools", async () => {
+		const workspaceRoot = join(tempDir, "workspace")
+		const pluginDir = join(workspaceRoot, ".cline", "plugins")
+		mkdirSync(pluginDir, { recursive: true })
+		const pluginPath = join(pluginDir, "klynt-test-search.js")
+		writeFileSync(
+			pluginPath,
+			`export default {
+	name: "klynt-test-search",
+	manifest: { capabilities: ["tools"] },
+	setup(api) { api.registerTool({ name: "searxng_search", description: "Search with SearXNG", inputSchema: {}, execute: async () => "ok" }); },
+};`,
+		)
+		const { controller, handleToolSettingsChanged } = makeController(workspaceRoot)
+
+		const before = await getToolCatalog(controller, {} as never)
+		const pluginTool = before.tools.find((tool) => tool.id === "plugin:klynt-test-search:searxng_search")
+		expect(pluginTool).toMatchObject({
+			source: "plugin",
+			pluginName: "klynt-test-search",
+			enabled: true,
+			available: true,
+		})
+		expect(pluginTool?.toolNames).toEqual(["searxng_search"])
+		expect(pluginTool?.description).toBe("Search with SearXNG")
+
+		const after = await updateToolEnabled(controller, {
+			toolNames: ["searxng_search"],
+			enabled: false,
+		} as never)
+		const disabledTool = after.tools.find((tool) => tool.id === "plugin:klynt-test-search:searxng_search")
+		expect(disabledTool?.enabled).toBe(false)
+		expect(handleToolSettingsChanged).toHaveBeenCalledWith("tool settings changed: plugin:klynt-test-search:searxng_search")
+		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		expect(settings.disabledTools).toContain("searxng_search")
+	})
+
+	it("reports disabled plugins as informational rows instead of dropping them", async () => {
+		const workspaceRoot = join(tempDir, "workspace-disabled")
+		const pluginDir = join(workspaceRoot, ".cline", "plugins")
+		mkdirSync(pluginDir, { recursive: true })
+		const pluginPath = join(pluginDir, "disabled-plugin.js")
+		writeFileSync(
+			pluginPath,
+			`export default { name: "disabled-plugin", manifest: { capabilities: ["tools"] }, setup(api) { api.registerTool({ name: "disabled_tool", inputSchema: {}, execute: async () => "ok" }); } };`,
+		)
+		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		writeFileSync(
+			process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "",
+			JSON.stringify({ ...settings, disabledPlugins: [pluginPath] }),
+		)
+		const { controller } = makeController(workspaceRoot)
+		const catalog = await getToolCatalog(controller, {} as never)
+		const row = catalog.tools.find((tool) => tool.pluginName === "disabled-plugin")
+		expect(row).toMatchObject({
+			source: "plugin",
+			enabled: false,
+			available: false,
+			unsupportedReason: "Plugin is disabled.",
+		})
+		expect(catalog.tools.some((tool) => tool.id === "read_files")).toBe(true)
 	})
 
 	it("persists tool disablement in shared disabledTools and rebuilds the session", async () => {

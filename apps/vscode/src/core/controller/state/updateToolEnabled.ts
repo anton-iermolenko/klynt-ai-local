@@ -14,9 +14,9 @@ export async function updateToolEnabled(controller: Controller, request: UpdateT
 		throw new Error("At least one tool name is required")
 	}
 
-	const before = buildToolCatalog(controller)
+	const before = await buildToolCatalog(controller)
 	setDisabledTools(toolNames, !request.enabled)
-	const after = buildToolCatalog(controller)
+	const after = await buildToolCatalog(controller)
 
 	const beforeEnabled = new Map(before.tools.map((tool) => [tool.id, tool.enabled]))
 	const changedToolIds = after.tools.filter((tool) => beforeEnabled.get(tool.id) !== tool.enabled).map((tool) => tool.id)

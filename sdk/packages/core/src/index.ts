@@ -618,7 +618,7 @@ export type {
 	PluginUninstallOptions,
 	PluginUninstallResult,
 } from "./services/plugin-uninstall";
-export { uninstallPlugin } from "./services/plugin-uninstall";
+export { isPluginUninstallable, uninstallPlugin } from "./services/plugin-uninstall";
 export {
 	applyLocalModelLimits,
 	ensureCustomProvidersLoadedSync,

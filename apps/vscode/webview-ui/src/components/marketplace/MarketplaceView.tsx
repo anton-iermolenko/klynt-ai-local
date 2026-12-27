@@ -8,16 +8,7 @@ import {
 	ToggleMarketplaceLocalInstalledEntryRequest,
 } from "@shared/proto/cline/marketplace"
 import { VSCodeButton, VSCodeLink, VSCodeProgressRing, VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
-import {
-	CheckIcon,
-	DownloadIcon,
-	LoaderCircleIcon,
-	type LucideIcon,
-	PlugIcon,
-	PuzzleIcon,
-	SparklesIcon,
-	Trash2Icon,
-} from "lucide-react"
+import { CheckIcon, DownloadIcon, LoaderCircleIcon, type LucideIcon, PlugIcon, PuzzleIcon, Trash2Icon } from "lucide-react"
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { Switch } from "@/components/ui/switch"
 import { useExtensionState } from "@/context/ExtensionStateContext"
@@ -27,8 +18,9 @@ import ViewHeader from "../common/ViewHeader"
 import AddRemoteServerForm from "../mcp/configuration/tabs/add-server/AddRemoteServerForm"
 import ServersToggleList, { type MarketplaceMcpMetadata } from "../mcp/configuration/tabs/installed/ServersToggleList"
 import { entryMatchesLocalEntry, localEntryKey } from "./marketplaceMatch"
+import { PluginSettingsList } from "./PluginSettingsList"
 
-type PrimitiveType = "mcp" | "skill" | "plugin"
+type PrimitiveType = "mcp" | "plugin"
 type MarketplaceSectionType = "installed" | "marketplace"
 
 type MarketplaceViewProps = {
@@ -48,18 +40,18 @@ type PrimitiveConfig = {
 
 const PRIMITIVES: PrimitiveConfig[] = [
 	{
-		type: "skill",
-		label: "Skills",
-		singular: "skill",
-		plural: "skills",
-		title: "Skills",
+		type: "plugin",
+		label: "Plugins",
+		singular: "plugin",
+		plural: "plugins",
+		title: "Plugins",
 		description: (
 			<>
-				Reusable instruction sets that Klynt loads on demand for specific tasks, without staying in context for unrelated
-				work. Browse more at <VSCodeLink href="https://agentskills.io/">Agent Skills</VSCodeLink>.
+				Local extensions that add tools, rules, hooks, slash commands, token counters, or bundled capabilities to Klynt.
+				Manage installed plugins here or from the Klynt CLI.
 			</>
 		),
-		icon: SparklesIcon,
+		icon: PuzzleIcon,
 	},
 	{
 		type: "mcp",
@@ -75,29 +67,9 @@ const PRIMITIVES: PrimitiveConfig[] = [
 		),
 		icon: PlugIcon,
 	},
-	{
-		type: "plugin",
-		label: "Plugins",
-		singular: "plugin",
-		plural: "plugins",
-		title: "Plugins",
-		description: (
-			<>
-				<VSCodeLink href="https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/sdk/plugins.mdx">Plugins</VSCodeLink> are extensions for capabilities more
-				complex than a single MCP server or skill, including custom tools, hooks, rules, slash commands, or bundled
-				skills.
-			</>
-		),
-		icon: PuzzleIcon,
-	},
 ]
 
-// Plugins are hidden in the extension until the hub can manage the plugin process
-// (see https://github.com/cline/cline/pull/12522). MCP servers and skills are unaffected.
-const HIDDEN_PRIMITIVE_TYPES: ReadonlySet<PrimitiveType> = new Set(["plugin"])
-
-const VISIBLE_PRIMITIVES = PRIMITIVES.filter((primitive) => !HIDDEN_PRIMITIVE_TYPES.has(primitive.type))
-
+const VISIBLE_PRIMITIVES = PRIMITIVES
 const MARKETPLACE_SECTIONS: Array<{ type: MarketplaceSectionType; label: string }> = [
 	{ type: "installed", label: "Installed" },
 	{ type: "marketplace", label: "Marketplace" },
@@ -994,7 +966,7 @@ const CatalogEntryRow = ({
 	)
 }
 
-const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps) => {
+const MarketplaceView = ({ initialType = "plugin", onDone }: MarketplaceViewProps) => {
 	const { environment } = useExtensionState()
 	const [activeType, setActiveType] = useState<PrimitiveType>(initialType)
 	const [activeSection, setActiveSection] = useState<MarketplaceSectionType>("installed")
@@ -1006,7 +978,7 @@ const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps
 	const [uninstallingId, setUninstallingId] = useState<string | null>(null)
 	const [query, setQuery] = useState("")
 	const [selectedTag, setSelectedTag] = useState<string | null>(null)
-	const [loading, setLoading] = useState(true)
+	const [loading, setLoading] = useState(initialType !== "plugin")
 	const [error, setError] = useState<string | null>(null)
 
 	const refresh = useCallback(async () => {
@@ -1032,8 +1004,13 @@ const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps
 	}, [])
 
 	useEffect(() => {
-		refresh()
-	}, [refresh])
+		if (activeType === "plugin") {
+			setLoading(false)
+			setError(null)
+			return
+		}
+		void refresh()
+	}, [activeType, refresh])
 
 	useEffect(() => {
 		setActiveType(initialType)
@@ -1238,6 +1215,10 @@ const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps
 
 				<TabContent className="marketplace-content">
 					<div className="marketplace-inner">
+						{activeType === "plugin" ? (
+							<PluginSettingsList />
+						) : (
+							<>
 						<TabList
 							aria-label={`${primitive.title} sections`}
 							className="marketplace-subnav"
@@ -1323,7 +1304,9 @@ const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps
 											<div className="marketplace-search">
 												<VSCodeTextField
 													aria-label={`Search ${primitive.title}`}
-													onInput={(event) => setQuery((event.target as HTMLInputElement).value)}
+															onInput={(event) =>
+																setQuery((event.target as HTMLInputElement).value)
+															}
 													placeholder={`Search ${primitive.plural}`}
 													value={query}>
 													<span className="codicon codicon-search" slot="start" />
@@ -1350,6 +1333,8 @@ const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps
 										))}
 									</MarketplaceCatalogSection>
 								)}
+							</>
+						)}
 							</>
 						)}
 					</div>

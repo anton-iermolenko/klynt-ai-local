@@ -475,3 +475,10 @@ export {
 	resolveModelToolSettings,
 	setDisabledTools,
 } from "../../../../sdk/packages/core/src/services/global-settings"
+export { resolveDisabledPluginPaths } from "../../../../sdk/packages/core/src/services/global-settings"
+export { createCoreSettingsService } from "../../../../sdk/packages/core/src/settings/settings-service"
+export { isPluginUninstallable, uninstallPlugin } from "../../../../sdk/packages/core/src/services/plugin-uninstall"
+export { listPluginToolsWithDiagnostics } from "../../../../sdk/packages/core/src/services/plugin-tools"
+export { resolveAgentPluginPathsWithDiagnostics } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-config-loader"
+export { resolvePluginConfigSearchPaths } from "../../../../sdk/packages/shared/src/storage/paths"
+export type { PluginInitializationFailure } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-load-report"

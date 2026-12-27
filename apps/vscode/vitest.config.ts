@@ -16,6 +16,7 @@ export default defineConfig({
 			"src/services/cloud/workspace-cloud-defaults.test.ts",
 			"src/core/controller/remoteConfig/**/*.test.ts",
 			"src/core/controller/state/**/*.test.ts",
+			"src/core/controller/plugins/**/*.test.ts",
 			"src/core/controller/slash/**/*.test.ts",
 			"src/core/controller/task/newTask.test.ts",
 			"src/services/ClineClientIdentity.test.ts",

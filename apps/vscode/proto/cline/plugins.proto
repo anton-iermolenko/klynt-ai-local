@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package cline;
+
+import "cline/common.proto";
+
+option go_package = "github.com/cline/grpc-go/cline";
+option java_multiple_files = true;
+option java_package = "bot.cline.proto";
+
+service PluginsService {
+  rpc listPlugins(EmptyRequest) returns (PluginListResponse);
+  rpc setPluginEnabled(PluginToggleRequest) returns (PluginListResponse);
+  rpc uninstallPlugin(PluginUninstallRequest) returns (PluginListResponse);
+}
+
+message PluginToolInfo {
+  string name = 1;
+  optional string description = 2;
+  bool enabled = 3;
+}
+
+message PluginInfo {
+  string id = 1;
+  string name = 2;
+  string display_name = 3;
+  string path = 4;
+  // workspace | global | installed | bundled
+  string source = 5;
+  // cline | agent
+  string kind = 6;
+  bool enabled = 7;
+  // ready | disabled | failed | needs_config
+  string state = 8;
+  optional string error = 9;
+  repeated string capabilities = 10;
+  repeated PluginToolInfo tools = 11;
+  repeated string token_counters = 12;
+  bool uninstallable = 13;
+  bool is_sample = 14;
+}
+
+message PluginListResponse {
+  repeated PluginInfo plugins = 1;
+  repeated string discovery_paths = 2;
+}
+
+message PluginToggleRequest {
+  string id = 1;
+  optional string path = 2;
+  optional string name = 3;
+  bool enabled = 4;
+}
+
+message PluginUninstallRequest {
+  string id = 1;
+  optional string path = 2;
+  optional string name = 3;
+}

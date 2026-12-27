@@ -270,6 +270,10 @@ message ToolCatalogEntry {
   string description = 2;
   bool enabled = 3;
   repeated string tool_names = 4;
+  optional string source = 5; // "builtin" | "plugin"
+  optional string plugin_name = 6;
+  optional string unsupported_reason = 7;
+  optional bool available = 8;
 }
 
 message ToolCatalog {

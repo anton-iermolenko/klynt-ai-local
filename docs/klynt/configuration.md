@@ -85,8 +85,18 @@ Example:
 `disabledTools` and `tools.web_search.enabled` are the shared source of truth for per-tool enable/disable in both hosts. Per-tool auto-approve is not part of this setting.
 
 - The CLI config view writes `disabledTools` (or `tools.web_search.enabled` for `web_search`) directly.
-- VS Code exposes the same catalog under **Customize → Tools** (the Rules/Hooks/Skills/Workflows Customize surface). The catalog is built from the SDK built-in tool catalog for the VS Code host with the active mode and provider/model capability checks, so `tasks`, `spawn_agent`, and `teams` are not shown in VS Code. Each toggle sends the catalog row's `toolNames` group to the extension; the extension writes the shared settings file and requests a session rebuild with reason `tools` when the active session is idle.
+- VS Code exposes the same catalog under **Customize → Tools**. The catalog is built from the SDK built-in tool catalog for the VS Code host with the active mode and provider/model capability checks, so `read_files` and `web_search` appear alongside `spawn_agent` and `teams`; `tasks` is not shown in VS Code. Ready plugin tools (for example a configured `searxng-search` plugin's `web_search`) appear in their own plugin group with plugin metadata; a failed plugin stays visible as an unavailable row with its error, and a disabled plugin shows an informational disabled row instead of silently disappearing. Each toggle sends the catalog row's `toolNames` group to the extension; the extension writes the shared settings file and requests a session rebuild with reason `tools` when the active session is idle.
 - `web_search` is also shown in legacy VS Code feature settings; both surfaces read and write the same `tools.web_search.enabled` value.
+
+## Plugins and MCP (VS Code Customize)
+
+The Configure wrench opens **Customize** with two top-level tabs: **Plugins** and **MCP**. The former Skills marketplace tab is removed; MCP server management is unchanged.
+
+- **Plugins** lists both Klynt plugins and portable Agent Plugins with their state (`ready`, `needs config`, `disabled`, or `failed`), source, path, capabilities, tools, and token counters. A plugin that declares `tokenCounter` capability (for example `deepseek-v41-tokenizer`) appears here and in the **Customize → Tools** counting plugin selector.
+- The enable/disable toggle writes the shared `disabledPlugins` (paths) or `disabledAgentPlugins` (names) setting, so the CLI and VS Code agree; it refreshes the tool catalog and rebuilds an idle session.
+- **Uninstall** is offered only for installed plugin packages under the plugin directory (`_installed`). Local source files are never deleted from the UI: remove the file yourself or disable the plugin. Portable Agent Plugins managed outside the plugin directory are not uninstalled here.
+- `searxng-search` is bundled as a sample plugin and shows **Needs config** until a valid HTTP(S) SearXNG `baseUrl` is configured in `CLINE_SEARXNG_CONFIG` or the plugin config file; once configured, its `web_search` tool appears in **Customize → Tools**.
+- Discovery paths are shown when the list is empty: the workspace `.cline/plugins`, `~/.cline/plugins` (or `$CLINE_DIR/plugins`), and the workspace Documents `Cline/Plugins` folder.
 
 ## Chat slash commands (VS Code)
 

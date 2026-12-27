@@ -1,0 +1,161 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { setClineDir, setHomeDir } from "@cline/shared/storage"
+import { PluginToggleRequest, PluginUninstallRequest } from "@shared/proto/cline/plugins"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { Controller } from ".."
+import { listPlugins } from "./listPlugins"
+import { setPluginEnabled } from "./setPluginEnabled"
+import { uninstallPlugin } from "./uninstallPlugin"
+
+function writeMockPlugin(path: string, pluginName: string, toolName: string): void {
+	writeFileSync(
+		path,
+		`export default {\n\tname: ${JSON.stringify(pluginName)},\n\tmanifest: { capabilities: ["tools"] },\n\tsetup(api) { api.registerTool({ name: ${JSON.stringify(toolName)}, description: "Test tool", inputSchema: {}, execute: async () => "ok" }); },\n};\n`,
+	)
+}
+
+function makeController(workspaceRoot: string) {
+	const handleToolSettingsChanged = vi.fn()
+	const postStateToWebview = vi.fn().mockResolvedValue(undefined)
+	const invalidateUserInstructionService = vi.fn().mockResolvedValue(undefined)
+	const controller = {
+		workspaceManager: { getRoots: () => [workspaceRoot] },
+		handleToolSettingsChanged,
+		postStateToWebview,
+		invalidateUserInstructionService,
+	} as unknown as Controller
+	return { controller, handleToolSettingsChanged, postStateToWebview }
+}
+
+describe("Plugins Customize RPCs", () => {
+	let root: string
+	let home: string
+	let workspace: string
+	let clineDir: string
+	let pluginDir: string
+	let previousEnv: Record<string, string | undefined>
+
+	beforeEach(() => {
+		root = mkdtempSync(join(tmpdir(), "klynt-plugins-rpc-"))
+		home = join(root, "home")
+		workspace = join(root, "workspace")
+		clineDir = join(home, ".cline")
+		pluginDir = join(clineDir, "plugins")
+		mkdirSync(pluginDir, { recursive: true })
+		mkdirSync(workspace, { recursive: true })
+		previousEnv = {
+			HOME: process.env.HOME,
+			CLINE_DIR: process.env.CLINE_DIR,
+			CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
+			CLINE_GLOBAL_SETTINGS_PATH: process.env.CLINE_GLOBAL_SETTINGS_PATH,
+			CLINE_SEARXNG_CONFIG: process.env.CLINE_SEARXNG_CONFIG,
+		}
+		process.env.HOME = home
+		process.env.CLINE_DIR = clineDir
+		process.env.CLINE_DATA_DIR = join(clineDir, "data")
+		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(clineDir, "data", "settings", "global-settings.json")
+		delete process.env.CLINE_SEARXNG_CONFIG
+		setHomeDir(home)
+		setClineDir(clineDir)
+	})
+
+	afterEach(() => {
+		for (const [key, value] of Object.entries(previousEnv)) {
+			if (value === undefined) {
+				delete process.env[key]
+			} else {
+				process.env[key] = value
+			}
+		}
+		setHomeDir(previousEnv.HOME ?? "~")
+		if (previousEnv.CLINE_DIR) {
+			setClineDir(previousEnv.CLINE_DIR)
+		}
+		rmSync(root, { recursive: true, force: true })
+	})
+
+	it("lists Klynt plugins including disabled and installed entries", async () => {
+		const alphaPath = join(pluginDir, "alpha.js")
+		writeMockPlugin(alphaPath, "alpha", "alpha_tool")
+		const betaPath = join(pluginDir, "beta.js")
+		writeMockPlugin(betaPath, "beta", "beta_tool")
+		const installPath = join(pluginDir, "_installed", "local", "demo-package-123456789abc")
+		mkdirSync(join(installPath, "package"), { recursive: true })
+		writeFileSync(
+			join(installPath, "package.json"),
+			JSON.stringify({ name: "demo-package", cline: { plugins: [{ paths: ["./package/index.js"] }] } }),
+		)
+		writeMockPlugin(join(installPath, "package", "index.js"), "demo-package", "demo_tool")
+		mkdirSync(join(clineDir, "data", "settings"), { recursive: true })
+		writeFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", JSON.stringify({ disabledPlugins: [betaPath] }))
+
+		const { controller } = makeController(workspace)
+		const response = await listPlugins(controller, {} as never)
+		const byName = new Map(response.plugins.map((plugin) => [plugin.name, plugin]))
+
+		expect(byName.get("alpha")).toMatchObject({
+			kind: "cline",
+			enabled: true,
+			state: "ready",
+			source: "global",
+			uninstallable: false,
+		})
+		expect(byName.get("alpha")?.tools.map((tool) => tool.name)).toContain("alpha_tool")
+		expect(byName.get("beta")).toMatchObject({ enabled: false, state: "disabled", uninstallable: false })
+		expect(byName.get("demo-package")).toMatchObject({ enabled: true, state: "ready", uninstallable: true })
+		expect(response.discoveryPaths.some((path) => path.includes(join(".cline", "plugins")))).toBe(true)
+	})
+
+	it("toggles a plugin through shared global settings and refreshes the session", async () => {
+		const alphaPath = join(pluginDir, "alpha.js")
+		writeMockPlugin(alphaPath, "alpha", "alpha_tool")
+		const { controller, handleToolSettingsChanged, postStateToWebview } = makeController(workspace)
+		const before = await listPlugins(controller, {} as never)
+		const alpha = before.plugins.find((plugin) => plugin.name === "alpha")
+		if (!alpha) throw new Error("alpha missing")
+
+		const disabled = await setPluginEnabled(
+			controller,
+			PluginToggleRequest.create({ id: alpha.id, name: alpha.name, enabled: false }),
+		)
+		expect(disabled.plugins.find((plugin) => plugin.id === alpha.id)).toMatchObject({ enabled: false, state: "disabled" })
+		expect(handleToolSettingsChanged).toHaveBeenCalledWith("plugin settings changed: alpha")
+		expect(postStateToWebview).toHaveBeenCalledTimes(1)
+		const settings = JSON.parse(readFileSync(process.env.CLINE_GLOBAL_SETTINGS_PATH ?? "", "utf8"))
+		expect(settings.disabledPlugins).toContain(alphaPath)
+
+		const enabled = await setPluginEnabled(
+			controller,
+			PluginToggleRequest.create({ id: alpha.id, name: alpha.name, enabled: true }),
+		)
+		expect(enabled.plugins.find((plugin) => plugin.id === alpha.id)).toMatchObject({ enabled: true, state: "ready" })
+	})
+
+	it("uninstalls installed packages but refuses to delete local source files", async () => {
+		const alphaPath = join(pluginDir, "alpha.js")
+		writeMockPlugin(alphaPath, "alpha", "alpha_tool")
+		const installPath = join(pluginDir, "_installed", "local", "demo-package-123456789abc")
+		mkdirSync(join(installPath, "package"), { recursive: true })
+		writeFileSync(
+			join(installPath, "package.json"),
+			JSON.stringify({ name: "demo-package", cline: { plugins: [{ paths: ["./package/index.js"] }] } }),
+		)
+		writeMockPlugin(join(installPath, "package", "index.js"), "demo-package", "demo_tool")
+		const { controller } = makeController(workspace)
+		const before = await listPlugins(controller, {} as never)
+		const alpha = before.plugins.find((plugin) => plugin.name === "alpha")
+		const demo = before.plugins.find((plugin) => plugin.name === "demo-package")
+		if (!alpha || !demo) throw new Error("fixtures missing")
+
+		await expect(
+			uninstallPlugin(controller, PluginUninstallRequest.create({ id: alpha.id, name: alpha.name })),
+		).rejects.toThrow(`This plugin is a local source file; remove it from ${alphaPath} or disable it.`)
+		expect(existsSync(alphaPath)).toBe(true)
+
+		const after = await uninstallPlugin(controller, PluginUninstallRequest.create({ id: demo.id, name: demo.name }))
+		expect(existsSync(installPath)).toBe(false)
+		expect(after.plugins.some((plugin) => plugin.name === "demo-package")).toBe(false)
+	})
+})

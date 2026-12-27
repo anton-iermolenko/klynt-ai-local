@@ -80,8 +80,16 @@ Goals are built around a Markdown goal file and the CLI:
   enabled; `/plugins` opens Customize; `/help` opens a read-only command list.
 - Tool enable/disable is shared between hosts through the `disabledTools` and
   `tools.web_search.enabled` settings. VS Code exposes it under
-  **Customize → Tools**; the CLI exposes the same catalog in its config view.
-  Per-tool auto-approval is not part of this setting.
+  **Customize → Tools**, including `spawn_agent`, `teams`, and ready plugin tools
+  such as a configured `searxng-search` plugin's `web_search`; the CLI exposes
+  the same catalog in its config view. Per-tool auto-approval is not part of
+  this setting.
+- The VS Code **Customize** wrench shows **Plugins** and **MCP** only: the Skills
+  marketplace tab is removed, while MCP server management is unchanged. Plugins
+  can be listed, enabled/disabled (stored in `disabledPlugins` /
+  `disabledAgentPlugins`), and installed packages uninstalled; local plugin
+  source files are never deleted from the UI. Token counting plugins from the
+  provider counting settings appear in this list.
 
 ## CLI runs use explicit approvals
 

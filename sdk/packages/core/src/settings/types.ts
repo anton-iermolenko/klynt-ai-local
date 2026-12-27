@@ -52,6 +52,7 @@ export interface CorePluginContributions {
 	commands: string[];
 	mcpServers: string[];
 	providers: string[];
+	tokenCounters?: string[];
 }
 
 export interface CorePluginSettingsSnapshot {

@@ -622,6 +622,7 @@ export class CoreSettingsService {
 							commands: contribution?.commands ?? [],
 							mcpServers: contribution?.mcpServers ?? [],
 							providers: contribution?.providers ?? [],
+							tokenCounters: contribution?.tokenCounters ?? [],
 						};
 					}
 				} catch {
