@@ -85,9 +85,6 @@ export type {
 	AgentExtensionMcpEnv,
 	AgentExtensionMcpEnvValue,
 	AgentExtensionMcpServer,
-	AgentExtensionTokenCountInput,
-	AgentExtensionTokenCounter,
-	AgentExtensionTokenCountResult,
 	AgentExtensionMcpSseTransport,
 	AgentExtensionMcpStdioTransport,
 	AgentExtensionMcpStreamableHttpTransport,
@@ -97,6 +94,9 @@ export type {
 	AgentExtensionRegistry,
 	AgentExtensionRule,
 	AgentExtensionSessionContext,
+	AgentExtensionTokenCounter,
+	AgentExtensionTokenCountInput,
+	AgentExtensionTokenCountResult,
 	ContributionRegistryExtension,
 	ContributionRegistryOptions,
 	PluginManifest,
@@ -151,7 +151,6 @@ export {
 	sanitizeSurrogates,
 	toAiSdkToolResultOutput,
 } from "./llms/ai-sdk-format";
-export * from "./llms/gateway";
 export {
 	assertEngineDescriptorInvariants,
 	ENGINE_DESCRIPTOR_BY_PROVIDER_ID,
@@ -161,7 +160,6 @@ export {
 	type EngineDescriptorCapabilities,
 	type EngineDescriptorProviderId,
 	type EngineDiscoveryDescriptor,
-	engineInferenceSuffix,
 	type EngineReasoningFormat,
 	type EngineSamplingDescriptor,
 	type EngineSamplingField,
@@ -174,12 +172,14 @@ export {
 	type EngineTokenCountContextSource,
 	type EngineTokenCountDescriptor,
 	type EngineTransportAdapter,
+	engineInferenceSuffix,
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
 	isEngineDefinedSetting,
 	resolveEngineDescriptor,
 	type TokenCountKind,
 } from "./llms/engine-descriptors";
+export * from "./llms/gateway";
 export {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
@@ -210,29 +210,9 @@ export {
 	resolveLocalInferenceSettings,
 } from "./llms/local-inference";
 export {
-	clearTokenCountProbeCache,
-	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-	getTokenCountProbe,
-	MAX_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-	MIN_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-	recordTokenCountProbe,
-	resolveTokenCountMode,
-	resolveTokenEstimateCharsPerToken,
-	shouldUseNativeCountingFromProbe,
-	TOKEN_COUNT_ESTIMATE_BUFFER_TOKENS,
-	TOKEN_COUNT_EXACT_BUFFER_TOKENS,
-	TOKEN_COUNT_MODES,
-	TOKEN_COUNT_PLUGIN_TIMEOUT_MS,
-	TOKEN_COUNT_PROBE_CACHE_LIMIT,
-	TOKEN_COUNT_PROBE_RETRY_LIMIT,
-	TOKEN_COUNT_PROBE_TIMEOUT_MS,
-	type TokenCountMode,
-	type TokenCountProbeResult,
-	type TokenCountProbeStatus,
-	usesNativeTokenBudget,
-} from "./llms/token-counting";
-export {
 	COMPACTION_CHUNK_CONTEXT_RATIO,
+	COMPACTION_HISTORY_TARGET_RATIO,
+	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_TRIGGER_RATIO,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_CHUNK_SIZE_TOKENS,
@@ -246,6 +226,7 @@ export {
 	resolveAutoCompactionTargetTokens,
 	resolveCompactionDefaults,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
 } from "./llms/local-model-budget";
@@ -356,6 +337,28 @@ export {
 	ReasoningLevelSchema,
 } from "./llms/reasoning-options";
 export { serializeAbortReason } from "./llms/requests";
+export {
+	clearTokenCountProbeCache,
+	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+	getTokenCountProbe,
+	MAX_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+	MIN_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+	recordTokenCountProbe,
+	resolveTokenCountMode,
+	resolveTokenEstimateCharsPerToken,
+	shouldUseNativeCountingFromProbe,
+	TOKEN_COUNT_ESTIMATE_BUFFER_TOKENS,
+	TOKEN_COUNT_EXACT_BUFFER_TOKENS,
+	TOKEN_COUNT_MODES,
+	TOKEN_COUNT_PLUGIN_TIMEOUT_MS,
+	TOKEN_COUNT_PROBE_CACHE_LIMIT,
+	TOKEN_COUNT_PROBE_RETRY_LIMIT,
+	TOKEN_COUNT_PROBE_TIMEOUT_MS,
+	type TokenCountMode,
+	type TokenCountProbeResult,
+	type TokenCountProbeStatus,
+	usesNativeTokenBudget,
+} from "./llms/token-counting";
 export {
 	CHARS_PER_TOKEN,
 	createImageAwareReplacer,

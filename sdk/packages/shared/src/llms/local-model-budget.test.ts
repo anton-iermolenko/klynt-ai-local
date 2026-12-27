@@ -7,13 +7,17 @@ import {
 	resolveLocalInferenceSettings,
 } from "./local-inference";
 import {
+	COMPACTION_HISTORY_TARGET_RATIO,
+	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_SUMMARY_CONTEXT_RATIO,
 	DEFAULT_COMPACTION_CHUNK_SIZE_TOKENS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_LOCAL_OUTPUT_TOKENS,
+	ESTIMATED_INSTRUCTION_TOKENS,
 	resolveAutoCompactionTargetTokens,
 	resolveCompactionDefaults,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
 } from "./local-model-budget";
@@ -441,4 +445,95 @@ it("uses 128 tokens only with native preflight and 2048 when counts are estimate
 			compaction: { bufferTokens: 256 },
 		}).marginTokens,
 	).toBe(256);
+});
+
+describe("Option B target field and summarized history budget", () => {
+	it("derives the summary default from an explicit history target and honors overrides", () => {
+		expect(COMPACTION_HISTORY_TARGET_RATIO).toBe(0.375);
+		expect(COMPACTION_SUMMARIZED_HISTORY_RATIO).toBe(0.2);
+		const contextWindow = 300_000;
+		const targetField = Math.floor(contextWindow * 0.375);
+		const targetTokens = ESTIMATED_INSTRUCTION_TOKENS + targetField;
+		const b = resolveLocalModelBudget({
+			contextWindow,
+			compaction: { targetTokens },
+		});
+		expect(b.targetTokens).toBe(122_500);
+		expect(b.summaryTokens).toBe(22_500);
+		expect(b.recentTokens).toBe(90_000);
+		expect(b.historyBudgetTokens).toBe(112_500);
+		expect(
+			10_000 +
+				b.summaryTokens +
+				b.recentTokens +
+				b.maxOutputTokens +
+				b.marginTokens +
+				b.boundaryTokens +
+				b.growthTokens,
+		).toBe(contextWindow);
+
+		const raised = resolveLocalModelBudget({
+			contextWindow,
+			compaction: { targetTokens: 130_000 },
+		});
+		expect(raised.summaryTokens).toBe(24_000);
+		expect(raised.recentTokens).toBe(96_000);
+		const runtime = resolveLocalModelBudget(
+			{
+				contextWindow,
+				compaction: { targetTokens: 130_000 },
+			},
+			{ overheadTokens: 75 },
+		);
+		expect(runtime.summaryTokens).toBe(24_000);
+		expect(runtime.overheadTokens).toBe(75);
+		expect(runtime.recentTokens).toBe(105_925);
+
+		const overridden = resolveLocalModelBudget({
+			contextWindow,
+			compaction: { targetTokens: 130_000, summaryTokens: 15_000 },
+		});
+		expect(overridden.summaryTokens).toBe(15_000);
+		expect(overridden.recentTokens).toBe(105_000);
+	});
+
+	it("resolves an explicit compaction max output cap only when overridden", () => {
+		expect(
+			resolveExplicitCompactionMaxOutputTokens({
+				contextWindow: 300_000,
+				maxOutputTokens: 15_000,
+				userOverrides: ["maxOutputTokens"],
+			}),
+		).toBe(15_000);
+		expect(
+			resolveExplicitCompactionMaxOutputTokens({
+				contextWindow: 300_000,
+				maxOutputTokens: 15_000,
+				userOverrides: ["temperature"],
+			}),
+		).toBeUndefined();
+		expect(
+			resolveExplicitCompactionMaxOutputTokens({
+				contextWindow: 300_000,
+				maxOutputTokens: 15_000,
+				userOverrides: ["maxOutputTokens"],
+				disabledOverrides: ["maxOutputTokens"],
+			}),
+		).toBeUndefined();
+		expect(
+			resolveExplicitCompactionMaxOutputTokens({
+				contextWindow: 300_000,
+				maxOutputTokens: 15_000,
+				serverDefaults: { contextWindow: 300_000, maxOutputTokens: 15_000 },
+			}),
+		).toBeUndefined();
+		expect(
+			resolveExplicitCompactionMaxOutputTokens({
+				contextWindow: 300_000,
+				maxOutputTokens: 9_000,
+				serverDefaults: { contextWindow: 300_000, maxOutputTokens: 15_000 },
+			}),
+		).toBe(9_000);
+		expect(resolveExplicitCompactionMaxOutputTokens(undefined)).toBeUndefined();
+	});
 });

@@ -11,6 +11,9 @@ export const DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS = 128;
 export { DEFAULT_LOCAL_OUTPUT_TOKENS } from "./local-inference";
 export const ESTIMATED_INSTRUCTION_TOKENS = 10_000;
 export const COMPACTION_TRIGGER_RATIO = 0.9;
+export const COMPACTION_HISTORY_TARGET_RATIO = 0.375;
+export const COMPACTION_SUMMARIZED_HISTORY_RATIO = 0.2;
+// Kept for callers that describe the default summary share of context.
 export const COMPACTION_SUMMARY_CONTEXT_RATIO = 0.075;
 export const COMPACTION_RECENT_CONTEXT_RATIO = 0.3;
 export const COMPACTION_CHUNK_CONTEXT_RATIO = 0.1;
@@ -35,15 +38,18 @@ export function resolveDefaultCompactionChunkSizeTokens(
 }
 
 export function resolveCompactionDefaults(contextWindow: number) {
+	// Option B: the editable target field is the history target (excluding the
+	// instruction allowance); summarized history defaults to 20% of that
+	// history target and raw recent history takes the remainder.
+	const historyBudgetTokens = Math.max(
+		1,
+		Math.floor(contextWindow * COMPACTION_HISTORY_TARGET_RATIO),
+	);
 	const summaryTokens = Math.max(
 		1,
-		Math.floor(contextWindow * COMPACTION_SUMMARY_CONTEXT_RATIO),
+		Math.floor(historyBudgetTokens * COMPACTION_SUMMARIZED_HISTORY_RATIO),
 	);
-	const recentTokens = Math.max(
-		0,
-		Math.floor(contextWindow * COMPACTION_RECENT_CONTEXT_RATIO),
-	);
-	const historyBudgetTokens = summaryTokens + recentTokens;
+	const recentTokens = Math.max(0, historyBudgetTokens - summaryTokens);
 	return {
 		summaryTokens,
 		recentTokens,
@@ -53,6 +59,44 @@ export function resolveCompactionDefaults(contextWindow: number) {
 			resolveDefaultLocalOutputTokens(contextWindow) ??
 			DEFAULT_LOCAL_OUTPUT_TOKENS,
 	};
+}
+
+/**
+ * Explicit compaction-profile output cap. Defaulted max output follows the
+ * summarized-history budget instead of the execution profile's normal output
+ * allowance. Provenance comes from userOverrides; legacy slots without
+ * provenance only keep a cap that differs from the inherited normal default.
+ */
+export function resolveExplicitCompactionMaxOutputTokens(
+	settings:
+		| Pick<
+				LocalInferenceSettings,
+				| "contextWindow"
+				| "maxOutputTokens"
+				| "serverDefaults"
+				| "userOverrides"
+				| "disabledOverrides"
+		  >
+		| undefined,
+	activeContextWindow?: number,
+): number | undefined {
+	if (!settings) return undefined;
+	const value = settings.maxOutputTokens;
+	if (!Number.isSafeInteger(value) || (value as number) <= 0) return undefined;
+	if ((settings.disabledOverrides ?? []).includes("maxOutputTokens"))
+		return undefined;
+	if (settings.userOverrides !== undefined) {
+		return settings.userOverrides.includes("maxOutputTokens")
+			? value
+			: undefined;
+	}
+	const inheritedDefault =
+		settings.serverDefaults?.maxOutputTokens ??
+		resolveDefaultLocalOutputTokens(
+			activeContextWindow ?? settings.contextWindow,
+		) ??
+		DEFAULT_LOCAL_OUTPUT_TOKENS;
+	return value === inheritedDefault ? undefined : value;
 }
 
 /** Thinking is included in normal output, so reserve it only once. */
@@ -138,6 +182,7 @@ export function resolveLocalModelBudget(
 			"Compaction notesToMerge must be a whole number from 2 to 8",
 		);
 	const defaults = resolveCompactionDefaults(contextWindow);
+	const overheadTokens = options.overheadTokens ?? ESTIMATED_INSTRUCTION_TOKENS;
 	const targetTokens =
 		settings.compaction?.targetTokens ??
 		Math.min(defaults.targetTokens, hardCapTokens);
@@ -147,9 +192,17 @@ export function resolveLocalModelBudget(
 		throw new Error(
 			`Compaction target exceeds the calculated hard cap (${hardCapTokens} tokens).`,
 		);
+	const historyTargetTokens =
+		settings.compaction?.targetTokens !== undefined
+			? Math.max(0, targetTokens - ESTIMATED_INSTRUCTION_TOKENS)
+			: defaults.historyBudgetTokens;
+	const defaultSummaryTokens = Math.max(
+		1,
+		Math.floor(historyTargetTokens * COMPACTION_SUMMARIZED_HISTORY_RATIO),
+	);
 	const summaryTokens =
 		settings.compaction?.summaryTokens ??
-		Math.min(defaults.summaryTokens, Math.max(1, targetTokens - 1));
+		Math.min(defaultSummaryTokens, Math.max(1, targetTokens - 1));
 	if (!Number.isSafeInteger(summaryTokens) || summaryTokens <= 0)
 		throw new Error(
 			"Summarized history budget must be a positive whole number.",
@@ -158,7 +211,6 @@ export function resolveLocalModelBudget(
 		throw new Error(
 			"Summarized history budget must be smaller than the compaction target.",
 		);
-	const overheadTokens = options.overheadTokens ?? ESTIMATED_INSTRUCTION_TOKENS;
 	const recentTokens = Math.max(
 		0,
 		targetTokens - summaryTokens - overheadTokens,

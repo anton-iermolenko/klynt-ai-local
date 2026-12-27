@@ -1,5 +1,5 @@
 import { ProviderConfigResponse } from "@shared/proto/cline/models"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
 
@@ -82,65 +82,91 @@ beforeEach(() => {
 })
 
 describe("token counting section", () => {
-	it("shows present status and hints from the count probe", async () => {
-		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn(async () => undefined)} />)
-		expect(await screen.findByText(/Counting present \(exact input tokens; default margin 128 tokens\)/)).toBeInTheDocument()
-		expect(probe).toHaveBeenCalledTimes(1)
-		expect(screen.getByLabelText("Token counting mode")).toHaveValue("auto")
-	})
-
-	it("shows not supported fallbacks and lets the user choose the counting plugin", async () => {
-		probe.mockResolvedValueOnce({
-			status: "not_supported",
-			httpStatus: 404,
-			elapsedMs: 7,
-			engine: "qengine",
-		} as never)
+	it("shows fixed Native and editable margin for descriptor-native engines without probing", async () => {
 		const write = vi.fn(async () => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		expect(await screen.findByText(/Counting not supported by this endpoint/)).toBeInTheDocument()
-		expect(await screen.findByRole("option", { name: /DeepSeek v4.1 Tokenizer/ })).toBeInTheDocument()
-		fireEvent.change(screen.getByLabelText("Counting plugin"), { target: { value: "deepseek-v41" } })
+		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Reasoning effort")).toBeEnabled()
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		expect(screen.getByTestId("token-counting-section")).toBeInTheDocument()
+		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
+		expect(screen.queryByTestId("token-counting-probe-button")).not.toBeInTheDocument()
+		expect(probe).not.toHaveBeenCalled()
+		const margin = screen.getByLabelText("Counting Margin (tokens)")
+		expect(margin).toHaveValue(128)
+		fireEvent.change(margin, { target: { value: "64" } })
+		fireEvent.blur(margin)
 		await waitFor(() => expect(write).toHaveBeenCalled())
+		expect(parse(write.mock.calls[0]?.[0]).compaction.bufferTokens).toBe(64)
+	})
+
+	it("lets the user choose the counting plugin for non-native engines without probing", async () => {
+		const write = vi.fn(async () => undefined)
+		const generic = ProviderConfigResponse.create({
+			...config(),
+			providerId: "openai-compatible",
+		})
+		render(<LocalInferenceSettingsForm config={generic} selectedModelId="A" write={write} />)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		const mode = screen.getByRole("combobox", { name: "Token counting mode" })
+		expect(mode).toHaveValue("auto")
+		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
+		await waitFor(() => expect(plugins).toHaveBeenCalled())
+		await act(async () => {})
+		fireEvent.change(mode, { target: { value: "plugin" } })
+		await waitFor(() => expect(write).toHaveBeenCalled())
+		expect(await screen.findByRole("option", { name: /DeepSeek v4.1 Tokenizer/ })).toBeInTheDocument()
 		expect(parse(write.mock.calls[0]?.[0])).toMatchObject({
 			tokenCountMode: "plugin",
 			tokenCounterPlugin: "deepseek-v41",
 		})
+		await waitFor(() => expect(screen.getByLabelText("Counting plugin")).toBeEnabled())
+		fireEvent.change(screen.getByLabelText("Counting plugin"), { target: { value: "deepseek-v41" } })
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+		expect(parse(write.mock.calls[1]?.[0])).toMatchObject({
+			tokenCountMode: "plugin",
+			tokenCounterPlugin: "deepseek-v41",
+		})
+		expect(probe).not.toHaveBeenCalled()
 	})
 
-	it("persists editable characters per token within 1-16", async () => {
+	it("persists editable characters per token within 1-16 for Fixed estimate", async () => {
 		const write = vi.fn(async () => undefined)
-		render(
-			<LocalInferenceSettingsForm
-				config={config({ ...base, inputTokenCounting: false })}
-				selectedModelId="A"
-				write={write}
-			/>,
-		)
+		const generic = ProviderConfigResponse.create({
+			...config(),
+			providerId: "openai-compatible",
+			localInferenceCompactionJson: JSON.stringify({ ...base, tokenCountMode: "estimate" }),
+		})
+		render(<LocalInferenceSettingsForm config={generic} selectedModelId="A" write={write} />)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		const input = screen.getByLabelText("Characters per token (fixed estimate)")
 		fireEvent.change(input, { target: { value: "7" } })
 		fireEvent.blur(input)
 		await waitFor(() => expect(write).toHaveBeenCalled())
 		expect(parse(write.mock.calls[0]?.[0]).tokenEstimateCharsPerToken).toBe(7)
+		expect(parse(write.mock.calls[0]?.[0]).tokenCountMode).toBe("estimate")
+		expect(probe).not.toHaveBeenCalled()
 	})
 })
 
 describe("compaction retry prompt section", () => {
-	it("shows toggle, edit and reset controls in compaction settings", async () => {
+	it("shows the styled retry row with switch, pencil edit and trash reset in compaction settings", async () => {
 		const write = vi.fn(async () => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		expect(screen.queryByTestId("compaction-retry-prompt-section")).not.toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(await screen.findByTestId("compaction-retry-prompt-section")).toBeInTheDocument()
-		const toggle = await screen.findByLabelText("Override compaction retry prompt")
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+		const toggle = await screen.findByRole("switch", { name: "Override compaction retry prompt" })
 		fireEvent.click(toggle)
 		await waitFor(() => expect(setRetry).toHaveBeenCalled())
-		fireEvent.click(screen.getByRole("button", { name: "Edit" }))
-		await waitFor(() => expect(editRetry).toHaveBeenCalled())
+		await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"))
 		const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
-		fireEvent.click(screen.getByRole("button", { name: "Reset to built-in" }))
+		fireEvent.click(screen.getByRole("button", { name: "Reset to built-in prompt" }))
 		await waitFor(() => expect(resetRetry).toHaveBeenCalled())
 		confirm.mockRestore()
+		fireEvent.click(screen.getByRole("button", { name: "Edit compaction retry prompt" }))
+		await waitFor(() => expect(editRetry).toHaveBeenCalled())
 		expect(screen.getByText(/File:/)).toHaveTextContent("/tmp/data/prompts/compaction-retry.md")
 	})
 })

@@ -6,6 +6,7 @@ import {
 	estimateTokens,
 	type MessageWithMetadata,
 	resolveEffectiveMaxInputTokens,
+	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	usesNativeTokenBudget,
 } from "@cline/shared";
@@ -951,22 +952,29 @@ export function resolveSummarizerConfig(options: {
 }): ProviderConfig {
 	const summarizer = options.summarizer;
 	const withSummarizerDefaults = (config: ProviderConfig): ProviderConfig => {
-		const summaryTokens = Math.min(
-			options.summaryTokens ?? resolveSummaryMaxOutputTokens(config),
+		const requestedSummaryTokens =
+			options.summaryTokens ?? resolveSummaryMaxOutputTokens(config);
+		const explicitCompactionCap =
 			config.localInference?.profileId === "p2"
-				? (config.localInference.maxOutputTokens ?? Infinity)
-				: Infinity,
-		);
+				? resolveExplicitCompactionMaxOutputTokens(
+						config.localInference,
+						config.localInference.contextWindow,
+					)
+				: undefined;
+		// The compaction profile's Max Output tokens defaults to the
+		// summarized-history budget (not the execution profile's normal output).
+		// An explicit override replaces the default summarizer generation allowance.
+		const maxOutputTokens = explicitCompactionCap ?? requestedSummaryTokens;
 		const summaryInputTokens = config.localInference
 			? resolveLocalInferenceInputTokens({
 					contextWindow: config.localInference.contextWindow,
-					maxOutputTokens: summaryTokens,
+					maxOutputTokens,
 					nativeCounting: usesNativeTokenBudget(config.localInference),
 				})
 			: undefined;
 		return {
 			...config,
-			maxOutputTokens: summaryTokens,
+			maxOutputTokens,
 			// Native entries carry the configured normal-output cap; project an independent cap for this summary request only.
 			...(config.localInference && options.summaryTokens !== undefined
 				? {
@@ -974,7 +982,7 @@ export function resolveSummarizerConfig(options: {
 						modelInfo: config.modelInfo
 							? {
 									...config.modelInfo,
-									maxTokens: summaryTokens,
+									maxTokens: maxOutputTokens,
 									maxInputTokens: summaryInputTokens,
 								}
 							: undefined,
@@ -984,7 +992,7 @@ export function resolveSummarizerConfig(options: {
 								...config.knownModels?.[config.modelId],
 								id: config.modelId,
 								contextWindow: config.localInference.contextWindow,
-								maxTokens: summaryTokens,
+								maxTokens: maxOutputTokens,
 								maxInputTokens: summaryInputTokens,
 							},
 						},
@@ -995,7 +1003,7 @@ export function resolveSummarizerConfig(options: {
 				? {
 						localInference: {
 							...config.localInference,
-							maxOutputTokens: summaryTokens,
+							maxOutputTokens,
 							// The summary is a standalone request. Its output allowance
 							// must not revalidate normal-turn compaction targets against
 							// a different output reservation; retain only counting policy.

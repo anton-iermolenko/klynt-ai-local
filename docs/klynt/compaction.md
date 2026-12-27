@@ -64,15 +64,17 @@ schema and validation rules.
 ## How the context budget is calculated
 
 A known context size is required for local model profiles, either reported by
-discovery or entered manually. Native-counting providers use the provider's
-input token count before the request, after a non-blocking count-endpoint
-probe (`present` uses native counting with a 128-token default margin;
-`not_supported` offers a fixed estimate with editable characters per token or
-a counting plugin). Generic OpenAI-compatible and Anthropic-compatible
-endpoints estimate complete requests locally and also use provider-reported
-usage as feedback. If provider usage shows the estimator is
-undercounting, Klynt conservatively scales the budget down for subsequent
-requests.
+discovery or entered manually. Engine descriptors decide counting: engines with
+a native count-only endpoint (`ninfer-all`, `qengine`, `seppia`, `omlx`, `vllm`,
+`llamacpp`) count automatically with a fixed **Native** mode and a 128-token
+default margin, without probing. Generic engines (`openai-compatible`,
+`anthropic-compatible`, `ollama`, `lmstudio`) and LiteLLM estimate complete
+requests locally by default (2,048-token default margin) and can optionally use
+a counting plugin; LiteLLM's bounded server counter is opt-in through legacy
+configuration but Auto behaves as the fixed estimate. Token counting lives in
+the **Compaction** tab's **Advanced settings**. If provider usage shows the
+estimator is undercounting, Klynt conservatively scales the budget down for
+subsequent requests.
 
 ![Context allocation and thresholds for an illustrative 100,000-token native model request](../../assets/docs/context-budget.png)
 
@@ -89,15 +91,19 @@ shared budget calculation:
   with the default 5% output allowance (5,000 tokens) and native counting this
   is 81,537 tokens.
 - **Preferred checkpoint:** estimated instruction and tool overhead (10K
-  preview) plus the history budget (`7.5%` summarized history plus `30%`
-  recent suffix, inclusive, i.e. `37.5%` of context). At 100K this is 47,500
-  tokens (`10,000 + 7,500 + 30,000`), bounded by the hard cap unless explicitly
-  configured within it. This additive value is the **compaction target
-  subtotal** (68.75% of context at 32K, 42.3% at 208K; the 10,000 instruction
-  preview is additive, not a percentage of the context window). The old
-  context breakdown and editable target/summary fields are no longer shown in
-  the VS Code panel; a small-context warning still reports when the subtotal
-  is smaller than the instruction allowance plus summarized history.
+  preview) plus the history budget (`20%` summarized history and the remaining
+  recent suffix of the history target, where the default history target is
+  `37.5%` of context). At 100K the history target is 37,500 tokens (`7,500`
+  summarized history + `30,000` recent suffix) and the **compaction target
+  subtotal** is 47,500 tokens (`10,000 + 37,500`), bounded by the hard cap
+  unless explicitly configured within it. This additive value is the
+  **compaction target subtotal** (68.75% of context at 32K, 42.3% at 208K; the
+  10,000 instruction preview is additive, not a percentage of the context
+  window). The VS Code **Compaction** tab exposes **Compaction: Target tokens**
+  as the history target excluding the 10,000-token instruction allowance
+  (stored `compaction.targetTokens` remains the subtotal) and **Compaction:
+  Summarized History Budget**, which defaults to `20%` of Target tokens until
+  overridden. A 12-row **Context budget breakdown** shows the allocation.
 - **Growth after a checkpoint:** the input trigger minus the preferred target;
   this already includes the iteration reserve rather than adding it again.
 
@@ -106,15 +112,24 @@ percentages of the profile context window `C`, rounded with integer `floor`,
 with no anchor interpolation. Non-local cloud providers keep their existing
 automatic compaction target curve unless a target is explicitly configured:
 
-- summarized history: `max(1, floor(0.075 × C))`
-- recent suffix: `max(0, floor(0.30 × C))`
-- history budget: summarized history + recent suffix (37.5% of `C` inclusive)
+- summarized history: `20%` of the history target; by default the history
+  target is `floor(0.375 × C)` and summarized history is
+  `max(1, floor(0.075 × C))`, while an explicit target derives summarized
+  history from 20% of `targetTokens - 10,000` until overridden
+- recent suffix: remainder of the history target (`max(0, targetTokens - 10,000
+  - summaryTokens)`), which default to `max(0, floor(0.30 × C))`
+- history budget / UI Target tokens: summarized history + recent suffix (`37.5%`
+  of `C` by default); **Compaction: Target tokens** displays this history
+  target while stored `compaction.targetTokens` is the subtotal
 - target subtotal: estimated instruction/tool overhead (10,000) + history budget
 - default normal output: `max(1, floor(0.05 × C))`; thinking cap stays 65% of
-  that normal output when thinking is enabled
+  that normal output when thinking is enabled. **Max Output tokens** in
+  Compaction Advanced defaults to the current Summarized History Budget until
+  explicitly overridden, and an explicit override caps summarizer generation
 - default chunk size: `max(12,000, floor(0.10 × C))` (used only when chunk size
   is not explicitly configured)
-- default notes-to-merge group size: 3 (accepted range 2–8)
+- default notes-to-merge group size: 3 (minimum 2; the UI does not display a
+  maximum, while the stored schema accepts 2–8)
 
 | Context window | Summarized history | Recent suffix | History budget | Target subtotal | Normal output | Thinking cap |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -223,16 +238,22 @@ explicit values remain overrides.
 - Local model profiles can set `localInference.compaction` values
   (`bufferTokens`, `targetTokens`, `summaryTokens`, `maxTargetTokens`,
   `preserveRecentTokens`, `chunkSizeTokens` and `notesToMerge`). VS Code's
-  **Compaction** tab opens the shared `p2` slot without changing the
-  active execution profile. It shows the history summary output allowance as
-  read-only (fixed to `7.5%` of the selected profile's context), exposes chunk
-  size (default `max(12,000, 10% × C)`) and notes to merge (default 3), keeps
-  sampling parameters the engine accepts editable (engine-defined settings from
+  **Compaction** tab opens the shared `p2` slot without changing the active
+  execution profile. It exposes editable **Compaction: Target tokens** (history
+  target excluding the 10,000-token instruction allowance; stored
+  `compaction.targetTokens` remains the subtotal), editable **Compaction:
+  Summarized History Budget** (defaults to 20% of Target tokens until
+  overridden) and the 12-row **Context budget breakdown**. A collapsed
+  **Advanced settings** section lists, in order, Raw History Compaction Chunk
+  Size, Max Output tokens (defaulting to the summarized-history budget),
+  Notes to merge (default 3, minimum 2), capability-gated **Token counting**
+  (fixed Native with editable margin for native engines; Auto, Fixed estimate
+  chars-per-token or plugin for non-native engines; no probe button),
+  the styled **Compaction retry prompt** row (icon, label, info tooltip,
+  switch, pencil edit and trash reset), read-only thinking-off forcing
+  parameters, and **Sampling & penalties** last. Engine-defined settings from
   the descriptor table in [configuration.md](configuration.md#engine-descriptor-contract)
-  are hidden), and lists the provider-specific thinking-off forcing parameters
-  read-only. The misleading target/summarized-history input
-  fields and the context breakdown were removed; the counting margin is
-  `bufferTokens`.
+  are hidden. The CLI edits the same JSON keys directly.
 - The task header's context-window display shows current usage and, when
   reported, the auto-compaction threshold. It is a display, not an on/off
   switch.

@@ -88,6 +88,8 @@ vi.mock("@radix-ui/react-tooltip", () => ({
 
 vi.mock("@/components/ui/tooltip", () => ({
 	Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+	TooltipContent: () => null,
+	TooltipTrigger: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }))
 
 vi.mock("@vscode/webview-ui-toolkit/react", () => ({

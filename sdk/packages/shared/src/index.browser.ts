@@ -118,7 +118,6 @@ export {
 	sanitizeSurrogates,
 	toAiSdkToolResultOutput,
 } from "./llms/ai-sdk-format";
-export * from "./llms/gateway";
 export {
 	assertEngineDescriptorInvariants,
 	ENGINE_DESCRIPTOR_BY_PROVIDER_ID,
@@ -128,7 +127,6 @@ export {
 	type EngineDescriptorCapabilities,
 	type EngineDescriptorProviderId,
 	type EngineDiscoveryDescriptor,
-	engineInferenceSuffix,
 	type EngineReasoningFormat,
 	type EngineSamplingDescriptor,
 	type EngineSamplingField,
@@ -141,12 +139,14 @@ export {
 	type EngineTokenCountContextSource,
 	type EngineTokenCountDescriptor,
 	type EngineTransportAdapter,
+	engineInferenceSuffix,
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
 	isEngineDefinedSetting,
 	resolveEngineDescriptor,
 	type TokenCountKind,
 } from "./llms/engine-descriptors";
+export * from "./llms/gateway";
 export {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
@@ -178,6 +178,8 @@ export {
 } from "./llms/local-inference";
 export {
 	COMPACTION_CHUNK_CONTEXT_RATIO,
+	COMPACTION_HISTORY_TARGET_RATIO,
+	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_TRIGGER_RATIO,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_CHUNK_SIZE_TOKENS,
@@ -191,6 +193,7 @@ export {
 	resolveAutoCompactionTargetTokens,
 	resolveCompactionDefaults,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
 } from "./llms/local-model-budget";
