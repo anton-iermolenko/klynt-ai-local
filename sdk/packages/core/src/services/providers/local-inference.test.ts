@@ -6,6 +6,7 @@ import {
 	resolveLocalModelBudget,
 } from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveSummarizerConfig } from "../../extensions/context/compaction-shared";
 import { ProviderSettingsManager } from "../storage/provider-settings-manager";
 import {
 	discoverLocalInferenceModels,
@@ -295,11 +296,14 @@ describe("native per-model configuration slots", () => {
 		const summary = store.getLocalModelProfileConfig(active, "p2");
 		expect(summary.localInference).toMatchObject({
 			contextWindow: 150000,
-			maxOutputTokens: 8000,
+			maxOutputTokens: 7500,
 			temperature: 0.4,
 			profileId: "p2",
 			thinking: false,
 		});
+		expect(summary.localInference?.userOverrides ?? []).not.toContain(
+			"maxOutputTokens",
+		);
 		expect(store.getLocalModelProfileId("vllm")).toBe("p1");
 		expect(store.getProviderSettings("vllm")?.localInference?.temperature).toBe(
 			0.9,
@@ -410,9 +414,14 @@ describe("native per-model configuration slots", () => {
 			store.saveProviderSettings(store.getProviderSettings(provider), {
 				localModelProfile: slot,
 			});
-		const saveCompaction = (patch: Record<string, unknown>) =>
+		const saveCompaction = (patch: {
+			localInference?: Record<string, unknown>;
+		}) =>
 			store.saveProviderSettings(
-				{ ...store.getProviderSettings(provider), ...patch },
+				{
+					...store.getProviderSettings(provider),
+					localInference: patch.localInference ?? {},
+				},
 				{ localModelProfileSlot: "p2" },
 			);
 		activate("p1");
@@ -485,6 +494,138 @@ describe("native per-model configuration slots", () => {
 		expect(JSON.stringify(entry.localModelProfiles)).not.toContain(
 			"fixture-secret",
 		);
+	});
+	it("preserves the first non-empty Compaction save when the p2 slot is missing", () => {
+		const store = manager();
+		store.saveProviderSettings({
+			provider: "vllm",
+			model: "A",
+			baseUrl: "http://fixture/v1",
+			localInference: {
+				contextWindow: 150000,
+				maxOutputTokens: 8000,
+				temperature: 0.4,
+			},
+		});
+		store.saveProviderSettings(store.getProviderSettings("vllm"), {
+			localModelProfile: "p1",
+		});
+		store.saveProviderSettings({
+			...store.getProviderSettings("vllm"),
+			localInference: {
+				contextWindow: 150000,
+				maxOutputTokens: 16000,
+				temperature: 0.7,
+				userOverrides: ["maxOutputTokens"],
+			},
+		});
+		expect(store.getLocalModelProfileId("vllm")).toBe("p1");
+		store.saveProviderSettings(
+			{
+				...store.getProviderSettings("vllm"),
+				localInference: {
+					compaction: {
+						targetTokens: 61000,
+						summaryTokens: 12000,
+						chunkSizeTokens: 15000,
+						notesToMerge: 4,
+					},
+					userOverrides: [
+						"compaction.targetTokens",
+						"compaction.summaryTokens",
+						"compaction.chunkSizeTokens",
+						"compaction.notesToMerge",
+					],
+				},
+			},
+			{ localModelProfileSlot: "p2" },
+		);
+		expect(store.getLocalModelProfileId("vllm")).toBe("p1");
+		const entry = store.read().providers.vllm;
+		const slot = Object.values(entry.localModelProfileSlots ?? {})[0];
+		expect(slot?.selected).toBe("p1");
+		expect(slot?.p2).toMatchObject({
+			contextWindow: 150000,
+			temperature: 0.4,
+			compaction: {
+				targetTokens: 61000,
+				summaryTokens: 12000,
+				chunkSizeTokens: 15000,
+				notesToMerge: 4,
+			},
+			userOverrides: [
+				"compaction.targetTokens",
+				"compaction.summaryTokens",
+				"compaction.chunkSizeTokens",
+				"compaction.notesToMerge",
+			],
+		});
+		// Inherited execution output allowance/provenance is not copied into p2.
+		expect(slot?.p2?.maxOutputTokens).toBeUndefined();
+		expect(slot?.p2?.userOverrides).not.toContain("maxOutputTokens");
+		expect(
+			store.getLocalModelProfileConfig(store.getProviderConfig("vllm")!, "p2")
+				.localInference?.compaction,
+		).toMatchObject({ targetTokens: 61000, summaryTokens: 12000 });
+		store.saveProviderSettings(store.getProviderSettings("vllm"), {
+			localModelProfile: "default",
+		});
+		expect(store.getProviderSettings("vllm")?.localInference).toMatchObject({
+			temperature: 0.4,
+			maxOutputTokens: 8000,
+		});
+		store.saveProviderSettings(store.getProviderSettings("vllm"), {
+			localModelProfile: "p1",
+		});
+		expect(store.getProviderSettings("vllm")?.localInference).toMatchObject({
+			temperature: 0.7,
+			maxOutputTokens: 16000,
+		});
+		const fresh = new ProviderSettingsManager({
+			filePath: store.getFilePath(),
+		});
+		expect(fresh.getLocalModelProfileId("vllm")).toBe("p1");
+		expect(
+			fresh.getLocalModelProfileConfig(fresh.getProviderConfig("vllm")!, "p2")
+				.localInference?.compaction,
+		).toMatchObject({ targetTokens: 61000, summaryTokens: 12000 });
+	});
+	it("does not inherit execution maxOutputTokens as an explicit p2 summarizer cap", () => {
+		for (const includeOverrides of [true, false]) {
+			const store = manager();
+			store.saveProviderSettings({
+				provider: "vllm",
+				model: "A",
+				baseUrl: "http://fixture/v1",
+				localInference: {
+					contextWindow: 300000,
+					maxOutputTokens: 16000,
+					temperature: 0.5,
+					...(includeOverrides
+						? { userOverrides: ["maxOutputTokens", "temperature"] }
+						: {}),
+				},
+			});
+			const p2 = store.getLocalModelProfileConfig(
+				store.getProviderConfig("vllm")!,
+				"p2",
+			);
+			expect(p2.localInference?.temperature).toBe(0.5);
+			expect(p2.localInference?.userOverrides ?? []).not.toContain(
+				"maxOutputTokens",
+			);
+			const slot = Object.values(
+				store.read().providers.vllm.localModelProfileSlots ?? {},
+			)[0];
+			expect(slot?.p2?.maxOutputTokens).toBeUndefined();
+			expect(slot?.p2?.userOverrides ?? []).not.toContain("maxOutputTokens");
+			expect(
+				resolveSummarizerConfig({
+					activeProviderConfig: p2,
+					summaryTokens: 22500,
+				}).maxOutputTokens,
+			).toBe(22500);
+		}
 	});
 	it("rejects invalid slots or activation without context before modifying persisted state", () => {
 		const store = manager();

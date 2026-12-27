@@ -551,7 +551,15 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 			),
 			...patch.localInference,
 		}
-		resolveLocalModelBudget(next.localInference as import("@cline/shared").LocalInferenceSettings)
+		const existingLocalInference = existing.localInference as import("@cline/shared").LocalInferenceSettings | undefined
+		const existingContextWindow =
+			existingLocalInference?.contextWindow ??
+			(typeof existing.contextWindow === "number" ? existing.contextWindow : undefined)
+		const localInferenceForValidation = next.localInference as import("@cline/shared").LocalInferenceSettings
+		resolveLocalModelBudget({
+			...(compactionProfileEdit && existingContextWindow !== undefined ? { contextWindow: existingContextWindow } : {}),
+			...localInferenceForValidation,
+		})
 	}
 
 	for (const key of ["apiKey", "baseUrl", "apiLine", "headers", "region", "auth", "extras"] as const) {

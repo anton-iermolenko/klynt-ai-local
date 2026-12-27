@@ -74,11 +74,12 @@ Marketplace.
 
 ### Optional SearXNG web search
 
-SearXNG is not bundled with Klynt. Install the optional plugin separately from
-the standalone `searxng/*` GitHub release (for example through the Homebrew
-formula `klynt-searxng`, or with `klynt-searxng install-plugin`); see
-[web research](docs/sdk/web-research.mdx). The bundled DeepSeek v4.1 tokenizer
-sample ships with Klynt.
+SearXNG is not bundled with Klynt. The standalone `searxng/*` GitHub release,
+Homebrew formula `klynt-searxng`, and `klynt-searxng install-plugin` installer
+are planned names and are not published yet. Until then, copy
+`sdk/examples/plugins/searxng-search.ts` into your plugin directory so it
+appears in **Plugins**; see [web research](docs/sdk/web-research.mdx). The
+bundled DeepSeek v4.1 tokenizer sample ships with Klynt.
 
 ## Documentation
 

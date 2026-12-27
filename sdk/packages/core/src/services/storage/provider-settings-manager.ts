@@ -345,6 +345,9 @@ export class ProviderSettingsManager {
 						? LocalModelProfileIdSchema.parse(options.localModelProfileSlot)
 						: selected;
 				const compactionSlotEdit = targetSlot === COMPACTION_MODEL_PROFILE_ID;
+				const missingCompactionSlot =
+					compactionSlotEdit && !slots[COMPACTION_MODEL_PROFILE_ID];
+				const submittedLocalInference = validatedSettings.localInference;
 				const modelChanged = oldKey !== key;
 				const slotChanged = targetSlot !== slots.selected;
 				const defaults = () =>
@@ -368,11 +371,21 @@ export class ProviderSettingsManager {
 								: {}),
 						},
 					);
-				if (
+				if (missingCompactionSlot) {
+					// Seed a missing Compaction slot from Default, then overlay the
+					// submitted p2 patch (or full legacy settings) so the first
+					// Compaction save is not discarded.
+					validatedSettings.localInference = {
+						...stripInheritedCompactionOutput(defaults()),
+						...structuredClone(submittedLocalInference ?? {}),
+					};
+					delete validatedSettings.reasoning;
+					delete validatedSettings.maxTokens;
+					delete validatedSettings.contextWindow;
+				} else if (
 					(modelChanged && oldKey !== undefined) ||
 					(slotChanged && !compactionSlotEdit) ||
-					(compactionSlotEdit && !slots[COMPACTION_MODEL_PROFILE_ID]) ||
-					!validatedSettings.localInference
+					!submittedLocalInference
 				) {
 					validatedSettings.localInference = structuredClone(
 						targetSlot === "default"
@@ -633,13 +646,18 @@ export class ProviderSettingsManager {
 				: profileId === "default"
 					? defaultSettings
 					: slots?.[profileId];
+		const missingCompactionSlot =
+			profileId === COMPACTION_MODEL_PROFILE_ID && !slots?.[profileId];
+		const seed = saved ?? defaultSettings;
 		const settings = applyLocalModelProfile(
 			{
 				...(getEngineDescriptor(config.providerId)?.tokenCount.kind !==
 				"tokenized"
 					? { inputTokenCounting: false }
 					: {}),
-				...structuredClone(saved ?? defaultSettings),
+				...structuredClone(
+					missingCompactionSlot ? stripInheritedCompactionOutput(seed) : seed,
+				),
 			},
 			profileId,
 		);
@@ -746,4 +764,30 @@ function mergeLocalDefaults(
 			Object.entries(legacy).filter(([, value]) => value !== undefined),
 		),
 	};
+}
+
+/**
+ * A missing Compaction (`p2`) slot is seeded from the Default execution
+ * profile, but normal execution output is not an explicit summarizer cap.
+ * Drop the inherited `maxOutputTokens` value and its override provenance so
+ * compaction defaults to the summarized-history budget until explicitly set.
+ */
+function stripInheritedCompactionOutput(
+	settings: import("@cline/shared").LocalInferenceSettings | undefined,
+): import("@cline/shared").LocalInferenceSettings {
+	const next = structuredClone(settings ?? {});
+	delete next.maxOutputTokens;
+	const withoutOutput = (fields: string[] | undefined) =>
+		fields?.filter((field) => field !== "maxOutputTokens");
+	if (next.userOverrides) {
+		next.userOverrides = withoutOutput(
+			next.userOverrides,
+		) as typeof next.userOverrides;
+	}
+	if (next.disabledOverrides) {
+		next.disabledOverrides = withoutOutput(
+			next.disabledOverrides,
+		) as typeof next.disabledOverrides;
+	}
+	return next;
 }

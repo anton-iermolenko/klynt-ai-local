@@ -14,13 +14,18 @@ const mocks = vi.hoisted(() => {
 		version: 1,
 		providers: {},
 	}
+	let lastSaveOptions: Record<string, unknown> | undefined
 	const saveProviderSettings = vi.fn(
-		(settings: Record<string, unknown>, _options?: { setLastUsed?: boolean; tokenSource?: string }) => {
+		(
+			settings: Record<string, unknown>,
+			options?: { setLastUsed?: boolean; tokenSource?: string; localModelProfileSlot?: string; localModelProfile?: string },
+		) => {
 			const provider = settings.provider
 			if (typeof provider !== "string") {
 				throw new Error("provider is required")
 			}
 			providerSettingsById[provider] = { ...settings }
+			lastSaveOptions = options
 			return { version: 1, providers: {} }
 		},
 	)
@@ -31,7 +36,11 @@ const mocks = vi.hoisted(() => {
 			providerSettingsById = {}
 			generatedModelsByProvider = {}
 			modelsFile = { version: 1, providers: {} }
+			lastSaveOptions = undefined
 			saveProviderSettings.mockClear()
+		},
+		getLastSaveOptions(): Record<string, unknown> | undefined {
+			return lastSaveOptions
 		},
 		setApiConfiguration(value: MockApiConfiguration): void {
 			apiConfiguration = { ...value }
@@ -1237,6 +1246,41 @@ describe("native local model settings", () => {
 			}),
 		).toThrow("Provider URL changed")
 		expect(mocks.getSavedProviderSettings("vllm")?.localInference).toEqual({ maxOutputTokens: 7000 })
+	})
+	it("validates the first Compaction edit against the existing model context", async () => {
+		mocks.reset()
+		mocks.setProviderSettings({
+			vllm: {
+				provider: "vllm",
+				model: "A",
+				baseUrl: "http://fixture/v1",
+				fixtureActiveProfile: "p1",
+				localInference: { contextWindow: 150000, maxOutputTokens: 8000, temperature: 0.7 },
+			},
+		})
+		const { createProviderConfigStore } = await import("./store")
+		const store = createProviderConfigStore()
+		const localInference = {
+			temperature: 0.33,
+			compaction: { targetTokens: 61000, summaryTokens: 12000, chunkSizeTokens: 12000, notesToMerge: 3 },
+			userOverrides: [
+				"temperature" as const,
+				"compaction.targetTokens" as const,
+				"compaction.summaryTokens" as const,
+				"compaction.chunkSizeTokens" as const,
+				"compaction.notesToMerge" as const,
+			],
+		}
+		expect(() =>
+			store.write(parseProviderId("vllm"), {
+				localInference,
+				localInferenceModelId: "A",
+				localInferenceScope: JSON.stringify(["http://fixture/v1", "A"]),
+				localInferenceProfile: "p2",
+			}),
+		).not.toThrow()
+		expect(mocks.getSavedProviderSettings("vllm")?.localInference).toEqual(localInference)
+		expect(mocks.getLastSaveOptions()).toMatchObject({ localModelProfileSlot: "p2", setLastUsed: false })
 	})
 })
 

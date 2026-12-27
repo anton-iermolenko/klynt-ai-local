@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -403,6 +404,41 @@ test("goal role sessions supply processWait and allow routed apply_patch", async
 		const claudeTools = await toolNames(starts[1]);
 		expect(claudeTools).toContain("wait_for_process");
 		expect(claudeTools).not.toContain("apply_patch");
+		const codexStart = starts[0];
+		const roleCheckout = codexStart.config.cwd;
+		expect(roleCheckout).toContain(".cline-goals");
+		expect(roleCheckout).not.toBe(repo);
+		const roleRuntime = await new DefaultRuntimeBuilder().build({
+			config: codexStart.config as unknown as CoreSessionConfig,
+			toolExecutors: codexStart.capabilities?.toolExecutors,
+		});
+		try {
+			const applyPatchTool = roleRuntime.tools.find(
+				(tool) => tool.name === "apply_patch",
+			);
+			if (!applyPatchTool) throw new Error("Missing apply_patch tool");
+			const patchResult = await applyPatchTool.execute(
+				{
+					input:
+						"*** Begin Patch\n*** Add File: patched-by-role.txt\n+patched by goal role session\n*** End Patch",
+				},
+				{
+					agentId: "goal-role-frontend",
+					conversationId: "goal-role-frontend",
+					iteration: 1,
+				},
+			);
+			expect(patchResult).toMatchObject({ success: true });
+			expect(
+				await readFile(join(roleCheckout, "patched-by-role.txt"), "utf8"),
+			).toContain("patched by goal role session");
+			expect(await git(roleCheckout, "status", "--porcelain")).toContain(
+				"?? patched-by-role.txt",
+			);
+			expect(existsSync(join(repo, "patched-by-role.txt"))).toBe(false);
+		} finally {
+			await roleRuntime.shutdown("test");
+		}
 	} finally {
 		team?.close();
 		team = undefined;

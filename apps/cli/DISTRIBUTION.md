@@ -12,7 +12,8 @@ packages to npm.
 - Native binary: `apps/cli/dist/cli-linux-<arch>/bin/klynt` (built by
   `apps/cli/script/build.ts --single --skip-install --skip-sdk-build`).
 - Release archive: `dist/klynt-release/<version>/klynt-ai-local-<version>-linux-amd64.tar.gz`
-  plus the matching VSIX, optional SearXNG plugin archive and `SHA256SUMS`.
+  plus the matching VSIX and `SHA256SUMS`. The standalone SearXNG plugin is
+  published separately from `searxng/*` tags and is not part of this archive.
 
 ## Why compiled binaries?
 
