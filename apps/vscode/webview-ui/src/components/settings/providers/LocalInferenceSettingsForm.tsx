@@ -534,11 +534,7 @@ export function LocalInferenceSettingsForm({
 	const compactionTargetFieldValue = budget ? Math.max(1, budget.targetTokens - budget.overheadTokens) : undefined
 	const compactionMarginValue =
 		budget?.marginTokens ?? (estimated ? DEFAULT_COMPACTION_BUFFER_TOKENS : DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS)
-	const tokenCountingDescription = isDescriptorNative
-		? "Native counting is automatic for this engine; the margin absorbs small preflight count differences."
-		: descriptor?.tokenCount.kind === "bounded"
-			? "Auto uses the fixed estimate; choose Fixed estimate or a counting plugin."
-			: "Auto uses the fixed estimate unless you choose a counting plugin."
+	const tokenCountingDescription = "Counts tokens before input is sent so Klynt knows when to compact."
 	const showMigrationNotice = config?.localInferenceP2MigrationNotice === true && !migrationNoticeDismissed
 	const dismissMigrationNotice = async () => {
 		setMigrationNoticeDismissed(true)
