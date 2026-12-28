@@ -4,10 +4,10 @@ import fs from "fs/promises"
 import os from "os"
 import path from "path"
 import type { Controller } from "@/core/controller"
-import { refreshClineRulesToggles } from "../cline-rules"
+import { refreshKlyntRulesToggles } from "../cline-rules"
 
 /**
- * Minimal Controller stub: refreshClineRulesToggles only touches the
+ * Minimal Controller stub: refreshKlyntRulesToggles only touches the
  * stateManager toggle accessors.
  */
 function makeControllerStub(initial: {
@@ -28,7 +28,7 @@ function makeControllerStub(initial: {
 	return controller as unknown as Controller
 }
 
-describe("refreshClineRulesToggles workspace layouts", () => {
+describe("refreshKlyntRulesToggles workspace layouts", () => {
 	it("discovers rules in .klynt/rules and preserves disabled toggles while pruning deleted files", async () => {
 		const workspace = await fs.mkdtemp(path.join(os.tmpdir(), "klynt-rules-toggles-"))
 		try {
@@ -47,7 +47,7 @@ describe("refreshClineRulesToggles workspace layouts", () => {
 					[path.join(rulesDir, "deleted.md")]: true,
 				},
 			})
-			const { localToggles } = await refreshClineRulesToggles(controller, workspace)
+			const { localToggles } = await refreshKlyntRulesToggles(controller, workspace)
 
 			expect(localToggles).to.deep.equal({
 				[disabledRule]: false,
@@ -69,7 +69,7 @@ describe("refreshClineRulesToggles workspace layouts", () => {
 			await fs.writeFile(path.join(legacyDir, "hooks", "hook.sh"), "#!/bin/sh")
 
 			const controller = makeControllerStub({})
-			const { localToggles } = await refreshClineRulesToggles(controller, workspace)
+			const { localToggles } = await refreshKlyntRulesToggles(controller, workspace)
 
 			expect(localToggles).to.deep.equal({
 				[path.join(legacyDir, "rule.md")]: true,

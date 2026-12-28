@@ -1,4 +1,4 @@
-import type { ClineMessage, ClineSayTool, TurnState } from "@shared/ExtensionMessage"
+import type { KlyntMessage, KlyntSayTool, TurnState } from "@shared/ExtensionMessage"
 import type { Mode } from "@shared/storage/types"
 
 /**
@@ -208,7 +208,7 @@ const errorTypes = ["api_req_failed", "mistake_limit_reached"]
  * Determines button configuration based on message type and state
  * This is the single source of truth used by both ActionButtons and useMessageHandlers
  */
-export function getButtonConfig(message: ClineMessage | undefined, _mode: Mode = "act"): ButtonConfig {
+export function getButtonConfig(message: KlyntMessage | undefined, _mode: Mode = "act"): ButtonConfig {
 	if (!message) {
 		return BUTTON_CONFIGS.default
 	}
@@ -241,7 +241,7 @@ export function getButtonConfig(message: ClineMessage | undefined, _mode: Mode =
 			case "tool": {
 				// Only parse JSON if we need to determine save vs approve
 				try {
-					const tool = JSON.parse(message.text || "{}") as ClineSayTool
+					const tool = JSON.parse(message.text || "{}") as KlyntSayTool
 					if (tool.tool === "editedExistingFile" || tool.tool === "newFileCreated" || tool.tool === "fileDeleted") {
 						return BUTTON_CONFIGS.tool_save
 					}
@@ -304,7 +304,7 @@ export function getButtonConfig(message: ClineMessage | undefined, _mode: Mode =
 	return BUTTON_CONFIGS.partial
 }
 
-function isInertStatusMessage(message: ClineMessage): boolean {
+function isInertStatusMessage(message: KlyntMessage): boolean {
 	if (message.type !== "say") {
 		return false
 	}
@@ -329,7 +329,7 @@ function isInertStatusMessage(message: ClineMessage): boolean {
  * filtered out of the visible chat, but using the raw last message would hide
  * Approve/Reject and leave the user stuck. Prefer the last non-inert message.
  */
-export function getButtonConfigForMessages(messages: ClineMessage[], mode: Mode = "act"): ButtonConfig {
+export function getButtonConfigForMessages(messages: KlyntMessage[], mode: Mode = "act"): ButtonConfig {
 	for (let index = messages.length - 1; index >= 0; index--) {
 		const message = messages[index]
 		if (!isInertStatusMessage(message)) {
@@ -348,7 +348,7 @@ export function getButtonConfigForMessages(messages: ClineMessage[], mode: Mode 
  * The button SET is chosen by phase; the LABEL/variant for approvals (Save vs Approve, command
  * vs tool vs MCP vs subagents) comes from the anchored message (turnState.anchorTs).
  */
-export function buttonsForPhase(turnState: TurnState, anchoredMessage: ClineMessage | undefined): ButtonConfig {
+export function buttonsForPhase(turnState: TurnState, anchoredMessage: KlyntMessage | undefined): ButtonConfig {
 	switch (turnState.phase) {
 		case "idle":
 			return BUTTON_CONFIGS.default
@@ -384,7 +384,7 @@ export function buttonsForPhase(turnState: TurnState, anchoredMessage: ClineMess
  * path); otherwise falls back to the legacy tail-walking heuristic (classic/older state).
  */
 export function getButtonConfigFromState(
-	messages: ClineMessage[],
+	messages: KlyntMessage[],
 	turnState: TurnState | undefined,
 	mode: Mode = "act",
 ): ButtonConfig {
@@ -395,15 +395,15 @@ export function getButtonConfigFromState(
 	return getButtonConfigForMessages(messages, mode)
 }
 
-export function getTurnStateMessage(messages: ClineMessage[], turnState: TurnState | undefined): ClineMessage | undefined {
+export function getTurnStateMessage(messages: KlyntMessage[], turnState: TurnState | undefined): KlyntMessage | undefined {
 	return turnState?.anchorTs !== undefined ? messages.find((message) => message.ts === turnState.anchorTs) : undefined
 }
 
 export function isOptionsAskActive(
-	message: ClineMessage,
+	message: KlyntMessage,
 	turnState: TurnState | undefined,
 	isLast: boolean,
-	lastModifiedMessage: ClineMessage | undefined,
+	lastModifiedMessage: KlyntMessage | undefined,
 ): boolean {
 	if (turnState) {
 		return turnState.phase === "awaiting_followup" && turnState.anchorTs === message.ts

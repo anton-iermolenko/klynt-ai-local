@@ -64,7 +64,7 @@ describe("fork extension identity", () => {
 		Object.assign(fixture.manifest, { name: "claude-dev", publisher: "saoudrizwan" })
 		const { ExtensionRegistryInfo: registry } = await import("../registry")
 		const { getIdeRedirectUri } = await import("../hosts/vscode/hostbridge/env/getIdeRedirectUri")
-		expect(registry.commands.SettingsButton).toBe("cline.settingsButtonClicked")
+		expect(registry.commands.SettingsButton).toBe("klynt.settingsButtonClicked")
 		expect(await getIdeRedirectUri({})).toEqual({ value: "vscode://saoudrizwan.claude-dev" })
 	})
 })

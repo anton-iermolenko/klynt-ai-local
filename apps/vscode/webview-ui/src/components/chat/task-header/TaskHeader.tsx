@@ -1,4 +1,4 @@
-import { ClineMessage } from "@shared/ExtensionMessage"
+import { KlyntMessage } from "@shared/ExtensionMessage"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 import React, { useCallback, useLayoutEffect, useMemo, useState } from "react"
 import Thumbnails from "@/components/common/Thumbnails"
@@ -18,7 +18,7 @@ import TaskWorkingDirectoryBadge from "./TaskWorkingDirectoryBadge"
 
 const IS_DEV = process.env.IS_DEV === "true"
 interface TaskHeaderProps {
-	task: ClineMessage
+	task: KlyntMessage
 	tokensIn: number
 	tokensOut: number
 	doesModelSupportPromptCache: boolean
@@ -130,9 +130,7 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 				modeFields.openAiModelInfo?.inputPrice &&
 				modeFields.openAiModelInfo?.outputPrice
 			) ||
-			(modeFields.apiProvider !== "ollama" &&
-				modeFields.apiProvider !== "lmstudio" &&
-				usageCostDisplay === "show"),
+			(modeFields.apiProvider !== "ollama" && modeFields.apiProvider !== "lmstudio" && usageCostDisplay === "show"),
 	})
 
 	// Event handlers
@@ -195,10 +193,10 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 						)}
 						<div className="inline-flex flex-wrap gap-y-1 items-center justify-end select-none ml-auto min-w-0">
 							<TaskWorkingDirectoryBadge
-									platform={platform}
-									taskCwd={currentTaskItem?.cwdOnTaskInitialization}
-									workspaceRoots={workspaceRoots}
-								/>
+								platform={platform}
+								taskCwd={currentTaskItem?.cwdOnTaskInitialization}
+								workspaceRoots={workspaceRoots}
+							/>
 							{isCostAvailable && (
 								<div
 									className="mx-1 px-1 py-0.25 rounded-full inline-flex shrink-0 text-badge-background bg-badge-foreground/80 items-center"

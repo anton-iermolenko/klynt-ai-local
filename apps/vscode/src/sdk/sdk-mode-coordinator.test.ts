@@ -1,4 +1,4 @@
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { StateManager } from "@/core/storage/StateManager"
 import { SdkModeCoordinator, type SdkModeCoordinatorOptions } from "./sdk-mode-coordinator"
@@ -14,7 +14,7 @@ vi.mock("@/shared/services/Logger", () => ({
 }))
 
 vi.mock("@core/storage/disk", () => ({
-	saveClineMessages: vi.fn().mockResolvedValue(undefined),
+	saveKlyntMessages: vi.fn().mockResolvedValue(undefined),
 }))
 
 describe("SdkModeCoordinator", () => {
@@ -712,7 +712,7 @@ describe("SdkModeCoordinator", () => {
 		)
 	})
 
-it("rolls back the mode when the rebuild fails before the session is replaced", async () => {
+	it("rolls back the mode when the rebuild fails before the session is replaced", async () => {
 		const activeSession = makeActiveSession()
 		const task = makeTask("old-session", planMessages())
 		const { coordinator, options, state } = makeCoordinator({
@@ -740,7 +740,7 @@ it("rolls back the mode when the rebuild fails before the session is replaced", 
 		)
 	})
 
-it("cancels and finalizes a running turn before rebuilding for mode change", async () => {
+	it("cancels and finalizes a running turn before rebuilding for mode change", async () => {
 		const activeSession = makeActiveSession({ isRunning: true })
 		const task = makeTask("old-session", [{ ts: 1, type: "say", say: "text", text: "partial", partial: true }])
 		const { coordinator, options } = makeCoordinator({ activeSession, task })
@@ -751,7 +751,7 @@ it("cancels and finalizes a running turn before rebuilding for mode change", asy
 		expect(options.messages.cancelPendingSave).toHaveBeenCalledOnce()
 		expect(activeSession.sdkHost.abort).toHaveBeenCalledWith("old-session")
 		expect(options.sessions.setRunning).toHaveBeenCalledWith(false)
-		expect(options.messages.finalizeMessagesForSave).toHaveBeenCalledWith(task.messageStateHandler.getClineMessages())
+		expect(options.messages.finalizeMessagesForSave).toHaveBeenCalledWith(task.messageStateHandler.getKlyntMessages())
 		expect(options.messages.appendMessages).toHaveBeenCalledWith([{ ts: 1, type: "say", say: "text", text: "done" }])
 		// The finalized messages ride on the state post, so a post must land
 		// after the append or the webview keeps showing the aborted partial.
@@ -1017,18 +1017,18 @@ function makeActiveSession(input: { isRunning?: boolean; mode?: "act" | "plan" }
 	}
 }
 
-function makeTask(taskId: string, messages: Array<Partial<ClineMessage>> = []) {
+function makeTask(taskId: string, messages: Array<Partial<KlyntMessage>> = []) {
 	return {
 		taskId,
 		messageStateHandler: {
-			getClineMessages: vi.fn(() => messages as ClineMessage[]),
+			getKlyntMessages: vi.fn(() => messages as KlyntMessage[]),
 		},
 	} as unknown as {
 		taskId: string
-		messageStateHandler: { getClineMessages: () => ClineMessage[] }
+		messageStateHandler: { getKlyntMessages: () => KlyntMessage[] }
 	}
 }
 
-function planMessages(): Array<Partial<ClineMessage>> {
+function planMessages(): Array<Partial<KlyntMessage>> {
 	return [{ ts: 1, type: "say", say: "plan_completion_result", text: "Implement the approved change.", partial: false }]
 }

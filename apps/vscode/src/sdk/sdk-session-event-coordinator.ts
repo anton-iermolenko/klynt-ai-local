@@ -1,6 +1,6 @@
 import type { CoreSessionEvent } from "@cline/core"
 import type { StateManager } from "@/core/storage/StateManager"
-import type { ClineApiReqInfo, TurnPhase } from "@/shared/ExtensionMessage"
+import type { KlyntApiReqInfo, TurnPhase } from "@/shared/ExtensionMessage"
 import { Logger } from "@/shared/services/Logger"
 import type { MessageTranslatorState, TranslationResult } from "./message-translator"
 import { translateSessionEvent } from "./message-translator"
@@ -146,7 +146,7 @@ export class SdkSessionEventCoordinator {
 				return false
 			}
 			try {
-				const info = JSON.parse(message.text) as ClineApiReqInfo
+				const info = JSON.parse(message.text) as KlyntApiReqInfo
 				return typeof info.cost === "number" && info.cost !== 0
 			} catch {
 				return false
@@ -171,13 +171,13 @@ export class SdkSessionEventCoordinator {
 					return message
 				}
 				try {
-					const info = JSON.parse(message.text) as ClineApiReqInfo
+					const info = JSON.parse(message.text) as KlyntApiReqInfo
 					if (typeof info.cost !== "number") {
 						return message
 					}
 					return {
 						...message,
-						text: JSON.stringify({ ...info, cost: 0 } satisfies ClineApiReqInfo),
+						text: JSON.stringify({ ...info, cost: 0 } satisfies KlyntApiReqInfo),
 					}
 				} catch {
 					return message

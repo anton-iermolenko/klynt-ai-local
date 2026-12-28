@@ -4,8 +4,8 @@ import {
 	setRuleDisabledInFrontmatter,
 } from "@core/context/instructions/user-instructions/cline-rules"
 import { getWorkspaceBasename } from "@core/workspace"
-import type { ToggleClineRuleRequest } from "@shared/proto/klynt/file"
-import { RuleScope, ToggleClineRules } from "@shared/proto/klynt/file"
+import type { ToggleKlyntRuleRequest } from "@shared/proto/klynt/file"
+import { RuleScope, ToggleKlyntRules } from "@shared/proto/klynt/file"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"
 
@@ -15,16 +15,16 @@ import type { Controller } from "../index"
  * @param request The toggle request
  * @returns The updated Cline rule toggles
  */
-export async function toggleClineRule(controller: Controller, request: ToggleClineRuleRequest): Promise<ToggleClineRules> {
+export async function toggleKlyntRule(controller: Controller, request: ToggleKlyntRuleRequest): Promise<ToggleKlyntRules> {
 	const { scope, rulePath, enabled } = request
 
 	if (!rulePath || typeof enabled !== "boolean" || scope === undefined) {
-		Logger.error("toggleClineRule: Missing or invalid parameters", {
+		Logger.error("toggleKlyntRule: Missing or invalid parameters", {
 			rulePath,
 			scope,
 			enabled: typeof enabled === "boolean" ? enabled : `Invalid: ${typeof enabled}`,
 		})
-		throw new Error("Missing or invalid parameters for toggleClineRule")
+		throw new Error("Missing or invalid parameters for toggleKlyntRule")
 	}
 
 	// Handle the three different scopes
@@ -63,10 +63,10 @@ export async function toggleClineRule(controller: Controller, request: ToggleCli
 			const allowedRoots = await resolveRuleWriteRoots(scope === RuleScope.GLOBAL ? "global" : "local")
 			result = await setRuleDisabledInFrontmatter(rulePath, enabled, allowedRoots)
 		} catch (error) {
-			Logger.warn(`toggleClineRule: could not persist frontmatter for ${rulePath}`, error)
+			Logger.warn(`toggleKlyntRule: could not persist frontmatter for ${rulePath}`, error)
 		}
 		if (result === "failed") {
-			Logger.warn(`toggleClineRule: reverting toggle for ${rulePath}; the rule file could not be updated`)
+			Logger.warn(`toggleKlyntRule: reverting toggle for ${rulePath}; the rule file could not be updated`)
 			if (scope === RuleScope.GLOBAL) {
 				const toggles = controller.stateManager.getGlobalSettingsKey("globalKlyntRulesToggles")
 				toggles[rulePath] = !enabled
@@ -82,7 +82,7 @@ export async function toggleClineRule(controller: Controller, request: ToggleCli
 	// Track rule toggle diagnostics with current task context
 	if (controller.task?.ulid) {
 		// Extract just the filename for privacy (no full paths)
-		const ruleFileName = getWorkspaceBasename(rulePath, "Controller.toggleClineRule")
+		const ruleFileName = getWorkspaceBasename(rulePath, "Controller.toggleKlyntRule")
 		const isGlobal = scope === RuleScope.GLOBAL
 	}
 
@@ -91,9 +91,9 @@ export async function toggleClineRule(controller: Controller, request: ToggleCli
 	const localToggles = controller.stateManager.getWorkspaceStateKey("localKlyntRulesToggles")
 	const remoteToggles = controller.stateManager.getGlobalStateKey("remoteRulesToggles")
 
-	return ToggleClineRules.create({
-		globalClineRulesToggles: { toggles: globalToggles },
-		localClineRulesToggles: { toggles: localToggles },
+	return ToggleKlyntRules.create({
+		globalKlyntRulesToggles: { toggles: globalToggles },
+		localKlyntRulesToggles: { toggles: localToggles },
 		remoteRulesToggles: { toggles: remoteToggles },
 	})
 }

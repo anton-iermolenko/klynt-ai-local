@@ -30,7 +30,7 @@ service StateService {
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);
-  rpc installClineCli(EmptyRequest) returns (Empty);
+  rpc installKlyntCli(EmptyRequest) returns (Empty);
   rpc checkCliInstallation(EmptyRequest) returns (Boolean);
   rpc getProcessInfo(EmptyRequest) returns (ProcessInfo);
   rpc flushPendingState(EmptyRequest) returns (Empty);
@@ -59,7 +59,7 @@ message AutoApprovalSettings {
 // and use the scripts/generate-state-proto.mjs script to regenerate this list.
 message Secrets {
   optional string api_key = 1;
-  optional string cline_account_id = 2;
+  optional string klynt_account_id = 2;
   optional string open_ai_api_key = 8;
   optional string ollama_api_key = 11;
   optional string lite_llm_api_key = 19;
@@ -106,7 +106,7 @@ message Settings {
   optional string act_mode_api_provider = 125;
   optional string lm_studio_model_id = 127;
   optional AutoApprovalSettings auto_approval_settings = 128;
-  optional string global_cline_rules_toggles = 129;
+  optional string global_klynt_rules_toggles = 129;
   optional string global_workflow_toggles = 130;
   optional string global_skills_toggles = 131;
   optional BrowserSettings browser_settings = 132;
@@ -225,7 +225,7 @@ message UpdateSettingsRequest {
   optional bool hooks_enabled = 26;
   optional bool subagents_enabled = 29;
   optional int32 subagent_terminal_output_line_limit = 30;
-  optional string cline_env = 31;
+  optional string klynt_env = 31;
   optional OnboardingModelGroup onboarding_models = 33;
   optional string oca_reasoning_effort = 37;
   optional bool worktrees_enabled = 40;

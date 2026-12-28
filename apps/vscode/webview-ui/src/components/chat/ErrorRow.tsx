@@ -1,9 +1,9 @@
 import { ClineError, ClineErrorType, MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { memo } from "react"
 
 interface ErrorRowProps {
-	message: ClineMessage
+	message: KlyntMessage
 	errorType: "error" | "mistake_limit_reached" | "diff_error" | "clineignore_error"
 	apiRequestFailedMessage?: string
 	apiReqStreamingFailedMessage?: string
@@ -46,8 +46,8 @@ const ErrorRow = memo((props: ErrorRowProps) => {
 							{notFoundGuidance && <div>{notFoundGuidance}</div>}
 							{errorMessage?.toLowerCase()?.includes("powershell") && (
 								<div>
-									It seems like you're having Windows PowerShell issues. Make sure PowerShell is installed and on your{" "}
-									PATH, then restart the terminal.
+									It seems like you're having Windows PowerShell issues. Make sure PowerShell is installed and
+									on your PATH, then restart the terminal.
 								</div>
 							)}
 							{errorMessage !== rawApiError && <div>{rawApiError}</div>}

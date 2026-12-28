@@ -95,7 +95,7 @@ describe("edit/regenerate compaction", () => {
 			task: {
 				taskId: "original",
 				messageStateHandler: {
-					getClineMessages: () => [
+					getKlyntMessages: () => [
 						{ ts: 1, type: "say", say: "task", text: "initial task" },
 						{ ts: 3, type: "say", say: "user_feedback", text: "follow-up" },
 						{ ts: 5, type: "say", say: "user_feedback", text: "superseded newest prompt" },
@@ -226,7 +226,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 		const readLiveMessages = vi.fn().mockResolvedValue(sdkMessages)
 		const readMessages = vi.fn().mockResolvedValue([])
 		const controller = {
-			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
+			task: { taskId: "task-a", messageStateHandler: { getKlyntMessages: () => messages } },
 			sessions: {
 				getActiveSession: () => ({
 					sessionId: "task-a",
@@ -255,7 +255,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 		const restore = vi.fn().mockRejectedValue(new Error("stop at restore"))
 		// The prototype supplies the private implementation the public method delegates to.
 		const controller = Object.assign(Object.create(SdkController.prototype), {
-			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
+			task: { taskId: "task-a", messageStateHandler: { getKlyntMessages: () => messages } },
 			sessions: {
 				trackSessionStart: (operation: () => Promise<unknown>) => operation(),
 				getActiveSession: () => ({
@@ -305,7 +305,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 			return {}
 		})
 		const controller = Object.assign(Object.create(SdkController.prototype), {
-			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
+			task: { taskId: "task-a", messageStateHandler: { getKlyntMessages: () => messages } },
 			sessions: {
 				trackSessionStart: async (operation: () => Promise<unknown>) => {
 					tracking = true
@@ -362,7 +362,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 			dispose: vi.fn().mockRejectedValue(new Error("cleanup failed")),
 		}
 		const controller = {
-			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
+			task: { taskId: "task-a", messageStateHandler: { getKlyntMessages: () => messages } },
 			sessions: { getActiveSession: () => undefined },
 			createTempSessionHost: vi.fn().mockResolvedValue(tempHost),
 		}
@@ -374,7 +374,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 
 	it("reports no checkpoint when the host cannot be read", async () => {
 		const controller = {
-			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
+			task: { taskId: "task-a", messageStateHandler: { getKlyntMessages: () => messages } },
 			sessions: { getActiveSession: () => undefined },
 			createTempSessionHost: vi.fn().mockRejectedValue(new Error("host unavailable")),
 		}
@@ -390,7 +390,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 		]
 		const createTempSessionHost = vi.fn()
 		const controller = {
-			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => answerMessages } },
+			task: { taskId: "task-a", messageStateHandler: { getKlyntMessages: () => answerMessages } },
 			sessions: { getActiveSession: () => undefined },
 			createTempSessionHost,
 		}

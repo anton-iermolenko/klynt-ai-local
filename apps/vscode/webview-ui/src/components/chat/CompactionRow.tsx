@@ -1,4 +1,4 @@
-import type { ClineCompactionInfo, ClineMessage } from "@shared/ExtensionMessage"
+import type { ClineCompactionInfo, KlyntMessage } from "@shared/ExtensionMessage"
 import { StringRequest } from "@shared/proto/klynt/common"
 import { FoldVerticalIcon, LoaderCircleIcon } from "lucide-react"
 import { useState } from "react"
@@ -61,7 +61,7 @@ function formatCompactionLabel(info: ClineCompactionInfo): string {
  * compaction is running; the same message (same ts) is updated in place to
  * its terminal state when it finishes.
  */
-export const CompactionRow = ({ message }: { message: ClineMessage }) => {
+export const CompactionRow = ({ message }: { message: KlyntMessage }) => {
 	const [retrying, setRetrying] = useState(false)
 	const info = parseCompactionInfo(message.text)
 	if (!info) {

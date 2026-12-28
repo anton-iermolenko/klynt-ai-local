@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
-import { RuleScope, ToggleClineRuleRequest } from "@shared/proto/klynt/file"
+import { RuleScope, ToggleKlyntRuleRequest } from "@shared/proto/klynt/file"
 import fs from "fs/promises"
 import os from "os"
 import path from "path"
@@ -7,7 +7,7 @@ import sinon from "sinon"
 import { parseYamlFrontmatter, readSdkEnabledState } from "@/core/context/instructions/user-instructions/frontmatter"
 import { HostProvider } from "@/hosts/host-provider"
 import { setVscodeHostProviderMock } from "@/test/host-provider-test-utils"
-import { toggleClineRule } from "../toggleClineRule"
+import { toggleKlyntRule } from "../toggleKlyntRule"
 
 let sandbox: sinon.SinonSandbox
 let workspace: string
@@ -51,23 +51,23 @@ function createController() {
 	}
 }
 
-describe("toggleClineRule", () => {
+describe("toggleKlyntRule", () => {
 	it("persists a workspace rule toggle in both extension state and the rule file the SDK reads", async () => {
 		const rulePath = path.join(workspace, ".klynt/rules", "project-rule.md")
 		await fs.writeFile(rulePath, "Follow this rule")
 		const { controller, localToggles } = createController()
 
-		await toggleClineRule(
+		await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 		)
 
 		expect(localToggles[rulePath]).toBe(false)
 		expect(parseYamlFrontmatter(await fs.readFile(rulePath, "utf-8")).data.disabled).toBe(true)
 
-		await toggleClineRule(
+		await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: true }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: true }),
 		)
 
 		expect(localToggles[rulePath]).toBe(true)
@@ -80,9 +80,9 @@ describe("toggleClineRule", () => {
 		await fs.writeFile(rulePath, "New layout rule")
 		const { controller } = createController()
 
-		await toggleClineRule(
+		await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 		)
 
 		expect(parseYamlFrontmatter(await fs.readFile(rulePath, "utf-8")).data.disabled).toBe(true)
@@ -93,9 +93,9 @@ describe("toggleClineRule", () => {
 		await fs.writeFile(rulePath, "Not a rule")
 		const { controller, localToggles } = createController()
 
-		await toggleClineRule(
+		await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 		)
 
 		expect(localToggles[rulePath]).toBe(false)
@@ -108,13 +108,13 @@ describe("toggleClineRule", () => {
 		await fs.chmod(rulePath, 0o444)
 		const { controller, localToggles } = createController()
 		try {
-			const response = await toggleClineRule(
+			const response = await toggleKlyntRule(
 				controller as never,
-				ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+				ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 			)
 
 			expect(localToggles[rulePath]).toBe(true)
-			expect(response.localClineRulesToggles?.toggles[rulePath]).toBe(true)
+			expect(response.localKlyntRulesToggles?.toggles[rulePath]).toBe(true)
 			expect(await fs.readFile(rulePath, "utf-8")).toBe("Locked rule")
 		} finally {
 			await fs.chmod(rulePath, 0o644)
@@ -127,13 +127,13 @@ describe("toggleClineRule", () => {
 		await fs.writeFile(rulePath, content)
 		const { controller, localToggles } = createController()
 
-		const response = await toggleClineRule(
+		const response = await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 		)
 
 		expect(localToggles[rulePath]).toBe(true)
-		expect(response.localClineRulesToggles?.toggles[rulePath]).toBe(true)
+		expect(response.localKlyntRulesToggles?.toggles[rulePath]).toBe(true)
 		expect(await fs.readFile(rulePath, "utf-8")).toBe(content)
 	})
 
@@ -143,12 +143,12 @@ describe("toggleClineRule", () => {
 		const { controller, localToggles } = createController()
 		localToggles[rulePath] = false
 
-		const response = await toggleClineRule(
+		const response = await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: true }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: true }),
 		)
 
-		expect(response.localClineRulesToggles?.toggles[rulePath]).toBe(true)
+		expect(response.localKlyntRulesToggles?.toggles[rulePath]).toBe(true)
 		expect(readSdkEnabledState(await fs.readFile(rulePath, "utf-8"))).toBe(true)
 	})
 
@@ -158,12 +158,12 @@ describe("toggleClineRule", () => {
 		await fs.writeFile(rulePath, content)
 		const { controller, localToggles } = createController()
 
-		const response = await toggleClineRule(
+		const response = await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 		)
 
-		expect(response.localClineRulesToggles?.toggles[rulePath]).toBe(true)
+		expect(response.localKlyntRulesToggles?.toggles[rulePath]).toBe(true)
 		expect(localToggles[rulePath]).toBe(true)
 		expect(await fs.readFile(rulePath, "utf-8")).toBe(content)
 	})
@@ -173,9 +173,9 @@ describe("toggleClineRule", () => {
 		await fs.writeFile(rulePath, "{}")
 		const { controller } = createController()
 
-		await toggleClineRule(
+		await toggleKlyntRule(
 			controller as never,
-			ToggleClineRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
+			ToggleKlyntRuleRequest.create({ scope: RuleScope.LOCAL, rulePath, enabled: false }),
 		)
 
 		expect(await fs.readFile(rulePath, "utf-8")).toBe("{}")

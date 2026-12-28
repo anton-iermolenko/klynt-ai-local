@@ -19,8 +19,8 @@ import { createTaskApiModelShim, resolveActiveModelIdFromApiConfiguration } from
  */
 export async function updateSettings(controller: Controller, request: UpdateSettingsRequest): Promise<Empty> {
 	try {
-		if (request.clineEnv !== undefined && request.clineEnv !== "") {
-			ClineEnv.setEnvironment(request.clineEnv)
+		if (request.klyntEnv !== undefined && request.klyntEnv !== "") {
+			ClineEnv.setEnvironment(request.klyntEnv)
 		}
 
 		if (request.apiConfiguration) {

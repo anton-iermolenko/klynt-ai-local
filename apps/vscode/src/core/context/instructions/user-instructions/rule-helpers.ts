@@ -1,4 +1,5 @@
-import { ClineRulesToggles } from "@shared/cline-rules"
+import { KlyntRulesToggles } from "@shared/cline-rules"
+
 type GlobalInstructionsFile = { alwaysEnabled: boolean; name: string; contents: string }
 
 import { fileExistsAtPath, isDirectory, readDirectory } from "@utils/fs"
@@ -40,10 +41,10 @@ async function readDirectoryRecursive(
  */
 export async function synchronizeRuleToggles(
 	rulesDirectoryPath: string,
-	currentToggles: ClineRulesToggles,
+	currentToggles: KlyntRulesToggles,
 	allowedFileExtension = "",
 	excludedPaths: string[][] = [],
-): Promise<ClineRulesToggles> {
+): Promise<KlyntRulesToggles> {
 	// Create a copy of toggles to modify
 	const updatedToggles = { ...currentToggles }
 
@@ -110,9 +111,9 @@ export async function synchronizeRuleToggles(
  */
 export function synchronizeRemoteRuleToggles(
 	remoteRules: GlobalInstructionsFile[],
-	currentToggles: ClineRulesToggles,
-): ClineRulesToggles {
-	const updatedToggles: ClineRulesToggles = {}
+	currentToggles: KlyntRulesToggles,
+): KlyntRulesToggles {
+	const updatedToggles: KlyntRulesToggles = {}
 
 	// Create set of current remote rule names
 	const existingRuleNames = new Set(remoteRules.map((rule) => rule.name))
@@ -137,14 +138,14 @@ export function synchronizeRemoteRuleToggles(
 /**
  * Certain project rules have more than a single location where rules are allowed to be stored
  */
-export function combineRuleToggles(toggles1: ClineRulesToggles, toggles2: ClineRulesToggles): ClineRulesToggles {
+export function combineRuleToggles(toggles1: KlyntRulesToggles, toggles2: KlyntRulesToggles): KlyntRulesToggles {
 	return { ...toggles1, ...toggles2 }
 }
 
 /**
  * Read the content of rules files
  */
-const getRuleFilesTotalContent = async (rulesFilePaths: string[], basePath: string, toggles: ClineRulesToggles) => {
+const getRuleFilesTotalContent = async (rulesFilePaths: string[], basePath: string, toggles: KlyntRulesToggles) => {
 	return (await getRuleFilesTotalContentWithMetadata(rulesFilePaths, basePath, toggles)).content
 }
 
@@ -160,8 +161,8 @@ type ActivatedConditionalRule = {
 
 type RuleFileController = {
 	stateManager: {
-		getGlobalSettingsKey(key: "globalWorkflowToggles" | "globalKlyntRulesToggles"): ClineRulesToggles
-		setGlobalState(key: "globalWorkflowToggles" | "globalKlyntRulesToggles", value: ClineRulesToggles): void
+		getGlobalSettingsKey(key: "globalWorkflowToggles" | "globalKlyntRulesToggles"): KlyntRulesToggles
+		setGlobalState(key: "globalWorkflowToggles" | "globalKlyntRulesToggles", value: KlyntRulesToggles): void
 		getWorkspaceStateKey(
 			key:
 				| "workflowToggles"
@@ -169,7 +170,7 @@ type RuleFileController = {
 				| "localWindsurfRulesToggles"
 				| "localAgentsRulesToggles"
 				| "localKlyntRulesToggles",
-		): ClineRulesToggles
+		): KlyntRulesToggles
 		setWorkspaceState(
 			key:
 				| "workflowToggles"
@@ -177,7 +178,7 @@ type RuleFileController = {
 				| "localWindsurfRulesToggles"
 				| "localAgentsRulesToggles"
 				| "localKlyntRulesToggles",
-			value: ClineRulesToggles,
+			value: KlyntRulesToggles,
 		): void
 	}
 }
@@ -207,7 +208,7 @@ type RuleLoadResultWithInstructions = {
 export const getRuleFilesTotalContentWithMetadata = async (
 	rulesFilePaths: string[],
 	basePath: string,
-	toggles: ClineRulesToggles,
+	toggles: KlyntRulesToggles,
 	opts?: { evaluationContext?: RuleEvaluationContext; ruleNamePrefix?: keyof typeof RULE_SOURCE_PREFIX },
 ): Promise<RuleLoadResult> => {
 	const evaluationContext = opts?.evaluationContext ?? {}
@@ -261,7 +262,7 @@ export const getRuleFilesTotalContentWithMetadata = async (
 
 function getRemoteRulesTotalContentWithMetadata(
 	remoteRules: GlobalInstructionsFile[],
-	remoteToggles: ClineRulesToggles,
+	remoteToggles: KlyntRulesToggles,
 	opts?: { evaluationContext?: RuleEvaluationContext },
 ): RuleLoadResult {
 	const activatedConditionalRules: ActivatedConditionalRule[] = []

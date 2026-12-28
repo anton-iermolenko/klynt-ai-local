@@ -1,9 +1,9 @@
 import type { Anthropic } from "@anthropic-ai/sdk"
-import type { ClineMessageMetricsInfo, ClineMessageModelInfo } from "./metrics"
+import type { KlyntMessageMetricsInfo, KlyntMessageModelInfo } from "./metrics"
 
 export type ClinePromptInputContent = string
 
-export type ClineMessageRole = "user" | "assistant"
+export type KlyntMessageRole = "user" | "assistant"
 
 export interface ClineReasoningDetailParam {
 	type: "reasoning.text" | string
@@ -85,19 +85,19 @@ export interface ClineStorageMessage extends Anthropic.MessageParam {
 	 * Response ID associated with this message
 	 */
 	id?: string
-	role: ClineMessageRole
+	role: KlyntMessageRole
 	content: ClinePromptInputContent | ClineContent[]
 	/**
 	 * NOTE: model information used when generating this message.
 	 * Internal use for message conversion only.
 	 * MUST be removed before sending message to any LLM provider.
 	 */
-	modelInfo?: ClineMessageModelInfo
+	modelInfo?: KlyntMessageModelInfo
 	/**
 	 * LLM operational and performance metrics for this message
 	 * Includes token counts, costs.
 	 */
-	metrics?: ClineMessageMetricsInfo
+	metrics?: KlyntMessageMetricsInfo
 	/**
 	 * Timestamp of when the message was created
 	 */

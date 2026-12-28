@@ -887,7 +887,7 @@ export class Controller {
 	// ---- Session event subscription ----
 
 	/**
-	 * Subscribe to session events translated to ClineMessages.
+	 * Subscribe to session events translated to KlyntMessages.
 	 * Returns an unsubscribe function.
 	 */
 	onSessionEvent(listener: SessionEventListener): () => void {
@@ -1100,7 +1100,7 @@ export class Controller {
 		if (!currentTask) {
 			throw new Error("No active task to edit")
 		}
-		const clineMessages = currentTask.messageStateHandler.getClineMessages()
+		const clineMessages = currentTask.messageStateHandler.getKlyntMessages()
 		const targetIndex = clineMessages.findIndex((message) => message.ts === input.messageTs)
 		if (targetIndex === -1) {
 			throw new Error("Message to edit was not found")
@@ -1267,7 +1267,7 @@ export class Controller {
 			await this.cancelTask()
 		}
 
-		const currentMessages = currentTask.messageStateHandler.getClineMessages()
+		const currentMessages = currentTask.messageStateHandler.getKlyntMessages()
 		const target = restoreMessages ? findVisibleCheckpointUserMessageByRun(currentMessages, checkpointRunCount) : undefined
 		if (restoreMessages && !target) {
 			throw new Error(`Could not find user message for checkpoint run ${checkpointRunCount}`)
@@ -1398,7 +1398,7 @@ export class Controller {
 		if (!currentTask) {
 			return false
 		}
-		const clineMessages = currentTask.messageStateHandler.getClineMessages()
+		const clineMessages = currentTask.messageStateHandler.getKlyntMessages()
 		const targetIndex = clineMessages.findIndex((message) => message.ts === messageTs)
 		if (targetIndex === -1 || getCheckpointRunCountForMessage(clineMessages, targetIndex) === undefined) {
 			return false
@@ -1632,7 +1632,7 @@ export class Controller {
 
 		if (offset === 0 && !favoritesOnly && this.task?.taskId && !tasks.some((task) => task.id === this.task?.taskId)) {
 			const taskMessage = this.task.messageStateHandler
-				.getClineMessages()
+				.getKlyntMessages()
 				.find((message) => message.type === "say" && message.say === "task" && message.text)
 			const matchesSearch = !searchQuery || taskMessage?.text?.toLowerCase().includes(searchQuery.toLowerCase())
 			if (taskMessage?.text && matchesSearch) {
@@ -1833,7 +1833,7 @@ export class Controller {
 			// asserts that taskHistory reflects newTask before the model turn completes.
 			if (snapshotTask?.taskId && !mergedTaskHistoryById.has(snapshotTask.taskId)) {
 				const taskMessage = snapshotTask.messageStateHandler
-					.getClineMessages()
+					.getKlyntMessages()
 					.find((message) => message.type === "say" && message.say === "task" && message.text)
 				if (taskMessage?.text) {
 					mergedTaskHistoryById.set(snapshotTask.taskId, {

@@ -1,12 +1,12 @@
 import { EmptyRequest } from "@shared/proto/klynt/common"
 import {
-	ClineRulesToggles,
+	KlyntRulesToggles,
 	RefreshedRules,
 	RuleScope,
 	SkillInfo,
 	ToggleAgentsRuleRequest,
-	ToggleClineRuleRequest,
 	ToggleCursorRuleRequest,
+	ToggleKlyntRuleRequest,
 	ToggleSkillRequest,
 	ToggleWindsurfRuleRequest,
 	ToggleWorkflowRequest,
@@ -36,8 +36,8 @@ const ClineRulesToggleModal: React.FC = () => {
 		localWorkflowToggles = {},
 		globalWorkflowToggles = {},
 		hooksEnabled,
-		setGlobalClineRulesToggles,
-		setLocalClineRulesToggles,
+		setGlobalKlyntRulesToggles,
+		setLocalKlyntRulesToggles,
 		setLocalCursorRulesToggles,
 		setLocalWindsurfRulesToggles,
 		setLocalAgentsRulesToggles,
@@ -75,11 +75,11 @@ const ClineRulesToggleModal: React.FC = () => {
 			FileServiceClient.refreshRules({} as EmptyRequest)
 				.then((response: RefreshedRules) => {
 					// Update state with the response data using all available setters
-					if (response.globalClineRulesToggles?.toggles) {
-						setGlobalClineRulesToggles(response.globalClineRulesToggles.toggles)
+					if (response.globalKlyntRulesToggles?.toggles) {
+						setGlobalKlyntRulesToggles(response.globalKlyntRulesToggles.toggles)
 					}
-					if (response.localClineRulesToggles?.toggles) {
-						setLocalClineRulesToggles(response.localClineRulesToggles.toggles)
+					if (response.localKlyntRulesToggles?.toggles) {
+						setLocalKlyntRulesToggles(response.localKlyntRulesToggles.toggles)
 					}
 					if (response.localCursorRulesToggles?.toggles) {
 						setLocalCursorRulesToggles(response.localCursorRulesToggles.toggles)
@@ -103,8 +103,8 @@ const ClineRulesToggleModal: React.FC = () => {
 		}
 	}, [
 		isVisible,
-		setGlobalClineRulesToggles,
-		setLocalClineRulesToggles,
+		setGlobalKlyntRulesToggles,
+		setLocalKlyntRulesToggles,
 		setGlobalWorkflowToggles,
 		setLocalCursorRulesToggles,
 		setLocalWindsurfRulesToggles,
@@ -235,8 +235,8 @@ const ClineRulesToggleModal: React.FC = () => {
 
 	// Handle toggle rule using gRPC
 	const toggleRule = (isGlobal: boolean, rulePath: string, enabled: boolean) => {
-		FileServiceClient.toggleClineRule(
-			ToggleClineRuleRequest.create({
+		FileServiceClient.toggleKlyntRule(
+			ToggleKlyntRuleRequest.create({
 				scope: isGlobal ? RuleScope.GLOBAL : RuleScope.LOCAL,
 				rulePath,
 				enabled,
@@ -244,11 +244,11 @@ const ClineRulesToggleModal: React.FC = () => {
 		)
 			.then((response) => {
 				// Update the local state with the response
-				if (response.globalClineRulesToggles?.toggles) {
-					setGlobalClineRulesToggles(response.globalClineRulesToggles.toggles)
+				if (response.globalKlyntRulesToggles?.toggles) {
+					setGlobalKlyntRulesToggles(response.globalKlyntRulesToggles.toggles)
 				}
-				if (response.localClineRulesToggles?.toggles) {
-					setLocalClineRulesToggles(response.localClineRulesToggles.toggles)
+				if (response.localKlyntRulesToggles?.toggles) {
+					setLocalKlyntRulesToggles(response.localKlyntRulesToggles.toggles)
 				}
 				if (response.remoteRulesToggles?.toggles) {
 					setRemoteRulesToggles(response.remoteRulesToggles.toggles)
@@ -284,7 +284,7 @@ const ClineRulesToggleModal: React.FC = () => {
 				enabled,
 			} as ToggleWindsurfRuleRequest),
 		)
-			.then((response: ClineRulesToggles) => {
+			.then((response: KlyntRulesToggles) => {
 				if (response.toggles) {
 					setLocalWindsurfRulesToggles(response.toggles)
 				}
@@ -301,7 +301,7 @@ const ClineRulesToggleModal: React.FC = () => {
 				enabled,
 			} as ToggleAgentsRuleRequest),
 		)
-			.then((response: ClineRulesToggles) => {
+			.then((response: KlyntRulesToggles) => {
 				if (response.toggles) {
 					setLocalAgentsRulesToggles(response.toggles)
 				}

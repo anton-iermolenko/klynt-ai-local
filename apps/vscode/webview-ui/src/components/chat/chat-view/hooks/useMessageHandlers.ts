@@ -1,4 +1,4 @@
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { CheckpointRestoreRequest } from "@shared/proto/klynt/checkpoints"
 import { EmptyRequest, Int64Request, StringRequest } from "@shared/proto/klynt/common"
 import { AskResponseRequest, NewTaskRequest } from "@shared/proto/klynt/task"
@@ -23,7 +23,7 @@ function formatDraftText(text: string, activeQuote: string | null): string {
  * Custom hook for managing message handlers
  * Handles sending messages, button clicks, and task management
  */
-export function useMessageHandlers(messages: ClineMessage[], chatState: ChatState): MessageHandlers {
+export function useMessageHandlers(messages: KlyntMessage[], chatState: ChatState): MessageHandlers {
 	const {
 		backgroundCommandRunning,
 		turnState,
@@ -351,7 +351,7 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 					setSelectedFiles(files)
 					setEnableButtons(enableButtons)
 				}
-				const beginPendingResponse = (pendingMessage?: ClineMessage) => {
+				const beginPendingResponse = (pendingMessage?: KlyntMessage) => {
 					const id = ++pendingResponseIdRef.current
 					// A follow-up submitted during an active stream is queued/steering feedback.
 					// The authoritative streaming UI is already current, so forcing a loader could

@@ -435,7 +435,7 @@ describe("State Keys Type Safety", () => {
 			expect(combined.preferredLanguage).to.equal("English")
 		})
 
-		it("should have LocalState keys map to ClineRulesToggles", () => {
+		it("should have LocalState keys map to KlyntRulesToggles", () => {
 			const localState: Partial<LocalState> = {
 				localKlyntRulesToggles: {},
 				localCursorRulesToggles: { "some-rule": true },

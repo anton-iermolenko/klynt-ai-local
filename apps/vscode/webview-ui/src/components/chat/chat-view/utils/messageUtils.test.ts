@@ -1,4 +1,4 @@
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
 import {
 	canRestoreWorkspaceFromMessage,
@@ -8,35 +8,35 @@ import {
 	isToolGroup,
 } from "./messageUtils"
 
-const createTextMessage = (ts: number, text: string): ClineMessage => ({
+const createTextMessage = (ts: number, text: string): KlyntMessage => ({
 	type: "say",
 	say: "text",
 	text,
 	ts,
 })
 
-const createToolMessage = (ts: number, tool: string): ClineMessage => ({
+const createToolMessage = (ts: number, tool: string): KlyntMessage => ({
 	type: "say",
 	say: "tool",
 	text: JSON.stringify({ tool, path: "src/file.ts" }),
 	ts,
 })
 
-const createReasoningMessage = (ts: number, text: string): ClineMessage => ({
+const createReasoningMessage = (ts: number, text: string): KlyntMessage => ({
 	type: "say",
 	say: "reasoning",
 	text,
 	ts,
 })
 
-const createUserFeedbackMessage = (ts: number, text: string): ClineMessage => ({
+const createUserFeedbackMessage = (ts: number, text: string): KlyntMessage => ({
 	type: "say",
 	say: "user_feedback",
 	text,
 	ts,
 })
 
-const createTaskMessage = (ts: number, text: string): ClineMessage => ({
+const createTaskMessage = (ts: number, text: string): KlyntMessage => ({
 	type: "say",
 	say: "task",
 	text,
@@ -48,7 +48,7 @@ const createAskMessage = (
 	ask: "followup" | "plan_mode_respond",
 	options: string[],
 	selected?: string,
-): ClineMessage => ({
+): KlyntMessage => ({
 	type: "ask",
 	ask,
 	text: JSON.stringify(
@@ -59,7 +59,7 @@ const createAskMessage = (
 
 describe("getLatestCheckpointTarget", () => {
 	it("returns the latest restorable user message and its run count", () => {
-		const messages: ClineMessage[] = [
+		const messages: KlyntMessage[] = [
 			createTaskMessage(1, "first"),
 			createTextMessage(2, "working"),
 			{ ts: 3, type: "say", say: "checkpoint_created" },
@@ -70,7 +70,7 @@ describe("getLatestCheckpointTarget", () => {
 	})
 
 	it("skips synthesized answers to follow-up and mistake-limit questions", () => {
-		const messages: ClineMessage[] = [
+		const messages: KlyntMessage[] = [
 			createTaskMessage(1, "first"),
 			createAskMessage(2, "followup", ["Option A", "Option B"], "Option A"),
 			createUserFeedbackMessage(3, "Option A"),
@@ -118,7 +118,7 @@ describe("filterVisibleMessages", () => {
 
 	it("keeps exact option feedback when it includes attachments", () => {
 		const askMessage = createAskMessage(1, "followup", ["Use this", "Use that"], "Use this")
-		const userMessage: ClineMessage = {
+		const userMessage: KlyntMessage = {
 			...createUserFeedbackMessage(2, "Use this"),
 			images: ["data:image/png;base64,abc"],
 		}

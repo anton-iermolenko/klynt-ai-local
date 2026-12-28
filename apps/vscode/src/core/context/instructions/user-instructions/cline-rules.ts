@@ -1,7 +1,7 @@
 import { resolveGlobalRulesConfigPaths, resolveWorkspaceRulesConfigPaths } from "@cline/shared/storage"
 import { combineRuleToggles, synchronizeRuleToggles } from "@core/context/instructions/user-instructions/rule-helpers"
 import { ensureRulesDirectoryExists, GlobalFileNames } from "@core/storage/disk"
-import { ClineRulesToggles } from "@shared/cline-rules"
+import { KlyntRulesToggles } from "@shared/cline-rules"
 import { getCwd, getDesktopDir } from "@utils/path"
 import * as fs from "fs/promises"
 import path from "path"
@@ -154,10 +154,10 @@ export async function setRuleDisabledInFrontmatter(
  * their stored toggle.
  */
 export async function syncRuleTogglesFromFrontmatter(
-	toggles: ClineRulesToggles,
+	toggles: KlyntRulesToggles,
 	allowedRoots: ReadonlyArray<string>,
-): Promise<ClineRulesToggles> {
-	const updated: ClineRulesToggles = { ...toggles }
+): Promise<KlyntRulesToggles> {
+	const updated: KlyntRulesToggles = { ...toggles }
 	for (const rulePath of Object.keys(toggles)) {
 		const filePath = await resolveWritableRuleFile(rulePath, allowedRoots)
 		if (!filePath) {
@@ -187,10 +187,10 @@ export async function syncRuleTogglesFromFrontmatter(
  */
 async function synchronizeRuleTogglesAcrossDirectories(
 	directories: string[],
-	currentToggles: ClineRulesToggles,
+	currentToggles: KlyntRulesToggles,
 	excludedPaths: string[][] = [],
-): Promise<ClineRulesToggles> {
-	let combined: ClineRulesToggles = {}
+): Promise<KlyntRulesToggles> {
+	let combined: KlyntRulesToggles = {}
 	for (const directory of directories) {
 		const synchronized = await synchronizeRuleToggles(directory, currentToggles, "", excludedPaths)
 		combined = combineRuleToggles(combined, synchronized)
@@ -198,12 +198,12 @@ async function synchronizeRuleTogglesAcrossDirectories(
 	return combined
 }
 
-export async function refreshClineRulesToggles(
+export async function refreshKlyntRulesToggles(
 	controller: Controller,
 	workingDirectory: string,
 ): Promise<{
-	globalToggles: ClineRulesToggles
-	localToggles: ClineRulesToggles
+	globalToggles: KlyntRulesToggles
+	localToggles: KlyntRulesToggles
 }> {
 	// Global toggles: the Documents-based directory the Rules tab creates files
 	// in (resolved through the OS, so it follows redirected Documents folders),

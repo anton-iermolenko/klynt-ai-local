@@ -1,31 +1,31 @@
-import { ClineAsk as AppClineAsk, ClineMessage as AppClineMessage, ClineSay as AppClineSay } from "@shared/ExtensionMessage"
-import { ClineAsk, ClineMessageType, ClineSay, ClineMessage as ProtoClineMessage } from "@shared/proto/klynt/ui"
+import { KlyntAsk as AppKlyntAsk, KlyntMessage as AppKlyntMessage, KlyntSay as AppKlyntSay } from "@shared/ExtensionMessage"
+import { KlyntAsk, KlyntMessageType, KlyntSay, KlyntMessage as ProtoKlyntMessage } from "@shared/proto/klynt/ui"
 
-// Helper function to convert ClineAsk string to enum
-function convertClineAskToProtoEnum(ask: AppClineAsk | undefined): ClineAsk | undefined {
+// Helper function to convert KlyntAsk string to enum
+function convertKlyntAskToProtoEnum(ask: AppKlyntAsk | undefined): KlyntAsk | undefined {
 	if (!ask) {
 		return undefined
 	}
 
-	const mapping: Record<AppClineAsk, ClineAsk> = {
-		followup: ClineAsk.FOLLOWUP,
-		plan_mode_respond: ClineAsk.PLAN_MODE_RESPOND,
-		act_mode_respond: ClineAsk.ACT_MODE_RESPOND,
-		command: ClineAsk.COMMAND,
-		command_output: ClineAsk.COMMAND_OUTPUT,
-		completion_result: ClineAsk.COMPLETION_RESULT,
-		tool: ClineAsk.TOOL,
-		api_req_failed: ClineAsk.API_REQ_FAILED,
-		resume_task: ClineAsk.RESUME_TASK,
-		resume_completed_task: ClineAsk.RESUME_COMPLETED_TASK,
-		mistake_limit_reached: ClineAsk.MISTAKE_LIMIT_REACHED,
-		browser_action_launch: ClineAsk.BROWSER_ACTION_LAUNCH,
-		use_mcp_server: ClineAsk.USE_MCP_SERVER,
-		new_task: ClineAsk.NEW_TASK,
-		condense: ClineAsk.CONDENSE,
-		summarize_task: ClineAsk.SUMMARIZE_TASK,
-		report_bug: ClineAsk.REPORT_BUG,
-		use_subagents: ClineAsk.USE_SUBAGENTS,
+	const mapping: Record<AppKlyntAsk, KlyntAsk> = {
+		followup: KlyntAsk.FOLLOWUP,
+		plan_mode_respond: KlyntAsk.PLAN_MODE_RESPOND,
+		act_mode_respond: KlyntAsk.ACT_MODE_RESPOND,
+		command: KlyntAsk.COMMAND,
+		command_output: KlyntAsk.COMMAND_OUTPUT,
+		completion_result: KlyntAsk.COMPLETION_RESULT,
+		tool: KlyntAsk.TOOL,
+		api_req_failed: KlyntAsk.API_REQ_FAILED,
+		resume_task: KlyntAsk.RESUME_TASK,
+		resume_completed_task: KlyntAsk.RESUME_COMPLETED_TASK,
+		mistake_limit_reached: KlyntAsk.MISTAKE_LIMIT_REACHED,
+		browser_action_launch: KlyntAsk.BROWSER_ACTION_LAUNCH,
+		use_mcp_server: KlyntAsk.USE_MCP_SERVER,
+		new_task: KlyntAsk.NEW_TASK,
+		condense: KlyntAsk.CONDENSE,
+		summarize_task: KlyntAsk.SUMMARIZE_TASK,
+		report_bug: KlyntAsk.REPORT_BUG,
+		use_subagents: KlyntAsk.USE_SUBAGENTS,
 	}
 
 	const result = mapping[ask]
@@ -34,79 +34,79 @@ function convertClineAskToProtoEnum(ask: AppClineAsk | undefined): ClineAsk | un
 	return result
 }
 
-// Helper function to convert ClineAsk enum to string
-function convertProtoEnumToClineAsk(ask: ClineAsk): AppClineAsk | undefined {
-	if (ask === ClineAsk.UNRECOGNIZED) {
+// Helper function to convert KlyntAsk enum to string
+function convertProtoEnumToKlyntAsk(ask: KlyntAsk): AppKlyntAsk | undefined {
+	if (ask === KlyntAsk.UNRECOGNIZED) {
 		return undefined
 	}
 
-	const mapping: Record<Exclude<ClineAsk, ClineAsk.UNRECOGNIZED>, AppClineAsk> = {
-		[ClineAsk.FOLLOWUP]: "followup",
-		[ClineAsk.PLAN_MODE_RESPOND]: "plan_mode_respond",
-		[ClineAsk.ACT_MODE_RESPOND]: "act_mode_respond",
-		[ClineAsk.COMMAND]: "command",
-		[ClineAsk.COMMAND_OUTPUT]: "command_output",
-		[ClineAsk.COMPLETION_RESULT]: "completion_result",
-		[ClineAsk.TOOL]: "tool",
-		[ClineAsk.API_REQ_FAILED]: "api_req_failed",
-		[ClineAsk.RESUME_TASK]: "resume_task",
-		[ClineAsk.RESUME_COMPLETED_TASK]: "resume_completed_task",
-		[ClineAsk.MISTAKE_LIMIT_REACHED]: "mistake_limit_reached",
-		[ClineAsk.BROWSER_ACTION_LAUNCH]: "browser_action_launch",
-		[ClineAsk.USE_MCP_SERVER]: "use_mcp_server",
-		[ClineAsk.NEW_TASK]: "new_task",
-		[ClineAsk.CONDENSE]: "condense",
-		[ClineAsk.SUMMARIZE_TASK]: "summarize_task",
-		[ClineAsk.REPORT_BUG]: "report_bug",
-		[ClineAsk.USE_SUBAGENTS]: "use_subagents",
+	const mapping: Record<Exclude<KlyntAsk, KlyntAsk.UNRECOGNIZED>, AppKlyntAsk> = {
+		[KlyntAsk.FOLLOWUP]: "followup",
+		[KlyntAsk.PLAN_MODE_RESPOND]: "plan_mode_respond",
+		[KlyntAsk.ACT_MODE_RESPOND]: "act_mode_respond",
+		[KlyntAsk.COMMAND]: "command",
+		[KlyntAsk.COMMAND_OUTPUT]: "command_output",
+		[KlyntAsk.COMPLETION_RESULT]: "completion_result",
+		[KlyntAsk.TOOL]: "tool",
+		[KlyntAsk.API_REQ_FAILED]: "api_req_failed",
+		[KlyntAsk.RESUME_TASK]: "resume_task",
+		[KlyntAsk.RESUME_COMPLETED_TASK]: "resume_completed_task",
+		[KlyntAsk.MISTAKE_LIMIT_REACHED]: "mistake_limit_reached",
+		[KlyntAsk.BROWSER_ACTION_LAUNCH]: "browser_action_launch",
+		[KlyntAsk.USE_MCP_SERVER]: "use_mcp_server",
+		[KlyntAsk.NEW_TASK]: "new_task",
+		[KlyntAsk.CONDENSE]: "condense",
+		[KlyntAsk.SUMMARIZE_TASK]: "summarize_task",
+		[KlyntAsk.REPORT_BUG]: "report_bug",
+		[KlyntAsk.USE_SUBAGENTS]: "use_subagents",
 	}
 
 	return mapping[ask]
 }
 
-// Helper function to convert ClineSay string to enum
-function convertClineSayToProtoEnum(say: AppClineSay | undefined): ClineSay | undefined {
+// Helper function to convert KlyntSay string to enum
+function convertKlyntSayToProtoEnum(say: AppKlyntSay | undefined): KlyntSay | undefined {
 	if (!say) {
 		return undefined
 	}
 
-	const mapping: Record<AppClineSay, ClineSay> = {
-		task: ClineSay.TASK,
-		error: ClineSay.ERROR,
-		api_req_started: ClineSay.API_REQ_STARTED,
-		api_req_finished: ClineSay.API_REQ_FINISHED,
-		text: ClineSay.TEXT,
-		reasoning: ClineSay.REASONING,
-		completion_result: ClineSay.COMPLETION_RESULT_SAY,
-		plan_completion_result: ClineSay.PLAN_COMPLETION_RESULT,
-		user_feedback: ClineSay.USER_FEEDBACK,
-		user_feedback_diff: ClineSay.USER_FEEDBACK_DIFF,
-		command: ClineSay.COMMAND_SAY,
-		command_output: ClineSay.COMMAND_OUTPUT_SAY,
-		tool: ClineSay.TOOL_SAY,
-		shell_integration_warning: ClineSay.SHELL_INTEGRATION_WARNING,
-		shell_integration_warning_with_suggestion: ClineSay.SHELL_INTEGRATION_WARNING,
-		browser_action_launch: ClineSay.BROWSER_ACTION_LAUNCH_SAY,
-		browser_action: ClineSay.BROWSER_ACTION,
-		browser_action_result: ClineSay.BROWSER_ACTION_RESULT,
-		mcp_server_request_started: ClineSay.MCP_SERVER_REQUEST_STARTED,
-		mcp_server_response: ClineSay.MCP_SERVER_RESPONSE,
-		mcp_notification: ClineSay.MCP_NOTIFICATION,
-		use_mcp_server: ClineSay.USE_MCP_SERVER_SAY,
-		diff_error: ClineSay.DIFF_ERROR,
-		deleted_api_reqs: ClineSay.DELETED_API_REQS,
-		clineignore_error: ClineSay.CLINEIGNORE_ERROR,
-		command_permission_denied: ClineSay.COMMAND_PERMISSION_DENIED,
-		checkpoint_created: ClineSay.CHECKPOINT_CREATED,
-		load_mcp_documentation: ClineSay.LOAD_MCP_DOCUMENTATION,
-		info: ClineSay.INFO,
-		hook_status: ClineSay.HOOK_STATUS,
-		hook_output_stream: ClineSay.HOOK_OUTPUT_STREAM,
-		conditional_rules_applied: ClineSay.CONDITIONAL_RULES_APPLIED,
-		subagent: ClineSay.SUBAGENT_STATUS,
-		use_subagents: ClineSay.USE_SUBAGENTS_SAY,
-		subagent_usage: ClineSay.SUBAGENT_USAGE,
-		compaction: ClineSay.COMPACTION,
+	const mapping: Record<AppKlyntSay, KlyntSay> = {
+		task: KlyntSay.TASK,
+		error: KlyntSay.ERROR,
+		api_req_started: KlyntSay.API_REQ_STARTED,
+		api_req_finished: KlyntSay.API_REQ_FINISHED,
+		text: KlyntSay.TEXT,
+		reasoning: KlyntSay.REASONING,
+		completion_result: KlyntSay.COMPLETION_RESULT_SAY,
+		plan_completion_result: KlyntSay.PLAN_COMPLETION_RESULT,
+		user_feedback: KlyntSay.USER_FEEDBACK,
+		user_feedback_diff: KlyntSay.USER_FEEDBACK_DIFF,
+		command: KlyntSay.COMMAND_SAY,
+		command_output: KlyntSay.COMMAND_OUTPUT_SAY,
+		tool: KlyntSay.TOOL_SAY,
+		shell_integration_warning: KlyntSay.SHELL_INTEGRATION_WARNING,
+		shell_integration_warning_with_suggestion: KlyntSay.SHELL_INTEGRATION_WARNING,
+		browser_action_launch: KlyntSay.BROWSER_ACTION_LAUNCH_SAY,
+		browser_action: KlyntSay.BROWSER_ACTION,
+		browser_action_result: KlyntSay.BROWSER_ACTION_RESULT,
+		mcp_server_request_started: KlyntSay.MCP_SERVER_REQUEST_STARTED,
+		mcp_server_response: KlyntSay.MCP_SERVER_RESPONSE,
+		mcp_notification: KlyntSay.MCP_NOTIFICATION,
+		use_mcp_server: KlyntSay.USE_MCP_SERVER_SAY,
+		diff_error: KlyntSay.DIFF_ERROR,
+		deleted_api_reqs: KlyntSay.DELETED_API_REQS,
+		clineignore_error: KlyntSay.KLYNTIGNORE_ERROR,
+		command_permission_denied: KlyntSay.COMMAND_PERMISSION_DENIED,
+		checkpoint_created: KlyntSay.CHECKPOINT_CREATED,
+		load_mcp_documentation: KlyntSay.LOAD_MCP_DOCUMENTATION,
+		info: KlyntSay.INFO,
+		hook_status: KlyntSay.HOOK_STATUS,
+		hook_output_stream: KlyntSay.HOOK_OUTPUT_STREAM,
+		conditional_rules_applied: KlyntSay.CONDITIONAL_RULES_APPLIED,
+		subagent: KlyntSay.SUBAGENT_STATUS,
+		use_subagents: KlyntSay.USE_SUBAGENTS_SAY,
+		subagent_usage: KlyntSay.SUBAGENT_USAGE,
+		compaction: KlyntSay.COMPACTION,
 	}
 
 	const result = mapping[say]
@@ -114,74 +114,74 @@ function convertClineSayToProtoEnum(say: AppClineSay | undefined): ClineSay | un
 	return result
 }
 
-// Helper function to convert ClineSay enum to string
-function convertProtoEnumToClineSay(say: ClineSay): AppClineSay | undefined {
-	if (say === ClineSay.UNRECOGNIZED) {
+// Helper function to convert KlyntSay enum to string
+function convertProtoEnumToKlyntSay(say: KlyntSay): AppKlyntSay | undefined {
+	if (say === KlyntSay.UNRECOGNIZED) {
 		return undefined
 	}
 
-	const mapping: Record<Exclude<ClineSay, ClineSay.UNRECOGNIZED>, AppClineSay> = {
-		[ClineSay.TASK]: "task",
-		[ClineSay.ERROR]: "error",
-		[ClineSay.API_REQ_STARTED]: "api_req_started",
-		[ClineSay.API_REQ_FINISHED]: "api_req_finished",
-		[ClineSay.TEXT]: "text",
-		[ClineSay.REASONING]: "reasoning",
-		[ClineSay.COMPLETION_RESULT_SAY]: "completion_result",
-		[ClineSay.PLAN_COMPLETION_RESULT]: "plan_completion_result",
-		[ClineSay.USER_FEEDBACK]: "user_feedback",
-		[ClineSay.USER_FEEDBACK_DIFF]: "user_feedback_diff",
-		[ClineSay.COMMAND_SAY]: "command",
-		[ClineSay.COMMAND_OUTPUT_SAY]: "command_output",
-		[ClineSay.TOOL_SAY]: "tool",
-		[ClineSay.SHELL_INTEGRATION_WARNING]: "shell_integration_warning",
-		[ClineSay.BROWSER_ACTION_LAUNCH_SAY]: "browser_action_launch",
-		[ClineSay.BROWSER_ACTION]: "browser_action",
-		[ClineSay.BROWSER_ACTION_RESULT]: "browser_action_result",
-		[ClineSay.MCP_SERVER_REQUEST_STARTED]: "mcp_server_request_started",
-		[ClineSay.MCP_SERVER_RESPONSE]: "mcp_server_response",
-		[ClineSay.MCP_NOTIFICATION]: "mcp_notification",
-		[ClineSay.USE_MCP_SERVER_SAY]: "use_mcp_server",
-		[ClineSay.DIFF_ERROR]: "diff_error",
-		[ClineSay.DELETED_API_REQS]: "deleted_api_reqs",
-		[ClineSay.CLINEIGNORE_ERROR]: "clineignore_error",
-		[ClineSay.COMMAND_PERMISSION_DENIED]: "command_permission_denied",
-		[ClineSay.CHECKPOINT_CREATED]: "checkpoint_created",
-		[ClineSay.LOAD_MCP_DOCUMENTATION]: "load_mcp_documentation",
-		[ClineSay.INFO]: "info",
-		[ClineSay.HOOK_STATUS]: "hook_status",
-		[ClineSay.HOOK_OUTPUT_STREAM]: "hook_output_stream",
-		[ClineSay.CONDITIONAL_RULES_APPLIED]: "conditional_rules_applied",
-		[ClineSay.SUBAGENT_STATUS]: "subagent",
-		[ClineSay.USE_SUBAGENTS_SAY]: "use_subagents",
-		[ClineSay.SUBAGENT_USAGE]: "subagent_usage",
-		[ClineSay.COMPACTION]: "compaction",
+	const mapping: Record<Exclude<KlyntSay, KlyntSay.UNRECOGNIZED>, AppKlyntSay> = {
+		[KlyntSay.TASK]: "task",
+		[KlyntSay.ERROR]: "error",
+		[KlyntSay.API_REQ_STARTED]: "api_req_started",
+		[KlyntSay.API_REQ_FINISHED]: "api_req_finished",
+		[KlyntSay.TEXT]: "text",
+		[KlyntSay.REASONING]: "reasoning",
+		[KlyntSay.COMPLETION_RESULT_SAY]: "completion_result",
+		[KlyntSay.PLAN_COMPLETION_RESULT]: "plan_completion_result",
+		[KlyntSay.USER_FEEDBACK]: "user_feedback",
+		[KlyntSay.USER_FEEDBACK_DIFF]: "user_feedback_diff",
+		[KlyntSay.COMMAND_SAY]: "command",
+		[KlyntSay.COMMAND_OUTPUT_SAY]: "command_output",
+		[KlyntSay.TOOL_SAY]: "tool",
+		[KlyntSay.SHELL_INTEGRATION_WARNING]: "shell_integration_warning",
+		[KlyntSay.BROWSER_ACTION_LAUNCH_SAY]: "browser_action_launch",
+		[KlyntSay.BROWSER_ACTION]: "browser_action",
+		[KlyntSay.BROWSER_ACTION_RESULT]: "browser_action_result",
+		[KlyntSay.MCP_SERVER_REQUEST_STARTED]: "mcp_server_request_started",
+		[KlyntSay.MCP_SERVER_RESPONSE]: "mcp_server_response",
+		[KlyntSay.MCP_NOTIFICATION]: "mcp_notification",
+		[KlyntSay.USE_MCP_SERVER_SAY]: "use_mcp_server",
+		[KlyntSay.DIFF_ERROR]: "diff_error",
+		[KlyntSay.DELETED_API_REQS]: "deleted_api_reqs",
+		[KlyntSay.KLYNTIGNORE_ERROR]: "clineignore_error",
+		[KlyntSay.COMMAND_PERMISSION_DENIED]: "command_permission_denied",
+		[KlyntSay.CHECKPOINT_CREATED]: "checkpoint_created",
+		[KlyntSay.LOAD_MCP_DOCUMENTATION]: "load_mcp_documentation",
+		[KlyntSay.INFO]: "info",
+		[KlyntSay.HOOK_STATUS]: "hook_status",
+		[KlyntSay.HOOK_OUTPUT_STREAM]: "hook_output_stream",
+		[KlyntSay.CONDITIONAL_RULES_APPLIED]: "conditional_rules_applied",
+		[KlyntSay.SUBAGENT_STATUS]: "subagent",
+		[KlyntSay.USE_SUBAGENTS_SAY]: "use_subagents",
+		[KlyntSay.SUBAGENT_USAGE]: "subagent_usage",
+		[KlyntSay.COMPACTION]: "compaction",
 	}
 
 	return mapping[say]
 }
 
 /**
- * Convert application ClineMessage to proto ClineMessage
+ * Convert application KlyntMessage to proto KlyntMessage
  */
-export function convertClineMessageToProto(message: AppClineMessage): ProtoClineMessage {
+export function convertKlyntMessageToProto(message: AppKlyntMessage): ProtoKlyntMessage {
 	// For sending messages, we need to provide values for required proto fields
-	const askEnum = message.ask ? convertClineAskToProtoEnum(message.ask) : undefined
-	const sayEnum = message.say ? convertClineSayToProtoEnum(message.say) : undefined
+	const askEnum = message.ask ? convertKlyntAskToProtoEnum(message.ask) : undefined
+	const sayEnum = message.say ? convertKlyntSayToProtoEnum(message.say) : undefined
 
 	// Determine appropriate enum values based on message type
-	let finalAskEnum: ClineAsk = ClineAsk.FOLLOWUP // Proto default
-	let finalSayEnum: ClineSay = ClineSay.TEXT // Proto default
+	let finalAskEnum: KlyntAsk = KlyntAsk.FOLLOWUP // Proto default
+	let finalSayEnum: KlyntSay = KlyntSay.TEXT // Proto default
 
 	if (message.type === "ask") {
-		finalAskEnum = askEnum ?? ClineAsk.FOLLOWUP // Use FOLLOWUP as default for ask messages
+		finalAskEnum = askEnum ?? KlyntAsk.FOLLOWUP // Use FOLLOWUP as default for ask messages
 	} else if (message.type === "say") {
-		finalSayEnum = sayEnum ?? ClineSay.TEXT // Use TEXT as default for say messages
+		finalSayEnum = sayEnum ?? KlyntSay.TEXT // Use TEXT as default for say messages
 	}
 
-	const protoMessage: ProtoClineMessage = {
+	const protoMessage: ProtoKlyntMessage = {
 		ts: message.ts,
-		type: message.type === "ask" ? ClineMessageType.ASK : ClineMessageType.SAY,
+		type: message.type === "ask" ? KlyntMessageType.ASK : KlyntMessageType.SAY,
 		ask: finalAskEnum,
 		say: finalSayEnum,
 		text: message.text ?? "",
@@ -218,25 +218,25 @@ export function convertClineMessageToProto(message: AppClineMessage): ProtoCline
 }
 
 /**
- * Convert proto ClineMessage to application ClineMessage
+ * Convert proto KlyntMessage to application KlyntMessage
  */
-export function convertProtoToClineMessage(protoMessage: ProtoClineMessage): AppClineMessage {
-	const message: AppClineMessage = {
+export function convertProtoToKlyntMessage(protoMessage: ProtoKlyntMessage): AppKlyntMessage {
+	const message: AppKlyntMessage = {
 		ts: protoMessage.ts,
-		type: protoMessage.type === ClineMessageType.ASK ? "ask" : "say",
+		type: protoMessage.type === KlyntMessageType.ASK ? "ask" : "say",
 	}
 
 	// Convert ask enum to string
-	if (protoMessage.type === ClineMessageType.ASK) {
-		const ask = convertProtoEnumToClineAsk(protoMessage.ask)
+	if (protoMessage.type === KlyntMessageType.ASK) {
+		const ask = convertProtoEnumToKlyntAsk(protoMessage.ask)
 		if (ask !== undefined) {
 			message.ask = ask
 		}
 	}
 
 	// Convert say enum to string
-	if (protoMessage.type === ClineMessageType.SAY) {
-		const say = convertProtoEnumToClineSay(protoMessage.say)
+	if (protoMessage.type === KlyntMessageType.SAY) {
+		const say = convertProtoEnumToKlyntSay(protoMessage.say)
 		if (say !== undefined) {
 			message.say = say
 		}

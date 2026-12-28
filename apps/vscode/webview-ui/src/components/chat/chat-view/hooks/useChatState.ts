@@ -1,4 +1,4 @@
-import { ClineMessage } from "@shared/ExtensionMessage"
+import { KlyntMessage } from "@shared/ExtensionMessage"
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChatState, type DraftSnapshot, PendingResponse, PendingUserMessage } from "../types/chatTypes"
 
@@ -23,7 +23,7 @@ function applyDraftFieldUpdate<Key extends "text" | "activeQuote" | "images" | "
  * Custom hook for managing chat state
  * Handles input values, selection states, and UI state
  */
-export function useChatState(messages: ClineMessage[]): ChatState {
+export function useChatState(messages: KlyntMessage[]): ChatState {
 	// Input and selection state
 	const [draft, setDraft] = useState(EMPTY_DRAFT)
 	const draftRef = useRef(draft)

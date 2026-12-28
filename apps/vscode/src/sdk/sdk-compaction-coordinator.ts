@@ -26,7 +26,7 @@
 
 import { type CompactionFailureInfo, classifyCompactionError } from "@cline/core"
 import type { Message as SdkMessage } from "@cline/llms"
-import type { ClineCompactionInfo, ClineMessage } from "@shared/ExtensionMessage"
+import type { ClineCompactionInfo, KlyntMessage } from "@shared/ExtensionMessage"
 import type { Mode } from "@shared/storage/types"
 import type { StateManager } from "@/core/storage/StateManager"
 import { Logger } from "@/shared/services/Logger"
@@ -380,7 +380,7 @@ export class SdkCompactionCoordinator {
 			Logger.warn(`[SdkController] compactTask: skipped info for inactive session ${sessionId}`)
 			return
 		}
-		const infoMessage: ClineMessage = {
+		const infoMessage: KlyntMessage = {
 			ts: Date.now(),
 			type: "say",
 			say: "info",

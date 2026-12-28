@@ -1,4 +1,4 @@
-import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
+import type { KlyntMessage, TurnState } from "@shared/ExtensionMessage"
 import { act, renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -86,7 +86,7 @@ import { useChatState } from "./useChatState"
 import { useMessageHandlers } from "./useMessageHandlers"
 
 // Minimal ChatState stub. clineAsk/lastMessage are the only derived values the send path reads.
-function makeChatState(messages: ClineMessage[], overrides: Partial<ChatState> = {}): ChatState {
+function makeChatState(messages: KlyntMessage[], overrides: Partial<ChatState> = {}): ChatState {
 	const last = messages.at(-1)
 	const state = {
 		inputValue: "",
@@ -127,7 +127,7 @@ function makeChatState(messages: ClineMessage[], overrides: Partial<ChatState> =
 	return { ...state, ...overrides } as ChatState
 }
 
-const completedConversation: ClineMessage[] = [
+const completedConversation: KlyntMessage[] = [
 	{ ts: 1, type: "say", say: "text", text: "task" },
 	{ ts: 2, type: "say", say: "completion_result", text: "all done" },
 ]
@@ -405,7 +405,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("shows a pending chat bubble immediately when sending a message to a task resumed from history", async () => {
 		mockTurnState = { phase: "resumable", seq: 5 }
-		const historyConversation: ClineMessage[] = [
+		const historyConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "say", say: "text", text: "partial work" },
 			{ ts: 3, type: "ask", ask: "resume_task" },
@@ -455,7 +455,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("shows a pending chat bubble when resuming a completed task from history", async () => {
 		mockTurnState = { phase: "completed", seq: 4 }
-		const historyConversation: ClineMessage[] = [
+		const historyConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "say", say: "completion_result", text: "all done" },
 			{ ts: 3, type: "ask", ask: "resume_completed_task" },
@@ -482,7 +482,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("does not show a pending chat bubble for a streaming follow-up that will be queued", async () => {
 		mockTurnState = { phase: "streaming", seq: 9 }
-		const streamingConversation: ClineMessage[] = [
+		const streamingConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "say", say: "text", text: "working", partial: true },
 		]
@@ -506,7 +506,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("rejects a pending approval when the composer is submitted with typed feedback", async () => {
 		mockTurnState = { phase: "awaiting_approval", anchorTs: 2, seq: 9 }
-		const approvalConversation: ClineMessage[] = [
+		const approvalConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "tool", text: JSON.stringify({ tool: "newFileCreated", path: "notes.txt" }) },
 		]
@@ -556,7 +556,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("submits a new prompt instead of retrying the failed prompt from the error state", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -603,7 +603,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("lets the first recovery action claim the failed turn", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -643,7 +643,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("uses the anchored API error when a status message trails it", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 			{ ts: 3, type: "say", say: "subagent_usage", text: "bookkeeping" },
@@ -683,7 +683,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("blocks composer submission after Retry claims the failed turn", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -721,7 +721,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("blocks composer submission after Start New Task claims the failed turn", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -758,7 +758,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("rejects task compaction while API error recovery is available", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -771,7 +771,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("keeps a typed /compact in the composer during API error recovery instead of sending it as text", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -793,7 +793,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("offers recovery for a provider failure that reaches the error phase without an anchor", async () => {
 		mockTurnState = { phase: "error", seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "say", say: "error", text: "Agent error: provider unavailable" },
 		]
@@ -834,7 +834,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("does not treat the mistake limit as API error recovery", () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const conversation: ClineMessage[] = [
+		const conversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "mistake_limit_reached", text: "" },
 		]
@@ -914,7 +914,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("preserves edits made while a recovery response succeeds", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -951,7 +951,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("preserves edits and releases the claim when a recovery response fails", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "provider unavailable" },
 		]
@@ -985,7 +985,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("does not show a pending chat bubble when answering an active follow-up question with freeform text", async () => {
 		mockTurnState = { phase: "awaiting_followup", anchorTs: 2, seq: 3 }
-		const questionConversation: ClineMessage[] = [
+		const questionConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{
 				ts: 2,
@@ -1113,7 +1113,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("startNewTask drops any unconfirmed optimistic message so it cannot be re-injected after clearTask", async () => {
 		mockTurnState = { phase: "streaming", seq: 2 }
-		const streamingConversation: ClineMessage[] = [
+		const streamingConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task with attachment" },
 			{ ts: 2, type: "say", say: "text", text: "working", partial: true },
 		]
@@ -1139,7 +1139,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("does not clear a quote selected while New Task is pending", async () => {
 		mockTurnState = { phase: "awaiting_followup", anchorTs: 2, seq: 3 }
-		const newTaskConversation: ClineMessage[] = [
+		const newTaskConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "new_task", text: "new task context" },
 		]
@@ -1166,7 +1166,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("retries a failed request without changing the unsent draft", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 3 }
-		const failedConversation: ClineMessage[] = [
+		const failedConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "api_req_failed", text: "server error" },
 		]
@@ -1209,7 +1209,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("clears only the draft snapshot submitted with an approval", async () => {
 		mockTurnState = { phase: "awaiting_approval", anchorTs: 2, seq: 3 }
-		const approvalConversation: ClineMessage[] = [
+		const approvalConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "tool", text: JSON.stringify({ tool: "newFileCreated", path: "notes.md" }) },
 		]
@@ -1240,7 +1240,7 @@ describe("useMessageHandlers — send routing", () => {
 
 	it("does not submit a quote without message content", async () => {
 		mockTurnState = { phase: "awaiting_approval", anchorTs: 2, seq: 3 }
-		const approvalConversation: ClineMessage[] = [
+		const approvalConversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },
 			{ ts: 2, type: "ask", ask: "tool", text: JSON.stringify({ tool: "newFileCreated", path: "notes.md" }) },
 		]
@@ -1382,7 +1382,7 @@ describe("useMessageHandlers — slash command mapping", () => {
 	})
 
 	it("restores the latest checkpoint for /undo", async () => {
-		const conversation: ClineMessage[] = [
+		const conversation: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "first" },
 			{ ts: 2, type: "say", say: "text", text: "working" },
 			{ ts: 3, type: "say", say: "user_feedback", text: "second" },

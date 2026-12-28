@@ -5,7 +5,7 @@ import { DEFAULT_MCP_DISPLAY_MODE } from "@shared/McpDisplayMode"
 import { EmptyRequest } from "@shared/proto/klynt/common"
 import type { ProviderModelsResponse } from "@shared/proto/klynt/models"
 import { OnboardingModelGroup, type TerminalProfile } from "@shared/proto/klynt/state"
-import { convertProtoToClineMessage } from "@shared/proto-conversions/cline-message"
+import { convertProtoToKlyntMessage } from "@shared/proto-conversions/cline-message"
 import { convertProtoMcpServersToMcpServers } from "@shared/proto-conversions/mcp/mcp-server-conversion"
 import { fromProtobufModels } from "@shared/proto-conversions/models/typeConversion"
 import type React from "react"
@@ -67,8 +67,8 @@ export interface ExtensionStateContextType extends ExtensionState {
 
 	// Setters
 	setMcpServers: (value: McpServer[]) => void
-	setGlobalClineRulesToggles: (toggles: Record<string, boolean>) => void
-	setLocalClineRulesToggles: (toggles: Record<string, boolean>) => void
+	setGlobalKlyntRulesToggles: (toggles: Record<string, boolean>) => void
+	setLocalKlyntRulesToggles: (toggles: Record<string, boolean>) => void
 	setLocalCursorRulesToggles: (toggles: Record<string, boolean>) => void
 	setLocalWindsurfRulesToggles: (toggles: Record<string, boolean>) => void
 	setLocalAgentsRulesToggles: (toggles: Record<string, boolean>) => void
@@ -534,7 +534,7 @@ export const ExtensionStateContextProvider: React.FC<{
 						return
 					}
 
-					const partialMessage = convertProtoToClineMessage(protoMessage)
+					const partialMessage = convertProtoToKlyntMessage(protoMessage)
 					setState((prevState) => {
 						// Route through the convergent-replica reducer: merge by ts keeping the
 						// higher seq, fence stale epochs, never let an out-of-order or duplicate
@@ -676,12 +676,12 @@ export const ExtensionStateContextProvider: React.FC<{
 		setShowMarketplace,
 		setShowMcp,
 		closeMcpView,
-		setGlobalClineRulesToggles: (toggles) =>
+		setGlobalKlyntRulesToggles: (toggles) =>
 			setState((prevState) => ({
 				...prevState,
 				globalKlyntRulesToggles: toggles,
 			})),
-		setLocalClineRulesToggles: (toggles) =>
+		setLocalKlyntRulesToggles: (toggles) =>
 			setState((prevState) => ({
 				...prevState,
 				localKlyntRulesToggles: toggles,

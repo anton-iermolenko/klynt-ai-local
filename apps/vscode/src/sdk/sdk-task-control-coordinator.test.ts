@@ -1,4 +1,4 @@
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SdkInteractionCoordinator } from "./sdk-interaction-coordinator"
 import { SdkMessageCoordinator } from "./sdk-message-coordinator"
@@ -174,7 +174,7 @@ describe("SdkTaskControlCoordinator", () => {
 	it("shows a task by creating a proxy, loading messages, and appending a fresh resume ask", async () => {
 		const existingTask = makeTask("old-task")
 		const activeSession = makeActiveSession()
-		const sdkClineMessages: ClineMessage[] = [
+		const sdkKlyntMessages: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "hello" },
 			{ ts: 2, type: "ask", ask: "completion_result", text: "" },
 		]
@@ -182,7 +182,7 @@ describe("SdkTaskControlCoordinator", () => {
 			activeSession,
 			task: existingTask,
 			hasHistoryItem: true,
-			clineMessages: sdkClineMessages,
+			clineMessages: sdkKlyntMessages,
 			sessionStatus: "completed",
 		})
 
@@ -193,8 +193,8 @@ describe("SdkTaskControlCoordinator", () => {
 		expect(existingTask.messageStateHandler.clear).toHaveBeenCalledOnce()
 		expect(options.resetMessageTranslator).toHaveBeenCalledOnce()
 		expect(state.task?.taskId).toBe("task-1")
-		expect(options.taskHistory.getClineMessages).toHaveBeenCalledWith("task-1")
-		expect(state.task?.messageStateHandler.getClineMessages()).toEqual([
+		expect(options.taskHistory.getKlyntMessages).toHaveBeenCalledWith("task-1")
+		expect(state.task?.messageStateHandler.getKlyntMessages()).toEqual([
 			{ ts: 1, type: "say", say: "task", text: "hello" },
 			{ ts: 2, type: "ask", ask: "completion_result", text: "" },
 			expect.objectContaining({ type: "ask", ask: "resume_completed_task" }),
@@ -224,7 +224,7 @@ describe("SdkTaskControlCoordinator", () => {
 			input: {},
 			policy: { autoApprove: false },
 		})
-		await vi.waitFor(() => expect(pendingTask.messageStateHandler.getClineMessages()).toHaveLength(1))
+		await vi.waitFor(() => expect(pendingTask.messageStateHandler.getKlyntMessages()).toHaveLength(1))
 
 		await coordinator.showTaskWithId("new-task")
 
@@ -246,7 +246,7 @@ describe("SdkTaskControlCoordinator", () => {
 		})
 		const coordinator = new SdkTaskControlCoordinator({ ...options, interactions })
 		const questionPromise = interactions.handleAskQuestion("Which option?", ["A", "B"], {})
-		await vi.waitFor(() => expect(pendingTask.messageStateHandler.getClineMessages()).toHaveLength(1))
+		await vi.waitFor(() => expect(pendingTask.messageStateHandler.getKlyntMessages()).toHaveLength(1))
 
 		await coordinator.showTaskWithId("new-task")
 
@@ -260,7 +260,7 @@ describe("SdkTaskControlCoordinator", () => {
 		await coordinator.showTaskWithId("missing-task")
 
 		expect(options.setTask).not.toHaveBeenCalled()
-		expect(options.taskHistory.getClineMessages).not.toHaveBeenCalled()
+		expect(options.taskHistory.getKlyntMessages).not.toHaveBeenCalled()
 		expect(options.setTurnPhase).not.toHaveBeenCalled()
 	})
 
@@ -268,32 +268,32 @@ describe("SdkTaskControlCoordinator", () => {
 		// History rendering appends a synthetic trailing ask:"completion_result"
 		// to every reopened conversation, so the persisted session status — not
 		// the message tail — must decide the resume affordance.
-		const sdkClineMessages: ClineMessage[] = [
+		const sdkKlyntMessages: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "hello" },
 			{ ts: 2, type: "ask", ask: "completion_result", text: "" },
 		]
 		const { coordinator, options, state } = makeCoordinator({
 			hasHistoryItem: true,
-			clineMessages: sdkClineMessages,
+			clineMessages: sdkKlyntMessages,
 			sessionStatus: "cancelled",
 		})
 
 		await coordinator.showTaskWithId("task-1")
 
-		expect(state.task?.messageStateHandler.getClineMessages().at(-1)).toEqual(
+		expect(state.task?.messageStateHandler.getKlyntMessages().at(-1)).toEqual(
 			expect.objectContaining({ type: "ask", ask: "resume_task" }),
 		)
 		expect(options.setTurnPhase).toHaveBeenCalledWith("resumable", expect.any(Number))
 	})
 
 	it("sets the turn phase to resumable when showing a failed task", async () => {
-		const sdkClineMessages: ClineMessage[] = [
+		const sdkKlyntMessages: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "hello" },
 			{ ts: 2, type: "say", say: "text", text: "partial answer" },
 		]
 		const { coordinator, options } = makeCoordinator({
 			hasHistoryItem: true,
-			clineMessages: sdkClineMessages,
+			clineMessages: sdkKlyntMessages,
 			sessionStatus: "failed",
 		})
 
@@ -303,19 +303,19 @@ describe("SdkTaskControlCoordinator", () => {
 	})
 
 	it("sets the turn phase to completed when showing a completed task", async () => {
-		const sdkClineMessages: ClineMessage[] = [
+		const sdkKlyntMessages: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "hello" },
 			{ ts: 2, type: "ask", ask: "completion_result", text: "" },
 		]
 		const { coordinator, options, state } = makeCoordinator({
 			hasHistoryItem: true,
-			clineMessages: sdkClineMessages,
+			clineMessages: sdkKlyntMessages,
 			sessionStatus: "completed",
 		})
 
 		await coordinator.showTaskWithId("task-1")
 
-		expect(state.task?.messageStateHandler.getClineMessages().at(-1)).toEqual(
+		expect(state.task?.messageStateHandler.getKlyntMessages().at(-1)).toEqual(
 			expect.objectContaining({ type: "ask", ask: "resume_completed_task" }),
 		)
 		expect(options.setTurnPhase).toHaveBeenCalledWith("completed", expect.any(Number))
@@ -377,10 +377,10 @@ describe("SdkTaskControlCoordinator", () => {
 
 		// Park the FIRST open on its message read so a second open can start
 		// and finish while the first is still in flight.
-		let resolveFirstRead: ((messages: ClineMessage[]) => void) | undefined
-		options.taskHistory.getClineMessages.mockImplementationOnce(
+		let resolveFirstRead: ((messages: KlyntMessage[]) => void) | undefined
+		options.taskHistory.getKlyntMessages.mockImplementationOnce(
 			() =>
-				new Promise<ClineMessage[]>((resolve) => {
+				new Promise<KlyntMessage[]>((resolve) => {
 					resolveFirstRead = resolve
 				}),
 		)
@@ -398,7 +398,7 @@ describe("SdkTaskControlCoordinator", () => {
 
 		// The stale open must not replace the newer selection or its turn phase.
 		expect(state.task?.taskId).toBe("task-new")
-		expect(state.task?.messageStateHandler.getClineMessages().length).toBeGreaterThan(0)
+		expect(state.task?.messageStateHandler.getKlyntMessages().length).toBeGreaterThan(0)
 		expect(options.setTurnPhase.mock.calls.length).toBe(phaseCallsAfterSecondOpen)
 	})
 
@@ -409,10 +409,10 @@ describe("SdkTaskControlCoordinator", () => {
 			sessionStatus: "cancelled",
 		})
 
-		let resolveRead: ((messages: ClineMessage[]) => void) | undefined
-		options.taskHistory.getClineMessages.mockImplementationOnce(
+		let resolveRead: ((messages: KlyntMessage[]) => void) | undefined
+		options.taskHistory.getKlyntMessages.mockImplementationOnce(
 			() =>
-				new Promise<ClineMessage[]>((resolve) => {
+				new Promise<KlyntMessage[]>((resolve) => {
 					resolveRead = resolve
 				}),
 		)
@@ -428,31 +428,31 @@ describe("SdkTaskControlCoordinator", () => {
 	})
 
 	it("does not install the new task proxy until its messages are loaded", async () => {
-		const sdkClineMessages: ClineMessage[] = [
+		const sdkKlyntMessages: KlyntMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "hello" },
 			{ ts: 2, type: "ask", ask: "completion_result", text: "" },
 		]
 
-		let resolveGetClineMessages: ((messages: ClineMessage[]) => void) | undefined
-		const getClineMessagesDeferred = new Promise<ClineMessage[]>((resolve) => {
-			resolveGetClineMessages = resolve
+		let resolveGetKlyntMessages: ((messages: KlyntMessage[]) => void) | undefined
+		const getKlyntMessagesDeferred = new Promise<KlyntMessage[]>((resolve) => {
+			resolveGetKlyntMessages = resolve
 		})
 
 		const { coordinator, options, state } = makeCoordinator({
 			hasHistoryItem: true,
-			clineMessages: sdkClineMessages,
+			clineMessages: sdkKlyntMessages,
 		})
-		options.taskHistory.getClineMessages.mockReturnValueOnce(getClineMessagesDeferred)
+		options.taskHistory.getKlyntMessages.mockReturnValueOnce(getKlyntMessagesDeferred)
 
 		let setTaskHadMessages: boolean | undefined
 		options.setTask.mockImplementation((task: any) => {
-			setTaskHadMessages = (task?.messageStateHandler?.getClineMessages?.() ?? []).length > 0
+			setTaskHadMessages = (task?.messageStateHandler?.getKlyntMessages?.() ?? []).length > 0
 			state.task = task
 		})
 
 		const inFlight = coordinator.showTaskWithId("task-1")
 
-		// While getClineMessages is still pending, the new task proxy must not be
+		// While getKlyntMessages is still pending, the new task proxy must not be
 		// installed — otherwise concurrent postStateToWebview() callers would see
 		// currentTaskItem.id with an empty messageStateHandler.
 		await Promise.resolve()
@@ -460,7 +460,7 @@ describe("SdkTaskControlCoordinator", () => {
 		expect(options.setTask).not.toHaveBeenCalled()
 		expect(state.task).toBeUndefined()
 
-		resolveGetClineMessages?.(sdkClineMessages)
+		resolveGetKlyntMessages?.(sdkKlyntMessages)
 		await inFlight
 
 		expect(options.setTask).toHaveBeenCalledTimes(1)
@@ -487,7 +487,7 @@ function makeCoordinator(input: Partial<MakeCoordinatorInput> = {}) {
 			appendAndEmit: vi.fn(),
 			appendMessages: vi.fn(),
 			cancelPendingSave: vi.fn(),
-			finalizeMessagesForSave: vi.fn((messages: ClineMessage[]) =>
+			finalizeMessagesForSave: vi.fn((messages: KlyntMessage[]) =>
 				messages.map((message) => {
 					if (!message.partial) {
 						return message
@@ -498,7 +498,7 @@ function makeCoordinator(input: Partial<MakeCoordinatorInput> = {}) {
 			),
 		},
 		taskHistory: {
-			getClineMessages: vi.fn().mockResolvedValue(input.clineMessages ?? []),
+			getKlyntMessages: vi.fn().mockResolvedValue(input.clineMessages ?? []),
 			getSessionStatus: vi.fn().mockResolvedValue(input.sessionStatus),
 			findHistoryItem: vi.fn(() =>
 				input.hasHistoryItem === false
@@ -541,7 +541,7 @@ function makeCoordinator(input: Partial<MakeCoordinatorInput> = {}) {
 		}
 		taskHistory: SdkTaskControlCoordinatorOptions["taskHistory"] & {
 			findHistoryItem: ReturnType<typeof vi.fn>
-			getClineMessages: ReturnType<typeof vi.fn>
+			getKlyntMessages: ReturnType<typeof vi.fn>
 		}
 		getTask: ReturnType<typeof vi.fn>
 		setTask: ReturnType<typeof vi.fn>
@@ -563,7 +563,7 @@ interface MakeCoordinatorInput {
 	activeSession: ReturnType<typeof makeActiveSession>
 	task: ReturnType<typeof makeTask>
 	hasHistoryItem: boolean
-	clineMessages: ClineMessage[]
+	clineMessages: KlyntMessage[]
 	sessionStatus: string
 }
 
@@ -580,11 +580,11 @@ function makeActiveSession() {
 	}
 }
 
-function makeTask(taskId: string, messages: ClineMessage[] = []) {
+function makeTask(taskId: string, messages: KlyntMessage[] = []) {
 	return {
 		taskId,
 		messageStateHandler: {
-			getClineMessages: vi.fn(() => messages),
+			getKlyntMessages: vi.fn(() => messages),
 			clear: vi.fn(),
 		},
 	}

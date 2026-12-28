@@ -1,7 +1,7 @@
 import type { AskQuestionExecutor } from "@cline/core"
 import type { ConsecutiveMistakeLimitContext, ConsecutiveMistakeLimitDecision, ImageContent, TextContent } from "@cline/shared"
-import type { ClineAskQuestion, ClineMessage, TurnPhase } from "@shared/ExtensionMessage"
-import type { ClineAskResponse } from "@shared/WebviewMessage"
+import type { KlyntAskQuestion, KlyntMessage, TurnPhase } from "@shared/ExtensionMessage"
+import type { KlyntAskResponse } from "@shared/WebviewMessage"
 import { processFilesIntoText } from "@/integrations/misc/extract-text"
 import { Logger } from "@/shared/services/Logger"
 import { MessageIdMinter } from "./message-id-minter"
@@ -92,7 +92,7 @@ export class SdkInteractionCoordinator {
 	): Promise<ConsecutiveMistakeLimitDecision> {
 		const detail = context.details?.trim()
 		const latest = detail ? `${context.reason}: ${detail}` : `${context.reason} at iteration ${context.iteration}`
-		const errorMessage: ClineMessage = {
+		const errorMessage: KlyntMessage = {
 			ts: this.nextMessageTs(),
 			type: "say",
 			say: "error",
@@ -115,7 +115,7 @@ export class SdkInteractionCoordinator {
 			return { approved: true }
 		}
 
-		const toolAskMessage: ClineMessage = buildToolApprovalAskMessage(
+		const toolAskMessage: KlyntMessage = buildToolApprovalAskMessage(
 			request.toolName,
 			request.input,
 			this.nextMessageTs(),
@@ -160,11 +160,11 @@ export class SdkInteractionCoordinator {
 	}
 
 	async handleAskQuestion(question: string, options: string[], _context: unknown): Promise<AskQuestionAnswer> {
-		const askData: ClineAskQuestion = {
+		const askData: KlyntAskQuestion = {
 			question,
 			options: options?.length ? options : undefined,
 		}
-		const askMessage: ClineMessage = {
+		const askMessage: KlyntMessage = {
 			ts: this.nextMessageTs(),
 			type: "ask",
 			ask: "followup",
@@ -206,7 +206,7 @@ export class SdkInteractionCoordinator {
 
 	resolvePendingToolApproval(
 		prompt: string | undefined,
-		responseType: ClineAskResponse | undefined,
+		responseType: KlyntAskResponse | undefined,
 		images?: string[],
 		files?: string[],
 	): boolean {
@@ -240,7 +240,7 @@ export class SdkInteractionCoordinator {
 		// unchanged) — raw feedback alone reads like iteration on an applied change.
 		const denialReason = buildToolApprovalDenialReason(pendingMessage?.toolName, prompt)
 		if (!approved && (prompt?.trim() || images?.length || files?.length)) {
-			const userMessage: ClineMessage = {
+			const userMessage: KlyntMessage = {
 				ts: this.nextMessageTs(),
 				type: "say",
 				say: "user_feedback",
@@ -276,7 +276,7 @@ export class SdkInteractionCoordinator {
 		Logger.log(`[SdkController] Resolving pending ask_question with: "${responseText.substring(0, 80)}"`)
 
 		if (responseText || hasAttachments) {
-			const userMessage: ClineMessage = {
+			const userMessage: KlyntMessage = {
 				ts: this.nextMessageTs(),
 				type: "say",
 				say: "user_feedback",

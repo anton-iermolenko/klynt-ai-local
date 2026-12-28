@@ -8,8 +8,8 @@ export async function getHostVersion(_: EmptyRequest): Promise<GetHostVersionRes
 	return {
 		platform: vscode.env.appName,
 		version: vscode.version,
-		clineType: ClineClient.VSCode,
-		clineVersion: ExtensionRegistryInfo.version,
+		klyntType: ClineClient.VSCode,
+		klyntVersion: ExtensionRegistryInfo.version,
 		// vscode.env.remoteName is a non-empty string when connected to a remote workspace
 		// (e.g. "ssh-remote", "dev-container", "codespaces") and undefined otherwise.
 		// We coerce falsy values (undefined, null, "") to undefined so the proto optional

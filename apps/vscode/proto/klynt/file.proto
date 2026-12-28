@@ -41,16 +41,16 @@ service FileService {
   rpc searchFiles(FileSearchRequest) returns (FileSearchResults);
 
   // Toggle a Cline rule (enable or disable)
-  rpc toggleClineRule(ToggleClineRuleRequest) returns (ToggleClineRules);
+  rpc toggleKlyntRule(ToggleKlyntRuleRequest) returns (ToggleKlyntRules);
 
   // Toggle a Cursor rule (enable or disable)
-  rpc toggleCursorRule(ToggleCursorRuleRequest) returns (ClineRulesToggles);
+  rpc toggleCursorRule(ToggleCursorRuleRequest) returns (KlyntRulesToggles);
 
   // Toggle a Windsurf rule (enable or disable)
-  rpc toggleWindsurfRule(ToggleWindsurfRuleRequest) returns (ClineRulesToggles);
+  rpc toggleWindsurfRule(ToggleWindsurfRuleRequest) returns (KlyntRulesToggles);
 
   // Toggle an Agents rule (enable or disable)
-  rpc toggleAgentsRule(ToggleAgentsRuleRequest) returns (ClineRulesToggles);
+  rpc toggleAgentsRule(ToggleAgentsRuleRequest) returns (KlyntRulesToggles);
 
   // Refreshes all rule toggles (Cline, External, and Workflows)
   rpc refreshRules(EmptyRequest) returns (RefreshedRules);
@@ -62,7 +62,7 @@ service FileService {
   rpc openThirdPartyNotices(EmptyRequest) returns (Empty);
 
   // Toggles a workflow on or off
-  rpc toggleWorkflow(ToggleWorkflowRequest) returns (ClineRulesToggles);
+  rpc toggleWorkflow(ToggleWorkflowRequest) returns (KlyntRulesToggles);
 
   // Check if file exists in the project
   rpc ifFileExistsRelativePath(StringRequest) returns (BooleanResponse);
@@ -97,13 +97,13 @@ service FileService {
 
 // Response for refreshRules operation
 message RefreshedRules {
-  ClineRulesToggles global_cline_rules_toggles = 1;
-  ClineRulesToggles local_cline_rules_toggles = 2;
-  ClineRulesToggles local_cursor_rules_toggles = 3;
-  ClineRulesToggles local_windsurf_rules_toggles = 4;
-  ClineRulesToggles local_agents_rules_toggles = 5;
-  ClineRulesToggles local_workflow_toggles = 6;
-  ClineRulesToggles global_workflow_toggles = 7;
+  KlyntRulesToggles global_klynt_rules_toggles = 1;
+  KlyntRulesToggles local_klynt_rules_toggles = 2;
+  KlyntRulesToggles local_cursor_rules_toggles = 3;
+  KlyntRulesToggles local_windsurf_rules_toggles = 4;
+  KlyntRulesToggles local_agents_rules_toggles = 5;
+  KlyntRulesToggles local_workflow_toggles = 6;
+  KlyntRulesToggles global_workflow_toggles = 7;
 }
 
 // Request to toggle a Windsurf rule
@@ -209,23 +209,23 @@ enum RuleScope {
 }
 
 // Request to toggle a Cline rule
-message ToggleClineRuleRequest {
+message ToggleKlyntRuleRequest {
   Metadata metadata = 1;
   RuleScope scope = 2; // Scope of the rule (local, global, or remote)
   string rule_path = 3; // Path to the rule file
   bool enabled = 4; // Whether to enable or disable the rule
 }
 
-// Maps from filepath to enabled/disabled status, matching app's ClineRulesToggles type
-message ClineRulesToggles {
+// Maps from filepath to enabled/disabled status, matching app's KlyntRulesToggles type
+message KlyntRulesToggles {
   map<string, bool> toggles = 1;
 }
 
-// Response for toggleClineRule operation
-message ToggleClineRules {
-  ClineRulesToggles global_cline_rules_toggles = 1;
-  ClineRulesToggles local_cline_rules_toggles = 2;
-  ClineRulesToggles remote_rules_toggles = 3;
+// Response for toggleKlyntRule operation
+message ToggleKlyntRules {
+  KlyntRulesToggles global_klynt_rules_toggles = 1;
+  KlyntRulesToggles local_klynt_rules_toggles = 2;
+  KlyntRulesToggles remote_rules_toggles = 3;
 }
 
 // Request to toggle a Cursor rule

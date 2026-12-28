@@ -2,12 +2,7 @@ import { afterEach, beforeEach, describe, it } from "bun:test"
 import { expect } from "chai"
 import { HostProvider } from "@/hosts/host-provider"
 import { HostRegistryInfo } from "@/registry"
-import {
-	getDeviceId,
-	getDistinctId,
-	initializeDistinctId,
-	setDistinctId,
-} from "@/services/logging/distinctId"
+import { getDeviceId, getDistinctId, initializeDistinctId, setDistinctId } from "@/services/logging/distinctId"
 
 describe("distinctId", () => {
 	const MOCK_UUID = "mock-uuid-12345678-1234-1234-1234-123456789012"
@@ -20,9 +15,9 @@ describe("distinctId", () => {
 				workspaceClient: {},
 				envClient: {
 					getHostVersion: async () => ({
-						clineVersion: "1.0.0",
+						klyntVersion: "1.0.0",
 						platform: "darwin",
-						clineType: "vscode",
+						klyntType: "vscode",
 					}),
 				},
 				windowClient: {},

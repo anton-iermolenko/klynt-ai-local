@@ -9,8 +9,8 @@ export async function registerClineClientIdentity(): Promise<void> {
 	try {
 		const host = await HostProvider.env.getHostVersion(EmptyRequest.create({}))
 		setClineClientIdentity({
-			name: host.clineType || ClineClient.VSCode,
-			version: host.clineVersion || ExtensionRegistryInfo.version,
+			name: host.klyntType || ClineClient.VSCode,
+			version: host.klyntVersion || ExtensionRegistryInfo.version,
 			platform: host.platform || undefined,
 			platformVersion: host.version || undefined,
 		})

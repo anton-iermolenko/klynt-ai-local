@@ -165,8 +165,8 @@ export interface HostClientContext {
 export async function resolveClineRequestClientContext(): Promise<HostClientContext> {
 	const [hostIdentity, isMultiRoot] = await Promise.all([resolveHostIdentity(), resolveIsMultiRootWorkspace()])
 	return {
-		name: hostIdentity?.clineType || ClineClient.VSCode,
-		version: hostIdentity?.clineVersion || ExtensionRegistryInfo.version,
+		name: hostIdentity?.klyntType || ClineClient.VSCode,
+		version: hostIdentity?.klyntVersion || ExtensionRegistryInfo.version,
 		platform: hostIdentity?.platform || undefined,
 		platformVersion: hostIdentity?.version || undefined,
 		isMultiRoot,

@@ -8,8 +8,8 @@ const hostState = vi.hoisted(() => ({
 	hostVersion: {} as {
 		platform?: string
 		version?: string
-		clineType?: string
-		clineVersion?: string
+		klyntType?: string
+		klyntVersion?: string
 	},
 	hostVersionError: undefined as Error | undefined,
 }))
@@ -48,8 +48,8 @@ describe("registerClineClientIdentity", () => {
 		hostState.hostVersion = {
 			platform: "Visual Studio Code",
 			version: "1.103.0",
-			clineType: "VSCode Extension",
-			clineVersion: "3.40.0",
+			klyntType: "VSCode Extension",
+			klyntVersion: "3.40.0",
 		}
 	})
 

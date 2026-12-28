@@ -1,8 +1,8 @@
-import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
+import type { KlyntMessage, TurnState } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
 import { isOptionsAskActive } from "./chat-view/shared/buttonConfig"
 
-const followup: ClineMessage = {
+const followup: KlyntMessage = {
 	ts: 2,
 	type: "ask",
 	ask: "followup",

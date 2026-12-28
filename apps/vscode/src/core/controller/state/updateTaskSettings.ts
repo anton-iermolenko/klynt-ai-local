@@ -48,7 +48,7 @@ export async function updateTaskSettings(controller: Controller, request: Update
 			const filteredSettings: any = Object.fromEntries(
 				Object.entries(simpleSettings)
 					.filter(([key, value]) => key !== "openaiReasoningEffort" && value !== undefined)
-					.map(([key, value]) => [key === "globalClineRulesToggles" ? "globalKlyntRulesToggles" : key, value]),
+					.map(([key, value]) => [key === "globalKlyntRulesToggles" ? "globalKlyntRulesToggles" : key, value]),
 			)
 
 			controller.stateManager.setTaskSettingsBatch(taskId, filteredSettings)

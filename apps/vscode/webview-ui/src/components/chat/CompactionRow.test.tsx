@@ -1,4 +1,4 @@
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { CompactionRow } from "./CompactionRow"
@@ -8,12 +8,12 @@ vi.mock("@/services/grpc-client", () => ({
 	SlashServiceClient: { condense: (...args: unknown[]) => (condense as (...args: unknown[]) => unknown)(...args) },
 }))
 
-const message = (info: Record<string, unknown>): ClineMessage =>
+const message = (info: Record<string, unknown>): KlyntMessage =>
 	({
 		ts: 1,
 		say: "compaction",
 		text: JSON.stringify({ mode: "manual", ...info }),
-	}) as ClineMessage
+	}) as KlyntMessage
 
 describe("CompactionRow A3-4 failure UX", () => {
 	it("renders an actionable classified failure with details and a retry action", async () => {

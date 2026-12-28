@@ -5,7 +5,7 @@ import { CommandContext, Empty } from "@/shared/proto/index.klynt"
 import { Logger } from "@/shared/services/Logger"
 import { Controller } from "../index"
 
-export async function explainWithCline(
+export async function explainWithKlynt(
 	controller: Controller,
 	request: CommandContext,
 	notebookContext?: string,
@@ -25,7 +25,7 @@ export async function explainWithCline(
 
 	// Add notebook context if provided (includes cell JSON)
 	if (notebookContext) {
-		Logger.log("Adding notebook context to explainWithCline task")
+		Logger.log("Adding notebook context to explainWithKlynt task")
 		prompt += notebookContext
 	}
 

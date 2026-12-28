@@ -8,14 +8,14 @@ option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/prot
 option java_multiple_files = true;
 option java_package = "bot.klynt.proto";
 
-// Enum for ClineMessage type
-enum ClineMessageType {
+// Enum for KlyntMessage type
+enum KlyntMessageType {
   ASK = 0;
   SAY = 1;
 }
 
-// Enum for ClineAsk types
-enum ClineAsk {
+// Enum for KlyntAsk types
+enum KlyntAsk {
   FOLLOWUP = 0;
   PLAN_MODE_RESPOND = 1;
   COMMAND = 2;
@@ -36,8 +36,8 @@ enum ClineAsk {
   USE_SUBAGENTS = 17;
 }
 
-// Enum for ClineSay types
-enum ClineSay {
+// Enum for KlyntSay types
+enum KlyntSay {
   TASK = 0;
   ERROR = 1;
   API_REQ_STARTED = 2;
@@ -60,7 +60,7 @@ enum ClineSay {
   USE_MCP_SERVER_SAY = 20;
   DIFF_ERROR = 21;
   DELETED_API_REQS = 22;
-  CLINEIGNORE_ERROR = 23;
+  KLYNTIGNORE_ERROR = 23;
   CHECKPOINT_CREATED = 24;
   LOAD_MCP_DOCUMENTATION = 25;
   INFO = 26;
@@ -75,8 +75,8 @@ enum ClineSay {
   PLAN_COMPLETION_RESULT = 38;
 }
 
-// Enum for ClineSayTool tool types
-enum ClineSayToolType {
+// Enum for KlyntSayTool tool types
+enum KlyntSayToolType {
   EDITED_EXISTING_FILE = 0;
   NEW_FILE_CREATED = 1;
   READ_FILE = 2;
@@ -105,7 +105,7 @@ enum McpServerRequestType {
 }
 
 // Enum for API request cancel reasons
-enum ClineApiReqCancelReason {
+enum KlyntApiReqCancelReason {
   STREAMING_FAILED = 0;
   USER_CANCELLED = 1;
   RETRIES_EXHAUSTED = 2;
@@ -117,9 +117,9 @@ message ConversationHistoryDeletedRange {
   int32 end_index = 2;
 }
 
-// Message for ClineSayTool
-message ClineSayTool {
-  ClineSayToolType tool = 1;
+// Message for KlyntSayTool
+message KlyntSayTool {
+  KlyntSayToolType tool = 1;
   string path = 2;
   string diff = 3;
   string content = 4;
@@ -128,8 +128,8 @@ message ClineSayTool {
   bool operation_is_located_in_workspace = 7;
 }
 
-// Message for ClineSayBrowserAction
-message ClineSayBrowserAction {
+// Message for KlyntSayBrowserAction
+message KlyntSayBrowserAction {
   BrowserAction action = 1;
   string coordinate = 2;
   string text = 3;
@@ -143,8 +143,8 @@ message BrowserActionResult {
   string current_mouse_position = 4;
 }
 
-// Message for ClineAskUseMcpServer
-message ClineAskUseMcpServer {
+// Message for KlyntAskUseMcpServer
+message KlyntAskUseMcpServer {
   string server_name = 1;
   McpServerRequestType type = 2;
   string tool_name = 3;
@@ -152,22 +152,22 @@ message ClineAskUseMcpServer {
   string uri = 5;
 }
 
-// Message for ClinePlanModeResponse
-message ClinePlanModeResponse {
+// Message for KlyntPlanModeResponse
+message KlyntPlanModeResponse {
   string response = 1;
   repeated string options = 2;
   string selected = 3;
 }
 
-// Message for ClineAskQuestion
-message ClineAskQuestion {
+// Message for KlyntAskQuestion
+message KlyntAskQuestion {
   string question = 1;
   repeated string options = 2;
   string selected = 3;
 }
 
-// Message for ClineAskNewTask
-message ClineAskNewTask {
+// Message for KlyntAskNewTask
+message KlyntAskNewTask {
   string context = 1;
 }
 
@@ -179,30 +179,30 @@ message ApiReqRetryStatus {
   string error_snippet = 4;
 }
 
-// Message for ClineApiReqInfo
-message ClineApiReqInfo {
+// Message for KlyntApiReqInfo
+message KlyntApiReqInfo {
   string request = 1;
   int32 tokens_in = 2;
   int32 tokens_out = 3;
   int32 cache_writes = 4;
   int32 cache_reads = 5;
   double cost = 6;
-  ClineApiReqCancelReason cancel_reason = 7;
+  KlyntApiReqCancelReason cancel_reason = 7;
   string streaming_failed_message = 8;
   ApiReqRetryStatus retry_status = 9;
 }
 
-message ClineModelInfo {
+message KlyntModelInfo {
   string provider_id = 1;
   string model_id = 2;
 }
 
-// Main ClineMessage type
-message ClineMessage {
+// Main KlyntMessage type
+message KlyntMessage {
   int64 ts = 1;
-  ClineMessageType type = 2;
-  ClineAsk ask = 3;
-  ClineSay say = 4;
+  KlyntMessageType type = 2;
+  KlyntAsk ask = 3;
+  KlyntSay say = 4;
   string text = 5;
   string reasoning = 6;
   repeated string images = 7;
@@ -215,15 +215,15 @@ message ClineMessage {
   ConversationHistoryDeletedRange conversation_history_deleted_range = 14;
 
   // Additional fields for specific ask/say types
-  ClineSayTool say_tool = 15;
-  ClineSayBrowserAction say_browser_action = 16;
+  KlyntSayTool say_tool = 15;
+  KlyntSayBrowserAction say_browser_action = 16;
   BrowserActionResult browser_action_result = 17;
-  ClineAskUseMcpServer ask_use_mcp_server = 18;
-  ClinePlanModeResponse plan_mode_response = 19;
-  ClineAskQuestion ask_question = 20;
-  ClineAskNewTask ask_new_task = 21;
-  ClineApiReqInfo api_req_info = 22;
-  ClineModelInfo model_info = 23;
+  KlyntAskUseMcpServer ask_use_mcp_server = 18;
+  KlyntPlanModeResponse plan_mode_response = 19;
+  KlyntAskQuestion ask_question = 20;
+  KlyntAskNewTask ask_new_task = 21;
+  KlyntApiReqInfo api_req_info = 22;
+  KlyntModelInfo model_info = 23;
 
   // Convergent-replica fields (see webview-message-state-design.md):
   // seq = monotonic freshness (higher seq wins for the same ts/identity)
@@ -273,7 +273,7 @@ service UiService {
   rpc subscribeToWorktreesButtonClicked(EmptyRequest) returns (stream Empty);
 
   // Subscribe to partial message updates (streaming Cline messages as they're built)
-  rpc subscribeToPartialMessage(EmptyRequest) returns (stream ClineMessage);
+  rpc subscribeToPartialMessage(EmptyRequest) returns (stream KlyntMessage);
 
   // Initialize webview when it launches
   rpc initializeWebview(EmptyRequest) returns (Empty);

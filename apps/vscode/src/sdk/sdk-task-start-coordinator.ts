@@ -1,5 +1,5 @@
 import { createSessionId } from "@cline/shared"
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import type { HistoryItem } from "@shared/HistoryItem"
 import type { Settings } from "@shared/storage/state-keys"
 import type { Mode } from "@shared/storage/types"
@@ -212,7 +212,7 @@ export class SdkTaskStartCoordinator {
 		// AND images/files) arrives from the extension. Omitting them left the
 		// optimistic message unconfirmed forever, so it was re-injected into the
 		// transcript even after "New Task" cleared it (#12924).
-		const taskMessage: ClineMessage = {
+		const taskMessage: KlyntMessage = {
 			ts: Date.now(),
 			type: "say",
 			say: "task",

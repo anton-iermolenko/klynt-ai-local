@@ -22,8 +22,8 @@ describe("resolveClineRequestClientContext", () => {
 
 	it("reports the host's identity", async () => {
 		mocks.getHostVersion.mockResolvedValue({
-			clineType: "Cline for CLI",
-			clineVersion: "4.2.0",
+			klyntType: "Cline for CLI",
+			klyntVersion: "4.2.0",
 			platform: "cli",
 			version: "2025.3",
 		})

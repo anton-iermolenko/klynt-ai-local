@@ -1,6 +1,6 @@
 import { createModeSwitchNoticeTracker, type ModeSwitchNotice, type ModeSwitchNoticeTracker } from "@cline/shared"
 import type { ChatContent } from "@shared/ChatContent"
-import type { ClineMessage, TurnPhase } from "@shared/ExtensionMessage"
+import type { KlyntMessage, TurnPhase } from "@shared/ExtensionMessage"
 import type { Mode } from "@shared/storage/types"
 import type { StateManager } from "@/core/storage/StateManager"
 import { Logger } from "@/shared/services/Logger"
@@ -137,7 +137,7 @@ export class SdkModeCoordinator {
 			// Comparing both plan and act results prevents an accidental
 			// act -> plan -> act round trip from starting work on a stale plan.
 			const task = this.options.getTask()
-			const clineMessages = task?.messageStateHandler.getClineMessages() ?? []
+			const clineMessages = task?.messageStateHandler.getKlyntMessages() ?? []
 			const latestAssistantResult = [...clineMessages]
 				.reverse()
 				.find(
@@ -315,7 +315,7 @@ export class SdkModeCoordinator {
 				// leave an echoed-but-never-sent user message in the transcript.
 				const prompt = userPrompt ? await this.options.resolveContextMentions(userPrompt) : ACT_MODE_CONTINUATION_PROMPT
 				if (userPrompt || userImages?.length || userFiles?.length) {
-					const userMessage: ClineMessage = {
+					const userMessage: KlyntMessage = {
 						ts: Date.now(),
 						type: "say",
 						say: "user_feedback",
@@ -366,7 +366,7 @@ export class SdkModeCoordinator {
 				this.options.sessions.setRunning(false)
 				this.options.onAutoContinueFailed()
 			}
-			const errorMessage: ClineMessage = {
+			const errorMessage: KlyntMessage = {
 				ts: Date.now(),
 				type: "say",
 				say: "error",
@@ -396,7 +396,7 @@ export class SdkModeCoordinator {
 
 		const task = this.options.getTask()
 		if (task?.messageStateHandler) {
-			const current = task.messageStateHandler.getClineMessages()
+			const current = task.messageStateHandler.getKlyntMessages()
 			const finalized = this.options.messages.finalizeMessagesForSave(current)
 			this.options.messages.appendMessages(finalized)
 		}
@@ -409,7 +409,7 @@ export class SdkModeCoordinator {
 		// or dead approval buttons (aborted while awaiting approval). When the
 		// rebuild auto-continues, onAutoContinueStarting flips the phase back to
 		// streaming before anything is sent.
-		const resumeMessage: ClineMessage = {
+		const resumeMessage: KlyntMessage = {
 			ts: Date.now(),
 			type: "ask",
 			ask: "resume_task",

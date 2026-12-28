@@ -1,10 +1,10 @@
-import { ClineMessage } from "@shared/ExtensionMessage"
+import { KlyntMessage } from "@shared/ExtensionMessage"
 import React, { memo, useCallback } from "react"
 import { cn } from "@/lib/utils"
 import { highlightText } from "./Highlights"
 
 interface StickyUserMessageProps {
-	readonly lastUserMessage: ClineMessage | null
+	readonly lastUserMessage: KlyntMessage | null
 	readonly onScrollToMessage?: () => void
 	readonly isVisible: boolean
 }

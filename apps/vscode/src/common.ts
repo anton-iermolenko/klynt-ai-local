@@ -106,7 +106,7 @@ async function checkWorktreeAutoOpen(stateManager: StateManager): Promise<void> 
 			// Clear the state first to prevent re-triggering
 			stateManager.setGlobalState("worktreeAutoOpenPath", undefined)
 			// Open the Klynt sidebar
-			await HostProvider.workspace.openClineSidebarPanel({})
+			await HostProvider.workspace.openKlyntSidebarPanel({})
 		}
 	} catch (error) {
 		Logger.error("Error checking worktree auto-open", error)

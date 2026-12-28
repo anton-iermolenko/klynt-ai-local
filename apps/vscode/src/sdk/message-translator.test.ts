@@ -3,7 +3,7 @@ import { MAX_COMMAND_OUTPUT_CHARS } from "@cline/core"
 import type { Message as SdkMessage } from "@cline/llms"
 import type { AgentEvent, MessageWithMetadata } from "@cline/shared"
 import { COMMAND_OUTPUT_STRING } from "@shared/combineCommandSequences"
-import type { ClineAskUseMcpServer, ClineSayTool } from "@shared/ExtensionMessage"
+import type { KlyntAskUseMcpServer, KlyntSayTool } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
 import { getDesktopDir } from "@/utils/path"
 import {
@@ -11,7 +11,7 @@ import {
 	extractToolOutputText,
 	historyItemToSessionFields,
 	MessageTranslatorState,
-	sdkMessagesToClineMessages,
+	sdkMessagesToKlyntMessages,
 	translateSessionEvent,
 } from "./message-translator"
 
@@ -581,8 +581,8 @@ describe("translateSessionEvent — agent_event content_start", () => {
 		expect(result.messages).toHaveLength(1)
 		expect(result.messages[0].say).toBe("tool")
 		expect(result.messages[0].partial).toBe(true)
-		// sdkToolToClineSayTool converts "read_files" → "readFile" and
-		// the text is JSON.stringify(ClineSayTool)
+		// sdkToolToKlyntSayTool converts "read_files" → "readFile" and
+		// the text is JSON.stringify(KlyntSayTool)
 		expect(result.messages[0].text).toContain("readFile")
 		expect(result.messages[0].text).toContain("/src/index.ts")
 	})
@@ -711,7 +711,7 @@ describe("translateSessionEvent — agent_event content_end", () => {
 
 		const result = translateSessionEvent(event, state)
 		expect(result.messages).toHaveLength(1)
-		// Tool content_end produces a ClineSayTool JSON with the tool name
+		// Tool content_end produces a KlyntSayTool JSON with the tool name
 		expect(result.messages[0].say).toBe("tool")
 		expect(result.messages[0].text).toContain("readFile")
 		expect(result.messages[0].partial).toBe(false)
@@ -1486,7 +1486,7 @@ describe("translateSessionEvent — agent_event error", () => {
 		expect(result.messages[1].text).toBe("stream failed before assistant output")
 	})
 
-it("does not record an error outcome for a successful done event", () => {
+	it("does not record an error outcome for a successful done event", () => {
 		const state = new MessageTranslatorState()
 		const event: CoreSessionEvent = {
 			type: "agent_event",
@@ -1505,7 +1505,7 @@ it("does not record an error outcome for a successful done event", () => {
 		expect(state.wasErrorSeen()).toBe(false)
 	})
 
-it("preserves ClinePass period limit errors for specialized webview rendering", () => {
+	it("preserves ClinePass period limit errors for specialized webview rendering", () => {
 		const state = new MessageTranslatorState(undefined, () => "cline-pass")
 		const message = "You have reached your weekly Clinepass limit. The limit resets in 7d, please try again later."
 		const event: CoreSessionEvent = {
@@ -3012,7 +3012,7 @@ describe("translateSessionEvent — run_commands bare array/string input (ENG-18
 // S6-40: skills tool renders skill name (SDK input: { skill: "name" })
 // ---------------------------------------------------------------------------
 
-describe("sdkToolToClineSayTool — fetch_web_content and skills (S6-39, S6-40)", () => {
+describe("sdkToolToKlyntSayTool — fetch_web_content and skills (S6-39, S6-40)", () => {
 	it("S6-39: fetch_web_content extracts URL from SDK requests array", () => {
 		const state = new MessageTranslatorState()
 		const event: CoreSessionEvent = {
@@ -3204,7 +3204,7 @@ describe("sdkToolToClineSayTool — fetch_web_content and skills (S6-39, S6-40)"
 // S6-47: search_codebase renders query and path correctly
 // ---------------------------------------------------------------------------
 
-describe("sdkToolToClineSayTool — search_codebase (S6-47)", () => {
+describe("sdkToolToKlyntSayTool — search_codebase (S6-47)", () => {
 	it("S6-47: search_codebase with { queries: ['TODO', 'FIXME'] } extracts regex", () => {
 		const state = new MessageTranslatorState()
 		const event: CoreSessionEvent = {
@@ -3415,7 +3415,7 @@ describe("sdkToolToClineSayTool — search_codebase (S6-47)", () => {
 // S6-48: Editor diff rendering — search/replace format for old_text+new_text
 // ---------------------------------------------------------------------------
 
-describe("sdkToolToClineSayTool — editor diff rendering (S6-48)", () => {
+describe("sdkToolToKlyntSayTool — editor diff rendering (S6-48)", () => {
 	it("S6-48: editor with old_text and new_text builds search/replace diff in content", () => {
 		const state = new MessageTranslatorState()
 		const event: CoreSessionEvent = {
@@ -3540,7 +3540,7 @@ describe("sdkToolToClineSayTool — editor diff rendering (S6-48)", () => {
 	// S6-48: apply_patch tool — content populated from SDK input field
 	// ---------------------------------------------------------------------------
 
-	describe("sdkToolToClineSayTool — apply_patch content (S6-48)", () => {
+	describe("sdkToolToKlyntSayTool — apply_patch content (S6-48)", () => {
 		it("S6-48: apply_patch with SDK { input: '...' } populates both content and diff", () => {
 			const state = new MessageTranslatorState()
 			const patchContent = "*** Begin Patch\n*** Update File: src/file.ts\n@@\n-old\n+new\n*** End Patch"
@@ -3792,7 +3792,7 @@ describe("apply_patch multi-file split (cline#9904)", () => {
 // ---------------------------------------------------------------------------
 
 describe("MCP tool rendering (serverName__toolName convention)", () => {
-	it("content_start for MCP tool emits say='use_mcp_server' with ClineAskUseMcpServer payload", () => {
+	it("content_start for MCP tool emits say='use_mcp_server' with KlyntAskUseMcpServer payload", () => {
 		const state = new MessageTranslatorState()
 		const event: CoreSessionEvent = {
 			type: "agent_event",
@@ -3813,7 +3813,7 @@ describe("MCP tool rendering (serverName__toolName convention)", () => {
 		expect(msg.type).toBe("say")
 		expect(msg.say).toBe("use_mcp_server")
 		expect(msg.partial).toBe(true)
-		const payload = JSON.parse(msg.text!) as ClineAskUseMcpServer
+		const payload = JSON.parse(msg.text!) as KlyntAskUseMcpServer
 		expect(payload.type).toBe("use_mcp_tool")
 		expect(payload.serverName).toBe("notion")
 		expect(payload.toolName).toBe("notion-get-users")
@@ -3961,7 +3961,7 @@ describe("MCP tool rendering (serverName__toolName convention)", () => {
 			},
 			state,
 		)
-		const payload = JSON.parse(result.messages[0].text!) as ClineAskUseMcpServer
+		const payload = JSON.parse(result.messages[0].text!) as KlyntAskUseMcpServer
 		expect(payload.serverName).toBe("notion")
 		expect(payload.toolName).toBe("list-databases")
 		expect(payload.arguments).toBeUndefined()
@@ -4070,7 +4070,7 @@ describe("tool display paths are relativized to the cwd", () => {
 		},
 	})
 
-	const parseTool = (text: string | undefined) => JSON.parse(text ?? "{}") as ClineSayTool
+	const parseTool = (text: string | undefined) => JSON.parse(text ?? "{}") as KlyntSayTool
 
 	it("renders a readFile path inside the cwd as relative, keeping the absolute click-to-open target", () => {
 		const state = stateWithCwd()
@@ -4239,7 +4239,7 @@ describe("tool display paths are relativized to the cwd", () => {
 			{ role: "assistant", content: [{ type: "text", text: "The readme says hello." }] } as SdkMessage,
 		]
 
-		const clineMessages = sdkMessagesToClineMessages(messages)
+		const clineMessages = sdkMessagesToKlyntMessages(messages)
 
 		const hookRows = clineMessages.filter((m) => m.say === "hook_status").map((m) => JSON.parse(m.text ?? "{}"))
 		expect(hookRows).toEqual([
@@ -4262,7 +4262,7 @@ describe("tool display paths are relativized to the cwd", () => {
 				content: [{ type: "tool_use", id: "t1", name: "read_files", input: { path: `${CWD}/src/index.ts` } }],
 			} as SdkMessage,
 		]
-		const clineMessages = sdkMessagesToClineMessages(messages, undefined, { cwd: CWD })
+		const clineMessages = sdkMessagesToKlyntMessages(messages, undefined, { cwd: CWD })
 		const toolMessage = clineMessages.find((m) => m.say === "tool")
 		expect(toolMessage).toBeDefined()
 		expect(parseTool(toolMessage?.text).path).toBe("src/index.ts")
@@ -4276,7 +4276,7 @@ describe("tool display paths are relativized to the cwd", () => {
 			} as SdkMessage,
 		]
 
-		const clineMessages = sdkMessagesToClineMessages(messages)
+		const clineMessages = sdkMessagesToKlyntMessages(messages)
 		const imageMessage = clineMessages.find((message) => message.media?.length)
 		expect(imageMessage).toEqual(
 			expect.objectContaining({
@@ -4312,7 +4312,7 @@ describe("tool display paths are relativized to the cwd", () => {
 			},
 		]
 
-		const clineMessages = sdkMessagesToClineMessages(messages)
+		const clineMessages = sdkMessagesToKlyntMessages(messages)
 		const toolMessage = clineMessages.find((message) => message.say === "tool")
 
 		expect(toolMessage).toBeDefined()
@@ -4334,7 +4334,7 @@ describe("persisted display-only errors", () => {
 			{ role: "user", content: "hi" },
 			{ role: "assistant", content: "API key expired.", metadata: { displayOnly: true, displayRole: "error" } },
 		]
-		const rendered = sdkMessagesToClineMessages(messages)
+		const rendered = sdkMessagesToKlyntMessages(messages)
 		expect(rendered.at(-1)).toMatchObject({ type: "ask", ask: "api_req_failed" })
 		expect(rendered.at(-1)?.text).toContain("API key expired")
 		expect(rendered.some((message) => message.say === "completion_result" || message.ask === "completion_result")).toBe(false)

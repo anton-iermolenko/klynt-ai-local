@@ -226,7 +226,7 @@ export abstract class HookRunner<Name extends HookName> {
 		}
 
 		return {
-			clineVersion: klyntVersion,
+			klyntVersion: klyntVersion,
 			hookName: this.hookName,
 			timestamp: Date.now().toString(),
 			workspaceRoots,
@@ -328,10 +328,9 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 		// To ensure hooks receive consistent data (e.g., {"prompt": ""} instead of {}),
 		// we manually construct the JSON object and explicitly include empty string fields
 		const jsonObj = HookInput.toJSON(input) as Record<string, any>
-		// Keep the protobuf wire field name stable while exposing the rebranded
-		// payload field to hook scripts.
-		jsonObj.klyntVersion = jsonObj.clineVersion ?? input.clineVersion ?? klyntVersion
-		delete jsonObj.clineVersion
+		// The proto field is rebranded now; just make sure the value survives
+		// proto3 default omission (empty strings drop out of toJSON()).
+		jsonObj.klyntVersion = jsonObj.klyntVersion ?? input.klyntVersion ?? klyntVersion
 		if (responseCompletedPushPreferenceReader) {
 			jsonObj.client = "vscode"
 			jsonObj.notificationPreferences = { responseCompleted: responseCompletedPushPreferenceReader() }

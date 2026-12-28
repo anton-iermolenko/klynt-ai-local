@@ -1,5 +1,5 @@
 import type { CoreSessionEvent } from "@cline/core"
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MessageTranslatorState } from "./message-translator"
 import { SdkSessionEventCoordinator, type SdkSessionEventCoordinatorOptions } from "./sdk-session-event-coordinator"
@@ -19,7 +19,7 @@ describe("SdkSessionEventCoordinator", () => {
 	})
 
 	it("translates and emits session messages, then posts state", async () => {
-		const message: ClineMessage = { ts: 1, type: "say", say: "text", text: "hello" }
+		const message: KlyntMessage = { ts: 1, type: "say", say: "text", text: "hello" }
 		const { coordinator, options, event } = makeCoordinator({
 			translation: {
 				messages: [message],
@@ -126,7 +126,7 @@ describe("SdkSessionEventCoordinator", () => {
 	})
 
 	it("marks a submitted queued prompt as a new streaming turn", async () => {
-		const message: ClineMessage = { ts: 1, type: "say", say: "user_feedback", text: "queued prompt" }
+		const message: KlyntMessage = { ts: 1, type: "say", say: "user_feedback", text: "queued prompt" }
 		const { coordinator, options } = makeCoordinator({
 			translation: {
 				messages: [message],
@@ -245,8 +245,8 @@ describe("SdkSessionEventCoordinator", () => {
 		})
 	})
 
-it("leaves mistake-limit recovery to the SDK callback instead of mutating tool-error events", async () => {
-		const message: ClineMessage = { ts: 1, type: "say", say: "tool", text: "{}", partial: false }
+	it("leaves mistake-limit recovery to the SDK callback instead of mutating tool-error events", async () => {
+		const message: KlyntMessage = { ts: 1, type: "say", say: "tool", text: "{}", partial: false }
 		const { coordinator, options, event } = makeCoordinator({
 			translation: {
 				messages: [message],
@@ -261,7 +261,6 @@ it("leaves mistake-limit recovery to the SDK callback instead of mutating tool-e
 		expect(options.messages.appendAndEmit).toHaveBeenCalledWith([message], event)
 		expect(options.sessions.setRunning).not.toHaveBeenCalled()
 	})
-
 })
 
 function makeCoordinator(input: Partial<MakeCoordinatorInput> = {}) {
@@ -327,7 +326,7 @@ interface MakeCoordinatorInput {
 	turnPhase: "streaming" | "resumable"
 	isClineFreeModel: () => Promise<boolean>
 	translation: {
-		messages: ClineMessage[]
+		messages: KlyntMessage[]
 		sessionEnded: boolean
 		turnComplete: boolean
 		toolError?: boolean

@@ -1,6 +1,6 @@
 import { synchronizeRuleToggles } from "@core/context/instructions/user-instructions/rule-helpers"
 import { ensureWorkflowsDirectoryExists, GlobalFileNames } from "@core/storage/disk"
-import { ClineRulesToggles } from "@shared/cline-rules"
+import { KlyntRulesToggles } from "@shared/cline-rules"
 import path from "path"
 import { Controller } from "@/core/controller"
 
@@ -18,11 +18,11 @@ import { Controller } from "@/core/controller"
  *   found are pruned (the file was deleted).
  */
 function mergeToggleStateAfterScan(
-	scanned: ClineRulesToggles,
-	preScan: ClineRulesToggles,
-	current: ClineRulesToggles,
-): ClineRulesToggles {
-	const merged: ClineRulesToggles = {}
+	scanned: KlyntRulesToggles,
+	preScan: KlyntRulesToggles,
+	current: KlyntRulesToggles,
+): KlyntRulesToggles {
+	const merged: KlyntRulesToggles = {}
 	for (const [key, value] of Object.entries(scanned)) {
 		if (key in current) {
 			merged[key] = current[key]
@@ -57,8 +57,8 @@ export function refreshWorkflowToggles(
 	controller: Controller,
 	workingDirectory: string,
 ): Promise<{
-	globalWorkflowToggles: ClineRulesToggles
-	localWorkflowToggles: ClineRulesToggles
+	globalWorkflowToggles: KlyntRulesToggles
+	localWorkflowToggles: KlyntRulesToggles
 }> {
 	const run = refreshQueue.then(() => doRefreshWorkflowToggles(controller, workingDirectory))
 	refreshQueue = run.catch(() => undefined)
@@ -69,8 +69,8 @@ async function doRefreshWorkflowToggles(
 	controller: Controller,
 	workingDirectory: string,
 ): Promise<{
-	globalWorkflowToggles: ClineRulesToggles
-	localWorkflowToggles: ClineRulesToggles
+	globalWorkflowToggles: KlyntRulesToggles
+	localWorkflowToggles: KlyntRulesToggles
 }> {
 	// Global workflows
 	const globalWorkflowToggles = controller.stateManager.getGlobalSettingsKey("globalWorkflowToggles")

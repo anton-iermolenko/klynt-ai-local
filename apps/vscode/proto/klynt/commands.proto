@@ -14,10 +14,10 @@ option java_package = "bot.klynt.proto";
 // intended to be called by the IDE directly instead of through the webview,
 // because they are triggered by interactions in the IDE.
 service CommandsService {
-  rpc addToCline(CommandContext) returns (Empty);
-  rpc fixWithCline(CommandContext) returns (Empty);
-  rpc explainWithCline(CommandContext) returns (Empty);
-  rpc improveWithCline(CommandContext) returns (Empty);
+  rpc addToKlynt(CommandContext) returns (Empty);
+  rpc fixWithKlynt(CommandContext) returns (Empty);
+  rpc explainWithKlynt(CommandContext) returns (Empty);
+  rpc improveWithKlynt(CommandContext) returns (Empty);
 }
 
 message CommandContext {

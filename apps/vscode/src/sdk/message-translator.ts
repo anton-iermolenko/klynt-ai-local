@@ -1,29 +1,29 @@
 // Replaces classic message streaming from src/core/task/index.ts (see origin/main)
 //
-// Translates SDK session events into ClineMessage[] for webview consumption.
-// The webview expects ClineMessage objects with ask/say types; this module
+// Translates SDK session events into KlyntMessage[] for webview consumption.
+// The webview expects KlyntMessage objects with ask/say types; this module
 // maps SDK CoreSessionEvent and AgentEvent types to that format.
 //
 // Key mappings:
-// - SDK "chunk" event (agent stream) → ClineMessage say="text" with partial=true
-// - SDK "agent_event" content_start (text) → ClineMessage say="text" with partial=true
-// - SDK "agent_event" content_start (reasoning) → ClineMessage say="reasoning" with partial=true
-// - SDK "agent_event" content_start (tool) → ClineMessage say="tool" with partial=true
+// - SDK "chunk" event (agent stream) → KlyntMessage say="text" with partial=true
+// - SDK "agent_event" content_start (text) → KlyntMessage say="text" with partial=true
+// - SDK "agent_event" content_start (reasoning) → KlyntMessage say="reasoning" with partial=true
+// - SDK "agent_event" content_start (tool) → KlyntMessage say="tool" with partial=true
 //   IMPORTANT: The webview's ChatRow.tsx parses message.text as JSON when
-//   say==="tool", expecting ClineSayTool format: {tool, path, content, ...}.
+//   say==="tool", expecting KlyntSayTool format: {tool, path, content, ...}.
 //   We must convert SDK tool names (read_files, editor, run_commands, etc.)
 //   and their inputs to this format.
-// - SDK "agent_event" content_start (tool: MCP) → ClineMessage say="use_mcp_server" with partial=true
+// - SDK "agent_event" content_start (tool: MCP) → KlyntMessage say="use_mcp_server" with partial=true
 //   MCP tools use serverName__toolName naming convention. The webview renders
-//   MCP tool calls via say/ask="use_mcp_server" with ClineAskUseMcpServer JSON.
+//   MCP tool calls via say/ask="use_mcp_server" with KlyntAskUseMcpServer JSON.
 // - SDK "agent_event" content_end (tool: MCP) → say="use_mcp_server" + say="mcp_server_response"
-// - SDK "agent_event" content_end → ClineMessage with partial=false
-// - SDK "agent_event" content_start (tool: attempt_completion) → ClineMessage say="completion_result"
-// - SDK "agent_event" content_end (tool: attempt_completion) → ClineMessage say="completion_result" (final)
+// - SDK "agent_event" content_end → KlyntMessage with partial=false
+// - SDK "agent_event" content_start (tool: attempt_completion) → KlyntMessage say="completion_result"
+// - SDK "agent_event" content_end (tool: attempt_completion) → KlyntMessage say="completion_result" (final)
 // - SDK "agent_event" done (reason "completed", turn ended on text) → retags that final
 //   say="text" row in place to say="completion_result" (act) / say="plan_completion_result" (plan)
-// - SDK "agent_event" error → ClineMessage say="error"
-// - SDK "agent_event" usage → ClineMessage say="api_req_started" with ClineApiReqInfo JSON
+// - SDK "agent_event" error → KlyntMessage say="error"
+// - SDK "agent_event" usage → KlyntMessage say="api_req_started" with KlyntApiReqInfo JSON
 // - SDK "ended" event → finalizes the session
 
 import type { CompactionFailureInfo, CoreSessionEvent } from "@cline/core"
@@ -38,15 +38,15 @@ import type { MessageWithMetadata as SdkMessage } from "@cline/llms"
 import { type AgentEvent, formatDisplayUserInput, type ProviderErrorClass } from "@cline/shared"
 import { COMMAND_OUTPUT_STRING } from "@shared/combineCommandSequences"
 import type {
-	ClineApiReqInfo,
-	ClineAskUseMcpServer,
-	ClineAskUseSubagents,
 	ClineCompactionInfo,
-	ClineMessage,
-	ClineSay,
-	ClineSaySubagentStatus,
-	ClineSayTool,
 	ClineSubagentUsageInfo,
+	KlyntApiReqInfo,
+	KlyntAskUseMcpServer,
+	KlyntAskUseSubagents,
+	KlyntMessage,
+	KlyntSay,
+	KlyntSaySubagentStatus,
+	KlyntSayTool,
 	SubagentStatusItem,
 } from "@shared/ExtensionMessage"
 import { Logger } from "@shared/services/Logger"
@@ -63,12 +63,12 @@ import { isDeniedToolApprovalMistake, isKnownToolApprovalDenial } from "./tool-a
 
 import { MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
 /**
- * Result of translating a single SDK event into ClineMessages.
+ * Result of translating a single SDK event into KlyntMessages.
  * May produce zero or more messages.
  */
 export interface TranslationResult {
 	/** Messages produced by this event */
-	messages: ClineMessage[]
+	messages: KlyntMessage[]
 	/** Whether the session has ended */
 	sessionEnded: boolean
 	/** Whether the agent turn is complete */
@@ -507,8 +507,8 @@ export class MessageTranslatorState {
 		return this.spawnAgentStatusTs
 	}
 
-	/** Build a ClineSaySubagentStatus from the current entries */
-	buildSubagentStatus(overallStatus: ClineSaySubagentStatus["status"]): ClineSaySubagentStatus {
+	/** Build a KlyntSaySubagentStatus from the current entries */
+	buildSubagentStatus(overallStatus: KlyntSaySubagentStatus["status"]): KlyntSaySubagentStatus {
 		const items = this.getSpawnAgentItems()
 		const completed = items.filter((e) => e.status === "completed" || e.status === "failed").length
 		const successes = items.filter((e) => e.status === "completed").length
@@ -574,11 +574,11 @@ export class MessageTranslatorState {
 // ---------------------------------------------------------------------------
 
 /**
- * Tools whose ClineSayTool.path is a filesystem path. webFetch/webSearch/
+ * Tools whose KlyntSayTool.path is a filesystem path. webFetch/webSearch/
  * useSkill and MCP tools reuse `path` for URLs, queries, and names, so they
  * are deliberately excluded.
  */
-const FILESYSTEM_PATH_TOOLS: ReadonlySet<ClineSayTool["tool"]> = new Set([
+const FILESYSTEM_PATH_TOOLS: ReadonlySet<KlyntSayTool["tool"]> = new Set([
 	"readFile",
 	"listFilesTopLevel",
 	"listFilesRecursive",
@@ -590,12 +590,12 @@ const FILESYSTEM_PATH_TOOLS: ReadonlySet<ClineSayTool["tool"]> = new Set([
 ])
 
 /**
- * Relativize a ClineSayTool's filesystem paths against the task cwd before it
+ * Relativize a KlyntSayTool's filesystem paths against the task cwd before it
  * is shown in the chat view, restoring the classic extension's getReadablePath
  * display behavior that was lost in the SDK migration (the SDK works with
  * absolute paths). Display-only — executors receive the raw tool input.
  */
-function toDisplaySayTool(sayTool: ClineSayTool, cwd: string | undefined): ClineSayTool {
+function toDisplaySayTool(sayTool: KlyntSayTool, cwd: string | undefined): KlyntSayTool {
 	if (!cwd || !FILESYSTEM_PATH_TOOLS.has(sayTool.tool)) {
 		return sayTool
 	}
@@ -669,15 +669,15 @@ function relativizePatchPaths(patch: string | undefined, cwd: string): string | 
 }
 
 // ---------------------------------------------------------------------------
-// SDK tool name → classic ClineSayTool mapping
+// SDK tool name → classic KlyntSayTool mapping
 // ---------------------------------------------------------------------------
 
 /**
- * Map an SDK tool name and its input to a ClineSayTool object that the
+ * Map an SDK tool name and its input to a KlyntSayTool object that the
  * webview's ChatRow.tsx can render.
  *
- * The webview does `JSON.parse(message.text) as ClineSayTool` when
- * `say === "tool"`, so the text MUST be valid ClineSayTool JSON.
+ * The webview does `JSON.parse(message.text) as KlyntSayTool` when
+ * `say === "tool"`, so the text MUST be valid KlyntSayTool JSON.
  *
  * SDK tool names → classic tool names:
  *   read_files/read_file               → readFile
@@ -693,9 +693,9 @@ function relativizePatchPaths(patch: string | undefined, cwd: string): string | 
  *   web_search                         → webSearch
  *   skills/use_skill                   → useSkill
  *   ask_question/ask_followup_question → (not a visual tool — handled by askQuestion executor in SdkController)
- *   MCP tools (serverName__toolName)   → (handled before reaching sdkToolToClineSayTool — emitted as say="use_mcp_server")
+ *   MCP tools (serverName__toolName)   → (handled before reaching sdkToolToKlyntSayTool — emitted as say="use_mcp_server")
  */
-function sdkToolToClineSayTool(toolName: string, input?: unknown): ClineSayTool {
+function sdkToolToKlyntSayTool(toolName: string, input?: unknown): KlyntSayTool {
 	// Parse input if it's a string (some SDK tools pass stringified JSON)
 	const parsedInput = parseToolInput(input)
 
@@ -877,7 +877,7 @@ function sdkToolToClineSayTool(toolName: string, input?: unknown): ClineSayTool 
 				getStringField(parsedInput, "command") ??
 				""
 			return {
-				tool: toolName as ClineSayTool["tool"],
+				tool: toolName as KlyntSayTool["tool"],
 				path: filePath,
 			}
 		}
@@ -963,11 +963,11 @@ function extractFileReads(input: Record<string, unknown> | undefined): FileReadR
 }
 
 /**
- * Map a read request's line range onto ClineSayTool fields. An omitted start_line with an
+ * Map a read request's line range onto KlyntSayTool fields. An omitted start_line with an
  * explicit end_line means the read began at line 1; an omitted end_line stays undefined
  * (open-ended read — the UI renders it as "start+").
  */
-function readLineRangeFields(read: FileReadRequest | undefined): Pick<ClineSayTool, "readLineStart" | "readLineEnd"> {
+function readLineRangeFields(read: FileReadRequest | undefined): Pick<KlyntSayTool, "readLineStart" | "readLineEnd"> {
 	if (!read || (read.startLine == null && read.endLine == null)) {
 		return {}
 	}
@@ -1000,16 +1000,16 @@ function getApplyPatchString(input: unknown): string | undefined {
 }
 
 /**
- * Split a multi-file apply_patch string into one ClineSayTool per file so each
+ * Split a multi-file apply_patch string into one KlyntSayTool per file so each
  * "Klynt wants to edit this file" row renders only that file's diff (cline#9904).
  *
  * Returns [] for single-file (or unparseable) patches so callers keep the existing
  * single-message behavior — only genuinely multi-file patches are split.
  */
-function splitApplyPatchByFile(patch: string): ClineSayTool[] {
+function splitApplyPatchByFile(patch: string): KlyntSayTool[] {
 	const lines = patch.split("\n")
-	const blocks: { tool: ClineSayTool["tool"]; path: string; lines: string[] }[] = []
-	let current: { tool: ClineSayTool["tool"]; path: string; lines: string[] } | undefined
+	const blocks: { tool: KlyntSayTool["tool"]; path: string; lines: string[] }[] = []
+	let current: { tool: KlyntSayTool["tool"]; path: string; lines: string[] } | undefined
 
 	for (const line of lines) {
 		if (line === PATCH_MARKERS.END) {
@@ -1020,7 +1020,7 @@ function splitApplyPatchByFile(patch: string): ClineSayTool[] {
 			if (current) {
 				blocks.push(current)
 			}
-			const tool: ClineSayTool["tool"] =
+			const tool: KlyntSayTool["tool"] =
 				marker === PATCH_MARKERS.ADD
 					? "newFileCreated"
 					: marker === PATCH_MARKERS.DELETE
@@ -1156,13 +1156,13 @@ function parseMcpToolName(toolName: string): { serverName: string; toolName: str
 }
 
 /**
- * Build a ClineAskUseMcpServer JSON payload for MCP tool calls.
+ * Build a KlyntAskUseMcpServer JSON payload for MCP tool calls.
  * This is what the webview's ChatRow expects when rendering MCP tool calls
  * (message.ask === "use_mcp_server" or message.say === "use_mcp_server").
  */
 function buildMcpToolPayload(mcpInfo: { serverName: string; toolName: string }, input?: unknown): string {
 	const parsedInput = parseToolInput(input)
-	// Format arguments as a JSON string (matching classic ClineAskUseMcpServer.arguments)
+	// Format arguments as a JSON string (matching classic KlyntAskUseMcpServer.arguments)
 	let argumentsStr: string | undefined
 	if (parsedInput && Object.keys(parsedInput).length > 0) {
 		argumentsStr = JSON.stringify(parsedInput, null, 2)
@@ -1175,7 +1175,7 @@ function buildMcpToolPayload(mcpInfo: { serverName: string; toolName: string }, 
 		serverName: mcpInfo.serverName,
 		toolName: mcpInfo.toolName,
 		arguments: argumentsStr,
-	} satisfies ClineAskUseMcpServer)
+	} satisfies KlyntAskUseMcpServer)
 }
 
 function extractCommandText(input: unknown): string {
@@ -1202,7 +1202,7 @@ function extractCommandText(input: unknown): string {
  * can render specialized rows (MCP, commands, subagents) instead of a generic
  * tool approval with missing context.
  */
-export function buildToolApprovalAskMessage(toolName: string, input: unknown, ts: number, cwd?: string): ClineMessage {
+export function buildToolApprovalAskMessage(toolName: string, input: unknown, ts: number, cwd?: string): KlyntMessage {
 	const mcpInfo = parseMcpToolName(toolName)
 	if (mcpInfo) {
 		return {
@@ -1233,7 +1233,7 @@ export function buildToolApprovalAskMessage(toolName: string, input: unknown, ts
 			ask: "use_subagents",
 			text: JSON.stringify({
 				prompts: [taskPrompt],
-			} satisfies ClineAskUseSubagents),
+			} satisfies KlyntAskUseSubagents),
 			partial: false,
 		}
 	}
@@ -1242,7 +1242,7 @@ export function buildToolApprovalAskMessage(toolName: string, input: unknown, ts
 		ts,
 		type: "ask",
 		ask: "tool",
-		text: JSON.stringify(toDisplaySayTool(sdkToolToClineSayTool(toolName, input), cwd)),
+		text: JSON.stringify(toDisplaySayTool(sdkToolToKlyntSayTool(toolName, input), cwd)),
 		partial: false,
 	}
 }
@@ -1252,7 +1252,7 @@ export function buildToolApprovalAskMessage(toolName: string, input: unknown, ts
 // ---------------------------------------------------------------------------
 
 /**
- * Translate an SDK AgentEvent into ClineMessage(s).
+ * Translate an SDK AgentEvent into KlyntMessage(s).
  */
 /**
  * Extract a compaction divider payload from a status notice's metadata.
@@ -1300,7 +1300,7 @@ function asFiniteNumber(value: unknown): number | undefined {
 const INTERNAL_STATUS_NOTICES = new Set(["compaction-budget-adjusted", "input-token-count"])
 
 /** Build the say:"compaction" divider message for a compaction status payload. */
-export function buildCompactionMessage(info: ClineCompactionInfo, ts: number): ClineMessage {
+export function buildCompactionMessage(info: ClineCompactionInfo, ts: number): KlyntMessage {
 	return {
 		ts,
 		type: "say",
@@ -1313,10 +1313,7 @@ export function buildCompactionMessage(info: ClineCompactionInfo, ts: number): C
 export const VSCODE_COMPACTION_LOG_HINT = "See the Klynt Output panel for details."
 
 /** Shared manual/auto payload builder so both paths show the same failure UX. */
-export function buildCompactionFailureMessage(
-	info: CompactionFailureInfo,
-	mode: "auto" | "manual",
-): ClineCompactionInfo {
+export function buildCompactionFailureMessage(info: CompactionFailureInfo, mode: "auto" | "manual"): ClineCompactionInfo {
 	return {
 		status: "failed",
 		mode,
@@ -1341,7 +1338,7 @@ export function buildCompactionFailureMessage(
  */
 function finalizeDanglingCompaction(
 	state: MessageTranslatorState,
-	messages: ClineMessage[],
+	messages: KlyntMessage[],
 	status: "cancelled" | "failed",
 	error?: unknown,
 ): void {
@@ -1379,7 +1376,7 @@ function finalizeDanglingCompaction(
  * parses for structured presentation.
  */
 function pushTurnErrorRows(
-	messages: ClineMessage[],
+	messages: KlyntMessage[],
 	state: MessageTranslatorState,
 	error: { message?: string; status?: number; code?: string },
 	errorClass?: ProviderErrorClass,
@@ -1390,15 +1387,15 @@ function pushTurnErrorRows(
 			ts: state.nextTs(),
 			type: "say",
 			say: "api_req_started",
-			text: JSON.stringify({ streamingFailedMessage: errorPayload } satisfies ClineApiReqInfo),
+			text: JSON.stringify({ streamingFailedMessage: errorPayload } satisfies KlyntApiReqInfo),
 			partial: false,
 		},
 		{ ts: state.nextTs(), type: "ask", ask: "api_req_failed", text: errorPayload, partial: false },
 	)
 }
 
-function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): ClineMessage[] {
-	const messages: ClineMessage[] = []
+function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): KlyntMessage[] {
+	const messages: KlyntMessage[] = []
 
 	switch (event.type) {
 		case "content_start": {
@@ -1512,13 +1509,13 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 
 						// Emit the combined prompts list (replaces itself on each new spawn_agent)
 						const allPrompts = state.getSpawnAgentItems().map((e) => e.prompt)
-						const approvalPayload: ClineAskUseSubagents = {
+						const approvalPayload: KlyntAskUseSubagents = {
 							prompts: allPrompts,
 						}
 						messages.push({
 							ts: state.getSpawnAgentPromptsTs(),
 							type: "say",
-							say: "use_subagents" as ClineSay,
+							say: "use_subagents" as KlyntSay,
 							text: JSON.stringify(approvalPayload),
 							partial: true,
 						})
@@ -1530,27 +1527,27 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 
 					// MCP tools use serverName__toolName naming convention.
 					// The webview renders MCP tool calls via say/ask="use_mcp_server"
-					// with ClineAskUseMcpServer JSON, not generic say="tool".
+					// with KlyntAskUseMcpServer JSON, not generic say="tool".
 					const mcpInfo = parseMcpToolName(toolName)
 					if (mcpInfo) {
 						const mcpPayload = buildMcpToolPayload(mcpInfo, input)
 						messages.push({
 							ts: state.getStreamingToolTs(),
 							type: "say",
-							say: "use_mcp_server" as ClineSay,
+							say: "use_mcp_server" as KlyntSay,
 							text: mcpPayload,
 							partial: true,
 						})
 						break
 					}
 
-					// All other tools → say="tool" with ClineSayTool JSON
+					// All other tools → say="tool" with KlyntSayTool JSON
 					// apply_patch is intentionally NOT split per-file here: the streaming
 					// (partial) row shows the whole patch, and the per-file split happens
 					// only at content_end (see below), mirroring read_files. Splitting at
 					// content_start would mint streaming ids that content_end cannot
 					// reproduce for files ≥2, orphaning those partial rows (cline#9904).
-					const sayTool = toDisplaySayTool(sdkToolToClineSayTool(toolName, input), state.currentCwd())
+					const sayTool = toDisplaySayTool(sdkToolToKlyntSayTool(toolName, input), state.currentCwd())
 					messages.push({
 						ts: state.getStreamingToolTs(),
 						type: "say",
@@ -1596,7 +1593,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 			// spawn_agent progress updates → emit say:"subagent" with live stats.
 			// The SDK's spawn_agent tool may emit content_update events with
 			// sub-agent progress (iterations, tool calls, usage). We translate
-			// these into the ClineSaySubagentStatus format for the rich UI.
+			// these into the KlyntSaySubagentStatus format for the rich UI.
 			if (updateToolName === "spawn_agent" && state.hasSpawnAgents()) {
 				const callId = event.toolCallId ?? ""
 				const entry = callId ? state.getSpawnAgent(callId) : undefined
@@ -1620,7 +1617,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 				messages.push({
 					ts: state.getSpawnAgentStatusTs(),
 					type: "say",
-					say: "subagent" as ClineSay,
+					say: "subagent" as KlyntSay,
 					text: JSON.stringify(status),
 					partial: true,
 				})
@@ -1731,7 +1728,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 						const items = state.getSpawnAgentItems()
 						const allDone = items.every((e) => e.status === "completed" || e.status === "failed")
 						const hasFailed = items.some((e) => e.status === "failed")
-						const overallStatus: ClineSaySubagentStatus["status"] = allDone
+						const overallStatus: KlyntSaySubagentStatus["status"] = allDone
 							? hasFailed
 								? "failed"
 								: "completed"
@@ -1741,7 +1738,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 						messages.push({
 							ts: state.getSpawnAgentStatusTs(),
 							type: "say",
-							say: "subagent" as ClineSay,
+							say: "subagent" as KlyntSay,
 							text: JSON.stringify(status),
 							partial: !allDone,
 						})
@@ -1759,7 +1756,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 							messages.push({
 								ts: state.nextTs(),
 								type: "say",
-								say: "subagent_usage" as ClineSay,
+								say: "subagent_usage" as KlyntSay,
 								text: JSON.stringify(usagePayload),
 								partial: false,
 							})
@@ -1831,7 +1828,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 						messages.push({
 							ts: mcpTs,
 							type: "say",
-							say: "use_mcp_server" as ClineSay,
+							say: "use_mcp_server" as KlyntSay,
 							text: mcpPayload,
 							partial: false,
 						})
@@ -1842,7 +1839,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 							messages.push({
 								ts: state.nextTs(),
 								type: "say",
-								say: "mcp_server_response" as ClineSay,
+								say: "mcp_server_response" as KlyntSay,
 								text: mcpOutputStr,
 								partial: false,
 							})
@@ -1865,7 +1862,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 						if (fileReads.length > 1) {
 							const cwd = state.currentCwd()
 							fileReads.forEach((fileRead, index) => {
-								const sayTool: ClineSayTool = {
+								const sayTool: KlyntSayTool = {
 									tool: "readFile",
 									path: fileRead.path,
 									...readLineRangeFields(fileRead),
@@ -1904,7 +1901,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 						}
 					}
 
-					const sayTool = toDisplaySayTool(sdkToolToClineSayTool(toolName, storedInput), state.currentCwd())
+					const sayTool = toDisplaySayTool(sdkToolToKlyntSayTool(toolName, storedInput), state.currentCwd())
 					// If there's an error, include it in the tool message
 					if (event.error) {
 						messages.push({
@@ -1949,7 +1946,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 				say: "api_req_started",
 				text: JSON.stringify({
 					request: undefined, // Will be filled in by usage event
-				} satisfies ClineApiReqInfo),
+				} satisfies KlyntApiReqInfo),
 				partial: false,
 			})
 			break
@@ -1995,10 +1992,10 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 
 		case "usage": {
 			// Usage events carry token counts. The webview reads them from an
-			// api_req_started message's ClineApiReqInfo, so emit a follow-up
+			// api_req_started message's KlyntApiReqInfo, so emit a follow-up
 			// api_req_started update carrying the usage data for cost display.
 			const usageEvent = normalizeUsageEvent(event)
-			const apiReqInfo: ClineApiReqInfo = {
+			const apiReqInfo: KlyntApiReqInfo = {
 				tokensIn: usageEvent.tokensIn,
 				tokensOut: usageEvent.tokensOut,
 				cacheWrites: usageEvent.cacheWrites,
@@ -2142,7 +2139,7 @@ export function translateSessionEvent(event: CoreSessionEvent, state: MessageTra
 		}
 
 		case "agent_event": {
-			// Sub-agent events should NOT produce ClineMessages in the main chat.
+			// Sub-agent events should NOT produce KlyntMessages in the main chat.
 			// The sub-agent's work is represented by the parent's spawn_agent tool
 			// events (content_start/update/end), which we translate into the rich
 			// SubagentStatusRow UI. Without this filter, every sub-agent tool call,
@@ -2224,7 +2221,7 @@ export function translateSessionEvent(event: CoreSessionEvent, state: MessageTra
 				result.messages.push({
 					ts: state.nextTs(),
 					type: "say",
-					say: "hook_status" as ClineSay,
+					say: "hook_status" as KlyntSay,
 					text: toolName ? `Running ${toolName}...` : "Running tool...",
 					partial: false,
 				})
@@ -2232,7 +2229,7 @@ export function translateSessionEvent(event: CoreSessionEvent, state: MessageTra
 				result.messages.push({
 					ts: state.nextTs(),
 					type: "say",
-					say: "hook_status" as ClineSay,
+					say: "hook_status" as KlyntSay,
 					text: toolName ? `${toolName} completed` : "Tool completed",
 					partial: false,
 				})
@@ -2281,7 +2278,7 @@ export function translateSessionEvent(event: CoreSessionEvent, state: MessageTra
 		case "team_progress":
 		case "pending_prompts": {
 			// These are handled by the team/subagent system, not translated
-			// to ClineMessages at this layer
+			// to KlyntMessages at this layer
 			break
 		}
 
@@ -2325,7 +2322,7 @@ function textContentBlocksToText(content: SdkMessage["content"]): string {
 	return text.join("\n").trim()
 }
 
-function agentEventToMessages(event: AgentEvent, state: MessageTranslatorState): ClineMessage[] {
+function agentEventToMessages(event: AgentEvent, state: MessageTranslatorState): KlyntMessage[] {
 	return translateSessionEvent(
 		{
 			type: "agent_event",
@@ -2339,7 +2336,7 @@ function agentEventToMessages(event: AgentEvent, state: MessageTranslatorState):
 }
 
 function appendPersistedMetricsMessage(
-	clineMessages: ClineMessage[],
+	clineMessages: KlyntMessage[],
 	message: SdkMessageWithMetrics,
 	state: MessageTranslatorState,
 ): void {
@@ -2375,7 +2372,7 @@ function appendPersistedMetricsMessage(
 			cacheWrites: usage.cacheWrites,
 			cacheReads: usage.cacheReads,
 			cost: usage.totalCost,
-		} satisfies ClineApiReqInfo),
+		} satisfies KlyntApiReqInfo),
 		partial: false,
 	})
 }
@@ -2385,10 +2382,10 @@ function finalizePersistedToolUse(
 	state: MessageTranslatorState,
 	output?: unknown,
 	isError?: boolean,
-): ClineMessage[] {
+): KlyntMessage[] {
 	// Reuse the same content_start → content_end path as live SDK events. The
 	// start event seeds MessageTranslatorState with the tool input; the end event
-	// produces the final non-partial ClineMessage shape the webview expects.
+	// produces the final non-partial KlyntMessage shape the webview expects.
 	agentEventToMessages(
 		{
 			type: "content_start",
@@ -2413,7 +2410,7 @@ function finalizePersistedToolUse(
 	)
 }
 
-export interface SdkMessagesToClineMessagesOptions {
+export interface SdkMessagesToKlyntMessagesOptions {
 	/**
 	 * Whether the transcript's LAST agent turn ended cleanly (per the session record's status).
 	 * Only that final turn is ever retagged into the inferred completion row — persisted
@@ -2432,16 +2429,16 @@ export interface SdkMessagesToClineMessagesOptions {
 }
 
 /**
- * Convert SDK-persisted LLM messages back into the ClineMessage format used by
+ * Convert SDK-persisted LLM messages back into the KlyntMessage format used by
  * the webview. Keep this in the live message translator so history rendering
  * and streaming rendering share the same SDK tool → Cline UI mapping.
  */
-export function sdkMessagesToClineMessages(
+export function sdkMessagesToKlyntMessages(
 	messages: SdkMessageWithMetrics[],
 	minter?: MessageIdMinter,
-	options?: SdkMessagesToClineMessagesOptions,
-): ClineMessage[] {
-	const clineMessages: ClineMessage[] = []
+	options?: SdkMessagesToKlyntMessagesOptions,
+): KlyntMessage[] {
+	const clineMessages: KlyntMessage[] = []
 	// Plan/act mode of the turn currently being replayed, recovered from each user message's
 	// persisted <user_input mode="..."> wrapper (stamped as `uiMode` before sanitization).
 	let currentMode: "plan" | "act" | "yolo" | undefined
@@ -2464,7 +2461,7 @@ export function sdkMessagesToClineMessages(
 
 	// Add or update by ts — the synthesized turn-end `done` below retags an already-emitted
 	// text row in place (same ts), mirroring the live path's upsert-by-ts message store.
-	const upsertClineMessages = (updates: ClineMessage[]) => {
+	const upsertKlyntMessages = (updates: KlyntMessage[]) => {
 		for (const update of updates) {
 			const existingIndex = clineMessages.findIndex((m) => m.ts === update.ts)
 			if (existingIndex !== -1) {
@@ -2484,7 +2481,7 @@ export function sdkMessagesToClineMessages(
 	// interrupted response as a deliberate turn end. The final turn's outcome IS known (the
 	// caller gates it on the session record's status via `finalTurnCompleted`).
 	const endFinalTurn = () => {
-		upsertClineMessages(
+		upsertKlyntMessages(
 			agentEventToMessages({ type: "done", reason: "completed", text: "", iterations: 0 } as AgentEvent, state),
 		)
 		state.clearTurnOutcome()

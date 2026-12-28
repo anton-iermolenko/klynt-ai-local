@@ -5,7 +5,7 @@ import os from "os"
 import path from "path"
 import type { Controller } from "@/core/controller"
 import {
-	refreshClineRulesToggles,
+	refreshKlyntRulesToggles,
 	resolveWritableRuleFile,
 	setRuleDisabledInFrontmatter,
 	syncRuleTogglesFromFrontmatter,
@@ -204,7 +204,7 @@ describe("syncRuleTogglesFromFrontmatter", () => {
 	})
 })
 
-describe("refreshClineRulesToggles", () => {
+describe("refreshKlyntRulesToggles", () => {
 	it("derives workspace toggles from the rule files", async () => {
 		const workspace = await makeTempDir()
 		const offPath = path.join(workspace, ".klynt/rules", "off.md")
@@ -222,7 +222,7 @@ describe("refreshClineRulesToggles", () => {
 			},
 		} as unknown as Controller
 
-		const { localToggles } = await refreshClineRulesToggles(controller, workspace)
+		const { localToggles } = await refreshKlyntRulesToggles(controller, workspace)
 
 		expect(localToggles).to.deep.equal({ [offPath]: false, [stalePath]: true })
 		expect(await fs.readFile(stalePath, "utf-8")).to.equal("Toggled off before the fix")

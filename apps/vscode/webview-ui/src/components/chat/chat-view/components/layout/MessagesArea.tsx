@@ -1,4 +1,4 @@
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useRef } from "react"
 import { Virtuoso } from "react-virtuoso"
@@ -16,7 +16,7 @@ import { createMessageRenderer } from "../messages/MessageRenderer"
 const WAITING_ROW_TS = Number.MIN_SAFE_INTEGER
 
 // Synthetic placeholder rendered while waiting for the model with no visible rows streaming.
-const WAITING_ROW: ClineMessage = {
+const WAITING_ROW: KlyntMessage = {
 	ts: WAITING_ROW_TS,
 	type: "say",
 	say: "reasoning",
@@ -25,9 +25,9 @@ const WAITING_ROW: ClineMessage = {
 }
 
 interface MessagesAreaProps {
-	task: ClineMessage
-	groupedMessages: (ClineMessage | ClineMessage[])[]
-	modifiedMessages: ClineMessage[]
+	task: KlyntMessage
+	groupedMessages: (KlyntMessage | KlyntMessage[])[]
+	modifiedMessages: KlyntMessage[]
 	scrollBehavior: ScrollBehavior
 	chatState: ChatState
 	messageHandlers: MessageHandlers
@@ -112,7 +112,7 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 	// goes back to being an in-list row (unchanged behavior).
 	const showEmptyListLoader = showThinkingLoaderRow && groupedMessages.length === 0
 
-	const displayedGroupedMessages = useMemo<(ClineMessage | ClineMessage[])[]>(() => {
+	const displayedGroupedMessages = useMemo<(KlyntMessage | KlyntMessage[])[]>(() => {
 		if (!showThinkingLoaderRow || showEmptyListLoader) {
 			return groupedMessages
 		}

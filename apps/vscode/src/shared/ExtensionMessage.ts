@@ -6,10 +6,10 @@ import { AutoApprovalSettings } from "./AutoApprovalSettings"
 import { ApiConfiguration } from "./api"
 import { BrowserSettings } from "./BrowserSettings"
 import { ClineFeatureSetting } from "./ClineFeatureSetting"
-import { ClineRulesToggles } from "./cline-rules"
+import { KlyntRulesToggles } from "./cline-rules"
 import { HistoryItem } from "./HistoryItem"
 import { McpDisplayMode } from "./McpDisplayMode"
-import { ClineMessageModelInfo } from "./messages"
+import { KlyntMessageModelInfo } from "./messages"
 import { OnboardingModelGroup } from "./proto/klynt/state"
 import { Mode } from "./storage/types"
 // webview will hold state
@@ -42,7 +42,7 @@ export interface ExtensionState {
 	remoteBrowserHost?: string
 	preferredLanguage?: string
 	mode: Mode
-	clineMessages: ClineMessage[]
+	clineMessages: KlyntMessage[]
 	checkpointRestoreInput?: {
 		text: string
 		images?: string[]
@@ -68,7 +68,7 @@ export interface ExtensionState {
 	 */
 	stateVersion?: number
 	/**
-	 * Conversation/replica fence for this snapshot (see ClineMessage.epoch). A snapshot with a
+	 * Conversation/replica fence for this snapshot (see KlyntMessage.epoch). A snapshot with a
 	 * newer epoch replaces the webview transcript; an older one is dropped; an equal one merges.
 	 * Optional for classic/legacy.
 	 */
@@ -93,15 +93,15 @@ export interface ExtensionState {
 	 */
 	extensionVariant?: "legacy" | "next"
 	distinctId: string
-	globalKlyntRulesToggles: ClineRulesToggles
-	localKlyntRulesToggles: ClineRulesToggles
-	localWorkflowToggles: ClineRulesToggles
-	globalWorkflowToggles: ClineRulesToggles
-	remoteRulesToggles?: ClineRulesToggles
-	remoteWorkflowToggles?: ClineRulesToggles
-	localCursorRulesToggles: ClineRulesToggles
-	localWindsurfRulesToggles: ClineRulesToggles
-	localAgentsRulesToggles: ClineRulesToggles
+	globalKlyntRulesToggles: KlyntRulesToggles
+	localKlyntRulesToggles: KlyntRulesToggles
+	localWorkflowToggles: KlyntRulesToggles
+	globalWorkflowToggles: KlyntRulesToggles
+	remoteRulesToggles?: KlyntRulesToggles
+	remoteWorkflowToggles?: KlyntRulesToggles
+	localCursorRulesToggles: KlyntRulesToggles
+	localWindsurfRulesToggles: KlyntRulesToggles
+	localAgentsRulesToggles: KlyntRulesToggles
 	mcpResponsesCollapsed?: boolean
 	webSearchEnabled?: boolean
 	subagentsEnabled?: boolean
@@ -139,7 +139,7 @@ export type TurnPhase =
 
 export interface TurnState {
 	phase: TurnPhase
-	/** ts of the ClineMessage this phase is "about" (e.g. the pending approval/ask). */
+	/** ts of the KlyntMessage this phase is "about" (e.g. the pending approval/ask). */
 	anchorTs?: number
 	/** Monotonic; the webview keeps the highest-seq TurnState and ignores older ones. */
 	seq: number
@@ -152,11 +152,11 @@ export interface QueuedPrompt {
 	attachmentCount: number
 }
 
-export interface ClineMessage {
+export interface KlyntMessage {
 	ts: number
 	type: "ask" | "say"
-	ask?: ClineAsk
-	say?: ClineSay
+	ask?: KlyntAsk
+	say?: KlyntSay
 	text?: string
 	reasoning?: string
 	images?: string[]
@@ -181,10 +181,10 @@ export interface ClineMessage {
 	isOperationOutsideWorkspace?: boolean
 	conversationHistoryIndex?: number
 	conversationHistoryDeletedRange?: [number, number] // for when conversation history is truncated for API requests
-	modelInfo?: ClineMessageModelInfo
+	modelInfo?: KlyntMessageModelInfo
 }
 
-export type ClineAsk =
+export type KlyntAsk =
 	| "followup"
 	| "plan_mode_respond"
 	| "act_mode_respond"
@@ -204,7 +204,7 @@ export type ClineAsk =
 	| "report_bug"
 	| "use_subagents"
 
-export type ClineSay =
+export type KlyntSay =
 	| "task"
 	| "error"
 	| "api_req_started"
@@ -242,7 +242,7 @@ export type ClineSay =
 	| "conditional_rules_applied"
 	| "compaction" // context compaction progress/result divider
 
-export interface ClineSayTool {
+export interface KlyntSayTool {
 	tool:
 		| "editedExistingFile"
 		| "newFileCreated"
@@ -273,7 +273,7 @@ export interface ClineSayTool {
 const browserActions = ["launch", "click", "type", "scroll_down", "scroll_up", "close"] as const
 export type BrowserAction = (typeof browserActions)[number]
 
-export interface ClineSayBrowserAction {
+export interface KlyntSayBrowserAction {
 	action: BrowserAction
 	coordinate?: string
 	text?: string
@@ -297,7 +297,7 @@ export interface SubagentStatusItem {
 	error?: string
 }
 
-export interface ClineSaySubagentStatus {
+export interface KlyntSaySubagentStatus {
 	status: "running" | "completed" | "failed"
 	total: number
 	completed: number
@@ -319,7 +319,7 @@ export type BrowserActionResult = {
 	currentMousePosition?: string
 }
 
-export interface ClineAskUseMcpServer {
+export interface KlyntAskUseMcpServer {
 	serverName: string
 	type: "use_mcp_tool" | "access_mcp_resource"
 	toolName?: string
@@ -327,30 +327,30 @@ export interface ClineAskUseMcpServer {
 	uri?: string
 }
 
-export interface ClineAskUseSubagents {
+export interface KlyntAskUseSubagents {
 	prompts: string[]
 }
 
-export interface ClinePlanModeResponse {
+export interface KlyntPlanModeResponse {
 	response: string
 	options?: string[]
 	selected?: string
 }
 
-export interface ClineAskQuestion {
+export interface KlyntAskQuestion {
 	question: string
 	options?: string[]
 	selected?: string
 }
 
-export interface ClineApiReqInfo {
+export interface KlyntApiReqInfo {
 	request?: string
 	tokensIn?: number
 	tokensOut?: number
 	cacheWrites?: number
 	cacheReads?: number
 	cost?: number
-	cancelReason?: ClineApiReqCancelReason
+	cancelReason?: KlyntApiReqCancelReason
 	streamingFailedMessage?: string
 }
 
@@ -396,6 +396,6 @@ export interface ClineSubagentUsageInfo {
 	cost: number
 }
 
-type ClineApiReqCancelReason = "streaming_failed" | "user_cancelled" | "retries_exhausted"
+type KlyntApiReqCancelReason = "streaming_failed" | "user_cancelled" | "retries_exhausted"
 
 export const COMPLETION_RESULT_CHANGES_FLAG = "HAS_CHANGES"

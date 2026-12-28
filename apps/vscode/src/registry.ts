@@ -1,15 +1,16 @@
 import { contributes, name, publisher, version } from "../package.json"
 import { HostProvider } from "./hosts/host-provider"
 
-const prefix = name === "claude-dev" ? "cline" : name
+const prefix = name === "claude-dev" ? "klynt" : name
 
 /**
  * List of commands with the name of the extension they are registered under.
  * These should match the command IDs defined in package.json.
- * Upstream releases use "cline"; fork and Nightly packaging namespace commands
- * with the stamped extension name. The contributed IDs must match that prefix.
+ * Upstream releases use "cline"; this fork maps the claude-dev package to the
+ * "klynt" prefix (Nightly packaging namespaces with the stamped extension
+ * name). The contributed IDs must match that prefix.
  */
-const ClineCommands = {
+const KlyntCommands = {
 	PlusButton: prefix + ".plusButtonClicked",
 	McpButton: prefix + ".mcpButtonClicked",
 	MarketplaceButton: prefix + ".marketplaceButtonClicked",
@@ -18,7 +19,7 @@ const ClineCommands = {
 	WorktreesButton: prefix + ".worktreesButtonClicked",
 	TerminalOutput: prefix + ".addTerminalOutputToChat",
 	AddToChat: prefix + ".addToChat",
-	FixWithCline: prefix + ".fixWithCline",
+	FixWithKlynt: prefix + ".fixWithKlynt",
 	ExplainCode: prefix + ".explainCode",
 	ImproveCode: prefix + ".improveCode",
 	FocusChatInput: prefix + ".focusChatInput",
@@ -50,7 +51,7 @@ export const ExtensionRegistryInfo = {
 	publisher,
 	commandPrefix: prefix,
 	iconId: Object.keys((contributes as { icons?: Record<string, unknown> }).icons ?? {})[0] ?? "sparkle",
-	commands: ClineCommands,
+	commands: KlyntCommands,
 	views: ClineViewIds,
 }
 
@@ -87,10 +88,10 @@ export const HostRegistryInfo = {
 	init: async (distinctId: string) => {
 		const host = await HostProvider.env.getHostVersion({})
 		const hostVersion = host.version
-		const extensionVersion = host.clineVersion || ExtensionRegistryInfo.version
+		const extensionVersion = host.klyntVersion || ExtensionRegistryInfo.version
 		const platform = host.platform || "unknown"
 		const os = process.platform || "unknown"
-		const ide = host.clineType || "unknown"
+		const ide = host.klyntType || "unknown"
 		hostInfo = { hostVersion, extensionVersion, platform, os, ide, distinctId }
 	},
 	get: () => hostInfo,

@@ -30,8 +30,8 @@ function toProtoFieldName(str) {
 // names so generated gRPC messages remain wire-compatible. Conversion
 // boundaries map the wire key to the storage key.
 const PROTO_FIELD_NAMES = {
-	klyntAccountId: "clineAccountId",
-	globalKlyntRulesToggles: "globalClineRulesToggles",
+	klyntAccountId: "klyntAccountId",
+	globalKlyntRulesToggles: "globalKlyntRulesToggles",
 }
 
 function toProtoFieldNameForStorageKey(storageKey) {

@@ -1,13 +1,13 @@
 import { GeneratedMediaContent } from "@cline/ui"
 import { COMMAND_OUTPUT_STRING } from "@shared/combineCommandSequences"
 import {
-	ClineApiReqInfo,
-	ClineAskQuestion,
-	ClineAskUseMcpServer,
-	ClineMessage,
-	ClinePlanModeResponse,
-	ClineSayTool,
 	COMPLETION_RESULT_CHANGES_FLAG,
+	KlyntApiReqInfo,
+	KlyntAskQuestion,
+	KlyntAskUseMcpServer,
+	KlyntMessage,
+	KlyntPlanModeResponse,
+	KlyntSayTool,
 } from "@shared/ExtensionMessage"
 import { StringRequest } from "@shared/proto/klynt/common"
 import { Mode } from "@shared/storage/types"
@@ -67,10 +67,10 @@ import UserMessage from "./UserMessage"
 const HEADER_CLASSNAMES = "flex items-center gap-2.5 mb-3"
 
 interface ChatRowProps {
-	message: ClineMessage
+	message: KlyntMessage
 	isExpanded: boolean
 	onToggleExpand: (ts: number, options?: { preserveAutoScroll?: boolean }) => void
-	lastModifiedMessage?: ClineMessage
+	lastModifiedMessage?: KlyntMessage
 	isLast: boolean
 	onHeightChange: (isTaller: boolean) => void
 	onLastRowContentChange: () => void
@@ -203,7 +203,7 @@ export const ChatRowContent = memo(
 
 		const [cost, _apiReqCancelReason, apiReqStreamingFailedMessage] = useMemo(() => {
 			if (message.text != null && message.say === "api_req_started") {
-				const info: ClineApiReqInfo = JSON.parse(message.text)
+				const info: KlyntApiReqInfo = JSON.parse(message.text)
 				return [info.cost, info.cancelReason, info.streamingFailedMessage]
 			}
 			return [undefined, undefined, undefined]
@@ -319,7 +319,7 @@ export const ChatRowContent = memo(
 						<span className="font-bold text-foreground">Klynt wants to execute this command:</span>,
 					]
 				case "use_mcp_server":
-					const mcpServerUse = JSON.parse(message.text || "{}") as ClineAskUseMcpServer
+					const mcpServerUse = JSON.parse(message.text || "{}") as KlyntAskUseMcpServer
 					return [
 						isMcpServerResponding ? (
 							<ProgressIndicator />
@@ -347,7 +347,7 @@ export const ChatRowContent = memo(
 
 		const tool = useMemo(() => {
 			if (message.ask === "tool" || message.say === "tool") {
-				return JSON.parse(message.text || "{}") as ClineSayTool
+				return JSON.parse(message.text || "{}") as KlyntSayTool
 			}
 			return null
 		}, [message.ask, message.say, message.text])
@@ -758,7 +758,7 @@ export const ChatRowContent = memo(
 		}
 
 		if (message.ask === "use_mcp_server" || message.say === "use_mcp_server") {
-			const useMcpServer = JSON.parse(message.text || "{}") as ClineAskUseMcpServer
+			const useMcpServer = JSON.parse(message.text || "{}") as KlyntAskUseMcpServer
 			const server = mcpServers.find((server) => server.name === useMcpServer.serverName)
 			return (
 				<div>
@@ -926,7 +926,7 @@ export const ChatRowContent = memo(
 							/>
 						)
 					case "user_feedback_diff":
-						const tool = JSON.parse(message.text || "{}") as ClineSayTool
+						const tool = JSON.parse(message.text || "{}") as KlyntSayTool
 						return (
 							<div className="w-full -mt-2.5">
 								<CodeAccordian
@@ -1055,7 +1055,7 @@ export const ChatRowContent = memo(
 						let options: string[] | undefined
 						let selected: string | undefined
 						try {
-							const parsedMessage = JSON.parse(message.text || "{}") as ClineAskQuestion
+							const parsedMessage = JSON.parse(message.text || "{}") as KlyntAskQuestion
 							question = parsedMessage.question
 							options = parsedMessage.options
 							selected = parsedMessage.selected
@@ -1134,7 +1134,7 @@ export const ChatRowContent = memo(
 						let options: string[] | undefined
 						let selected: string | undefined
 						try {
-							const parsedMessage = JSON.parse(message.text || "{}") as ClinePlanModeResponse
+							const parsedMessage = JSON.parse(message.text || "{}") as KlyntPlanModeResponse
 							response = parsedMessage.response
 							options = parsedMessage.options
 							selected = parsedMessage.selected

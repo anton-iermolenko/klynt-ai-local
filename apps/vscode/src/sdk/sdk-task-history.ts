@@ -4,13 +4,13 @@ import type { ClineCoreListHistoryOptions, SessionHistoryRecord } from "@cline/c
 import type { MessageWithMetadata as SdkMessage } from "@cline/llms"
 import { formatDisplayUserInput, parseUserInputMode } from "@cline/shared"
 import { resolveSessionDataDir } from "@cline/shared/storage"
-import type { ClineMessage } from "@shared/ExtensionMessage"
+import type { KlyntMessage } from "@shared/ExtensionMessage"
 import type { HistoryItem } from "@shared/HistoryItem"
 import getFolderSize from "get-folder-size"
 import type { McpHub } from "@/services/mcp/McpHub"
 import { Logger } from "@/shared/services/Logger"
 import type { MessageIdMinter } from "./message-id-minter"
-import { sdkMessagesToClineMessages } from "./message-translator"
+import { sdkMessagesToKlyntMessages } from "./message-translator"
 import type { SdkSessionLifecycle } from "./sdk-session-lifecycle"
 import type { VscodeSessionHost } from "./vscode-session-host"
 
@@ -121,12 +121,12 @@ function parseUserMessageMode(content: SdkMessage["content"]): "plan" | "act" | 
 }
 
 /** Renders a persisted SDK transcript as chat rows, the same way History does for local tasks. */
-export function sdkMessagesToDisplayClineMessages(
+export function sdkMessagesToDisplayKlyntMessages(
 	messages: SdkMessage[],
 	minter: MessageIdMinter | undefined,
 	options: { finalTurnCompleted: boolean; cwd?: string },
-): ClineMessage[] {
-	return sdkMessagesToClineMessages(sanitizeSdkUserMessagesForDisplay(messages), minter, options)
+): KlyntMessage[] {
+	return sdkMessagesToKlyntMessages(sanitizeSdkUserMessagesForDisplay(messages), minter, options)
 }
 
 function sanitizeSdkUserMessagesForDisplay(messages: SdkMessage[]): SdkDisplayMessage[] {
@@ -376,9 +376,7 @@ export class SdkTaskHistory {
 				})
 			: []
 
-		const mergedHistory = [...visibleSdkHistory, ...cloudHistory].sort(
-			compareSessionHistoryRecordsByRecencyDesc,
-		)
+		const mergedHistory = [...visibleSdkHistory, ...cloudHistory].sort(compareSessionHistoryRecordsByRecencyDesc)
 		if (useCache) {
 			this.metadataHistoryCache = {
 				records: mergedHistory,
@@ -386,7 +384,6 @@ export class SdkTaskHistory {
 				createdAt: Date.now(),
 			}
 		}
-
 
 		const result = mergedHistory.slice(offset, offset + limit)
 		return result
@@ -396,7 +393,7 @@ export class SdkTaskHistory {
 		return this.withHistoryHost((host) => host.get(taskId) as Promise<SessionHistoryRecord | undefined>)
 	}
 
-	async getClineMessages(taskId: string): Promise<ClineMessage[]> {
+	async getKlyntMessages(taskId: string): Promise<KlyntMessage[]> {
 		if (this.isCloudTask(taskId)) {
 			// Cloud transcripts are read through the sandbox connection (see SdkCloudSessionCoordinator).
 			return []
@@ -404,7 +401,7 @@ export class SdkTaskHistory {
 		const sdkRecord = await this.getSdkRecord(taskId)
 
 		const sdkMessages = await this.withHistoryHost((host) => host.readMessages(taskId) as Promise<SdkMessage[]>)
-		const clineMessages = sdkMessagesToClineMessages(
+		const clineMessages = sdkMessagesToKlyntMessages(
 			sanitizeSdkUserMessagesForDisplay(sdkMessages),
 			this.options.getMinter?.(),
 			{
