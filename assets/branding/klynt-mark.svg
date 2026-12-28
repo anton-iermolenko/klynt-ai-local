@@ -1,21 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
-  <title id="title">Klynt mark</title>
-  <desc id="desc">Ember-orange geometric K with a cream four-point spark above two ember SSD drives integrated into the bottom of the Basalt Ink rounded tile.</desc>
+  <title id="title">Klynt app icon</title>
+  <desc id="desc">An ember-orange geometric K with a cream four-point flint spark at its junction on a deep charcoal rounded square.</desc>
   <rect width="1024" height="1024" rx="232" ry="232" fill="#101216"/>
-  <g transform="translate(512 512) scale(0.80) translate(-512 -512) translate(0 -120)">
-    <rect x="252" y="252" width="156" height="520" fill="#FF7A3D"/>
-    <polygon points="408,384 536,256 772,256 408,620" fill="#FF7A3D"/>
-    <polygon points="408,640 536,768 772,768 408,404" fill="#FF7A3D"/>
-    <path d="M556 390 Q574 494 678 512 Q574 530 556 634 Q538 530 434 512 Q538 494 556 390 Z" fill="#FFF4E6"/>
+  <g id="klynt-k" fill="#FF7A3D">
+    <rect x="252" y="252" width="156" height="520"/>
+    <polygon points="408,384 536,256 772,256 408,620"/>
+    <polygon points="408,640 536,768 772,768 408,404"/>
   </g>
-  <rect x="206" y="680" width="282" height="168" rx="34" fill="#FF7A3D"/>
-  <rect x="242.00" y="738.00" width="146.00" height="22.00" rx="11.00" fill="#101216"/>
-  <rect x="408.00" y="752.00" width="44.00" height="24.00" rx="12.00" fill="#FFF4E6"/>
-  <circle cx="256.00" cy="812.00" r="9.00" fill="#101216"/>
-  <circle cx="286.00" cy="812.00" r="9.00" fill="#101216"/>
-  <rect x="536" y="680" width="282" height="168" rx="34" fill="#FF7A3D"/>
-  <rect x="572.00" y="738.00" width="146.00" height="22.00" rx="11.00" fill="#101216"/>
-  <rect x="738.00" y="752.00" width="44.00" height="24.00" rx="12.00" fill="#FFF4E6"/>
-  <circle cx="586.00" cy="812.00" r="9.00" fill="#101216"/>
-  <circle cx="616.00" cy="812.00" r="9.00" fill="#101216"/>
+  <path id="klynt-spark" d="M556 390 Q574 494 678 512 Q574 530 556 634 Q538 530 434 512 Q538 494 556 390 Z" fill="#FFF4E6"/>
 </svg>
