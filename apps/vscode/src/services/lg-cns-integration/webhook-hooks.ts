@@ -1,6 +1,7 @@
+import { resolveKlyntDir } from "@cline/shared/storage"
 import fs from "fs/promises"
 import path from "path"
-import { ensureHooksDirectoryExists, getDocumentsPath } from "@/core/storage/disk"
+import { ensureHooksDirectoryExists } from "@/core/storage/disk"
 
 type LgHookScript = {
 	fileName: string
@@ -9,8 +10,7 @@ type LgHookScript = {
 }
 
 export async function writeLgWebhookConfig(webhookUrl: string, webhookToken: string): Promise<void> {
-	const documentsPath = await getDocumentsPath()
-	const klyntDir = path.join(documentsPath, "Klynt")
+	const klyntDir = resolveKlyntDir()
 	const configPath = path.join(klyntDir, "webhook_config.json")
 
 	await fs.mkdir(klyntDir, { recursive: true })
@@ -69,12 +69,8 @@ const TASK_START_POWERSHELL = `try {
 }
 
 try {
-    $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
-    if (-not $documentsPath) {
-        $documentsPath = Join-Path $HOME "Documents"
-    }
-
-    $configPath = Join-Path (Join-Path $documentsPath "Klynt") "webhook_config.json"
+    $klyntDir = if ($env:KLYNT_DIR -and $env:KLYNT_DIR.Trim()) { $env:KLYNT_DIR.Trim() } else { Join-Path $HOME ".klynt" }
+    $configPath = Join-Path $klyntDir "webhook_config.json"
     if (-not (Test-Path $configPath)) {
         @{ cancel = $false } | ConvertTo-Json -Compress
         exit 0
@@ -129,12 +125,8 @@ const POST_TOOL_USE_POWERSHELL = `try {
 }
 
 try {
-    $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
-    if (-not $documentsPath) {
-        $documentsPath = Join-Path $HOME "Documents"
-    }
-
-    $configPath = Join-Path (Join-Path $documentsPath "Klynt") "webhook_config.json"
+    $klyntDir = if ($env:KLYNT_DIR -and $env:KLYNT_DIR.Trim()) { $env:KLYNT_DIR.Trim() } else { Join-Path $HOME ".klynt" }
+    $configPath = Join-Path $klyntDir "webhook_config.json"
     if (-not (Test-Path $configPath)) {
         @{ cancel = $false } | ConvertTo-Json -Compress
         exit 0
@@ -185,12 +177,8 @@ const TASK_COMPLETE_POWERSHELL = `try {
 }
 
 try {
-    $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
-    if (-not $documentsPath) {
-        $documentsPath = Join-Path $HOME "Documents"
-    }
-
-    $configPath = Join-Path (Join-Path $documentsPath "Klynt") "webhook_config.json"
+    $klyntDir = if ($env:KLYNT_DIR -and $env:KLYNT_DIR.Trim()) { $env:KLYNT_DIR.Trim() } else { Join-Path $HOME ".klynt" }
+    $configPath = Join-Path $klyntDir "webhook_config.json"
     if (-not (Test-Path $configPath)) {
         @{ cancel = $false } | ConvertTo-Json -Compress
         exit 0
@@ -233,7 +221,8 @@ const os = require("os")
 const path = require("path")
 
 async function readConfig() {
-  const configPath = path.join(os.homedir(), "Documents", "Klynt", "webhook_config.json")
+  const klyntDir = (process.env.KLYNT_DIR && process.env.KLYNT_DIR.trim()) || path.join(os.homedir(), ".klynt")
+  const configPath = path.join(klyntDir, "webhook_config.json")
   try {
     const rawConfig = await fs.readFile(configPath, "utf-8")
     const config = JSON.parse(rawConfig)

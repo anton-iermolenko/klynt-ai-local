@@ -1,6 +1,11 @@
 import { Anthropic } from "@anthropic-ai/sdk"
+import {
+	HOOKS_CONFIG_DIRECTORY_NAME,
+	RULES_CONFIG_DIRECTORY_NAME,
+	resolveKlyntDir,
+	WORKFLOWS_CONFIG_DIRECTORY_NAME,
+} from "@cline/shared/storage"
 import { TaskMetadata } from "@core/context/context-tracking/ContextTrackerTypes"
-import { resolveKlyntDir } from "@cline/shared/storage"
 import { GlobalState, Settings } from "@shared/storage/state-keys"
 import { fileExistsAtPath, isDirectory } from "@utils/fs"
 import fs from "fs/promises"
@@ -8,7 +13,6 @@ import os from "os"
 import * as path from "path"
 import { HostProvider } from "@/hosts/host-provider"
 import { Logger } from "@/shared/services/Logger"
-import { getDocumentsPath } from "./documents-path"
 
 export { getDocumentsPath } from "./documents-path"
 
@@ -41,7 +45,7 @@ export const GlobalFileNames = {
  * - Linux: /home/username/.klynt
  * - Windows: C:\Users\username\.klynt
  *
- * This is intended to eventually replace ~/Documents/Klynt as the global config location.
+ * This is the global config location; ~/Documents/Klynt is no longer used.
  */
 function getKlyntHomePath(): string {
 	return resolveKlyntDir()
@@ -52,47 +56,43 @@ export async function ensureTaskDirectoryExists(taskId: string): Promise<string>
 }
 
 export async function ensureRulesDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const clineRulesDir = path.join(userDocumentsPath, "Klynt", "Rules")
+	const klyntRulesDir = path.join(getKlyntHomePath(), RULES_CONFIG_DIRECTORY_NAME)
 	try {
-		await fs.mkdir(clineRulesDir, { recursive: true })
+		await fs.mkdir(klyntRulesDir, { recursive: true })
 	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Klynt", "Rules") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
+		return klyntRulesDir // in case creating the directory fails (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
 	}
-	return clineRulesDir
+	return klyntRulesDir
 }
 
 export async function ensureWorkflowsDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const clineWorkflowsDir = path.join(userDocumentsPath, "Klynt", "Workflows")
+	const klyntWorkflowsDir = path.join(getKlyntHomePath(), WORKFLOWS_CONFIG_DIRECTORY_NAME)
 	try {
-		await fs.mkdir(clineWorkflowsDir, { recursive: true })
+		await fs.mkdir(klyntWorkflowsDir, { recursive: true })
 	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Klynt", "Workflows") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
+		return klyntWorkflowsDir // in case creating the directory fails (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
 	}
-	return clineWorkflowsDir
+	return klyntWorkflowsDir
 }
 
 export async function ensureMcpServersDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const mcpServersDir = path.join(userDocumentsPath, "Klynt", "MCP")
+	const klyntMcpDir = path.join(getKlyntHomePath(), "mcp")
 	try {
-		await fs.mkdir(mcpServersDir, { recursive: true })
+		await fs.mkdir(klyntMcpDir, { recursive: true })
 	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Klynt", "MCP") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine since this path is only ever used in the system prompt
+		return klyntMcpDir // in case creating the directory fails (e.g. permissions) - this is fine since this path is only ever used in the system prompt
 	}
-	return mcpServersDir
+	return klyntMcpDir
 }
 
 export async function ensureHooksDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const clineHooksDir = path.join(userDocumentsPath, "Klynt", "Hooks")
+	const klyntHooksDir = path.join(getKlyntHomePath(), HOOKS_CONFIG_DIRECTORY_NAME)
 	try {
-		await fs.mkdir(clineHooksDir, { recursive: true })
+		await fs.mkdir(klyntHooksDir, { recursive: true })
 	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Klynt", "Hooks") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
+		return klyntHooksDir // in case creating the directory fails (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
 	}
-	return clineHooksDir
+	return klyntHooksDir
 }
 
 /**
