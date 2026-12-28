@@ -2681,7 +2681,7 @@ describe("createContextCompactionPrepareTurn", () => {
 			),
 		});
 
-		const summarizerLimit = 600;
+		const summarizerLimit = 800;
 		const oversizedAssistant = "assistant details ".repeat(5_000);
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "anthropic",

@@ -1407,7 +1407,9 @@ klynt://history/evidence.txt and klynt://history/files.txt with ordinary line ra
 The last resource exposes the recognized file inventory for activity folded
 into compaction, independently of the bounded source index; each entry carries
 its path, last access timestamp and operation kinds (read, edit, create,
-attach), without claiming current file state or read coverage. The evidence
+attach), without claiming current file state or read coverage. Entries cover
+only operations recognized from file tools and attached files; changes made
+outside those tools are not recorded per-path. The evidence
 resource indexes every source consulted so far, including reads still in the
 current window; the five newest compacted file operations are nested inside the
 summary wrapper, after the history itself.

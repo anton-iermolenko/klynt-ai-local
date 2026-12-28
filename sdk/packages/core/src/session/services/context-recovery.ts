@@ -443,7 +443,7 @@ function renderFileActivity(records: readonly FileAccessRecord[]): string {
 	if (!recent.length) return "";
 	return [
 		"<fileActivity>",
-		`File operations within the compacted history (read, edit, create, attach with last access time and kinds), most recent first. Full inventory: ${FILE_INVENTORY_URI}`,
+		`File operations within the compacted history recognized from file tools (read, edit, create, attach with last access time and kinds), most recent first. Full inventory: ${FILE_INVENTORY_URI}`,
 		...recent.map(renderFileRecord),
 		"</fileActivity>",
 	].join("\n");
@@ -453,7 +453,7 @@ function renderFileActivity(records: readonly FileAccessRecord[]): string {
 export function formatFileInventory(messages: readonly Message[]): string {
 	return [
 		"<fileInventory>",
-		"<inventoryNotice>Recognized historical file activity with last access time and operation kinds (read, edit, create, attach); not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
+		"<inventoryNotice>Historical file activity recognized from file tools, with last access time and operation kinds (read, edit, create, attach); not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
 		...fileAccessRecords(messages)
 			.sort((a, b) => a.path.localeCompare(b.path))
 			.map(renderFileRecord),

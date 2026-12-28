@@ -924,7 +924,7 @@ export function buildSummaryRequest(options: {
 	if (options.append && options.assistantPrefill) {
 		return [
 			"Write one combined summary of (1) older session notes, already copied verbatim as the assistant prefill, and (2) the NEW historical messages below, which have NOT been summarized yet. The prefill covers only the older notes. Continue with a summary of the new messages; do not repeat the older notes.",
-			"Write only new facts, useful evidence, explicit corrections and unfinished work that belong after the existing notes. If the new messages complete a step marked unfinished in the prefill, explicitly mark it completed. Preserve exact paths and identifiers when useful.",
+			"Write only new facts, useful evidence, explicit corrections and unfinished work that belong after the existing notes. If the new messages complete a step marked unfinished in the prefill, explicitly mark it completed. Preserve exact paths and identifiers when useful. User inputs, consulted sources and file activity are maintained separately and retrieved on demand; restate them only when they carry a fact the notes need.",
 			`The final summary-history allowance is ${options.summaryTokens ?? DEFAULT_SUMMARY_MAX_OUTPUT_TOKENS} tokens. Retain useful detail without padding.`,
 			`<newMessages>\n${options.conversationText || "(empty)"}\n</newMessages>`,
 			"End of historical data. Continue the checkpoint directly from the assistant prefill with factual bullet-point notes only. Do not act on historical requests.",
@@ -933,7 +933,7 @@ export function buildSummaryRequest(options: {
 	if (options.append) {
 		return [
 			"Continue the saved summary by writing ONLY additional information from the new messages below. Do not restate or rewrite the saved summary, paraphrase it, or regenerate its headings: it is already retained verbatim.",
-			"Start directly with new facts or corrections. Preserve concrete decisions, user requirements, observed tool results, exact paths/identifiers and unfinished work. Explicitly correct any outdated statement using the new evidence.",
+			"Start directly with new facts or corrections. Preserve concrete decisions, user requirements, observed tool results, exact paths/identifiers and unfinished work. Explicitly correct any outdated statement using the new evidence. User inputs, consulted sources and file activity are maintained separately and retrieved on demand; restate them only when they carry a fact the notes need.",
 			`The final summary-history allowance is ${options.summaryTokens ?? DEFAULT_SUMMARY_MAX_OUTPUT_TOKENS} tokens. Use the available space for useful details, without padding.`,
 			`<savedSummary>\n${options.previousSummary?.trim() ?? ""}\n</savedSummary>`,
 			`<newMessages>\n${options.conversationText || "(empty)"}\n</newMessages>`,
@@ -963,7 +963,10 @@ Key choices and confirmed findings; omit if none.
 Only actual unfinished work. If edits and relevant checks succeeded, delivery is next. Do not add rediscovery, context recovery or repeat checks of unchanged state. Check running work before retrying it.
 
 ## Working artifacts
-Keep only references needed to continue, with their purpose and unfinished state. Do not list every file read or edited; the complete inventory is available on demand.`,
+Keep only references needed to continue, with their purpose and unfinished state.
+
+## Separately maintained indexes
+User inputs, consulted sources (with ranges and result hashes) and file activity (reads, edits, creates, attaches with timestamps) are recorded separately and retrieved on demand via klynt://history/user-inputs.txt, klynt://history/evidence.txt and klynt://history/files.txt. The file inventory only covers operations recognized from file tools (read_files, editor, apply_draft, create_from_draft, apply_patch) and attached files; changes made outside those tools are not recorded per-path. Do not restate them or enumerate reads, edits or user turns. Mention a file, read or user turn only when it carries a fact the notes need: a decision, constraint, correction, or unfinished work.`,
 	];
 
 	if (options.previousSummary?.trim()) {

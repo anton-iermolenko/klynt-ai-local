@@ -204,7 +204,10 @@ ranges:
   `attach`) and every observed operation kind. Only activity folded into
   compaction is listed; rounds still verbatim in context are not. The five
   newest entries are nested inside the compacted-history summary wrapper,
-  after the history itself.
+  after the history itself. Entries cover only operations recognized from
+  file tools (`read_files`, `editor`, `apply_draft`, `create_from_draft`,
+  `apply_patch`) and attached files; changes made outside those tools are
+  not recorded per-path.
 
 These resources aid targeted source checks; they are not a complete
 cross-session search service, and a recorded hash describes a past result
