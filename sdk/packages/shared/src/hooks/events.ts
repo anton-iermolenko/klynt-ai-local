@@ -111,7 +111,6 @@ export interface PreCompactData {
 	taskId: string;
 	ulid: string;
 	contextSize: number;
-	compactionStrategy: string;
 	previousApiReqIndex: number;
 	tokensIn: number;
 	tokensOut: number;
@@ -153,7 +152,6 @@ const PreCompactDataSchema = z.object({
 	taskId: z.string(),
 	ulid: z.string(),
 	contextSize: z.number(),
-	compactionStrategy: z.string(),
 	previousApiReqIndex: z.number(),
 	tokensIn: z.number(),
 	tokensOut: z.number(),

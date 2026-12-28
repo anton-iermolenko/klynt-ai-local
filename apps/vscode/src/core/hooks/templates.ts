@@ -424,7 +424,6 @@ function getPreCompactTemplate(): string {
 #     taskId: string,
 #     ulid: string,
 #     contextSize: number,
-#     compactionStrategy: string,
 #     previousApiReqIndex: number,
 #     tokensIn: number,
 #     tokensOut: number,
@@ -450,17 +449,15 @@ INPUT=$(cat)
 # Parse input using jq (or fallback to basic parsing)
 if command -v jq &> /dev/null; then
   CONTEXT_SIZE=$(echo "$INPUT" | jq -r '.preCompact.contextSize')
-  STRATEGY=$(echo "$INPUT" | jq -r '.preCompact.compactionStrategy')
   TOKENS_IN=$(echo "$INPUT" | jq -r '.preCompact.tokensIn')
   TOKENS_OUT=$(echo "$INPUT" | jq -r '.preCompact.tokensOut')
 else
   CONTEXT_SIZE="<size>"
-  STRATEGY="<strategy>"
   TOKENS_IN="<tokens>"
   TOKENS_OUT="<tokens>"
 fi
 
-echo "[PreCompact] About to compact conversation (contextSize: $CONTEXT_SIZE, strategy: $STRATEGY, tokensIn: $TOKENS_IN, tokensOut: $TOKENS_OUT)" >&2
+echo "[PreCompact] About to compact conversation (contextSize: $CONTEXT_SIZE, tokensIn: $TOKENS_IN, tokensOut: $TOKENS_OUT)" >&2
 
 # Return result
 echo '{"cancel":false,"contextModification":"","errorMessage":""}'
