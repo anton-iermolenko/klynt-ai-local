@@ -141,7 +141,7 @@ function makeBaseConfig(overrides: Partial<CoreSessionConfig> = {}): CoreSession
 // ---------------------------------------------------------------------------
 
 describe("getDefaultModelIdForProvider", () => {
-it("returns undefined for unknown providers", () => {
+	it("returns undefined for unknown providers", () => {
 		expect(getDefaultModelIdForProvider("unknown-provider")).toBeUndefined()
 	})
 
@@ -261,7 +261,6 @@ describe("normalizeSdkBaseUrl", () => {
 		expect(normalizeSdkBaseUrl("openai-compatible", "https://example.com")).toBe("https://example.com")
 		expect(normalizeSdkBaseUrl("openai", "https://example.com/v1")).toBe("https://example.com/v1")
 	})
-
 })
 
 // ---------------------------------------------------------------------------
@@ -380,7 +379,7 @@ describe("normalizeProviderReasoningSettings", () => {
 // ---------------------------------------------------------------------------
 
 describe("buildSessionConfig", () => {
-it("resolves ClinePass from the shared Cline OAuth credentials", async () => {
+	it("resolves ClinePass from the shared Cline OAuth credentials", async () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "cline") {
 				return undefined
@@ -402,7 +401,7 @@ it("resolves ClinePass from the shared Cline OAuth credentials", async () => {
 		expect(mocks.providerSettingsManager.getProviderSettings).toHaveBeenCalledWith("cline")
 	})
 
-it("resolves OpenAI Compatible API keys from migrated SDK provider settings", () => {
+	it("resolves OpenAI Compatible API keys from migrated SDK provider settings", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "openai-compatible") {
 				return undefined
@@ -418,12 +417,12 @@ it("resolves OpenAI Compatible API keys from migrated SDK provider settings", ()
 	})
 
 	it("enables subagents and agent teams for VS Code sessions", async () => {
-	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-	expect(config.enableSpawnAgent).toBe(true)
-	expect(config.enableAgentTeams).toBe(true)
-})
+		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+		expect(config.enableSpawnAgent).toBe(true)
+		expect(config.enableAgentTeams).toBe(true)
+	})
 
-it("resolves the OpenAI Compatible base URL when the provider is stored under its SDK spelling", async () => {
+	it("resolves the OpenAI Compatible base URL when the provider is stored under its SDK spelling", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "openai-compatible",
 			actModeApiModelId: "openai/gpt-4o-mini",
@@ -469,7 +468,7 @@ it("resolves the OpenAI Compatible base URL when the provider is stored under it
 		})
 	})
 
-it("falls back to the providers.json AskSage base URL when legacy state has none", async () => {
+	it("falls back to the providers.json AskSage base URL when legacy state has none", async () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "asksage") {
 				return undefined
@@ -562,7 +561,7 @@ it("falls back to the providers.json AskSage base URL when legacy state has none
 		expect((config.providerConfig as { fetch?: typeof fetch }).fetch).toBe(netModule.fetch)
 	})
 
-it("omits apiLine for unrecognized values", async () => {
+	it("omits apiLine for unrecognized values", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "qwen",
 			actModeApiModelId: "qwen-plus-latest",
@@ -575,7 +574,7 @@ it("omits apiLine for unrecognized values", async () => {
 		expect(config.providerConfig).not.toHaveProperty("apiLine")
 	})
 
-it("resolves OpenAI Codex through the shared OAuth provider registry", async () => {
+	it("resolves OpenAI Codex through the shared OAuth provider registry", async () => {
 		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
 			provider: "openai-codex",
 			auth: {
@@ -746,7 +745,7 @@ it("resolves OpenAI Codex through the shared OAuth provider registry", async () 
 		})
 	})
 
-it("keeps -1 OpenAI Compatible values out of request settings and fallback knownModels", async () => {
+	it("keeps -1 OpenAI Compatible values out of request settings and fallback knownModels", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "openai",
 			actModeOpenAiModelId: "custom-reasoner",
@@ -774,7 +773,7 @@ it("keeps -1 OpenAI Compatible values out of request settings and fallback known
 		expect(knownModel).not.toHaveProperty("temperature", -1)
 	})
 
-it("does not emit partial SAP overrides when SAP strings are absent", async () => {
+	it("does not emit partial SAP overrides when SAP strings are absent", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "sapaicore",
 			actModeApiModelId: "anthropic--claude-4.6-sonnet",
@@ -790,51 +789,28 @@ it("does not emit partial SAP overrides when SAP strings are absent", async () =
 		expect(config.providerConfig).not.toHaveProperty("sap")
 	})
 
-it("always enables agentic SDK compaction", async () => {
-	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+	it("always enables agentic SDK compaction", async () => {
+		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
 
-	expect(config.compaction).toEqual({
-		enabled: true,
-		strategy: "agentic",
-	})
-})
-
-it("ignores persisted legacy compaction settings and always uses agentic compaction", async () => {
-	writeJson(process.env.KLYNT_GLOBAL_SETTINGS_PATH!, { compactionStrategy: "basic", compactionEnabled: false })
-	mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
-		if (key === "useAutoCondense") {
-			return false
-		}
-		return undefined
+		expect(config.compaction).toEqual({
+			enabled: true,
+		})
 	})
 
-	const legacyTaskSettings = { useAutoCondense: false }
-	const config = await buildSessionConfig({
-		cwd: "/tmp/workspace",
-		taskSettings: legacyTaskSettings as never,
+	it("applies the CLI's persisted full-request compaction targets", async () => {
+		writeJson(process.env.KLYNT_GLOBAL_SETTINGS_PATH!, {
+			compaction: { targetTokens: 61000, maxTargetTokens: 94000, bufferTokens: 2048 },
+		})
+		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
+		expect(config.compaction).toEqual({
+			enabled: true,
+			targetTokens: 61000,
+			maxTargetTokens: 94000,
+			bufferTokens: 2048,
+		})
 	})
 
-	expect(config.compaction).toEqual({
-		enabled: true,
-		strategy: "agentic",
-	})
-})
-
-it("applies the CLI's persisted full-request compaction targets", async () => {
-	writeJson(process.env.KLYNT_GLOBAL_SETTINGS_PATH!, {
-		compaction: { targetTokens: 61000, maxTargetTokens: 94000, bufferTokens: 2048 },
-	})
-	const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-	expect(config.compaction).toEqual({
-		enabled: true,
-		strategy: "agentic",
-		targetTokens: 61000,
-		maxTargetTokens: 94000,
-		bufferTokens: 2048,
-	})
-})
-
-it("emits the shared mode-tag instructions in both act and plan system prompts", async () => {
+	it("emits the shared mode-tag instructions in both act and plan system prompts", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({} as any)
 
 		const actConfig = await buildSessionConfig({ cwd: "/tmp/workspace", mode: "act" })

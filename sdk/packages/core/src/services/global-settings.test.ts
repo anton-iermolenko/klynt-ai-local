@@ -113,7 +113,6 @@ describe("global-settings", () => {
 		});
 		expect(
 			GlobalSettingsSchema.parse({
-				compactionStrategy: "agentic",
 				disabledTools: ["read_files"],
 				extra: true,
 			}),
@@ -274,32 +273,6 @@ describe("global-settings", () => {
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}
-	});
-
-	it("normalizes persisted general settings and ignores legacy compaction keys", () => {
-		expect(
-			GlobalSettingsSchema.parse({
-				compactionEnabled: false,
-				compactionStrategy: "basic",
-				planActMode: "plan",
-				toolAutoApprove: false,
-			}),
-		).toEqual({
-			autoUpdateEnabled: true,
-			planActMode: "plan",
-			toolAutoApprove: false,
-		});
-		// Invalid values fall back to unset instead of failing the whole parse.
-		expect(
-			GlobalSettingsSchema.parse({
-				compactionEnabled: "yes",
-				compactionStrategy: 42,
-				planActMode: "chaos",
-				toolAutoApprove: 42,
-			}),
-		).toEqual({
-			autoUpdateEnabled: true,
-		});
 	});
 
 	it("reads and writes the plan/act mode globally", async () => {

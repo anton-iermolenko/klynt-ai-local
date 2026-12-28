@@ -4,7 +4,7 @@ package cline;
 
 import "cline/common.proto";
 
-option go_package = "github.com/cline/grpc-go/cline";
+option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/cline";
 option java_multiple_files = true;
 option java_package = "bot.cline.proto";
 
@@ -47,7 +47,6 @@ enum ClineSay {
   COMPLETION_RESULT_SAY = 6;
   USER_FEEDBACK = 7;
   USER_FEEDBACK_DIFF = 8;
-  reserved 9; // was API_REQ_RETRIED (legacy auto-retry, removed)
   COMMAND_SAY = 10;
   COMMAND_OUTPUT_SAY = 11;
   TOOL_SAY = 12;
@@ -65,9 +64,6 @@ enum ClineSay {
   CHECKPOINT_CREATED = 24;
   LOAD_MCP_DOCUMENTATION = 25;
   INFO = 26;
-  reserved 27;
-  reserved "TASK_PROGRESS";
-  reserved 28; // was ERROR_RETRY (legacy auto-retry, removed)
   HOOK_STATUS = 30;
   HOOK_OUTPUT_STREAM = 31;
   COMMAND_PERMISSION_DENIED = 32;

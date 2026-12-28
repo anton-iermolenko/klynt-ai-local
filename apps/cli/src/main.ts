@@ -1020,7 +1020,6 @@ export async function runCli(): Promise<void> {
 			compaction: {
 				...persistedGlobalSettings.compaction,
 				enabled: true,
-				strategy: "agentic" as const,
 			},
 			timeoutSeconds: args.timeoutSeconds,
 			sandbox: sandboxEnabled,

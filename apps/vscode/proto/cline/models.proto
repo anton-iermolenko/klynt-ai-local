@@ -5,7 +5,7 @@ package cline;
 import "cline/common.proto";
 import "google/protobuf/field_mask.proto";
 
-option go_package = "github.com/cline/grpc-go/cline";
+option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/cline";
 option java_multiple_files = true;
 option java_package = "bot.cline.proto";
 
@@ -101,8 +101,6 @@ message OpenRouterModelInfo {
 //    temperature, non-finite values) are silently discarded, not rejected.
 message ModelOverrides {
   // Field 15 was the removed legacy `is_r1_format_required` alias.
-  reserved 15;
-  reserved "is_r1_format_required";
 
   optional string name = 1;
   optional int64 max_tokens = 2;
@@ -277,11 +275,6 @@ message WriteProviderConfigRequest {
 }
 
 message CommitModelSelectionRequest {
-  // Field 4 carried `OpenRouterModelInfo model_info` in earlier releases.
-  // Reusing the number with a different message type mis-decodes on version
-  // skew, so the retired field stays reserved.
-  reserved 4;
-  reserved "model_info";
   string provider_id = 1;
   string mode = 2;
   string model_id = 3;
@@ -594,8 +587,6 @@ enum ApiFormat {
 // Model info for OpenAI-compatible models
 message OpenAiCompatibleModelInfo {
   // Field 14 was the removed legacy `is_r1_format_required` flag.
-  reserved 14;
-  reserved "is_r1_format_required";
 
   optional int64 max_tokens = 1;
   optional int64 context_window = 2;

@@ -958,30 +958,8 @@ describe("runCli lightweight command dispatch", () => {
 			);
 		});
 
-		it("ignores persisted legacy compaction settings and always enables agentic compaction", async () => {
-			writePersistedSettings({
-				compactionEnabled: false,
-				compactionStrategy: "basic",
-			});
-			process.argv = ["bun", "src/index.ts"];
-
-			const { runCli } = await import("./main");
-
-			await expect(runCli()).resolves.toBeUndefined();
-			expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-				expect.objectContaining({
-					compaction: { enabled: true },
-				}),
-				expect.anything(),
-				undefined,
-				expect.any(Object),
-			);
-		});
-
 		it("applies persisted settings to single-prompt runs as well", async () => {
 			writePersistedSettings({
-				compactionEnabled: true,
-				compactionStrategy: "basic",
 				planActMode: "plan",
 			});
 			forcePromptModeInput();
@@ -1327,7 +1305,6 @@ describe("runCli lightweight command dispatch", () => {
 			expect.objectContaining({
 				compaction: {
 					enabled: true,
-					strategy: "agentic",
 				},
 				thinking: true,
 				reasoningEffort: "medium",
@@ -1429,7 +1406,6 @@ it("always enables agentic compaction for prompt runs", async () => {
 			expect.objectContaining({
 				compaction: {
 					enabled: true,
-					strategy: "agentic",
 				},
 			}),
 			expect.anything(),

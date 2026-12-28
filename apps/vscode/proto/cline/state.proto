@@ -5,7 +5,7 @@ import "cline/browser.proto";
 import "cline/common.proto";
 import "cline/models.proto";
 
-option go_package = "github.com/cline/grpc-go/cline";
+option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/cline";
 option java_multiple_files = true;
 option java_package = "bot.cline.proto";
 
@@ -72,13 +72,6 @@ message Secrets {
 // in src/shared/storage/state-keys.ts and use the scripts/generate-state-proto.mjs
 // script to regenerate this list.
 message Settings {
-  reserved 150; // was custom_prompt (removed - compact prompt setting no longer supported)
-  reserved "custom_prompt";
-  reserved 139; // was max_consecutive_mistakes (removed; the SDK owns the mistake limit)
-  reserved "max_consecutive_mistakes";
-  reserved 142; // was yolo_mode_toggled (removed; migrated into auto_approval_settings)
-  reserved 149;
-  reserved "focus_chain_settings";
   optional string lite_llm_base_url = 1;
   optional bool lite_llm_use_prompt_cache = 2;
   optional string open_ai_base_url = 17;
@@ -119,14 +112,11 @@ message Settings {
   optional BrowserSettings browser_settings = 132;
   optional bool plan_act_separate_models_setting = 134;
   optional bool enable_checkpoints_setting = 135;
-  reserved 136; // was shell_integration_timeout (removed; commands always run in background)
   optional string default_terminal_profile = 137;
-  reserved 143; // was use_auto_condense (removed)
   optional string preferred_language = 145;
   optional PlanActMode mode = 147;
   optional bool hooks_enabled = 152;
   optional bool subagents_enabled = 153;
-  reserved 155; // was background_edit_enabled (removed)
   optional bool worktrees_enabled = 172;
   map<string, string> open_ai_headers = 177;
   optional bool show_feature_tips = 182;
@@ -168,7 +158,6 @@ enum OpenaiReasoningEffort {
   LOW = 0;
   MEDIUM = 1;
   HIGH = 2;
-  reserved 3; // was MINIMAL
 }
 
 enum McpDisplayMode {
@@ -220,46 +209,27 @@ message UpdateTaskSettingsRequest {
 
 // Message for updating settings
 message UpdateSettingsRequest {
-  reserved 15; // was openai_reasoning_effort (moved to mode-scoped reasoning effort)
-  reserved 23; // was dictation_settings (dictation removed)
-  reserved 32, 34, 35, 41;
-  reserved 38; // was skills_enabled (removed - now always enabled)
-  reserved 43; // was lazy_teammate_mode_enabled (removed)
-  reserved 12; // was terminal_output_line_limit (removed; SDK command output limits are character-based)
-  reserved 19; // was custom_prompt (removed - compact prompt setting no longer supported)
-  reserved "native_tool_call_enabled", "cline_web_tools_enabled", "enable_parallel_tool_calling", "double_check_completion_enabled", "custom_prompt";
 
   Metadata metadata = 1;
   optional ModelsApiConfiguration api_configuration = 2;
   optional bool plan_act_separate_models_setting = 4;
   optional bool enable_checkpoints_setting = 5;
   optional bool mcp_marketplace_enabled = 6;
-  reserved 8; // was shell_integration_timeout (removed)
-  reserved 9; // was terminal_reuse_enabled (removed)
   optional bool mcp_responses_collapsed = 10;
   optional McpDisplayMode mcp_display_mode = 11;
   optional PlanActMode mode = 13;
   optional string preferred_language = 14;
-  reserved 16; // was strict_plan_mode_enabled (removed)
-  reserved 17;
-  reserved "focus_chain_settings";
-  reserved 18; // was use_auto_condense (removed)
   optional BrowserSettingsUpdate browser_settings = 20;
   optional string default_terminal_profile = 21;
-  reserved 22; // was yolo_mode_toggled (removed; migrated into auto_approval_settings)
   optional bool multi_root_enabled = 25;
   optional bool hooks_enabled = 26;
-  reserved 27; // was vscode_terminal_execution_mode (removed; commands always run in background)
-  reserved 28; // was max_consecutive_mistakes (removed; the SDK owns the mistake limit)
   optional bool subagents_enabled = 29;
   optional int32 subagent_terminal_output_line_limit = 30;
   optional string cline_env = 31;
   optional OnboardingModelGroup onboarding_models = 33;
-  reserved 36; // was background_edit_enabled (removed)
   optional string oca_reasoning_effort = 37;
   optional bool worktrees_enabled = 40;
   optional bool show_feature_tips = 42;
-  reserved 44; // was compaction_strategy (removed)
   optional bool web_search_enabled = 45;
 }
 

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package cline;
 
-option go_package = "github.com/cline/grpc-go/cline";
+option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/cline";
 option java_multiple_files = true;
 option java_package = "bot.cline.proto";
 
@@ -106,7 +106,6 @@ message PreCompactData {
   // Context size information
   int64 context_size = 3; // Number of messages in API conversation history
 
-  reserved 4; // was compaction_strategy (removed; compaction is always agentic)
 
   // API request tracking
   int64 previous_api_req_index = 5; // Index of last API request in clineMessages
