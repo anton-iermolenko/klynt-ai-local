@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	assertEngineDescriptorInvariants,
+	DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
+	DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
 	describeEngineThinkingArguments,
 	describeThinkingOffArguments,
 	ENGINE_DESCRIPTOR_BY_PROVIDER_ID,
@@ -8,6 +10,7 @@ import {
 	formatEngineThinkingOffParameters,
 	getEngineDescriptor,
 	resolveEngineDescriptor,
+	resolveProviderDefaultTimeoutMs,
 	resolveThinkingOffFormat,
 } from "./engine-descriptors";
 import { LOCAL_FIRST_PROVIDER_IDS } from "./local-inference";
@@ -25,6 +28,33 @@ describe("engine descriptors", () => {
 				descriptor,
 			);
 		}
+	});
+
+	it("declares an effective default request timeout per provider", () => {
+		for (const descriptor of ENGINE_DESCRIPTORS) {
+			expect(descriptor.defaultTimeoutMs).toBeGreaterThan(0);
+		}
+		for (const id of [
+			"vllm",
+			"llamacpp",
+			"seppia",
+			"omlx",
+			"ninfer-all",
+			"qengine",
+			"anthropic-compatible",
+		]) {
+			expect(resolveProviderDefaultTimeoutMs(id)).toBe(
+				DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
+			);
+		}
+		for (const id of ["openai-compatible", "ollama", "lmstudio"]) {
+			expect(resolveProviderDefaultTimeoutMs(id)).toBe(
+				DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
+			);
+		}
+		expect(resolveProviderDefaultTimeoutMs("unknown-provider")).toBe(
+			DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
+		);
 	});
 
 	it.each([

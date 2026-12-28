@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+	DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
 	engineInferenceSuffix,
 	getEngineDescriptor,
 	hasLocalInferenceTokenCounter,
@@ -112,7 +113,7 @@ export async function countLocalInferenceRequest(
 ): Promise<RequestInputTokenCount> {
 	signal = AbortSignal.any([
 		signal,
-		AbortSignal.timeout(options.timeoutMs ?? 900000),
+		AbortSignal.timeout(options.timeoutMs ?? DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS),
 	]);
 	signal.throwIfAborted();
 	const descriptor = resolveEngineDescriptor(options.engine);

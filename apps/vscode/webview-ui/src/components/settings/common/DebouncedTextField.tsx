@@ -9,6 +9,7 @@ interface DebouncedTextFieldProps {
 	initialValue: string
 	onChange: (value: string) => void
 	onFocus?: () => void
+	onBlur?: () => void
 
 	// Common VSCodeTextField props
 	style?: React.CSSProperties
@@ -28,6 +29,7 @@ export const DebouncedTextField = ({
 	initialValue,
 	onChange,
 	onFocus,
+	onBlur,
 	children,
 	type,
 	className,
@@ -40,6 +42,7 @@ export const DebouncedTextField = ({
 			{...otherProps}
 			className={className}
 			onFocus={onFocus}
+			onBlur={onBlur}
 			onInput={(e: any) => {
 				const value = e.target.value
 				setLocalValue(value)

@@ -46,13 +46,8 @@ const ErrorRow = memo((props: ErrorRowProps) => {
 							{notFoundGuidance && <div>{notFoundGuidance}</div>}
 							{errorMessage?.toLowerCase()?.includes("powershell") && (
 								<div>
-									It seems like you're having Windows PowerShell issues, please see this{" "}
-									<a
-										className="underline text-inherit"
-										href="https://github.com/cline/cline/wiki/TroubleShooting-%E2%80%90-%22PowerShell-is-not-recognized-as-an-internal-or-external-command%22">
-										troubleshooting guide
-									</a>
-									.
+									It seems like you're having Windows PowerShell issues. Make sure PowerShell is installed and on your{" "}
+									PATH, then restart the terminal.
 								</div>
 							)}
 							{errorMessage !== rawApiError && <div>{rawApiError}</div>}

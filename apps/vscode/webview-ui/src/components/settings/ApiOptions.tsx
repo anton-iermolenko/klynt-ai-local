@@ -1,3 +1,4 @@
+import { isRemovedProviderId } from "@cline/shared"
 import type { Mode } from "@shared/storage/types"
 import { VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import Fuse from "fuse.js"
@@ -56,6 +57,7 @@ const ApiOptions = ({
 	const selectedProvider =
 		(currentMode === "plan" ? apiConfiguration?.planModeApiProvider : apiConfiguration?.actModeApiProvider) ||
 		"openai-compatible"
+	const removedProvider = isRemovedProviderId(selectedProvider)
 	const { providers: catalogProviderListings } = useProviderListings()
 	const catalogProviderListing = useMemo(
 		() => catalogProviderListings.find((provider) => provider.id === selectedProvider),
@@ -282,6 +284,20 @@ const ApiOptions = ({
 					)}
 				</ProviderDropdownWrapper>
 			</DropdownContainer>
+
+			{removedProvider && (
+				<p
+					data-testid="removed-provider-notice"
+					role="status"
+					style={{
+						margin: "4px 0",
+						fontSize: 12,
+						color: "var(--vscode-editorWarning-foreground)",
+					}}>
+					Provider "{selectedProvider}" is no longer available; its saved configuration is ignored. Choose a provider to
+					continue.
+				</p>
+			)}
 
 			{apiConfiguration && genericProviderSettings && (
 				<GenericProviderSettings

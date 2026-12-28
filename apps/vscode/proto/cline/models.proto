@@ -231,6 +231,8 @@ message ProviderConfigResponse {
   optional bool local_inference_p2_migration_notice = 20;
   // Per-provider request timeout in milliseconds. Absent when unset.
   optional int64 timeout_ms = 21;
+  // Effective default request timeout in milliseconds for this provider.
+  optional int64 default_timeout_ms = 22;
 }
 
 message CommittedModelSelection {

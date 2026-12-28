@@ -39,8 +39,8 @@ const deleteCompactionRetryPrompt = vi.fn(async () => ({
 	engine: "vllm",
 	enabled: false,
 	path: "/tmp/data/prompts/compaction-retry.md",
-	exists: true,
-	bytes: 120,
+	exists: false,
+	bytes: 0,
 	source: "builtin",
 	usingBuiltin: true,
 }))
@@ -754,6 +754,10 @@ describe("provider-specific local controls", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Delete custom prompt" }))
 		await waitFor(() => expect(deleteCompactionRetryPrompt).toHaveBeenCalled())
 		expect(confirm).toHaveBeenCalledWith("Delete custom compaction retry prompt?")
+		await waitFor(() =>
+			expect(screen.getByTestId("compaction-retry-prompt-status")).toHaveTextContent("built-in prompt is in use"),
+		)
+		expect(screen.getByRole("button", { name: "Delete custom prompt" })).toBeDisabled()
 		confirm.mockRestore()
 		fireEvent.click(screen.getByRole("button", { name: "Edit custom prompt" }))
 		await waitFor(() => expect(editCompactionRetryPrompt).toHaveBeenCalled())

@@ -15,12 +15,14 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 		value,
 		onInput,
 		onFocus,
+		onBlur,
 		placeholder,
 	}: {
 		children?: ReactNode
 		value?: string
 		onInput?: (event: { target: { value: string } }) => void
 		onFocus?: () => void
+		onBlur?: () => void
 		placeholder?: string
 	}) => (
 		<label>
@@ -30,6 +32,7 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 				placeholder={placeholder}
 				value={value}
 				onFocus={onFocus}
+				onBlur={onBlur}
 				onChange={(event) => onInput?.({ target: { value: event.target.value } })}
 			/>
 		</label>
@@ -79,5 +82,63 @@ describe("ProviderConnectionSettings", () => {
 
 		fireEvent.change(screen.getByPlaceholderText("300000"), { target: { value: "45000" } })
 		await waitFor(() => expect(write).toHaveBeenCalledWith({ timeoutMs: 45000 }))
+	})
+
+	it("keeps a masked header untouched on focus and blur", async () => {
+		const write = vi.fn(async () => undefined)
+		render(
+			<ProviderConnectionSettings
+				providerId="openai-compatible"
+				config={config({ providerId: "openai-compatible", headers: { "X-Api-Key": "••••••••" } })}
+				write={write}
+			/>,
+		)
+		const input = screen.getByPlaceholderText("Header value")
+		fireEvent.focus(input)
+		await waitFor(() => expect(input).toHaveValue(""))
+		fireEvent.blur(input)
+		await waitFor(() => expect(input).toHaveValue("••••••••"))
+		await new Promise((resolve) => setTimeout(resolve, 150))
+		expect(write).not.toHaveBeenCalled()
+	})
+
+	it("writes only a replacement value after editing a masked header", async () => {
+		const write = vi.fn(async () => undefined)
+		render(
+			<ProviderConnectionSettings
+				providerId="openai-compatible"
+				config={config({ providerId: "openai-compatible", headers: { "X-Api-Key": "••••••••" } })}
+				write={write}
+			/>,
+		)
+		const input = screen.getByPlaceholderText("Header value")
+		fireEvent.focus(input)
+		await waitFor(() => expect(input).toHaveValue(""))
+		fireEvent.change(input, { target: { value: "replacement" } })
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ headers: { "X-Api-Key": "replacement" } }))
+		await new Promise((resolve) => setTimeout(resolve, 150))
+		expect(write).toHaveBeenCalledTimes(1)
+	})
+
+	it("shows and clears the provider's effective default timeout", async () => {
+		const write = vi.fn(async () => undefined)
+		const { rerender } = render(<ProviderConnectionSettings providerId="vllm" config={config({ providerId: "vllm" })} write={write} />)
+		const input = screen.getByPlaceholderText("900000")
+		expect(input).toHaveValue("900000")
+		expect(screen.getByText(/Default: 900000/)).toBeInTheDocument()
+		fireEvent.change(input, { target: { value: "900000" } })
+		await new Promise((resolve) => setTimeout(resolve, 150))
+		expect(write).not.toHaveBeenCalled()
+
+		rerender(
+			<ProviderConnectionSettings
+				providerId="vllm"
+				config={config({ providerId: "vllm", timeoutMs: 45000 })}
+				write={write}
+			/>,
+		)
+		expect(screen.getByPlaceholderText("900000")).toHaveValue("45000")
+		fireEvent.change(screen.getByPlaceholderText("900000"), { target: { value: "900000" } })
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ timeoutMs: 0 }))
 	})
 })

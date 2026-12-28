@@ -1,10 +1,10 @@
+import { resolveProviderDefaultTimeoutMs } from "@cline/shared"
 import type { ProviderConfigResponse } from "@shared/proto/cline/models"
 import { useEffect, useRef, useState } from "react"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
 import type { ProviderConfigWritePatch } from "@/hooks/useProviderConfig"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 
-const DEFAULT_REQUEST_TIMEOUT_MS = 300_000
 const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const MASKED_HEADER_VALUE = "••••••••"
 
@@ -61,6 +61,11 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 	const [rows, setRows] = useState<HeaderRow[]>(() => rowsFromHeaders(configHeaders))
 	const [error, setError] = useState<string>()
 	const [nextRowId, setNextRowId] = useState(1)
+	const [focusedMaskedRowId, setFocusedMaskedRowId] = useState<number>()
+	const defaultTimeoutMs =
+		config?.defaultTimeoutMs && config.defaultTimeoutMs > 0
+			? config.defaultTimeoutMs
+			: resolveProviderDefaultTimeoutMs(providerId)
 	const lastConfigHeaderSignature = useRef(JSON.stringify(configHeaders))
 	const lastSavedHeaderSignature = useRef(JSON.stringify(configHeaders))
 	const writeChain = useRef<Promise<unknown>>(Promise.resolve())
@@ -116,13 +121,20 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 			setError("Request timeout must be a positive whole number of milliseconds")
 			return
 		}
-		if (timeout === (config?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)) {
+		const configuredTimeoutMs = config?.timeoutMs && config.timeoutMs > 0 ? config.timeoutMs : undefined
+		const nextTimeoutMs =
+			timeout === defaultTimeoutMs
+				? configuredTimeoutMs === undefined || configuredTimeoutMs === defaultTimeoutMs
+					? undefined
+					: 0
+				: timeout
+		if (nextTimeoutMs === undefined || nextTimeoutMs === configuredTimeoutMs) {
 			setError(undefined)
 			return
 		}
 		writeChain.current = writeChain.current
 			.then(async () => {
-				await write({ timeoutMs: timeout })
+				await write({ timeoutMs: nextTimeoutMs })
 				setError(undefined)
 			})
 			.catch((writeError) => {
@@ -161,13 +173,14 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 							<span className="sr-only">Header name</span>
 						</DebouncedTextField>
 						<DebouncedTextField
-							initialValue={row.value}
+							initialValue={focusedMaskedRowId === row.id ? "" : row.value}
 							onChange={(value) => updateRow(row.id, "value", value)}
 							onFocus={() => {
 								if (row.value === MASKED_HEADER_VALUE) {
-									updateRow(row.id, "value", "")
+									setFocusedMaskedRowId(row.id)
 								}
 							}}
+							onBlur={() => setFocusedMaskedRowId((current) => (current === row.id ? undefined : current))}
 							placeholder="Header value"
 							style={{ width: "40%" }}>
 							<span className="sr-only">Header value</span>
@@ -180,13 +193,14 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 					</div>
 				))}
 				<DebouncedTextField
-					initialValue={String(config?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)}
+					initialValue={String(config?.timeoutMs ?? defaultTimeoutMs)}
 					onChange={handleTimeoutChange}
-					placeholder={String(DEFAULT_REQUEST_TIMEOUT_MS)}>
+					placeholder={String(defaultTimeoutMs)}>
 					<span>Request timeout (ms)</span>
 				</DebouncedTextField>
 				<p style={{ fontSize: 12, color: "var(--vscode-descriptionForeground)", margin: "4px 0 0 0" }}>
-					Milliseconds to wait for response headers. Default: {DEFAULT_REQUEST_TIMEOUT_MS}.
+					Milliseconds to wait for response headers. Default: {defaultTimeoutMs}. Enter the default to clear an
+					override.
 				</p>
 				{error && (
 					<p role="alert" style={{ color: "var(--vscode-errorForeground)", margin: "4px 0 0 0" }}>

@@ -264,7 +264,23 @@ describe("provider model catalog handlers", () => {
 
 		expect(response.headers).toEqual({ "X-Secret": "••••••••" })
 		expect(response.timeoutMs).toBe(45_000)
+		expect(response.defaultTimeoutMs).toBe(300_000)
 		expect(JSON.stringify(response)).not.toContain("SECRET_HEADER_VALUE")
+	})
+
+	it("readProviderConfig exposes each provider's effective default timeout", async () => {
+		const { readProviderConfig } = await import("../readProviderConfig")
+		for (const [providerId, expectedDefaultTimeoutMs] of [
+			["vllm", 900_000],
+			["ollama", 300_000],
+		] as const) {
+			const response = await readProviderConfig(
+				makeController(makeStore({ providerId: parseProviderId(providerId) }), makeCatalog()),
+				{ value: providerId },
+			)
+			expect(response.timeoutMs).toBeUndefined()
+			expect(response.defaultTimeoutMs).toBe(expectedDefaultTimeoutMs)
+		}
 	})
 
 	it("writeProviderConfig preserves masked headers and replaces edited values", async () => {

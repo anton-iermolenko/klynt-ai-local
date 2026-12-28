@@ -1,4 +1,4 @@
-import { LocalInferenceSettingsSchema, LocalModelProfileIdSchema } from "@cline/shared"
+import { LocalInferenceSettingsSchema, LocalModelProfileIdSchema, resolveProviderDefaultTimeoutMs } from "@cline/shared"
 import type { ApiConfiguration, ModelInfo } from "@shared/api"
 import { filterChatModelMap, resolveChatModelDefault } from "@/sdk/model-catalog/chat-models"
 import type {
@@ -289,6 +289,7 @@ export function toRedactedProviderConfigResponse(
 			: undefined,
 		localInferenceP2MigrationNotice: config.localInferenceP2MigrationNotice,
 		timeoutMs: config.timeoutMs,
+		defaultTimeoutMs: resolveProviderDefaultTimeoutMs(config.providerId),
 	})
 }
 

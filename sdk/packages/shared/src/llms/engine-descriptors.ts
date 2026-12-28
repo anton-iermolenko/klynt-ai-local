@@ -117,6 +117,8 @@ export interface EngineDescriptor {
 	engine: LocalInferenceEngine;
 	apiStyle: EngineApiStyle;
 	inferencePath: "/v1/chat/completions" | "/v1/messages" | "/api/chat";
+	/** Default response-header timeout when no per-provider override is set. */
+	defaultTimeoutMs: number;
 	tokenCount: EngineTokenCountDescriptor;
 	thinking: EngineThinkingDescriptor;
 	sampling: EngineSamplingDescriptor;
@@ -155,6 +157,7 @@ const NO_COUNT_ESTIMATE = {
 export const ENGINE_DESCRIPTORS = [
 	{
 		providerId: "ninfer-all",
+		defaultTimeoutMs: 900_000,
 		displayName: "ninfer-all",
 		engine: "ninfer",
 		apiStyle: "anthropic-messages",
@@ -188,6 +191,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "qengine",
+		defaultTimeoutMs: 900_000,
 		displayName: "QEngine",
 		engine: "qengine",
 		apiStyle: "anthropic-messages",
@@ -219,6 +223,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "seppia",
+		defaultTimeoutMs: 900_000,
 		displayName: "Seppia",
 		engine: "seppia",
 		apiStyle: "anthropic-messages",
@@ -244,6 +249,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "omlx",
+		defaultTimeoutMs: 900_000,
 		displayName: "oMLX",
 		engine: "omlx",
 		apiStyle: "anthropic-messages",
@@ -274,6 +280,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "anthropic-compatible",
+		defaultTimeoutMs: 900_000,
 		displayName: "Anthropic-compatible",
 		engine: "anthropic-compatible",
 		apiStyle: "anthropic-messages",
@@ -312,6 +319,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "vllm",
+		defaultTimeoutMs: 900_000,
 		displayName: "vLLM",
 		engine: "vllm",
 		apiStyle: "openai-chat",
@@ -347,6 +355,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "llamacpp",
+		defaultTimeoutMs: 900_000,
 		displayName: "llama.cpp",
 		engine: "llama.cpp",
 		apiStyle: "openai-chat",
@@ -387,6 +396,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "ollama",
+		defaultTimeoutMs: 300_000,
 		displayName: "Ollama",
 		engine: "ollama",
 		apiStyle: "ollama-chat",
@@ -420,6 +430,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "lmstudio",
+		defaultTimeoutMs: 300_000,
 		displayName: "LM Studio",
 		engine: "lmstudio",
 		apiStyle: "openai-chat",
@@ -451,6 +462,7 @@ export const ENGINE_DESCRIPTORS = [
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "openai-compatible",
+		defaultTimeoutMs: 300_000,
 		displayName: "OpenAI Compatible",
 		engine: "openai-compatible",
 		apiStyle: "openai-chat",
@@ -494,6 +506,19 @@ export const ENGINE_DESCRIPTORS = [
 		discovery: { modelsPath: "/v1/models" },
 	} as const satisfies EngineDescriptor,
 ] as const satisfies readonly EngineDescriptor[];
+
+export const DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS = 300_000;
+export const DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS = 900_000;
+
+/** Effective default response-header timeout for a provider id (or alias). */
+export function resolveProviderDefaultTimeoutMs(
+	providerOrEngine: string | undefined,
+): number {
+	return (
+		getEngineDescriptor(providerOrEngine)?.defaultTimeoutMs ??
+		DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS
+	);
+}
 
 export type EngineDescriptorProviderId =
 	(typeof ENGINE_DESCRIPTORS)[number]["providerId"];

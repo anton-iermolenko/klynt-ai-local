@@ -986,8 +986,8 @@ export const ChatRowContent = memo(
 									Profile").
 									<a
 										className="px-1"
-										href="https://github.com/cline/cline/wiki/Troubleshooting-%E2%80%90-Shell-Integration-Unavailable">
-										Still having trouble?
+										href="https://code.visualstudio.com/docs/terminal/shell-integration">
+										Shell integration troubleshooting
 									</a>
 								</div>
 							</div>

@@ -129,6 +129,7 @@ export function LocalInferenceSettingsForm({
 	const [tokenPlugins, setTokenPlugins] = useState<TokenCounterPluginEntry[]>([])
 	const [retryPromptState, setRetryPromptState] = useState<CompactionRetryPromptState>()
 	const [retryPromptBusy, setRetryPromptBusy] = useState(false)
+	const [retryPromptStatus, setRetryPromptStatus] = useState<string>()
 	const [retryPromptRefresh, setRetryPromptRefresh] = useState(0)
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset profile drafts/errors on server/model changes even if JSON is identical.
 	useEffect(() => {
@@ -476,8 +477,10 @@ export function LocalInferenceSettingsForm({
 	useEffect(() => {
 		if (!engine || !editingCompaction) {
 			setRetryPromptState(undefined)
+			setRetryPromptStatus(undefined)
 			return
 		}
+		setRetryPromptStatus(undefined)
 		let cancelled = false
 		const client = StateServiceClient as unknown as {
 			getCompactionRetryPrompt?: (request: CompactionRetryPromptRequest) => Promise<CompactionRetryPromptState>
@@ -529,6 +532,7 @@ export function LocalInferenceSettingsForm({
 		if (!engine || typeof client.setCompactionRetryPromptEnabled !== "function") return
 		setRetryPromptBusy(true)
 		setError(undefined)
+		setRetryPromptStatus(undefined)
 		try {
 			const next = await client.setCompactionRetryPromptEnabled(
 				CompactionRetryPromptToggleRequest.create({ engine, enabled }),
@@ -547,6 +551,7 @@ export function LocalInferenceSettingsForm({
 		if (!engine || typeof client.editCompactionRetryPrompt !== "function") return
 		setRetryPromptBusy(true)
 		setError(undefined)
+		setRetryPromptStatus(undefined)
 		try {
 			await client.editCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
 			setRetryPromptRefresh((value) => value + 1)
@@ -564,9 +569,11 @@ export function LocalInferenceSettingsForm({
 		if (!window.confirm("Delete custom compaction retry prompt?")) return
 		setRetryPromptBusy(true)
 		setError(undefined)
+		setRetryPromptStatus(undefined)
 		try {
 			const next = await client.deleteCompactionRetryPrompt(CompactionRetryPromptRequest.create({ engine }))
 			setRetryPromptState(next)
+			setRetryPromptStatus("Custom prompt file removed — built-in prompt is in use.")
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
 		} finally {
@@ -1141,6 +1148,14 @@ export function LocalInferenceSettingsForm({
 										{retryPromptState.fallbackReason === "missing"
 											? "Custom prompt file missing — using built-in; use Edit to create."
 											: `Custom prompt file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; use Edit to fix.`}
+									</p>
+								)}
+								{retryPromptStatus && (
+									<p
+										data-testid="compaction-retry-prompt-status"
+										role="status"
+										style={{ ...hint, color: "var(--vscode-foreground)" }}>
+										{retryPromptStatus}
 									</p>
 								)}
 							</section>

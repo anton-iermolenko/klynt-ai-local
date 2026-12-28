@@ -170,6 +170,9 @@ describe("compaction retry prompt section", () => {
 		fireEvent.click(deleteButton)
 		await waitFor(() => expect(deleteRetry).toHaveBeenCalled())
 		await waitFor(() => expect(deleteButton).toBeDisabled())
+		await waitFor(() =>
+			expect(screen.getByTestId("compaction-retry-prompt-status")).toHaveTextContent("built-in prompt is in use"),
+		)
 		expect(confirm).toHaveBeenCalledWith("Delete custom compaction retry prompt?")
 		confirm.mockRestore()
 		fireEvent.click(screen.getByRole("button", { name: "Edit custom prompt" }))

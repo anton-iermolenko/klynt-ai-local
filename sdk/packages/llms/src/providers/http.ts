@@ -1,10 +1,6 @@
-import type { GatewayProviderSettings } from "@cline/shared";
+import { DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS, type GatewayProviderSettings } from "@cline/shared";
 
-/**
- * Default time a provider request may wait for response headers before it is
- * aborted. Streaming body chunks are not bounded once headers arrive.
- */
-export const DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS = 300_000;
+export { DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS };
 
 /** Read a configured timeout, falling back when absent or invalid. */
 export function resolveProviderRequestTimeoutMs(
