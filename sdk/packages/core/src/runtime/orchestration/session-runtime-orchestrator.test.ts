@@ -520,7 +520,7 @@ describe("SessionRuntime message preparation", () => {
 		expect(text).toContain("SAME conversation");
 		expect(text).toContain("Append events and preserve notifications.");
 		expect(text).toContain("Use kv_store for the retained record.");
-		expect(text).toContain("cline://history/user-inputs.txt");
+		expect(text).toContain("klynt://history/user-inputs.txt");
 		const history = configs[0]?.toolContextMetadata?.readCanonicalHistory;
 		expect(typeof history).toBe("function");
 		expect((history as () => unknown)()).toEqual(session.getMessages());

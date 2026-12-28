@@ -651,7 +651,7 @@ describe("compaction awareness and provenance", () => {
 		expect(result).not.toContain("Changed requirement");
 		await expect(
 			reader(
-				{ path: "cline://history/other-session/user-inputs.txt" },
+				{ path: "klynt://history/other-session/user-inputs.txt" },
 				context,
 			),
 		).rejects.toThrow();

@@ -1020,7 +1020,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		expect(texts).toHaveLength(2);
 		expect(texts[0]).toBe("request one");
 		expect(texts[1]).toContain("<workSummary>");
-		expect(texts[1]).toContain("cline://history/files.txt");
+		expect(texts[1]).toContain("klynt://history/files.txt");
 		expect(texts[1]).not.toContain("Files read:");
 		expect(texts[1]).not.toContain("Files edited:");
 		// Kept assistant answers are not duplicated into the summaries.
@@ -1140,7 +1140,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		const firstTexts = (
 			Array.isArray(compacted[1].content) ? compacted[1].content : []
 		).map((block) => (block.type === "text" ? block.text : ""));
-		expect(firstTexts[0]).toContain("cline://history/files.txt");
+		expect(firstTexts[0]).toContain("klynt://history/files.txt");
 		expect(firstTexts[0]).not.toContain("/tmp/one.ts");
 		expect(firstTexts[0]).not.toContain("/tmp/two.ts");
 
@@ -1309,7 +1309,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		);
 		expect(
 			newSummary && newSummary.type === "text" ? newSummary.text : "",
-		).toContain("cline://history/files.txt");
+		).toContain("klynt://history/files.txt");
 		expect(secondPass[6].metadata).toMatchObject({ compaction: "preserved" });
 		// Stats accumulate across passes instead of being overwritten.
 		expect(secondPass[0].metadata).toMatchObject({
@@ -1894,7 +1894,7 @@ describe("createContextCompactionPrepareTurn", () => {
 				: ""
 			: "";
 		expect(summaryContent).toContain('<contextSummary formatVersion="2"');
-		expect(summaryContent).toContain("cline://history/files.txt");
+		expect(summaryContent).toContain("klynt://history/files.txt");
 		expect(summaryContent).not.toContain("## Files");
 		expect(result?.messages[1]).toEqual({
 			role: "user",

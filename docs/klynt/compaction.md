@@ -194,11 +194,11 @@ source reference index and a recognized file inventory. The normal
 `read_files` tool can read these conversation-scoped resources with line
 ranges:
 
-- `cline://history/user-inputs.txt` — retained human requests and clarification
+- `klynt://history/user-inputs.txt` — retained human requests and clarification
   answers.
-- `cline://history/evidence.txt` — previously consulted source references,
+- `klynt://history/evidence.txt` — previously consulted source references,
   ranges and result hashes.
-- `cline://history/files.txt` — recognized read and edit inventory from the
+- `klynt://history/files.txt` — recognized read and edit inventory from the
   canonical activity and saved summary metadata.
 
 These resources aid targeted source checks; they are not a complete

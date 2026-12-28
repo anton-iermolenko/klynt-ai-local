@@ -437,7 +437,7 @@ Cache admission sizes the persisted result using the same JSON/string preview re
 
 MCP and Composio tools declare `resultPolicy: "cache-oversized"` at registration; custom tools may opt in. After result-transforming hooks finish, Core caches oversized output in a session-owned `ToolResultCache` while retaining original output in conversation history and tool events. The existing synchronous `MessageBuilder.buildForApi` produces bounded previews and model-only recovery instructions, preserving native images. Other tools keep their existing projection behavior. No disk cache or asynchronous recovery builder is involved.
 
-Recovery URIs have the form `cline://cache/<encoded-session-id>/<unique-result-id>.result.txt`. Core injects the owning cache into the runtime tool context. The built-in file reader resolves these URIs before filesystem handling and uses the same bounded line reader, inclusive ranges, output caps, and abort handling as ordinary text files. URIs are restricted to the owning session; shell commands and filesystem search do not resolve them.
+Recovery URIs have the form `klynt://cache/<encoded-session-id>/<unique-result-id>.result.txt`. Core injects the owning cache into the runtime tool context. The built-in file reader resolves these URIs before filesystem handling and uses the same bounded line reader, inclusive ranges, output caps, and abort handling as ordinary text files. URIs are restricted to the owning session; shell commands and filesystem search do not resolve them.
 
 Entries expire after five additional model iterations without an explicit cache read. A session-level counter spans follow-up turns; including a URI in a model request does not refresh it. Reads refresh both the iteration age and least-recently-used order. Cached text is limited to 16 MiB of UTF-8 bytes per session, evicting the least recently read entry first; individually larger results receive a preview without a URI. Shutdown, history reset, and restore clear the cache. Resume and copied sessions do not rehydrate it from history. Missing entries return an explicit refetch instruction through `read_files`, without automatically repeating tools or side effects.
 
@@ -1402,8 +1402,8 @@ state their original character count; byte-budget enforcement keeps tags intact.
 The full historical file inventory stays in summary metadata/canonical activity,
 outside the prompt and summary quota. Notes retain only useful artifact references.
 
-The existing read_files tool accepts cline://history/user-inputs.txt,
-cline://history/evidence.txt and cline://history/files.txt with ordinary line ranges.
+The existing read_files tool accepts klynt://history/user-inputs.txt,
+klynt://history/evidence.txt and klynt://history/files.txt with ordinary line ranges.
 The last resource exposes the full recognized read/edit inventory independently
 of the bounded source index, without claiming current file state or read coverage.
 Their callback is bound to the

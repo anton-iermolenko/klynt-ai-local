@@ -9,13 +9,13 @@ import {
 	FILE_INVENTORY_URI,
 } from "../../extensions/context/summary-format";
 
-export const USER_HISTORY_URI = "cline://history/user-inputs.txt";
+export const USER_HISTORY_URI = "klynt://history/user-inputs.txt";
 export const CONTEXT_RECOVERY_KIND = "context_recovery_note";
 const MAX_INPUT_CHARS = 10_000;
 const MAX_SOURCES = 24;
 export const MAX_CONTINUITY_BYTES = 2_400;
 const MAX_NOTICE_CHARS = MAX_CONTINUITY_BYTES;
-export const EVIDENCE_HISTORY_URI = "cline://history/evidence.txt";
+export const EVIDENCE_HISTORY_URI = "klynt://history/evidence.txt";
 const SHORTENED_INPUT_NOTICE =
 	"[Input excerpt shortened; retrieve canonical history for exact complete wording.]";
 

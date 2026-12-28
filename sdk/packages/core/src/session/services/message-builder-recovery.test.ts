@@ -32,13 +32,13 @@ describe("synchronous model-only recovery", () => {
 		const builder = new MessageBuilder({
 			maxToolResultChars: 500,
 			getToolResultRecovery: () => ({
-				uri: "cline://cache/session/result.txt",
+				uri: "klynt://cache/session/result.txt",
 			}),
 		});
 		const control = new MessageBuilder({
 			maxToolResultChars: 500,
 			getToolResultRecovery: () => ({
-				uri: "cline://cache/session/result.txt",
+				uri: "klynt://cache/session/result.txt",
 			}),
 		});
 		const candidate = [
@@ -57,13 +57,13 @@ describe("synchronous model-only recovery", () => {
 		const builder = new MessageBuilder({
 			maxToolResultChars: 500,
 			getToolResultRecovery: () => ({
-				uri: "cline://cache/session/result.result.txt",
+				uri: "klynt://cache/session/result.result.txt",
 			}),
 		});
 		const prepared = builder.buildForApi(messages);
 		expect(prepared).not.toBeInstanceOf(Promise);
 		expect(JSON.stringify(result(prepared))).toContain(
-			"cline://cache/session/result.result.txt",
+			"klynt://cache/session/result.result.txt",
 		);
 		expect(JSON.stringify(result(prepared))).not.toContain(full);
 		expect(result(messages).content).toBe(full);
@@ -101,7 +101,7 @@ describe("synchronous model-only recovery", () => {
 		const builder = new MessageBuilder({
 			maxToolResultChars: 500,
 			getToolResultRecovery: () => ({
-				uri: "cline://cache/session/result.result.txt",
+				uri: "klynt://cache/session/result.result.txt",
 			}),
 		});
 		expect(result(builder.buildForApi(messages)).content).toContainEqual(image);
@@ -137,12 +137,12 @@ describe("synchronous model-only recovery", () => {
 						.map((entry) => entry.text)
 						.join("");
 		expect(Buffer.byteLength(text)).toBeLessThanOrEqual(maxTotalTextBytes);
-		expect(text).not.toContain("cline://cache/");
+		expect(text).not.toContain("klynt://cache/");
 		expect(result(messages).content).toHaveLength(500000);
 	});
 
 	it("protects generated instructions within the aggregate budget", () => {
-		const uri = "cline://cache/session/result.result.txt";
+		const uri = "klynt://cache/session/result.result.txt";
 		const builder = new MessageBuilder({
 			maxToolResultChars: 1000,
 			maxTotalTextBytes: 1000,

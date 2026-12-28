@@ -41,7 +41,7 @@ export class ToolResultCache {
 			this.remove(oldest);
 		}
 		const id = randomUUID();
-		const uri = `cline://cache/${encodeURIComponent(this.sessionId)}/${id}.result.txt`;
+		const uri = `klynt://cache/${encodeURIComponent(this.sessionId)}/${id}.result.txt`;
 		this.entries.set(id, {
 			text,
 			bytes,

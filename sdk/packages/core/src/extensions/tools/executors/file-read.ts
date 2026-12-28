@@ -278,7 +278,7 @@ export function createFileReadExecutor(
 				pageBudget,
 			);
 		}
-		if (filePath.startsWith("cline://")) {
+		if (filePath.startsWith("klynt://")) {
 			context.signal?.throwIfAborted();
 			const cache = context.metadata?.toolResultCache;
 			if (!(cache instanceof ToolResultCache))

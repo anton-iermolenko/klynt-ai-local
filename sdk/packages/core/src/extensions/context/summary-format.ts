@@ -6,7 +6,7 @@ export interface HistoryNotes {
 	mergeLevel: number;
 }
 
-export const FILE_INVENTORY_URI = "cline://history/files.txt";
+export const FILE_INVENTORY_URI = "klynt://history/files.txt";
 const heading =
 	/^### Next chronological history section \(rounds? (\d+)(?:(?: & |–)(\d+))?\)$/gm;
 const level = /^<!-- compaction-merge-level: (\d+) -->$/m;

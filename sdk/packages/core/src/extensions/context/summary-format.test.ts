@@ -24,7 +24,7 @@ describe("structured summary migration", () => {
 			outcomes: [],
 		};
 		const text = formatToolActivitySummary(executionState);
-		expect(text).toContain("cline://history/files.txt");
+		expect(text).toContain("klynt://history/files.txt");
 		expect(text).not.toContain("/earlier/");
 		expect(text).toContain("Saved the review");
 		expect(
