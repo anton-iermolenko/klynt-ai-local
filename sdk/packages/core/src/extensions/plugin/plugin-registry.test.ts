@@ -501,10 +501,15 @@ export default {
 };`,
 		);
 		// A synchronous loop blocks the in-worker setup timer, so the host's
-		// import + setup deadline is what stops it.
+		// import + setup deadline is what stops it. The import budget must
+		// leave room for the worker boot + plugin import on loaded machines:
+		// too tight and the deadline fires before the worker signals setup
+		// start, recording the phase as "import" instead of "setup". The same
+		// budget then covers the recovery load, which boots a fresh worker
+		// while the stuck one keeps burning a core until it is replaced.
 		const hangRegistry = new PluginRegistry({
 			setupTimeoutMs: 300,
-			importTimeoutMs: 3_000,
+			importTimeoutMs: 15_000,
 		});
 		process.env.HANG_SETUP = "1";
 		try {

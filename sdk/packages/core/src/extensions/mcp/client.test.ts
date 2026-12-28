@@ -338,13 +338,17 @@ describe("mcp client request timeout", () => {
 
 	it("times out with a message naming the bound and the field to change", async () => {
 		const factory = createDefaultMcpServerClientFactory();
+		// A configured timeout also caps the initialize probe, so the bound
+		// must leave room for the fake server's spawn under load; the test
+		// verifies the message names whatever bound is configured, not 1s
+		// specifically. The delay stays above the bound so callTool times out.
 		const client = await factory(
-			fakeServerRegistration({ timeoutSeconds: 1, delayMs: 5_000 }),
+			fakeServerRegistration({ timeoutSeconds: 5, delayMs: 8_000 }),
 		);
 		try {
 			await client.connect();
 			await expect(client.callTool({ name: "anything" })).rejects.toThrow(
-				/request to "fake-server" \(tools\/call\) timed out after 1s.*"timeout" field \(in seconds\)/s,
+				/request to "fake-server" \(tools\/call\) timed out after 5s.*"timeout" field \(in seconds\)/s,
 			);
 		} finally {
 			await client.disconnect();
@@ -478,22 +482,27 @@ describe("mcp client request timeout", () => {
 	it("applies the configured timeout to the Content-Length compatibility request", async () => {
 		const command =
 			process.platform === "win32" ? `"${process.execPath}"` : process.execPath;
+		// The configured timeout also caps each initialize probe, so the
+		// delayed framed response must fit inside it together with the
+		// child's spawn under load. The bounds scale with the budget and
+		// still prove the framed request really waited for the delayed
+		// response instead of skipping it.
 		const client = await createDefaultMcpServerClientFactory()({
 			name: "framed-server",
 			transport: {
 				type: "stdio",
 				command,
 				args: [join(tempRoot, "framed-server.js")],
-				env: { FAKE_MCP_INIT_DELAY_MS: "2000" },
+				env: { FAKE_MCP_INIT_DELAY_MS: "2500" },
 			},
-			timeoutSeconds: 3,
+			timeoutSeconds: 6,
 		});
 		const startedAt = Date.now();
 		try {
 			await client.connect();
 			expect(await client.listTools()).toEqual([]);
-			expect(Date.now() - startedAt).toBeGreaterThanOrEqual(4_500);
-			expect(Date.now() - startedAt).toBeLessThan(7_000);
+			expect(Date.now() - startedAt).toBeGreaterThanOrEqual(8_000);
+			expect(Date.now() - startedAt).toBeLessThan(15_000);
 		} finally {
 			await client.disconnect();
 		}
@@ -509,7 +518,13 @@ describe("mcp client request timeout", () => {
 				command,
 				args: [join(tempRoot, "newline-rejecting-server.js")],
 			},
-			timeoutSeconds: 1,
+			// The configured timeout also caps each initialize probe; 1s left
+			// no room under load for the rejecting server to boot and answer,
+			// so the newline attempt timed out like the framed one and the
+			// client rethrew the shared message instead of naming both
+			// attempts. The framed attempt still times out regardless of the
+			// budget because the server never answers framed requests.
+			timeoutSeconds: 3,
 		});
 		try {
 			await expect(client.connect()).rejects.toThrow(
@@ -523,9 +538,12 @@ describe("mcp client request timeout", () => {
 	it("terminates the real child when the final initialize attempt fails", async () => {
 		const pidFile = join(tempRoot, `failed-init-${Date.now()}.pid`);
 		const factory = createDefaultMcpServerClientFactory();
+		// The configured timeout also caps each initialize probe; 1s left no
+		// room under load for the child to boot and write its pid file before
+		// the failed connect terminates it. The waits get load headroom too.
 		const client = await factory(
 			fakeServerRegistration({
-				timeoutSeconds: 1,
+				timeoutSeconds: 3,
 				delayMs: 0,
 				initDelayMs: 10_000,
 				pidFile,
@@ -533,9 +551,9 @@ describe("mcp client request timeout", () => {
 		);
 
 		await expect(client.connect()).rejects.toThrow(/timed out/);
-		await waitFor(() => existsSync(pidFile));
+		await waitFor(() => existsSync(pidFile), 10_000);
 		const pid = Number(readFileSync(pidFile, "utf8"));
-		await waitFor(() => !isProcessRunning(pid));
+		await waitFor(() => !isProcessRunning(pid), 10_000);
 	}, 30_000);
 
 	it("waits for the stdio child to close before disconnect resolves", async () => {

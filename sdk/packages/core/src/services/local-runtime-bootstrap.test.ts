@@ -781,7 +781,9 @@ describe("prepareLocalRuntimeBootstrap", () => {
 			resetProcessPluginRegistryForTests(undefined);
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+		// Four bootstraps plus a reload each spawn a plugin sandbox; on a
+		// loaded machine that outlasts the 20s default hang guard.
+	}, 60_000);
 
 	it("threads active plugin skill directories into the runtime builder input", async () => {
 		vi.resetModules();
@@ -850,8 +852,6 @@ describe("prepareLocalRuntimeBootstrap", () => {
 
 		expect(bootstrap.providerConfig.fetch).toBe(customFetch);
 	});
-
-;
 
 	it("prefers per-session config fetch over defaultFetch", async () => {
 		const { prepareLocalRuntimeBootstrap } = await import(
@@ -978,5 +978,4 @@ describe("prepareLocalRuntimeBootstrap", () => {
 			version: "9.9.9",
 		});
 	});
-
 });

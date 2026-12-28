@@ -28,6 +28,25 @@ const alive = (pid: number) => {
 	}
 };
 
+// A handed-off job directory is shared state: the executor finalizes it
+// (completion marker, stream close) right after the exit line this test
+// polls for, and a concurrent LocalRuntimeHost startup can reap the same
+// /tmp directory. Retry so a transient ENOTEMPTY does not fail the test.
+const removeRecursively = async (target: string) => {
+	for (let attempt = 0; ; attempt += 1) {
+		try {
+			await rm(target, { recursive: true, force: true });
+			return;
+		} catch (error) {
+			const code = (error as NodeJS.ErrnoException).code;
+			const transient =
+				code === "ENOTEMPTY" || code === "EEXIST" || code === "ENOTDIR";
+			if (!transient || attempt >= 20) throw error;
+			await new Promise((resolve) => setTimeout(resolve, 25));
+		}
+	}
+};
+
 describe.skipIf(process.platform === "win32")(
 	"automatic foreground handoff",
 	() => {
@@ -38,8 +57,11 @@ describe.skipIf(process.platform === "win32")(
 			const starts = join(directory, "starts");
 			let job: ReturnType<typeof handle> | undefined;
 			try {
-				const executor = createShellExecutor({ timeoutMs: 5000 });
-				const tool = createShellTool(executor, { bashTimeoutMs: 500 });
+				// Node startup can outlast a 500ms window on a loaded machine;
+				// keep the window below the child's lifetime so the handoff
+				// still happens while it runs, with room for its first output.
+				const executor = createShellExecutor({ timeoutMs: 10_000 });
+				const tool = createShellTool(executor, { bashTimeoutMs: 2000 });
 				expect(tool.description).toContain("foreground wait limit");
 				const result = await tool.execute(
 					{
@@ -48,7 +70,7 @@ describe.skipIf(process.platform === "win32")(
 								command: process.execPath,
 								args: [
 									"-e",
-									`require('node:fs').appendFileSync(${JSON.stringify(starts)},'start\\n');console.log('started:'+process.pid);setTimeout(()=>{console.error('finished');process.exit(${code})},1600)`,
+									`require('node:fs').appendFileSync(${JSON.stringify(starts)},'start\\n');console.log('started:'+process.pid);setTimeout(()=>{console.error('finished');process.exit(${code})},6000)`,
 								],
 							},
 						],
@@ -68,7 +90,7 @@ describe.skipIf(process.platform === "win32")(
 				expect((await wait({ ...job, wait_seconds: 0 }, context)).state).toBe(
 					"running",
 				);
-				const done = await wait({ ...job, wait_seconds: 3 }, context);
+				const done = await wait({ ...job, wait_seconds: 6 }, context);
 				expect(done.state).toBe("exited");
 				expect(done.exit_code).toBeNull();
 				await expect
@@ -78,11 +100,11 @@ describe.skipIf(process.platform === "win32")(
 				expect(await readFile(starts, "utf8")).toBe("start\n");
 			} finally {
 				if (job && alive(job.pid)) process.kill(job.pid, "SIGKILL");
-				if (job)
-					await rm(dirname(job.log_path), { recursive: true, force: true });
+				if (job) await removeRecursively(dirname(job.log_path));
 				await rm(directory, { recursive: true, force: true });
 			}
-		});
+		}, // Window (2s) + child lifetime (6s) + wait/poll headroom under load.
+		30_000);
 
 		it("cancels foreground work before handoff", async () => {
 			const abort = new AbortController();
@@ -145,7 +167,7 @@ describe.skipIf(process.platform === "win32")(
 				);
 			} finally {
 				if (alive(job.pid)) process.kill(job.pid, "SIGKILL");
-				await rm(dirname(job.log_path), { recursive: true, force: true });
+				await removeRecursively(dirname(job.log_path));
 			}
 		});
 

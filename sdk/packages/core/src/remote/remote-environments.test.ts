@@ -145,10 +145,12 @@ describe("RemoteEnvironmentService", () => {
 				'process.stderr.write("gcloud NumPy warning\\n");' +
 				"process.exit(23);";
 
+			// Two node processes must start under load before the drain can
+			// finish; the budget is a hang guard, not a timing assertion.
 			const result = await runRemoteProcess(
 				process.execPath,
 				["-e", lateDiagnosticProgram],
-				{ timeoutMs: 2_000 },
+				{ timeoutMs: 5_000 },
 			);
 
 			expect(result).toMatchObject({ exitCode: 23, stdout: "" });
@@ -182,7 +184,9 @@ describe("RemoteEnvironmentService", () => {
 					`require('fs').writeFileSync(process.argv[1], String(process.pid)); process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)`,
 					pidFile,
 				],
-				{ timeoutMs: 500 },
+				// Node startup can exceed 500ms on a loaded machine; the child
+				// must have started and ignored SIGTERM before the deadline.
+				{ timeoutMs: 3_000 },
 			),
 		).rejects.toThrow("timed out");
 		const pid = Number(await readFile(pidFile, "utf8"));

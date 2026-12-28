@@ -15,6 +15,7 @@ describe("listPluginToolsWithDiagnostics", () => {
 		HOME: process.env.HOME,
 		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
 		KLYNT_PLUGIN_MODE: process.env.KLYNT_PLUGIN_MODE,
+		KLYNT_PLUGIN_IMPORT_TIMEOUT_MS: process.env.KLYNT_PLUGIN_IMPORT_TIMEOUT_MS,
 	};
 	let root: string;
 	let registry: PluginRegistry;
@@ -24,6 +25,9 @@ describe("listPluginToolsWithDiagnostics", () => {
 		process.env.HOME = root;
 		setHomeDir(root);
 		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
+		// Sandbox-mode inspection bypasses the registry below and spawns its
+		// own bootstrap; the 4 000 ms default is too tight on a loaded machine.
+		process.env.KLYNT_PLUGIN_IMPORT_TIMEOUT_MS = "30000";
 		registry = new PluginRegistry({
 			failureThreshold: 1,
 			importTimeoutMs: 15_000,

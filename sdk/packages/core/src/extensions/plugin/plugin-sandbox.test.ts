@@ -381,9 +381,11 @@ describe.each([
 				join(dir, "plugin-host-dep.ts"),
 				join(dir, "plugin-create-tool.ts"),
 			],
-			// CI environments are significantly slower for jiti transpilation;
-			// the default 4 000 ms is too tight for 7 plugins.
-			importTimeoutMs: 30_000,
+			// CI environments and loaded machines are significantly slower for
+			// jiti transpilation; this shared sandbox imports 11 plugins, so it
+			// gets a 60 000 ms budget (the 4 000 ms default is far too tight)
+			// with the 90 s hook timeout as the outer hang guard.
+			importTimeoutMs: 60_000,
 			onEvent: (event) => {
 				forwardedEvents.push(event);
 			},
@@ -394,7 +396,7 @@ describe.each([
 				extension,
 			]),
 		);
-	}, 60_000);
+	}, 90_000);
 
 	beforeEach(() => {
 		forwardedEvents.length = 0;
@@ -508,6 +510,7 @@ describe.each([
 				transport,
 				pluginPaths: [pluginPath],
 				hookTimeoutMs: 50,
+				importTimeoutMs: 30_000,
 			});
 			const extension = sandboxed.extensions?.[0];
 			await expect(
@@ -517,7 +520,7 @@ describe.each([
 		} finally {
 			await rm(timeoutDir, { recursive: true, force: true });
 		}
-	});
+	}, 60_000);
 
 	it("respects KLYNT_PLUGIN_IMPORT_TIMEOUT_MS env var when options.importTimeoutMs is unset", async () => {
 		const envDir = await mkdtemp(
@@ -776,6 +779,7 @@ describe.each([
 			const sandboxed = await loadSandboxedPluginsFromWrapper({
 				transport,
 				pluginPaths: [join(wrapperRoot, "unused-plugin.mjs")],
+				importTimeoutMs: 30_000,
 				onEvent: (event) => events.push(event),
 			});
 
@@ -810,7 +814,7 @@ describe.each([
 			vi.resetModules();
 			await rm(wrapperRoot, { recursive: true, force: true });
 		}
-	});
+	}, 60_000);
 
 	it("registers automation event types and forwards sandbox automation events", async () => {
 		const extension = sharedExtensions.get("sandbox-automation-events");
@@ -930,6 +934,7 @@ describe.each([
 				join(dir, "plugin-broken-setup.mjs"),
 				join(dir, "plugin-events.mjs"),
 			],
+			importTimeoutMs: 30_000,
 		});
 
 		try {
@@ -952,6 +957,7 @@ describe.each([
 				join(dir, "plugin-duplicate-a.mjs"),
 				join(dir, "plugin-duplicate-b.mjs"),
 			],
+			importTimeoutMs: 30_000,
 		});
 
 		try {
@@ -1077,6 +1083,10 @@ describe("plugin-sandbox (worker only)", () => {
 		const sandboxed = await loadSandboxedPlugins({
 			transport: "worker",
 			pluginPaths: [pluginPath],
+			// The default 4 000 ms import budget is too tight for a worker
+			// boot on a loaded machine; these tests exercise tool execution,
+			// not import speed.
+			importTimeoutMs: 30_000,
 			...options,
 		});
 		const { tools, api } = createApiCapture();
@@ -1215,6 +1225,7 @@ export default {name:'environment',manifest:{capabilities:['commands']},setup(ap
 		sandbox = await loadSandboxedPlugins({
 			pluginPaths: [plugin],
 			transport: "subprocess",
+			importTimeoutMs: 30_000,
 		});
 		expect(sandbox.failures).toEqual([]);
 		expect(sandbox.extensions).toHaveLength(1);
