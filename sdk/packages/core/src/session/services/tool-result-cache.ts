@@ -57,7 +57,7 @@ export class ToolResultCache {
 	}
 
 	read(uri: string): string {
-		const match = /^cline:\/\/cache\/([^/]+)\/([a-f0-9-]+)\.result\.txt$/.exec(
+		const match = /^klynt:\/\/cache\/([^/]+)\/([a-f0-9-]+)\.result\.txt$/.exec(
 			uri,
 		);
 		if (!match || decodeURIComponent(match[1]) !== this.sessionId) {
