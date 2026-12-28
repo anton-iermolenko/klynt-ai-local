@@ -118,22 +118,31 @@ export async function runAgenticCompaction(options: {
 		return undefined;
 	}
 
-	// The continuity note and its activity tasting ride on top of the summary
-	// message, so their byte reservation is charged to the summarized history
-	// budget: continuity + summary + tasting fit inside summaryTokens by
-	// construction, and the retained raw window stays untouched.
-	const noteReserveTokens = Math.ceil(
-		MAX_CONTINUITY_BYTES /
-			resolveTokenEstimateCharsPerToken(
-				options.summarizer?.providerConfig?.localInference ??
-					options.providerConfig.localInference,
-			),
+	// The continuity note rides on top of the summary message, so its byte-capped
+	// token cost is charged to the summarized history budget: continuity +
+	// summary + tasting fit inside summaryTokens by construction, and the
+	// retained raw window stays untouched. The reservation is estimated with
+	// the same calibrated estimator the compaction budgets use (native/plugin
+	// counting when available), not a fixed chars-per-token default. On budgets
+	// smaller than the note's own cost the reservation clamps to half the
+	// budget so the summary always keeps generation room.
+	const estimatedNoteReserveTokens = Math.max(
+		1,
+		options.estimateMessageTokens({
+			role: "user",
+			content: "n".repeat(MAX_CONTINUITY_BYTES),
+		}),
 	);
+	const reserveFor = (budget: number) =>
+		Math.min(
+			estimatedNoteReserveTokens,
+			Math.max(1, Math.floor(budget / 2)),
+		);
 	const configuredSummaryTokens = options.context.budget.request.summaryTokens;
 	const cappedSummaryTokens =
 		configuredSummaryTokens === undefined
 			? undefined
-			: Math.max(1, configuredSummaryTokens - noteReserveTokens);
+			: configuredSummaryTokens - reserveFor(configuredSummaryTokens);
 
 	const summarizerProviderConfig = resolveSummarizerConfig({
 		activeProviderConfig: options.providerConfig,
@@ -297,7 +306,10 @@ export async function runAgenticCompaction(options: {
 			providerConfig: summarizerProviderConfig,
 			messages: newMessagesToFold,
 			previousSummary,
-			summaryTokens: Math.max(1, summaryReserveTokens - noteReserveTokens),
+			summaryTokens: Math.max(
+				1,
+				summaryReserveTokens - reserveFor(summaryReserveTokens),
+			),
 			chunkSizeTokens: options.chunkSizeTokens,
 			notesToMerge: options.notesToMerge,
 			inputEstimationFactor:

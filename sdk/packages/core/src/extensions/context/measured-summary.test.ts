@@ -1,7 +1,4 @@
-import {
-	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-	type MessageWithMetadata,
-} from "@cline/shared";
+import type { MessageWithMetadata } from "@cline/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_CONTINUITY_BYTES } from "../../session/services/context-recovery";
 import { countUserRunMessages } from "../../session/user-run-messages";
@@ -16,12 +13,14 @@ const mocks = vi.hoisted(() => ({
 	generate: vi.fn(),
 	configs: [] as Record<string, any>[],
 }));
-// The continuity note reservation is charged to the summarized budget, so a
-// configured quota leaves this many tokens of generation headroom.
+// The continuity note reservation is charged to the summarized budget and is
+// estimated with the compaction estimator at the note's byte cap, so fixtures
+// mirror that estimate instead of a fixed chars-per-token ratio.
 function noteReserveTokens(): number {
-	return Math.ceil(
-		MAX_CONTINUITY_BYTES / DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-	);
+	return createTokenEstimator()({
+		role: "user",
+		content: "n".repeat(MAX_CONTINUITY_BYTES),
+	});
 }
 vi.mock("../../services/llms/handler-factory", () => ({
 	createAgentModelFromConfig: () => ({ countInputTokens: mocks.count }),
