@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
-import { RuleScope, ToggleClineRuleRequest } from "@shared/proto/cline/file"
+import { RuleScope, ToggleClineRuleRequest } from "@shared/proto/klynt/file"
 import fs from "fs/promises"
 import os from "os"
 import path from "path"

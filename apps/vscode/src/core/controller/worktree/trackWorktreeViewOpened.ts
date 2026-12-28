@@ -1,5 +1,5 @@
-import { Empty } from "@shared/proto/cline/common"
-import { TrackWorktreeViewOpenedRequest } from "@shared/proto/cline/worktree"
+import { Empty } from "@shared/proto/klynt/common"
+import { TrackWorktreeViewOpenedRequest } from "@shared/proto/klynt/worktree"
 import { Controller } from ".."
 
 /**

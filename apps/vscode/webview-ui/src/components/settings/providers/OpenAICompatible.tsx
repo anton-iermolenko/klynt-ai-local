@@ -1,6 +1,6 @@
 import { TooltipContent, TooltipTrigger } from "@radix-ui/react-tooltip"
 import { type OpenAiCompatibleModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
-import { OpenAiModelsRequest } from "@shared/proto/cline/models"
+import { OpenAiModelsRequest } from "@shared/proto/klynt/models"
 import { fromProtobufModelInfo } from "@shared/proto-conversions/models/typeConversion"
 import type { Mode } from "@shared/storage/types"
 import { VSCodeButton, VSCodeCheckbox, VSCodeDropdown, VSCodeOption } from "@vscode/webview-ui-toolkit/react"
@@ -19,8 +19,8 @@ import ReasoningEffortSelector from "../ReasoningEffortSelector"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
 import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
-import { ProviderConnectionSettings } from "./ProviderConnectionSettings"
 import { LocalModelCostSettings } from "./LocalModelCostSettings"
+import { ProviderConnectionSettings } from "./ProviderConnectionSettings"
 
 /**
  * Props for the OpenAICompatibleProvider component

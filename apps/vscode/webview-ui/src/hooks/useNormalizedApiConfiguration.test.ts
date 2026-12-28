@@ -1,4 +1,4 @@
-import { ApiFormat, ResolveModelInfoResponse } from "@shared/proto/cline/models"
+import { ApiFormat, ResolveModelInfoResponse } from "@shared/proto/klynt/models"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { useExtensionState } from "@/context/ExtensionStateContext"
@@ -85,7 +85,7 @@ describe("useNormalizedApiConfiguration", () => {
 		expect(mockResolveProviderModels).not.toHaveBeenCalled()
 	})
 
-it("resolves static SDK-backed providers through the model-info RPC", async () => {
+	it("resolves static SDK-backed providers through the model-info RPC", async () => {
 		setApiConfiguration({ actModeApiProvider: "anthropic", actModeApiModelId: "claude-sonnet-4-5-20250929" })
 		mockResolveModelInfo.mockResolvedValue(modelInfoResponse("anthropic", "claude-sonnet-4-5-20250929", 200_000))
 
@@ -101,7 +101,7 @@ it("resolves static SDK-backed providers through the model-info RPC", async () =
 		expect(mockResolveProviderModels).not.toHaveBeenCalled()
 	})
 
-it("uses local provider-specific model fields instead of a stale generic id", async () => {
+	it("uses local provider-specific model fields instead of a stale generic id", async () => {
 		setApiConfiguration({
 			actModeApiProvider: "ollama",
 			actModeApiModelId: "stale-generic-model",
@@ -115,7 +115,7 @@ it("uses local provider-specific model fields instead of a stale generic id", as
 		expect(mockResolveModelInfo).toHaveBeenCalledWith({ providerId: "ollama", modelId: "llama3.1:8b" })
 	})
 
-it("ignores stale DeepSeek responses after provider/model changes", async () => {
+	it("ignores stale DeepSeek responses after provider/model changes", async () => {
 		let resolveFirst: (value: ResolveModelInfoResponse) => void = () => undefined
 		mockResolveModelInfo
 			.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))

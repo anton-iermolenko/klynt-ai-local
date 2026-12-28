@@ -1,5 +1,5 @@
-import { EmptyRequest, StringArrayRequest } from "@shared/proto/cline/common"
-import { GetTaskHistoryRequest, TaskFavoriteRequest, type TaskItem } from "@shared/proto/cline/task"
+import { EmptyRequest, StringArrayRequest } from "@shared/proto/klynt/common"
+import { GetTaskHistoryRequest, TaskFavoriteRequest, type TaskItem } from "@shared/proto/klynt/task"
 import { VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import Fuse, { FuseResult } from "fuse.js"
 import { FunnelIcon } from "lucide-react"
@@ -7,8 +7,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { GroupedVirtuoso } from "react-virtuoso"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
-import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useKlyntFanZone } from "@/components/welcome/KlyntFanActivityContext"
+import { useExtensionState } from "@/context/ExtensionStateContext"
 import { TaskServiceClient } from "@/services/grpc-client"
 import { formatSize } from "@/utils/format"
 import ViewHeader from "../common/ViewHeader"
@@ -461,9 +461,7 @@ const HistoryView = ({ onDone }: HistoryViewProps) => {
 											{isFilterOption && (
 												<span
 													className={`codicon ${
-														key === "workspaceOnly"
-															? "codicon-folder"
-															: "codicon-star-full"
+														key === "workspaceOnly" ? "codicon-folder" : "codicon-star-full"
 													} ${isSelected ? "text-button-background" : ""}`}
 												/>
 											)}

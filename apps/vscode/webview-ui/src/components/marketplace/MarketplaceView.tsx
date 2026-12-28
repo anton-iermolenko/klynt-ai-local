@@ -1,4 +1,4 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
+import { EmptyRequest } from "@shared/proto/klynt/common"
 import {
 	MarketplaceEntriesRequest,
 	type MarketplaceEntry,
@@ -6,7 +6,7 @@ import {
 	type MarketplaceLocalInstalledEntry,
 	MarketplaceLocalInstalledEntryRequest,
 	ToggleMarketplaceLocalInstalledEntryRequest,
-} from "@shared/proto/cline/marketplace"
+} from "@shared/proto/klynt/marketplace"
 import { VSCodeButton, VSCodeLink, VSCodeProgressRing, VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import { CheckIcon, DownloadIcon, LoaderCircleIcon, type LucideIcon, PlugIcon, PuzzleIcon, Trash2Icon } from "lucide-react"
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
@@ -1219,122 +1219,122 @@ const MarketplaceView = ({ initialType = "plugin", onDone }: MarketplaceViewProp
 							<PluginSettingsList />
 						) : (
 							<>
-						<TabList
-							aria-label={`${primitive.title} sections`}
-							className="marketplace-subnav"
-							onValueChange={handleSectionTabChange}
-							value={currentSection}>
-							{MARKETPLACE_SECTIONS.map((section) => (
-								<TabTrigger
-									className="marketplace-subtab"
-									disabled={mcpMarketplaceDisabled && section.type === "marketplace"}
-									key={section.type}
-									value={section.type}>
-									{section.label}
-								</TabTrigger>
-							))}
-						</TabList>
-
-						<div className="marketplace-primitive-description">{primitive.description}</div>
-						{error && <div className="marketplace-error">{error}</div>}
-
-						{loading ? (
-							<div className="marketplace-loading">
-								<VSCodeProgressRing />
-								<span>Loading {primitive.plural}</span>
-							</div>
-						) : (
-							<>
-								{currentSection === "installed" &&
-									(activeType === "mcp" ? (
-										<McpManagementPanel
-											marketplaceMetadataByServerName={marketplaceMcpMetadataByServerName}
-											showHeader={false}
-											showServerList={true}
-										/>
-									) : (
-										<Section
-											count={installedCatalogEntries.length + localOnlyInstalledEntries.length}
-											empty={`No installed ${primitive.plural}.`}
-											showHeader={false}
-											title={`Installed ${primitive.title}`}>
-											{installedCatalogEntries.map((entry) => (
-												<InstalledMarketplaceRow
-													entry={entry}
-													key={entryKey(entry)}
-													matchedLocalEntries={
-														matchedLocalEntriesByCatalogKey.get(entryKey(entry)) ?? []
-													}
-													onToggle={handleToggleLocal}
-													onUninstall={handleUninstallMarketplace}
-													togglingLocalId={togglingLocalId}
-													uninstalling={uninstallingId === entryKey(entry)}
-												/>
-											))}
-											{localOnlyInstalledEntries.map((entry) => (
-												<LocalInstalledRow
-													entry={entry}
-													key={localEntryKey(entry)}
-													onToggle={handleToggleLocal}
-													onUninstall={handleUninstallLocal}
-													toggling={togglingLocalId === localEntryKey(entry)}
-													uninstalling={uninstallingId === localEntryKey(entry)}
-												/>
-											))}
-										</Section>
+								<TabList
+									aria-label={`${primitive.title} sections`}
+									className="marketplace-subnav"
+									onValueChange={handleSectionTabChange}
+									value={currentSection}>
+									{MARKETPLACE_SECTIONS.map((section) => (
+										<TabTrigger
+											className="marketplace-subtab"
+											disabled={mcpMarketplaceDisabled && section.type === "marketplace"}
+											key={section.type}
+											value={section.type}>
+											{section.label}
+										</TabTrigger>
 									))}
+								</TabList>
 
-								{currentSection === "marketplace" && (
-									<MarketplaceCatalogSection
-										count={visibleCatalogEntries.length}
-										empty={
-											query || selectedTag
-												? `No ${primitive.plural} match your search.`
-												: `No marketplace ${primitive.plural}.`
-										}
-										filters={
-											<TagFilters
-												counts={tagFilters.counts}
-												onSelect={setSelectedTag}
-												selectedTag={selectedTag}
-												tags={tagFilters.tags}
-											/>
-										}
-										search={
-											<div className="marketplace-search">
-												<VSCodeTextField
-													aria-label={`Search ${primitive.title}`}
+								<div className="marketplace-primitive-description">{primitive.description}</div>
+								{error && <div className="marketplace-error">{error}</div>}
+
+								{loading ? (
+									<div className="marketplace-loading">
+										<VSCodeProgressRing />
+										<span>Loading {primitive.plural}</span>
+									</div>
+								) : (
+									<>
+										{currentSection === "installed" &&
+											(activeType === "mcp" ? (
+												<McpManagementPanel
+													marketplaceMetadataByServerName={marketplaceMcpMetadataByServerName}
+													showHeader={false}
+													showServerList={true}
+												/>
+											) : (
+												<Section
+													count={installedCatalogEntries.length + localOnlyInstalledEntries.length}
+													empty={`No installed ${primitive.plural}.`}
+													showHeader={false}
+													title={`Installed ${primitive.title}`}>
+													{installedCatalogEntries.map((entry) => (
+														<InstalledMarketplaceRow
+															entry={entry}
+															key={entryKey(entry)}
+															matchedLocalEntries={
+																matchedLocalEntriesByCatalogKey.get(entryKey(entry)) ?? []
+															}
+															onToggle={handleToggleLocal}
+															onUninstall={handleUninstallMarketplace}
+															togglingLocalId={togglingLocalId}
+															uninstalling={uninstallingId === entryKey(entry)}
+														/>
+													))}
+													{localOnlyInstalledEntries.map((entry) => (
+														<LocalInstalledRow
+															entry={entry}
+															key={localEntryKey(entry)}
+															onToggle={handleToggleLocal}
+															onUninstall={handleUninstallLocal}
+															toggling={togglingLocalId === localEntryKey(entry)}
+															uninstalling={uninstallingId === localEntryKey(entry)}
+														/>
+													))}
+												</Section>
+											))}
+
+										{currentSection === "marketplace" && (
+											<MarketplaceCatalogSection
+												count={visibleCatalogEntries.length}
+												empty={
+													query || selectedTag
+														? `No ${primitive.plural} match your search.`
+														: `No marketplace ${primitive.plural}.`
+												}
+												filters={
+													<TagFilters
+														counts={tagFilters.counts}
+														onSelect={setSelectedTag}
+														selectedTag={selectedTag}
+														tags={tagFilters.tags}
+													/>
+												}
+												search={
+													<div className="marketplace-search">
+														<VSCodeTextField
+															aria-label={`Search ${primitive.title}`}
 															onInput={(event) =>
 																setQuery((event.target as HTMLInputElement).value)
 															}
-													placeholder={`Search ${primitive.plural}`}
-													value={query}>
-													<span className="codicon codicon-search" slot="start" />
-													{query && (
-														<button
-															aria-label="Clear search"
-															className="codicon codicon-close marketplace-clear-search"
-															onClick={() => setQuery("")}
-															slot="end"
-															type="button"
-														/>
-													)}
-												</VSCodeTextField>
-											</div>
-										}
-										showHeader={false}>
-										{visibleCatalogEntries.map((entry) => (
-											<CatalogEntryRow
-												entry={entry}
-												installing={installingId === entryKey(entry)}
-												key={entryKey(entry)}
-												onInstall={handleInstall}
-											/>
-										))}
-									</MarketplaceCatalogSection>
+															placeholder={`Search ${primitive.plural}`}
+															value={query}>
+															<span className="codicon codicon-search" slot="start" />
+															{query && (
+																<button
+																	aria-label="Clear search"
+																	className="codicon codicon-close marketplace-clear-search"
+																	onClick={() => setQuery("")}
+																	slot="end"
+																	type="button"
+																/>
+															)}
+														</VSCodeTextField>
+													</div>
+												}
+												showHeader={false}>
+												{visibleCatalogEntries.map((entry) => (
+													<CatalogEntryRow
+														entry={entry}
+														installing={installingId === entryKey(entry)}
+														key={entryKey(entry)}
+														onInstall={handleInstall}
+													/>
+												))}
+											</MarketplaceCatalogSection>
+										)}
+									</>
 								)}
-							</>
-						)}
 							</>
 						)}
 					</div>

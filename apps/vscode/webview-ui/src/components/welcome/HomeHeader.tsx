@@ -1,6 +1,6 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
-import KlyntMascotHero from "@/components/welcome/KlyntMascotHero"
+import { EmptyRequest } from "@shared/proto/klynt/common"
 import { useKlyntFanActivityContext } from "@/components/welcome/KlyntFanActivityContext"
+import KlyntMascotHero from "@/components/welcome/KlyntMascotHero"
 import { UiServiceClient } from "@/services/grpc-client"
 
 interface HomeHeaderProps {

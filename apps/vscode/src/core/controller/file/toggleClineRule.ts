@@ -4,8 +4,8 @@ import {
 	setRuleDisabledInFrontmatter,
 } from "@core/context/instructions/user-instructions/cline-rules"
 import { getWorkspaceBasename } from "@core/workspace"
-import type { ToggleClineRuleRequest } from "@shared/proto/cline/file"
-import { RuleScope, ToggleClineRules } from "@shared/proto/cline/file"
+import type { ToggleClineRuleRequest } from "@shared/proto/klynt/file"
+import { RuleScope, ToggleClineRules } from "@shared/proto/klynt/file"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"
 

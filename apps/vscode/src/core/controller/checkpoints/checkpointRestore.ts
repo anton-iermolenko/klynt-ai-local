@@ -1,5 +1,5 @@
-import { CheckpointRestoreRequest } from "@shared/proto/cline/checkpoints"
-import { Empty } from "@shared/proto/cline/common"
+import { CheckpointRestoreRequest } from "@shared/proto/klynt/checkpoints"
+import { Empty } from "@shared/proto/klynt/common"
 import { ClineCheckpointRestore } from "../../../shared/WebviewMessage"
 import { Controller } from ".."
 

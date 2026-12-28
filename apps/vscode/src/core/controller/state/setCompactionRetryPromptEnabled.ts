@@ -1,5 +1,5 @@
 import { setCompactionRetryPromptEnabled as setRetryPromptEnabled } from "@cline/core"
-import { CompactionRetryPromptState, CompactionRetryPromptToggleRequest } from "@shared/proto/cline/state"
+import { CompactionRetryPromptState, CompactionRetryPromptToggleRequest } from "@shared/proto/klynt/state"
 import type { Controller } from ".."
 import { toCompactionRetryPromptProto } from "./compactionRetryPromptProto"
 

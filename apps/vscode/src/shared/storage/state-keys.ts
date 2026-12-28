@@ -13,7 +13,7 @@ import { UserInfo } from "@shared/UserInfo"
 //
 // Property definitions with types, default values, and metadata
 // NOTE: When adding a new field, the scripts/generate-state-proto.mjs will be
-// executed automatically to regenerate the proto/cline/state.proto file with the
+// executed automatically to regenerate the proto/klynt/state.proto file with the
 // new fields once the file is staged and committed.
 // ============================================================================
 

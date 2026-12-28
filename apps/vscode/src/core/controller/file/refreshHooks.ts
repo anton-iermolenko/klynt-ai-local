@@ -1,4 +1,4 @@
-import { HookInfo, HooksToggles, WorkspaceHooks } from "@shared/proto/cline/file"
+import { HookInfo, HooksToggles, WorkspaceHooks } from "@shared/proto/klynt/file"
 import fs from "fs/promises"
 import os from "os"
 import path from "path"

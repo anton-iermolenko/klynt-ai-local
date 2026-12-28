@@ -1,6 +1,6 @@
 import { COMMAND_OUTPUT_STRING, COMMAND_REQ_APP_STRING } from "@shared/combineCommandSequences"
 import { ClineMessage } from "@shared/ExtensionMessage"
-import { StringRequest } from "@shared/proto/cline/common"
+import { StringRequest } from "@shared/proto/klynt/common"
 import { memo, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -147,9 +147,7 @@ export const CommandOutputRow = memo(
 			}
 			return {
 				command: text.slice(0, outputIndex).trim(),
-				output: stripAnsi(
-					text.slice(outputIndex + COMMAND_OUTPUT_STRING.length),
-				)
+				output: stripAnsi(text.slice(outputIndex + COMMAND_OUTPUT_STRING.length))
 					.trim()
 					.split("")
 					.map((char) => {
@@ -174,8 +172,7 @@ export const CommandOutputRow = memo(
 
 		const requestsApproval = rawCommand.endsWith(COMMAND_REQ_APP_STRING)
 		const command = requestsApproval ? rawCommand.slice(0, -COMMAND_REQ_APP_STRING.length) : rawCommand
-		const showCancelButton =
-			(isCommandExecuting || isCommandPending) && typeof onCancelCommand === "function"
+		const showCancelButton = (isCommandExecuting || isCommandPending) && typeof onCancelCommand === "function"
 
 		const commandHeader = (
 			<div className="flex items-center gap-2.5 mb-3">
@@ -233,8 +230,8 @@ export const CommandOutputRow = memo(
 						<CommandOutputContent
 							isContainerExpanded={true}
 							isOutputFullyExpanded={isOutputFullyExpanded}
-							onToggle={() => setIsOutputFullyExpanded(!isOutputFullyExpanded)}
 							onOutputChange={onOutputChange}
+							onToggle={() => setIsOutputFullyExpanded(!isOutputFullyExpanded)}
 							output={output}
 						/>
 					)}

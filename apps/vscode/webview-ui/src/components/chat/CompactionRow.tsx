@@ -1,5 +1,5 @@
 import type { ClineCompactionInfo, ClineMessage } from "@shared/ExtensionMessage"
-import { StringRequest } from "@shared/proto/cline/common"
+import { StringRequest } from "@shared/proto/klynt/common"
 import { FoldVerticalIcon, LoaderCircleIcon } from "lucide-react"
 import { useState } from "react"
 import { cn } from "@/lib/utils"

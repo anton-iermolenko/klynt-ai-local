@@ -1,4 +1,4 @@
-import { StringRequest } from "@shared/proto/cline/common"
+import { StringRequest } from "@shared/proto/klynt/common"
 import { memo, useMemo } from "react"
 import { useKlyntFanZone } from "@/components/welcome/KlyntFanActivityContext"
 import { useExtensionState } from "@/context/ExtensionStateContext"
@@ -167,10 +167,9 @@ const HistoryPreview = ({ showHistoryView }: HistoryPreviewProps) => {
 								</div>
 								<div className="history-meta-stack">
 									<span className="history-date">{formatDate(item.ts)}</span>
-									{item.totalCost != null &&
-										isCostVisible(item.apiProvider) && (
-											<span className="history-cost-chip">${item.totalCost.toFixed(2)}</span>
-										)}
+									{item.totalCost != null && isCostVisible(item.apiProvider) && (
+										<span className="history-cost-chip">${item.totalCost.toFixed(2)}</span>
+									)}
 								</div>
 							</div>
 						))

@@ -10,7 +10,7 @@ import { ClineRulesToggles } from "./cline-rules"
 import { HistoryItem } from "./HistoryItem"
 import { McpDisplayMode } from "./McpDisplayMode"
 import { ClineMessageModelInfo } from "./messages"
-import { OnboardingModelGroup } from "./proto/cline/state"
+import { OnboardingModelGroup } from "./proto/klynt/state"
 import { Mode } from "./storage/types"
 // webview will hold state
 export interface ExtensionMessage {

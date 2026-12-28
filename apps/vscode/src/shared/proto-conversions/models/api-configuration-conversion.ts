@@ -5,7 +5,7 @@ import {
 	ModelsApiConfiguration as ProtoApiConfiguration,
 	OcaModelInfo as ProtoOcaModelInfo,
 	ThinkingConfig,
-} from "@shared/proto/cline/models"
+} from "@shared/proto/klynt/models"
 import {
 	ApiConfiguration,
 	ApiProvider,
@@ -315,7 +315,9 @@ export function convertProtoToApiConfiguration(protoConfig: ProtoApiConfiguratio
 		requestTimeoutMs: protoConfig.requestTimeoutMs,
 
 		planModeApiProvider:
-			protoConfig.planModeApiProvider !== undefined ? convertProtoToApiProvider(protoConfig.planModeApiProvider) : undefined,
+			protoConfig.planModeApiProvider !== undefined
+				? convertProtoToApiProvider(protoConfig.planModeApiProvider)
+				: undefined,
 		planModeApiModelId: protoConfig.planModeApiModelId,
 		planModeThinkingBudgetTokens: protoConfig.planModeThinkingBudgetTokens,
 		planModeReasoningEffort: protoConfig.planModeReasoningEffort,

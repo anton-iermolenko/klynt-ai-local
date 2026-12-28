@@ -1,4 +1,4 @@
-import type { OnboardingModel } from "../proto/cline/state"
+import type { OnboardingModel } from "../proto/klynt/state"
 
 /**
  * The list of models available to new users during the onboarding flow.

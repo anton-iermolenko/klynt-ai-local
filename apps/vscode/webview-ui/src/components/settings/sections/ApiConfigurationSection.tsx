@@ -1,5 +1,5 @@
 import { isLocalHostingProvider } from "@cline/shared"
-import { UpdateSettingsRequest } from "@shared/proto/cline/state"
+import { UpdateSettingsRequest } from "@shared/proto/klynt/state"
 import { Mode } from "@shared/storage/types"
 import { VSCodeCheckbox } from "@vscode/webview-ui-toolkit/react"
 import { useEffect, useState } from "react"
@@ -9,8 +9,8 @@ import { TabButton } from "../../mcp/configuration/McpConfigurationView"
 import ApiOptions from "../ApiOptions"
 import {
 	DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB,
-	LocalInferenceSettingsTabContext,
 	type LocalInferenceSettingsTab,
+	LocalInferenceSettingsTabContext,
 } from "../providers/LocalInferenceSettingsTabs"
 import Section from "../Section"
 import { syncModeConfigurations } from "../utils/providerUtils"

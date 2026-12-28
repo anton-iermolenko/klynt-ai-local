@@ -1,4 +1,4 @@
-import { ProviderConfigResponse } from "@shared/proto/cline/models"
+import { ProviderConfigResponse } from "@shared/proto/klynt/models"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"

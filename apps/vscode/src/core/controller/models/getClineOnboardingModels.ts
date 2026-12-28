@@ -1,5 +1,5 @@
 import { KLYNT_ONBOARDING_MODELS } from "@/shared/cline/onboarding"
-import { OnboardingModelGroup } from "@/shared/proto/cline/state"
+import { OnboardingModelGroup } from "@/shared/proto/klynt/state"
 
 let cached: OnboardingModelGroup | null = null
 

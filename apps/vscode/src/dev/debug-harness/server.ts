@@ -1027,7 +1027,7 @@ class DebugHarness {
 					api.postMessage({
 						type: "grpc_request",
 						grpc_request: {
-							service: "cline.TaskService",
+							service: "klynt.TaskService",
 							method: "askResponse",
 							message: { responseType, text, images, files },
 							request_id: `debug-${Date.now()}`,
@@ -1039,7 +1039,7 @@ class DebugHarness {
 					api.postMessage({
 						type: "grpc_request",
 						grpc_request: {
-							service: "cline.TaskService",
+							service: "klynt.TaskService",
 							method: "newTask",
 							message: { text, images, files },
 							request_id: `debug-${Date.now()}`,

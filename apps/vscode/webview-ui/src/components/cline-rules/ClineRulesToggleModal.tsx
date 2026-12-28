@@ -1,4 +1,4 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
+import { EmptyRequest } from "@shared/proto/klynt/common"
 import {
 	ClineRulesToggles,
 	RefreshedRules,
@@ -10,7 +10,7 @@ import {
 	ToggleSkillRequest,
 	ToggleWindsurfRuleRequest,
 	ToggleWorkflowRequest,
-} from "@shared/proto/cline/file"
+} from "@shared/proto/klynt/file"
 import { VSCodeButton, VSCodeLink } from "@vscode/webview-ui-toolkit/react"
 import React, { useEffect, useRef, useState } from "react"
 import { useClickAway, useWindowSize } from "react-use"
@@ -216,7 +216,14 @@ const ClineRulesToggleModal: React.FC = () => {
 		.map(([path, enabled]): [string, boolean] => [path, enabled as boolean])
 		.sort(([a], [b]) => a.localeCompare(b))
 
-	const managedSettings: Array<{ type: "rule" | "workflow" | "skill"; name: string; content: string; enabled: boolean; locked: boolean; toggle: (enabled: boolean) => void }> = []
+	const managedSettings: Array<{
+		type: "rule" | "workflow" | "skill"
+		name: string
+		content: string
+		enabled: boolean
+		locked: boolean
+		toggle: (enabled: boolean) => void
+	}> = []
 	const isManagedLoading = false
 	const managedError: string | undefined = undefined
 	const remoteRules = managedSettings.filter((s) => s.type === "rule")
@@ -501,8 +508,8 @@ const ClineRulesToggleModal: React.FC = () => {
 								</p>
 							) : (
 								<p>
-									Tools are the built-in actions Klynt can use. Disable tools you do not want offered to the model in
-									VS Code sessions. This shared setting is also used by the Klynt CLI.
+									Tools are the built-in actions Klynt can use. Disable tools you do not want offered to the
+									model in VS Code sessions. This shared setting is also used by the Klynt CLI.
 								</p>
 							)}
 						</div>
@@ -739,9 +746,7 @@ const ClineRulesToggleModal: React.FC = () => {
 									<div
 										className={index === workspaceHooks.length - 1 ? "-mb-2.5" : "mb-3"}
 										key={workspace.workspaceName}>
-										<div className="text-sm font-normal mb-2">
-											{workspace.workspaceName}/.klynt/hooks/
-										</div>
+										<div className="text-sm font-normal mb-2">{workspace.workspaceName}/.klynt/hooks/</div>
 										<div className="flex flex-col gap-0">
 											{workspace.hooks
 												.sort((a, b) => a.name.localeCompare(b.name))

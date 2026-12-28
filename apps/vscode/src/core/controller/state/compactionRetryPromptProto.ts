@@ -1,5 +1,5 @@
 import type { CompactionRetryPromptState as CoreState } from "@cline/core"
-import { CompactionRetryPromptState } from "@shared/proto/cline/state"
+import { CompactionRetryPromptState } from "@shared/proto/klynt/state"
 
 export function toCompactionRetryPromptProto(state: CoreState): CompactionRetryPromptState {
 	return CompactionRetryPromptState.create({

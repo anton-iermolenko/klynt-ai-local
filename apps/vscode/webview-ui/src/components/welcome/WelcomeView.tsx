@@ -1,4 +1,4 @@
-import { BooleanRequest } from "@shared/proto/cline/common"
+import { BooleanRequest } from "@shared/proto/klynt/common"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
 import { memo, useEffect, useState } from "react"
 import KlyntLogo from "@/assets/KlyntLogo"

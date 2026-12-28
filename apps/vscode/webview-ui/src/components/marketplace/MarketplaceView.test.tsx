@@ -1,4 +1,4 @@
-import { PluginListResponse } from "@shared/proto/cline/plugins"
+import { PluginListResponse } from "@shared/proto/klynt/plugins"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import MarketplaceView from "./MarketplaceView"

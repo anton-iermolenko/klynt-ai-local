@@ -1,4 +1,4 @@
-import type { ProviderConfigResponse } from "@shared/proto/cline/models"
+import type { ProviderConfigResponse } from "@shared/proto/klynt/models"
 import { toProtobufModelInfo } from "@shared/proto-conversions/models/typeConversion"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"

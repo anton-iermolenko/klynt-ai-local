@@ -1,4 +1,4 @@
-import { PluginListResponse } from "@shared/proto/cline/plugins"
+import { PluginListResponse } from "@shared/proto/klynt/plugins"
 import type { Controller } from ".."
 import { resolveControllerWorkspacePath } from "../state/workspace-path"
 import { buildPluginList } from "./plugin-helpers"

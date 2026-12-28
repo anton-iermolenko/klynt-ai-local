@@ -1,5 +1,5 @@
-import { Empty } from "@shared/proto/cline/common"
-import { PlanActMode, UpdateSettingsRequestCli } from "@shared/proto/cline/state"
+import { Empty } from "@shared/proto/klynt/common"
+import { PlanActMode, UpdateSettingsRequestCli } from "@shared/proto/klynt/state"
 import { convertProtoToApiProvider } from "@shared/proto-conversions/models/api-configuration-conversion"
 import type { Settings } from "@shared/storage/state-keys"
 import { ClineEnv } from "@/config"

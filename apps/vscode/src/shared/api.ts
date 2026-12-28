@@ -1,5 +1,5 @@
 import type { ModelModalities, ModelOperation, ModelOperationMode } from "@cline/shared"
-import { ApiFormat } from "./proto/cline/models"
+import { ApiFormat } from "./proto/klynt/models"
 import type { ApiHandlerSettings } from "./storage/state-keys"
 
 export type ApiProvider =

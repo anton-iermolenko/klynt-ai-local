@@ -1,5 +1,5 @@
-import { Empty } from "@shared/proto/cline/common"
-import { UpdateApiConfigurationPartialRequest } from "@shared/proto/cline/models"
+import { Empty } from "@shared/proto/klynt/common"
+import { UpdateApiConfigurationPartialRequest } from "@shared/proto/klynt/models"
 import { convertProtoToApiConfiguration } from "@shared/proto-conversions/models/api-configuration-conversion"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"

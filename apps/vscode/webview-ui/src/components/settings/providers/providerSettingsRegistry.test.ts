@@ -1,4 +1,4 @@
-import type { ProviderListing } from "@shared/proto/cline/models"
+import type { ProviderListing } from "@shared/proto/klynt/models"
 import { describe, expect, it } from "vitest"
 import { getGenericProviderSettings, hasCustomProviderSettings, isGenericProviderListing } from "./providerSettingsRegistry"
 

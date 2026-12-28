@@ -1,13 +1,13 @@
 syntax = "proto3";
-package cline;
+package klynt;
 
-import "cline/browser.proto";
-import "cline/common.proto";
-import "cline/models.proto";
+import "klynt/browser.proto";
+import "klynt/common.proto";
+import "klynt/models.proto";
 
-option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/cline";
+option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/klynt";
 option java_multiple_files = true;
-option java_package = "bot.cline.proto";
+option java_package = "bot.klynt.proto";
 
 service StateService {
   rpc getLatestState(EmptyRequest) returns (State);

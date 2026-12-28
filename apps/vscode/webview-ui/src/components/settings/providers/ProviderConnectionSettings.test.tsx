@@ -1,4 +1,4 @@
-import type { ProviderConfigResponse } from "@shared/proto/cline/models"
+import type { ProviderConfigResponse } from "@shared/proto/klynt/models"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
@@ -6,7 +6,7 @@ import { ProviderConnectionSettings } from "./ProviderConnectionSettings"
 
 vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 	VSCodeButton: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
-		<button type="button" onClick={onClick}>
+		<button onClick={onClick} type="button">
 			{children}
 		</button>
 	),
@@ -29,11 +29,11 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 			{children}
 			<input
 				aria-label={typeof children === "string" ? children : placeholder}
-				placeholder={placeholder}
-				value={value}
-				onFocus={onFocus}
 				onBlur={onBlur}
 				onChange={(event) => onInput?.({ target: { value: event.target.value } })}
+				onFocus={onFocus}
+				placeholder={placeholder}
+				value={value}
 			/>
 		</label>
 	),
@@ -45,8 +45,8 @@ describe("ProviderConnectionSettings", () => {
 	it("renders masked headers and a default request timeout", () => {
 		render(
 			<ProviderConnectionSettings
-				providerId="openai-compatible"
 				config={config({ providerId: "openai-compatible", headers: { "X-Api-Key": "••••••••" } })}
+				providerId="openai-compatible"
 				write={vi.fn()}
 			/>,
 		)
@@ -58,7 +58,13 @@ describe("ProviderConnectionSettings", () => {
 
 	it("adds a custom header through a provider config write", async () => {
 		const write = vi.fn(async () => undefined)
-		render(<ProviderConnectionSettings providerId="openai-compatible" config={config({ providerId: "openai-compatible" })} write={write} />)
+		render(
+			<ProviderConnectionSettings
+				config={config({ providerId: "openai-compatible" })}
+				providerId="openai-compatible"
+				write={write}
+			/>,
+		)
 
 		fireEvent.click(screen.getByText("Add header"))
 		fireEvent.change(screen.getByPlaceholderText("Header name"), { target: { value: "X-Custom" } })
@@ -69,7 +75,7 @@ describe("ProviderConnectionSettings", () => {
 
 	it("rejects an invalid timeout without writing", async () => {
 		const write = vi.fn(async () => undefined)
-		render(<ProviderConnectionSettings providerId="ollama" config={config({ providerId: "ollama" })} write={write} />)
+		render(<ProviderConnectionSettings config={config({ providerId: "ollama" })} providerId="ollama" write={write} />)
 
 		fireEvent.change(screen.getByPlaceholderText("300000"), { target: { value: "0" } })
 		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("positive whole number"))
@@ -78,7 +84,7 @@ describe("ProviderConnectionSettings", () => {
 
 	it("writes a valid request timeout", async () => {
 		const write = vi.fn(async () => undefined)
-		render(<ProviderConnectionSettings providerId="ollama" config={config({ providerId: "ollama" })} write={write} />)
+		render(<ProviderConnectionSettings config={config({ providerId: "ollama" })} providerId="ollama" write={write} />)
 
 		fireEvent.change(screen.getByPlaceholderText("300000"), { target: { value: "45000" } })
 		await waitFor(() => expect(write).toHaveBeenCalledWith({ timeoutMs: 45000 }))
@@ -88,8 +94,8 @@ describe("ProviderConnectionSettings", () => {
 		const write = vi.fn(async () => undefined)
 		render(
 			<ProviderConnectionSettings
-				providerId="openai-compatible"
 				config={config({ providerId: "openai-compatible", headers: { "X-Api-Key": "••••••••" } })}
+				providerId="openai-compatible"
 				write={write}
 			/>,
 		)
@@ -106,8 +112,8 @@ describe("ProviderConnectionSettings", () => {
 		const write = vi.fn(async () => undefined)
 		render(
 			<ProviderConnectionSettings
-				providerId="openai-compatible"
 				config={config({ providerId: "openai-compatible", headers: { "X-Api-Key": "••••••••" } })}
+				providerId="openai-compatible"
 				write={write}
 			/>,
 		)
@@ -122,7 +128,9 @@ describe("ProviderConnectionSettings", () => {
 
 	it("shows and clears the provider's effective default timeout", async () => {
 		const write = vi.fn(async () => undefined)
-		const { rerender } = render(<ProviderConnectionSettings providerId="vllm" config={config({ providerId: "vllm" })} write={write} />)
+		const { rerender } = render(
+			<ProviderConnectionSettings config={config({ providerId: "vllm" })} providerId="vllm" write={write} />,
+		)
 		const input = screen.getByPlaceholderText("900000")
 		expect(input).toHaveValue("900000")
 		expect(screen.getByText(/Default: 900000/)).toBeInTheDocument()
@@ -132,8 +140,8 @@ describe("ProviderConnectionSettings", () => {
 
 		rerender(
 			<ProviderConnectionSettings
-				providerId="vllm"
 				config={config({ providerId: "vllm", timeoutMs: 45000 })}
+				providerId="vllm"
 				write={write}
 			/>,
 		)

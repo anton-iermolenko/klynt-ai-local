@@ -1,8 +1,8 @@
-import { getEngineDescriptor, LocalInferenceSettingsSchema } from "@cline/shared"
 import { Llms } from "@cline/core"
-import { fetch } from "@/shared/net"
-import { ProbeTokenCountingRequest, TokenCountingProbeResponse } from "@shared/proto/cline/state"
+import { getEngineDescriptor, LocalInferenceSettingsSchema } from "@cline/shared"
+import { ProbeTokenCountingRequest, TokenCountingProbeResponse } from "@shared/proto/klynt/state"
 import { parseProviderId } from "@/sdk/model-catalog/provider-id"
+import { fetch } from "@/shared/net"
 import type { Controller } from ".."
 
 export async function probeLocalInferenceTokenCounting(

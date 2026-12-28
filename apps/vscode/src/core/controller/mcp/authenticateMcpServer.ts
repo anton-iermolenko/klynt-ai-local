@@ -1,5 +1,5 @@
-import type { StringRequest } from "@shared/proto/cline/common"
-import { Empty } from "@shared/proto/cline/common"
+import type { StringRequest } from "@shared/proto/klynt/common"
+import { Empty } from "@shared/proto/klynt/common"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"
 

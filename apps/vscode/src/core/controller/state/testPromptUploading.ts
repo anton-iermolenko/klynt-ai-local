@@ -1,5 +1,5 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
-import { TestConnectionResult } from "@shared/proto/cline/state"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import { TestConnectionResult } from "@shared/proto/klynt/state"
 import { Logger } from "@/shared/services/Logger"
 import { blobStorage } from "@/shared/storage/ClineBlobStorage"
 import { Controller } from ".."

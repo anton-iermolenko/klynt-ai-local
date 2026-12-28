@@ -1,7 +1,7 @@
 import { resolveProviderDefaultTimeoutMs } from "@cline/shared"
-import type { ProviderConfigResponse } from "@shared/proto/cline/models"
-import { useEffect, useRef, useState } from "react"
+import type { ProviderConfigResponse } from "@shared/proto/klynt/models"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
+import { useEffect, useRef, useState } from "react"
 import type { ProviderConfigWritePatch } from "@/hooks/useProviderConfig"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 
@@ -79,10 +79,7 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 		}
 		lastConfigHeaderSignature.current = signature
 		lastSavedHeaderSignature.current = signature
-		setRows((previous) => [
-			...rowsFromHeaders(configHeaders),
-			...previous.filter((row) => !row.name.trim() && !row.value),
-		])
+		setRows((previous) => [...rowsFromHeaders(configHeaders), ...previous.filter((row) => !row.name.trim() && !row.value)])
 	}, [configHeaders])
 
 	useEffect(() => {
@@ -174,13 +171,13 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 						</DebouncedTextField>
 						<DebouncedTextField
 							initialValue={focusedMaskedRowId === row.id ? "" : row.value}
+							onBlur={() => setFocusedMaskedRowId((current) => (current === row.id ? undefined : current))}
 							onChange={(value) => updateRow(row.id, "value", value)}
 							onFocus={() => {
 								if (row.value === MASKED_HEADER_VALUE) {
 									setFocusedMaskedRowId(row.id)
 								}
 							}}
-							onBlur={() => setFocusedMaskedRowId((current) => (current === row.id ? undefined : current))}
 							placeholder="Header value"
 							style={{ width: "40%" }}>
 							<span className="sr-only">Header value</span>

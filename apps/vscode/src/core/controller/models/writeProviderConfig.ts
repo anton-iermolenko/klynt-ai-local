@@ -1,7 +1,7 @@
-import { ProviderConfigResponse, WriteProviderConfigRequest } from "@/shared/proto/cline/models"
+import { ProviderConfigResponse, WriteProviderConfigRequest } from "@/shared/proto/klynt/models"
 import {
-	type ProviderCatalogController,
 	mergeMaskedHeaderPatch,
+	type ProviderCatalogController,
 	parseProviderIdRequest,
 	toProviderConfigPatch,
 	toRedactedProviderConfigResponse,

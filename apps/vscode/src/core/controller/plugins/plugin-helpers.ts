@@ -9,7 +9,7 @@ import {
 	resolveBundledSamplePluginsDirectory,
 	resolvePluginConfigSearchPaths,
 } from "@cline/core"
-import { PluginInfo, PluginListResponse, PluginToolInfo } from "@shared/proto/cline/plugins"
+import { PluginInfo, PluginListResponse, PluginToolInfo } from "@shared/proto/klynt/plugins"
 import type { Controller } from ".."
 
 const SAMPLE_PLUGIN_NAMES = new Set(["deepseek-v41-tokenizer"])

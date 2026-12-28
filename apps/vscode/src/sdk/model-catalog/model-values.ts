@@ -1,5 +1,5 @@
 import type { ModelInfo } from "@shared/api"
-import { ApiFormat } from "@shared/proto/cline/models"
+import { ApiFormat } from "@shared/proto/klynt/models"
 
 /** SDK string spelling of an API format (matches @cline/shared ApiFormatSchema). */
 export type SdkApiFormatString = "r1" | "openai-responses" | "default"

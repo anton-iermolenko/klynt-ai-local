@@ -2,11 +2,11 @@ syntax = "proto3";
 
 package host;
 
-import "cline/common.proto";
+import "klynt/common.proto";
 
 option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/host";
 option java_multiple_files = true;
-option java_package = "bot.cline.host.proto";
+option java_package = "bot.klynt.host.proto";
 
 // Provides methods for working with workspaces/projects.
 service WorkspaceService {
@@ -67,11 +67,11 @@ message SaveOpenDocumentIfDirtyResponse {
 }
 
 message GetDiagnosticsRequest {
-  optional cline.Metadata metadata = 1;
+  optional klynt.Metadata metadata = 1;
 }
 
 message GetDiagnosticsResponse {
-  repeated cline.FileDiagnostics file_diagnostics = 1;
+  repeated klynt.FileDiagnostics file_diagnostics = 1;
 }
 
 // Request for host-side workspace search (files/folders) used by mentions autocomplete

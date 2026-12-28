@@ -1,4 +1,4 @@
-import { NewTaskRequest } from "@shared/proto/cline/task"
+import { NewTaskRequest } from "@shared/proto/klynt/task"
 import { describe, expect, it, vi } from "vitest"
 import type { Controller } from ".."
 import { newTask } from "./newTask"

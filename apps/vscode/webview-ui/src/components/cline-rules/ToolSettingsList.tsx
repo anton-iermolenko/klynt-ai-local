@@ -1,5 +1,5 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
-import { ToolCatalogEntry, UpdateToolEnabledRequest } from "@shared/proto/cline/state"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import { ToolCatalogEntry, UpdateToolEnabledRequest } from "@shared/proto/klynt/state"
 import React, { useCallback, useEffect, useState } from "react"
 import { Switch } from "@/components/ui/switch"
 import { StateServiceClient } from "@/services/grpc-client"

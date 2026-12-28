@@ -1,5 +1,5 @@
-import type { ProviderConfigResponse } from "@shared/proto/cline/models"
-import { ApiFormat, ModelOverrides } from "@shared/proto/cline/models"
+import type { ProviderConfigResponse } from "@shared/proto/klynt/models"
+import { ApiFormat, ModelOverrides } from "@shared/proto/klynt/models"
 import { toProtobufModelInfo } from "@shared/proto-conversions/models/typeConversion"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ChangeEventHandler, ReactNode } from "react"

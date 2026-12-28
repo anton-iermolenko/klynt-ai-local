@@ -2,7 +2,7 @@ import { setClineClientIdentity } from "@cline/shared"
 import { HostProvider } from "@/hosts/host-provider"
 import { ExtensionRegistryInfo } from "@/registry"
 import { ClineClient } from "@/shared/cline"
-import { EmptyRequest } from "@/shared/proto/cline/common"
+import { EmptyRequest } from "@/shared/proto/klynt/common"
 import { Logger } from "@/shared/services/Logger"
 
 export async function registerClineClientIdentity(): Promise<void> {

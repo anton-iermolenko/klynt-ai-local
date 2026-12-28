@@ -90,7 +90,7 @@ function testFilters(): GrpcRequestFilter[] {
 	 */
 	return [
 		(req) => req.is_streaming,
-		(req) => ["cline.UiService", "cline.McpService", "cline.WebService"].includes(req.service),
+		(req) => ["klynt.UiService", "klynt.McpService", "klynt.WebService"].includes(req.service),
 		(req) =>
 			["getAvailableTerminalProfiles", "showTaskWithId", "deleteTasksWithIds", "getTotalTasksSize", "cancelTask"].includes(
 				req.method,

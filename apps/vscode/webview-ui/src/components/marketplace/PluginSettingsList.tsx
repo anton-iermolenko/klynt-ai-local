@@ -1,5 +1,5 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
-import { PluginInfo, PluginListResponse, PluginToggleRequest, PluginUninstallRequest } from "@shared/proto/cline/plugins"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import { PluginInfo, PluginListResponse, PluginToggleRequest, PluginUninstallRequest } from "@shared/proto/klynt/plugins"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
 import { RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"

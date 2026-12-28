@@ -1,16 +1,16 @@
 import type { ClineMessage } from "@shared/ExtensionMessage"
-import { CheckpointRestoreRequest } from "@shared/proto/cline/checkpoints"
-import { EmptyRequest, Int64Request, StringRequest } from "@shared/proto/cline/common"
-import { AskResponseRequest, NewTaskRequest } from "@shared/proto/cline/task"
-import { IntentEvent } from "@shared/proto/cline/ui"
+import { CheckpointRestoreRequest } from "@shared/proto/klynt/checkpoints"
+import { EmptyRequest, Int64Request, StringRequest } from "@shared/proto/klynt/common"
+import { AskResponseRequest, NewTaskRequest } from "@shared/proto/klynt/task"
+import { IntentEvent } from "@shared/proto/klynt/ui"
+import { getUnavailableSlashCommandHint, isBaseSlashCommand, parseLeadingSlashCommand } from "@shared/slashCommands"
 import { useCallback, useRef, useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { isBaseSlashCommand, getUnavailableSlashCommandHint, parseLeadingSlashCommand } from "@shared/slashCommands"
 import { CheckpointsServiceClient, SlashServiceClient, TaskServiceClient, UiServiceClient } from "@/services/grpc-client"
 import { isConfiguredSlashCommand } from "@/utils/slash-commands"
-import { getLatestCheckpointTarget } from "../utils/messageUtils"
 import { buttonsForPhase, getTurnStateMessage } from "../shared/buttonConfig"
 import type { ButtonActionInvocation, ChatState, MessageHandlers } from "../types/chatTypes"
+import { getLatestCheckpointTarget } from "../utils/messageUtils"
 
 function formatDraftText(text: string, activeQuote: string | null): string {
 	if (!activeQuote) {

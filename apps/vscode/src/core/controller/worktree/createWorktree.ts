@@ -1,4 +1,4 @@
-import { CreateWorktreeRequest, WorktreeResult } from "@shared/proto/cline/worktree"
+import { CreateWorktreeRequest, WorktreeResult } from "@shared/proto/klynt/worktree"
 import { createWorktree as createWorktreeUtil, listWorktrees } from "@utils/git-worktree"
 import { getWorkspacePath } from "@utils/path"
 import { Logger } from "@/shared/services/Logger"

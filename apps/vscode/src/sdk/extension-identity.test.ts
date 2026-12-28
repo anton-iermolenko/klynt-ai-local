@@ -18,8 +18,8 @@ vi.mock("vscode", () => ({
 	UIKind: { Web: 2 },
 	commands: { executeCommand: fixture.executeCommand },
 }))
-vi.mock("@shared/proto/cline/common", () => ({ Empty: { create: () => ({}) } }))
-vi.mock("@/services/telemetry", () => ({ }))
+vi.mock("@shared/proto/klynt/common", () => ({ Empty: { create: () => ({}) } }))
+vi.mock("@/services/telemetry", () => ({}))
 vi.mock("@/shared/services/Logger", () => ({ Logger: { error: vi.fn() } }))
 
 describe("fork extension identity", () => {

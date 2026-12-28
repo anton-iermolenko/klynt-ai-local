@@ -41,19 +41,19 @@ vi.mock("@/services/grpc-client", () => ({
 }))
 
 // Proto request factories just echo their input so we can assert on it.
-vi.mock("@shared/proto/cline/task", () => ({
+vi.mock("@shared/proto/klynt/task", () => ({
 	AskResponseRequest: { create: (x: unknown) => x },
 	NewTaskRequest: { create: (x: unknown) => x },
 }))
-vi.mock("@shared/proto/cline/ui", () => ({
+vi.mock("@shared/proto/klynt/ui", () => ({
 	IntentEvent: { create: (x: unknown) => x },
 }))
-vi.mock("@shared/proto/cline/common", () => ({
+vi.mock("@shared/proto/klynt/common", () => ({
 	EmptyRequest: { create: (x: unknown) => x },
 	Int64Request: { create: (x: unknown) => x },
 	StringRequest: { create: (x: unknown) => x },
 }))
-vi.mock("@shared/proto/cline/checkpoints", () => ({
+vi.mock("@shared/proto/klynt/checkpoints", () => ({
 	CheckpointRestoreRequest: { create: (x: unknown) => x },
 }))
 
@@ -190,26 +190,27 @@ describe("useMessageHandlers — send routing", () => {
 		expect(trackIntent).not.toHaveBeenCalled()
 	})
 
-	it.each(["/deep-planning", "/smol", "/newtask"])(
-		"rejects dropped command %s with a notice instead of sending it",
-		async (command) => {
-			mockTurnState = { phase: "completed", seq: 7 }
-			const setCommandNotice = vi.fn()
-			const { result } = renderHook(() =>
-				useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
-			)
+	it.each([
+		"/deep-planning",
+		"/smol",
+		"/newtask",
+	])("rejects dropped command %s with a notice instead of sending it", async (command) => {
+		mockTurnState = { phase: "completed", seq: 7 }
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
 
-			await act(async () => {
-				await result.current.handleSendMessage(command, [], [])
-			})
+		await act(async () => {
+			await result.current.handleSendMessage(command, [], [])
+		})
 
-			expect(condense).not.toHaveBeenCalled()
-			expect(newTask).not.toHaveBeenCalled()
-			expect(askResponse).not.toHaveBeenCalled()
-			expect(trackIntent).not.toHaveBeenCalled()
-			expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("is not available in Klynt VS Code"))
-		},
-	)
+		expect(condense).not.toHaveBeenCalled()
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+		expect(trackIntent).not.toHaveBeenCalled()
+		expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("is not available in Klynt VS Code"))
+	})
 
 	it("does not run /compact when there is no active task", async () => {
 		mockTurnState = { phase: "idle", seq: 1 }
@@ -1429,25 +1430,30 @@ describe("useMessageHandlers — slash command mapping", () => {
 		expect(checkpointRestore).not.toHaveBeenCalled()
 	})
 
-	it.each(["/deep-planning", "/smol", "/newtask", "/theme", "/quit", "/team", "/nope"])(
-		"rejects %s locally without sending or invoking a tool",
-		async (command) => {
-			const setCommandNotice = vi.fn()
-			const { result } = renderHook(() =>
-				useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
-			)
+	it.each([
+		"/deep-planning",
+		"/smol",
+		"/newtask",
+		"/theme",
+		"/quit",
+		"/team",
+		"/nope",
+	])("rejects %s locally without sending or invoking a tool", async (command) => {
+		const setCommandNotice = vi.fn()
+		const { result } = renderHook(() =>
+			useMessageHandlers(completedConversation, makeChatState(completedConversation, { setCommandNotice })),
+		)
 
-			await act(async () => {
-				await result.current.handleSendMessage(command, [], [])
-			})
+		await act(async () => {
+			await result.current.handleSendMessage(command, [], [])
+		})
 
-			expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("is not available in Klynt VS Code"))
-			expect(newTask).not.toHaveBeenCalled()
-			expect(askResponse).not.toHaveBeenCalled()
-			expect(condense).not.toHaveBeenCalled()
-			expect(clearTask).not.toHaveBeenCalled()
-		},
-	)
+		expect(setCommandNotice).toHaveBeenCalledWith(expect.stringContaining("is not available in Klynt VS Code"))
+		expect(newTask).not.toHaveBeenCalled()
+		expect(askResponse).not.toHaveBeenCalled()
+		expect(condense).not.toHaveBeenCalled()
+		expect(clearTask).not.toHaveBeenCalled()
+	})
 
 	it("sends enabled workflow commands as prompts", async () => {
 		mockLocalWorkflowToggles = { "/tmp/my-workflow.md": true }
@@ -1476,9 +1482,7 @@ describe("useMessageHandlers — slash command mapping", () => {
 		await act(async () => {
 			await result.current.handleSendMessage("/smol", [], [])
 		})
-		expect(askResponse).toHaveBeenLastCalledWith(
-			expect.objectContaining({ responseType: "messageResponse", text: "/smol" }),
-		)
+		expect(askResponse).toHaveBeenLastCalledWith(expect.objectContaining({ responseType: "messageResponse", text: "/smol" }))
 		await act(async () => {
 			await result.current.handleSendMessage("/newtask", [], [])
 		})

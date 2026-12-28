@@ -1,6 +1,6 @@
 import { listPluginTokenCounters } from "@cline/core"
-import { EmptyRequest } from "@shared/proto/cline/common"
-import { TokenCounterPluginEntry, TokenCounterPluginList } from "@shared/proto/cline/state"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import { TokenCounterPluginEntry, TokenCounterPluginList } from "@shared/proto/klynt/state"
 import type { Controller } from ".."
 
 export async function getTokenCounterPlugins(_controller: Controller, _request: EmptyRequest): Promise<TokenCounterPluginList> {

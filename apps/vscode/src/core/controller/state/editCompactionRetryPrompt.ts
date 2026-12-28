@@ -1,6 +1,6 @@
 import { prepareCompactionRetryPromptForEdit } from "@cline/core"
 import { openFile } from "@integrations/misc/open-file"
-import { CompactionRetryPromptEditResult, CompactionRetryPromptRequest } from "@shared/proto/cline/state"
+import { CompactionRetryPromptEditResult, CompactionRetryPromptRequest } from "@shared/proto/klynt/state"
 import type { Controller } from ".."
 
 export async function editCompactionRetryPrompt(

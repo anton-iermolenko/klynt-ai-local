@@ -3,8 +3,8 @@ import { isLocalHostingProvider } from "@cline/shared"
 import { toSdkProviderId } from "@/sdk/model-catalog/sdk-provider-id"
 import { getProviderSettingsManager } from "@/sdk/provider-settings"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
-import { Empty } from "@/shared/proto/cline/common"
-import { CommitModelSelectionRequest } from "@/shared/proto/cline/models"
+import { Empty } from "@/shared/proto/klynt/common"
+import { CommitModelSelectionRequest } from "@/shared/proto/klynt/models"
 import { getProviderModelIdKey } from "@/shared/storage/provider-keys"
 import {
 	hasProviderCatalogStateController,

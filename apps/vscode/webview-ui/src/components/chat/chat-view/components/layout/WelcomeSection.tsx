@@ -1,6 +1,6 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
-import type { Worktree } from "@shared/proto/cline/worktree"
-import { TrackWorktreeViewOpenedRequest } from "@shared/proto/cline/worktree"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import type { Worktree } from "@shared/proto/klynt/worktree"
+import { TrackWorktreeViewOpenedRequest } from "@shared/proto/klynt/worktree"
 import { GitBranch } from "lucide-react"
 import React, { useEffect, useState } from "react"
 import HistoryPreview from "@/components/history/HistoryPreview"
@@ -15,7 +15,12 @@ import { WelcomeSectionProps } from "../../types/chatTypes"
 /**
  * Welcome section shown when there's no active task
  */
-export const WelcomeSection: React.FC<WelcomeSectionProps> = ({ isVisible, showHistoryView, taskHistory, shouldShowQuickWins }) => {
+export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
+	isVisible,
+	showHistoryView,
+	taskHistory,
+	shouldShowQuickWins,
+}) => {
 	const { worktreesEnabled } = useExtensionState()
 	const [showCreateWorktreeModal, setShowCreateWorktreeModal] = useState(false)
 	const [isGitRepo, setIsGitRepo] = useState<boolean | null>(null)

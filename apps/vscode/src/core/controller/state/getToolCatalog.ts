@@ -10,8 +10,8 @@ import {
 	resolveDisabledToolNames,
 	resolveModelToolSettings,
 } from "@cline/core"
-import { EmptyRequest } from "@shared/proto/cline/common"
-import { ToolCatalog, ToolCatalogEntry } from "@shared/proto/cline/state"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import { ToolCatalog, ToolCatalogEntry } from "@shared/proto/klynt/state"
 import { Controller } from ".."
 import { resolveControllerWorkspacePath } from "./workspace-path"
 

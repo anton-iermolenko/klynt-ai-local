@@ -1,4 +1,4 @@
-import { ClineRulesToggles, RuleScope, ToggleWorkflowRequest } from "@shared/proto/cline/file"
+import { ClineRulesToggles, RuleScope, ToggleWorkflowRequest } from "@shared/proto/klynt/file"
 import { Logger } from "@/shared/services/Logger"
 import { Controller } from ".."
 

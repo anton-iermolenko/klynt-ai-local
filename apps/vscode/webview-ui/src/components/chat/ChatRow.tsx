@@ -9,7 +9,7 @@ import {
 	ClineSayTool,
 	COMPLETION_RESULT_CHANGES_FLAG,
 } from "@shared/ExtensionMessage"
-import { StringRequest } from "@shared/proto/cline/common"
+import { StringRequest } from "@shared/proto/klynt/common"
 import { Mode } from "@shared/storage/types"
 import deepEqual from "fast-deep-equal"
 import {
@@ -915,9 +915,7 @@ export const ChatRowContent = memo(
 					case "user_feedback":
 						return (
 							<UserMessage
-								canRestoreWorkspace={
-									canRestoreWorkspaceFromMessage(clineMessages, message.ts)
-								}
+								canRestoreWorkspace={canRestoreWorkspaceFromMessage(clineMessages, message.ts)}
 								files={message.files}
 								// Edit-and-regenerate rebuilds the conversation as a local session, which
 								// a cloud task cannot use; without a timestamp the row is read-only.
@@ -984,9 +982,7 @@ export const ChatRowContent = memo(
 									<code>CMD/CTRL + Shift + P</code> → "Update") and make sure you're using a supported shell:
 									zsh, bash, fish, or PowerShell (<code>CMD/CTRL + Shift + P</code> → "Terminal: Select Default
 									Profile").
-									<a
-										className="px-1"
-										href="https://code.visualstudio.com/docs/terminal/shell-integration">
+									<a className="px-1" href="https://code.visualstudio.com/docs/terminal/shell-integration">
 										Shell integration troubleshooting
 									</a>
 								</div>
@@ -1007,8 +1003,8 @@ export const ChatRowContent = memo(
 									<span className="font-medium text-foreground">Shell integration issues</span>
 								</div>
 								<div className="text-foreground opacity-90">
-									Commands always run in the background, so shell integration issues no longer affect
-									command execution.
+									Commands always run in the background, so shell integration issues no longer affect command
+									execution.
 								</div>
 							</div>
 						)
@@ -1029,10 +1025,10 @@ export const ChatRowContent = memo(
 								</div>
 							</div>
 						)
-					}
-				case "ask":
-					switch (message.ask) {
-						case "mistake_limit_reached":
+				}
+			case "ask":
+				switch (message.ask) {
+					case "mistake_limit_reached":
 						return (
 							<ErrorRow
 								errorType="mistake_limit_reached"

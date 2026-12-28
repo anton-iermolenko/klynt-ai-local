@@ -1,5 +1,5 @@
 import { setDisabledTools } from "@cline/core"
-import { ToolCatalog, UpdateToolEnabledRequest } from "@shared/proto/cline/state"
+import { ToolCatalog, UpdateToolEnabledRequest } from "@shared/proto/klynt/state"
 import { Controller } from ".."
 import { buildToolCatalog } from "./getToolCatalog"
 

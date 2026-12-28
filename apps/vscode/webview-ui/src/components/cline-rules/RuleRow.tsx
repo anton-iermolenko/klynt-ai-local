@@ -1,5 +1,5 @@
-import { StringRequest } from "@shared/proto/cline/common"
-import { DeleteSkillRequest, RuleFileRequest } from "@shared/proto/index.cline"
+import { DeleteSkillRequest, RuleFileRequest } from "@shared/proto/index.klynt"
+import { StringRequest } from "@shared/proto/klynt/common"
 import { EyeIcon, InfoIcon, PenIcon, Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"

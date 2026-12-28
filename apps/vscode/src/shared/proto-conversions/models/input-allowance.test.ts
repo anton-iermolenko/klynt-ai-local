@@ -1,4 +1,4 @@
-import { OpenRouterModelInfo } from "@shared/proto/cline/models"
+import { OpenRouterModelInfo } from "@shared/proto/klynt/models"
 import { describe, expect, it } from "vitest"
 import { fromProtobufModelInfo, toProtobufModelInfo } from "./typeConversion"
 

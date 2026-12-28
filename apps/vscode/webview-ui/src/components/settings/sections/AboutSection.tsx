@@ -1,4 +1,4 @@
-import { EmptyRequest } from "@shared/proto/cline/common"
+import { EmptyRequest } from "@shared/proto/klynt/common"
 import { VSCodeLink } from "@vscode/webview-ui-toolkit/react"
 import aboutArt from "@/assets/klynt-about-art-640.png"
 import { PLATFORM_CONFIG } from "@/config/platform.config"

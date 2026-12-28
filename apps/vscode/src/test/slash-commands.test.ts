@@ -3,7 +3,7 @@ import "should"
 import * as sinon from "sinon"
 import { Controller } from "../core/controller"
 import { getAvailableSlashCommands } from "../core/controller/slash/getAvailableSlashCommands"
-import { EmptyRequest } from "../shared/proto/cline/common"
+import { EmptyRequest } from "../shared/proto/klynt/common"
 import { BASE_SLASH_COMMANDS } from "../shared/slashCommands"
 
 /**
@@ -62,18 +62,9 @@ describe("getAvailableSlashCommands", () => {
 		it("should list exactly the mapped VS Code slash commands", async () => {
 			const response = await getAvailableSlashCommands(mockController as Controller, EmptyRequest.create())
 
-			response.commands.map((cmd) => cmd.name).should.deepEqual([
-				"mcp",
-				"settings",
-				"model",
-				"history",
-				"compact",
-				"clear",
-				"goal",
-				"undo",
-				"plugins",
-				"help",
-			])
+			response.commands
+				.map((cmd) => cmd.name)
+				.should.deepEqual(["mcp", "settings", "model", "history", "compact", "clear", "goal", "undo", "plugins", "help"])
 		})
 
 		it("should not include dropped deep-planning, new-task or smol commands", async () => {

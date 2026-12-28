@@ -1,5 +1,5 @@
 import { deleteCompactionRetryPrompt as deletePrompt, getCompactionRetryPromptState } from "@cline/core"
-import { CompactionRetryPromptRequest, CompactionRetryPromptState } from "@shared/proto/cline/state"
+import { CompactionRetryPromptRequest, CompactionRetryPromptState } from "@shared/proto/klynt/state"
 import type { Controller } from ".."
 import { toCompactionRetryPromptProto } from "./compactionRetryPromptProto"
 

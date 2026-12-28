@@ -28,14 +28,14 @@ import {
 	resolveThinkingOffFormat,
 	resolveTokenCountMode,
 } from "@cline/shared"
-import { EmptyRequest } from "@shared/proto/cline/common"
-import type { ProviderConfigResponse } from "@shared/proto/cline/models"
+import { EmptyRequest } from "@shared/proto/klynt/common"
+import type { ProviderConfigResponse } from "@shared/proto/klynt/models"
 import {
 	CompactionRetryPromptRequest,
 	type CompactionRetryPromptState,
 	CompactionRetryPromptToggleRequest,
 	type TokenCounterPluginEntry,
-} from "@shared/proto/cline/state"
+} from "@shared/proto/klynt/state"
 import { FileTextIcon, InfoIcon, PenIcon, Trash2Icon } from "lucide-react"
 import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"

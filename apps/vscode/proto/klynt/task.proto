@@ -1,13 +1,13 @@
 syntax = "proto3";
 
-package cline;
+package klynt;
 
-import "cline/common.proto";
-import "cline/state.proto";
+import "klynt/common.proto";
+import "klynt/state.proto";
 
-option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/cline";
+option go_package = "github.com/anton-iermolenko/klynt-ai-local/apps/vscode/proto/klynt";
 option java_multiple_files = true;
-option java_package = "bot.cline.proto";
+option java_package = "bot.klynt.proto";
 
 service TaskService {
   // Cancels the currently running task

@@ -1,6 +1,6 @@
 import { HistoryItem } from "@shared/HistoryItem"
-import { StringRequest } from "@shared/proto/cline/common"
-import type { TaskItem } from "@shared/proto/cline/task"
+import { StringRequest } from "@shared/proto/klynt/common"
+import type { TaskItem } from "@shared/proto/klynt/task"
 import { VSCodeCheckbox } from "@vscode/webview-ui-toolkit/react"
 import {
 	ArrowDownIcon,

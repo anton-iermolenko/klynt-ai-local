@@ -1,5 +1,5 @@
-import { Empty } from "@shared/proto/cline/common"
-import { AskResponseRequest } from "@shared/proto/cline/task"
+import { Empty } from "@shared/proto/klynt/common"
+import { AskResponseRequest } from "@shared/proto/klynt/task"
 import { Logger } from "@/shared/services/Logger"
 import { ClineAskResponse } from "../../../shared/WebviewMessage"
 import { Controller } from ".."

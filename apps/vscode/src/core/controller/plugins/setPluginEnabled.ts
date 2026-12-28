@@ -1,5 +1,5 @@
 import { createCoreSettingsService } from "@cline/core"
-import { PluginListResponse, PluginToggleRequest } from "@shared/proto/cline/plugins"
+import { PluginListResponse, PluginToggleRequest } from "@shared/proto/klynt/plugins"
 import type { Controller } from ".."
 import { resolveControllerWorkspacePath } from "../state/workspace-path"
 import { buildPluginList, refreshPluginSurfaces } from "./plugin-helpers"

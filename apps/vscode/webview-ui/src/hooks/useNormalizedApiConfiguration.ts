@@ -1,6 +1,6 @@
 import type { ApiProvider, ModelInfo } from "@shared/api"
 import { toLegacyApiProvider } from "@shared/model-catalog/provider-helpers"
-import { ResolveModelInfoRequest } from "@shared/proto/cline/models"
+import { ResolveModelInfoRequest } from "@shared/proto/klynt/models"
 import { fromProtobufModelInfo } from "@shared/proto-conversions/models/typeConversion"
 import type { Mode } from "@shared/storage/types"
 import { useEffect, useMemo, useState } from "react"

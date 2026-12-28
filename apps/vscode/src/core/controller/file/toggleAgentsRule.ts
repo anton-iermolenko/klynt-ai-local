@@ -1,5 +1,5 @@
-import type { ToggleAgentsRuleRequest } from "@shared/proto/cline/file"
-import { ClineRulesToggles } from "@shared/proto/cline/file"
+import type { ToggleAgentsRuleRequest } from "@shared/proto/klynt/file"
+import { ClineRulesToggles } from "@shared/proto/klynt/file"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"
 

@@ -1,4 +1,4 @@
-import { Empty, StringRequest } from "@shared/proto/cline/common"
+import { Empty, StringRequest } from "@shared/proto/klynt/common"
 import * as vscode from "vscode"
 
 const KLYNT_OUTPUT_CHANNEL = vscode.window.createOutputChannel("Klynt")

@@ -1,6 +1,6 @@
 import { syncStoredProviderRegistration } from "@cline/core"
 import { type ApiConfiguration, type ModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
-import { ApiFormat } from "@shared/proto/cline/models"
+import { ApiFormat } from "@shared/proto/klynt/models"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProviderConfigChange } from "./contracts"
 import { parseProviderId } from "./provider-id"
@@ -200,7 +200,10 @@ describe("createProviderConfigStore", () => {
 		store.write(providerId, { apiKey: " \u200b\ufeffopenai-key\u200d \n" })
 
 		expect(mocks.getApiConfiguration().openAiApiKey).toBe("openai-key")
-		expect(mocks.getSavedProviderSettings("openai-compatible")).toEqual({ provider: "openai-compatible", apiKey: "openai-key" })
+		expect(mocks.getSavedProviderSettings("openai-compatible")).toEqual({
+			provider: "openai-compatible",
+			apiKey: "openai-key",
+		})
 		expect(store.read(providerId).apiKey).toBe("openai-key")
 	})
 

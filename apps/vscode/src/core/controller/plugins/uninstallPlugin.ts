@@ -1,5 +1,5 @@
 import { isPluginUninstallable, uninstallPlugin as uninstallCorePlugin } from "@cline/core"
-import { PluginListResponse, PluginUninstallRequest } from "@shared/proto/cline/plugins"
+import { PluginListResponse, PluginUninstallRequest } from "@shared/proto/klynt/plugins"
 import type { Controller } from ".."
 import { resolveControllerWorkspacePath } from "../state/workspace-path"
 import { buildPluginList, refreshPluginSurfaces, resolvePluginTarget } from "./plugin-helpers"
