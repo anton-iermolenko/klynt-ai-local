@@ -394,7 +394,7 @@ export function isTurnStartMessage(message: MessageWithMetadata): boolean {
 		!isToolResultOnlyUserMessage(message) &&
 		!isCompactionSummaryMessage(message) &&
 		(message.metadata?.userRunSpan !== 0 ||
-			message.metadata?.humanInput === true ||
+			message.metadata?.userInput === true ||
 			// Recover human steering saved before provenance was recorded.
 			(message.metadata?.kind === undefined &&
 				(Array.isArray(message.content)

@@ -43,7 +43,7 @@ describe("sanitizeInitialMessagesForSessionStart", () => {
 				id: "human",
 				role: "user",
 				ts: 20,
-				metadata: { kind: "human_input", humanInput: true, userRunSpan: 1 },
+				metadata: { kind: "human_input", userInput: true, userRunSpan: 1 },
 				content: [{ type: "text", text: "Check this next." }],
 			},
 		]
@@ -75,7 +75,7 @@ describe("sanitizeInitialMessagesForSessionStart", () => {
 	})
 
 	it("keeps separate human and system envelopes when a legacy tool result is missing", () => {
-		const human = { id: "human", role: "user", ts: 20, metadata: { humanInput: true }, content: "continue" }
+		const human = { id: "human", role: "user", ts: 20, metadata: { userInput: true }, content: "continue" }
 		const system = { id: "system", role: "user", metadata: { displayRole: "system" }, content: "runtime note" }
 		const input = [
 			{ role: "assistant", content: [{ type: "tool_use", id: "a", name: "read_files", input: {} }] },
@@ -103,7 +103,7 @@ describe("sanitizeInitialMessagesForSessionStart", () => {
 				id: "mixed",
 				role: "user",
 				ts: 20,
-				metadata: { userRunSpan: 1, humanInput: true },
+				metadata: { userRunSpan: 1, userInput: true },
 				content: [
 					{ type: "tool_result", tool_use_id: "a", name: "read_files", content: "A" },
 					{ type: "text", text: "continue" },

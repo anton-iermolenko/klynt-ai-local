@@ -1368,7 +1368,7 @@ Native shell deadlines are foreground wait limits, advertised with the configure
 
 ## Task execution context during compaction
 
-Human input delivered during an active run carries explicit `humanInput` provenance independently of `userRunSpan` turn accounting. Core compaction protects the latest instruction, including legacy CLI user-input wrappers. Older user messages enter summarization in chronological order with their replies; they are not reinserted as a separate block. Recent user messages remain in the ordinary retained tail, and canonical history keeps all originals. Internal notices remain eligible for summarization. Semantic compaction can summarize completed work inside the active turn and reinserts the latest human instruction verbatim; unresolved and interleaved tool pairs stay together.
+Human input delivered during an active run carries explicit `userInput` provenance independently of `userRunSpan` turn accounting. Core compaction protects the latest instruction, including legacy CLI user-input wrappers. Older user messages enter summarization in chronological order with their replies; they are not reinserted as a separate block. Recent user messages remain in the ordinary retained tail, and canonical history keeps all originals. Internal notices remain eligible for summarization. Semantic compaction can summarize completed work inside the active turn and reinserts the latest human instruction verbatim; unresolved and interleaved tool pairs stay together.
 
 Tool-result serialization accepts built-in structured results and MCP payloads and retains bounded head/tail evidence. Basic fallback persists a bounded execution-state record of confirmed edits, validation outcomes, pending edits, and failures across repeated folds. Namespaced MCP editors are recognized and failed writes are not recorded as saved changes. A measured semantic checkpoint may miss the preferred shrink target if it retains enough growth headroom; hard admission and manual targets remain binding. Output-limit recovery measures the previously prepared request after host hooks and preserves history when input headroom is available.
 
@@ -1394,7 +1394,7 @@ trimming; rebuilding a request does not accumulate notices or mutate canonical h
 
 Summary format v2 uses camelCase XML: `contextSummary`, `historySection` with
 `firstRound`/`lastRound`/`mergeLevel` attributes, and `contextContinuity` with
-`humanInput` records. A format probe upgrades legacy Markdown windows and plain
+`userInput` records. A format probe upgrades legacy Markdown windows and plain
 notes when a saved projection opens or is prepared; no model call or canonical
 history rewrite is needed. Recorded depths and spans survive conversion. Text
 is escaped once and repeated loads remain idempotent. Shortened request excerpts

@@ -112,7 +112,7 @@ describe("AgentRuntime", () => {
 				expect(request.messages.at(-1)).toMatchObject({
 					role: "user",
 					content: [{ type: "text", text: "Change direction" }],
-					metadata: { userRunSpan: 0, humanInput: true },
+					metadata: { userRunSpan: 0, userInput: true },
 				});
 				expect(
 					request.messages

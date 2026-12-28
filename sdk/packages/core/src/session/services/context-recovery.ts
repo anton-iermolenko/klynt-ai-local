@@ -90,7 +90,7 @@ function humanText(message: Message): string | undefined {
 		)
 	)
 		return;
-	if (meta.userRunSpan === 0 && meta.humanInput !== true) return;
+	if (meta.userRunSpan === 0 && meta.userInput !== true) return;
 	if (
 		Array.isArray(message.content) &&
 		message.content.some((b) => b.type === "tool_result")
@@ -359,7 +359,7 @@ export function formatUserHistory(messages: readonly Message[]): string {
 }
 
 const CONTINUITY_PATTERN =
-	/<(?:CONTEXT_CONTINUITY|contextContinuity)>[\s\S]*?<\/(?:CONTEXT_CONTINUITY|contextContinuity)>\n?/g;
+	/<(?:CONTEXT_CONTINUITY|contextContinuity)>[\s\S]*?<\/(?:CONTEXT_CONTINUITY|contextContinuity)>\n?|<fileActivity>[\s\S]*?<\/fileActivity>\n?/g;
 
 /** Strip request-only projections before rebuilding; durable history is untouched. */
 export function clearContextRecovery(messages: Message[]): Message[] {
@@ -398,8 +398,8 @@ export function formatEvidenceHistory(messages: readonly Message[]): string {
 	].join("\n");
 }
 
-/** Full recognized file activity with per-file access metadata, retrieved only on explicit demand. */
-export function formatFileInventory(messages: readonly Message[]): string {
+/** Per-file access records for the compacted prefix, deduplicated by path. */
+function fileAccessRecords(messages: readonly Message[]): FileAccessRecord[] {
 	// Only activity folded into compaction is listed; rounds still verbatim in
 	// the model window need no retrieval index.
 	const scoped = compactedScope(messages);
@@ -418,18 +418,45 @@ export function formatFileInventory(messages: readonly Message[]): string {
 		}
 		access.set(path, { path, lastOp: "edit", ops: ["edit"] });
 	}
+	return [...access.values()];
+}
+
+const FILE_ACTIVITY_RECORD_LIMIT = 5;
+
+function newestFirst(records: FileAccessRecord[]): FileAccessRecord[] {
+	return records
+		.filter((record) => typeof record.ts === "number" && Number.isFinite(record.ts))
+		.sort((a, b) => (b.ts as number) - (a.ts as number));
+}
+
+function renderFileRecord(record: FileAccessRecord): string {
+	const lastAccess =
+		typeof record.ts === "number" && Number.isFinite(record.ts)
+			? ` lastAccess="${new Date(record.ts).toISOString()}"`
+			: "";
+	return `<file path="${escapeXml(record.path)}"${lastAccess} lastOp="${escapeXml(record.lastOp)}" ops="${escapeXml(record.ops.join(","))}" />`;
+}
+
+/** Tasting section: the most recent compacted file operations, after the history itself. */
+function renderFileActivity(records: readonly FileAccessRecord[]): string {
+	const recent = records.slice(0, FILE_ACTIVITY_RECORD_LIMIT);
+	if (!recent.length) return "";
+	return [
+		"<fileActivity>",
+		`File operations within the compacted history (read, edit, create, attach with last access time and kinds), most recent first. Full inventory: ${FILE_INVENTORY_URI}`,
+		...recent.map(renderFileRecord),
+		"</fileActivity>",
+	].join("\n");
+}
+
+/** Full recognized file activity with per-file access metadata, retrieved only on explicit demand. */
+export function formatFileInventory(messages: readonly Message[]): string {
 	return [
 		"<fileInventory>",
 		"<inventoryNotice>Recognized historical file activity with last access time and operation kinds (read, edit, create, attach); not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
-		...[...access.values()]
+		...fileAccessRecords(messages)
 			.sort((a, b) => a.path.localeCompare(b.path))
-			.map((record) => {
-				const lastAccess =
-					typeof record.ts === "number" && Number.isFinite(record.ts)
-						? ` lastAccess="${new Date(record.ts).toISOString()}"`
-						: "";
-				return `<file path="${escapeXml(record.path)}"${lastAccess} lastOp="${escapeXml(record.lastOp)}" ops="${escapeXml(record.ops.join(","))}" />`;
-			}),
+			.map(renderFileRecord),
 		"</fileInventory>",
 	].join("\n");
 }
@@ -437,7 +464,7 @@ export function formatFileInventory(messages: readonly Message[]): string {
 /** Enrich the existing summary; never append a synthetic user turn after tools. */
 export function withContextRecovery(
 	messages: Message[],
-	_canonical?: readonly Message[],
+	canonical?: readonly Message[],
 	maxNoticeBytes = MAX_NOTICE_CHARS,
 ): Message[] {
 	const clean = clearContextRecovery(messages);
@@ -452,11 +479,23 @@ export function withContextRecovery(
 	const recent = (memory?.inputs ?? []).slice(-2);
 	const limit = Math.min(MAX_NOTICE_CHARS, maxNoticeBytes);
 	if (limit < 400) return clean;
+	// The activity tasting follows the compacted history itself: the agent reads
+	// the history first, then the file operations closest to its end. The
+	// projection alone does not carry the folded rounds; canonical history does.
+	const recordSource = canonical ?? clean;
+	let tailRecords = newestFirst(fileAccessRecords(recordSource));
+	let tail = renderFileActivity(tailRecords);
+	let headLimit = limit - Buffer.byteLength(tail);
+	while (headLimit < 400 && tailRecords.length) {
+		tailRecords = tailRecords.slice(0, -1);
+		tail = renderFileActivity(tailRecords);
+		headLimit = limit - Buffer.byteLength(tail);
+	}
 	const render = (chars: number) =>
 		[
 			"<contextContinuity>",
-			"Generated context from the SAME conversation, not a new human request. Continue remaining work. Completed edits and checks stay completed unless invalidated. Use retained evidence; retrieve only a missing or changed detail.",
-			`Canonical human inputs: ${USER_HISTORY_URI}. Source references: ${EVIDENCE_HISTORY_URI}. Full file inventory: ${FILE_INVENTORY_URI}. Later messages take precedence.`,
+			"Generated context from the SAME conversation, not a new user request. Continue remaining work. Completed edits and checks stay completed unless invalidated. Use retained evidence; retrieve only a missing or changed detail.",
+			`All user inputs in this conversation (requests and clarification answers): ${USER_HISTORY_URI}. Previously consulted sources with line ranges and observed result hashes: ${EVIDENCE_HISTORY_URI}. Later messages take precedence.`,
 			...recent.map((v) => {
 				const points = Array.from(v.text);
 				const originalChars = originalInputChars(v);
@@ -468,27 +507,31 @@ export function withContextRecovery(
 					originalChars === undefined
 						? " [truncated; original length unavailable]"
 						: ` [truncated from ${originalChars} characters]`;
-				return `<humanInput kind="${v.kind}" messageId="${escapeXml(v.id)}">${escapeXml(JSON.stringify(points.slice(0, chars).join("")))}${truncated ? notice : ""}</humanInput>`;
+				return `<userInput kind="${v.kind}" messageId="${escapeXml(v.id)}">${escapeXml(JSON.stringify(points.slice(0, chars).join("")))}${truncated ? notice : ""}</userInput>`;
 			}),
 			"</contextContinuity>",
 		].join("\n");
 	let chars = 700;
 	let bounded = render(chars);
-	while (Buffer.byteLength(bounded) > limit && chars > 0) {
+	while (Buffer.byteLength(bounded) > headLimit && chars > 0) {
 		chars = Math.max(0, chars - 25);
 		bounded = render(chars);
 	}
 	// Drop whole records if needed; never cut an XML tag or escaped entity.
-	while (Buffer.byteLength(bounded) > limit && recent.length) {
+	while (Buffer.byteLength(bounded) > headLimit && recent.length) {
 		recent.shift();
 		bounded = render(chars);
 	}
-	if (Buffer.byteLength(bounded) > limit)
-		bounded = `<contextContinuity>Continue remaining work. Use retained evidence. Exact human inputs: ${USER_HISTORY_URI}. Full file inventory: ${FILE_INVENTORY_URI}.</contextContinuity>`;
+	if (Buffer.byteLength(bounded) > headLimit)
+		bounded = `<contextContinuity>Generated context from the SAME conversation, not a new user request. Continue remaining work. All user inputs: ${USER_HISTORY_URI}. Consulted sources: ${EVIDENCE_HISTORY_URI}.</contextContinuity>`;
 	const summary = clean[index];
 	const content =
 		typeof summary.content === "string"
-			? bounded + "\n" + summary.content
-			: [{ type: "text" as const, text: bounded }, ...summary.content];
+			? bounded + "\n" + summary.content + (tail ? "\n" + tail : "")
+			: [
+					{ type: "text" as const, text: bounded },
+					...summary.content,
+					...(tail ? [{ type: "text" as const, text: tail }] : []),
+				];
 	return clean.map((m, i) => (i === index ? { ...m, content } : m));
 }

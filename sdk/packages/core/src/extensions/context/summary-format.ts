@@ -97,6 +97,7 @@ function unwrap(text: string): string {
 			/^<(?:CONTEXT_CONTINUITY|contextContinuity)>[\s\S]*?<\/(?:CONTEXT_CONTINUITY|contextContinuity)>\n?/,
 			"",
 		)
+		.replace(/<fileActivity>[\s\S]*?<\/fileActivity>\n?/g, "")
 		.replace(/^Context summary:\s*/, "")
 		.replace(
 			/^The following history sections are chronological, oldest first\.[^\n]*\n*/,

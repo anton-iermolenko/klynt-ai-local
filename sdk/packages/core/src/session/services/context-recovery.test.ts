@@ -20,6 +20,7 @@ import {
 	formatUserHistory,
 	MAX_CONTINUITY_BYTES,
 	USER_HISTORY_URI,
+	withContextRecovery,
 } from "./context-recovery";
 import { extractFileAccess } from "../../extensions/context/compaction-shared";
 import { MessageBuilder } from "./message-builder";
@@ -49,10 +50,12 @@ function read(
 	path: string,
 	text: string,
 	range?: [number, number],
-): Message[] {
+	ts?: number,
+): MessageWithMetadata[] {
 	return [
 		{
 			role: "assistant",
+			ts,
 			content: [
 				{
 					type: "tool_use",
@@ -153,7 +156,7 @@ describe("fresh evidence recovery", () => {
 	it("retrieves the full inventory on demand beyond the bounded source index", async () => {
 		const canonical = [
 			...Array.from({ length: 30 }, (_, i) =>
-				read("r" + i, "/input-" + i + ".md", "Reviewed input"),
+				read("r" + i, "/input-" + i + ".md", "Reviewed input", undefined, i),
 			).flat(),
 			summary(),
 		];
@@ -178,6 +181,40 @@ describe("fresh evidence recovery", () => {
 		expect(String(result)).toContain("/input-0.md");
 		expect(String(result)).not.toContain("/input-29.md");
 	});
+	it("tastes the newest compacted file activity after the history", () => {
+		const canonical = [
+			...read("r1", "/old/a.ts", "a", undefined, 1000),
+			...read("r2", "/old/b.ts", "b", undefined, 2000),
+			...read("r3", "/old/c.ts", "c", undefined, 3000),
+			...read("r4", "/old/d.ts", "d", undefined, 4000),
+			...read("r5", "/old/e.ts", "e", undefined, 5000),
+			...read("r6", "/old/f.ts", "f", undefined, 6000),
+			summary(),
+			...read("r7", "/live/g.ts", "g", undefined, 7000),
+		];
+		const once = withContextRecovery(
+			attachContextMemory([summary()], canonical),
+			canonical,
+		);
+		const text = (m: MessageWithMetadata) =>
+			typeof m.content === "string"
+				? m.content
+				: m.content
+						.filter((b) => b.type === "text")
+						.map((b) => (b as { text: string }).text)
+						.join("\n");
+		const first = text(once[0]);
+		expect(first).toContain("<fileActivity>");
+		expect(first).toContain("/old/f.ts");
+		expect(first).not.toContain("/old/a.ts");
+		expect(first).not.toContain("/live/g.ts");
+		expect(first.indexOf("Context summary:")).toBeLessThan(
+			first.indexOf("<fileActivity>"),
+		);
+		const twice = withContextRecovery(once, canonical);
+		expect(text(twice[0]).match(/<fileActivity>/g)).toHaveLength(1);
+	});
+
 	it("records per-file access time and operation kinds", () => {
 		const access = extractFileAccess([
 			{
@@ -364,7 +401,7 @@ describe("compaction awareness and provenance", () => {
 		]);
 		const text = noteText(result);
 		expect(text).toContain("SAME conversation");
-		expect(text).toContain("not a new human request");
+		expect(text).toContain("not a new user request");
 		expect(text).toContain("Append events; preserve the log.");
 		expect(text).toContain("Use kv_store instead");
 		expect(text).toContain(USER_HISTORY_URI);
@@ -449,7 +486,7 @@ describe("compaction awareness and provenance", () => {
 	it("captures queued human steering even when its run span is zero", () => {
 		const m = {
 			...human("steer", "Keep the test-only button."),
-			metadata: { humanInput: true, userRunSpan: 0 },
+			metadata: { userInput: true, userRunSpan: 0 },
 		};
 		expect(collectHumanInputs([m])).toHaveLength(1);
 	});

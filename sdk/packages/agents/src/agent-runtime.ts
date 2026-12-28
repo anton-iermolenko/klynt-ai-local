@@ -2174,7 +2174,7 @@ export class AgentRuntime {
 		}
 		const message = createMessage("user", [{ type: "text", text: pending }], {
 			userRunSpan: 0,
-			humanInput: true,
+			userInput: true,
 		});
 		this.state.messages.push(message);
 		await this.emit({

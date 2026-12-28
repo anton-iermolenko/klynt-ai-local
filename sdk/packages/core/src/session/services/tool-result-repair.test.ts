@@ -40,7 +40,7 @@ describe("tool-result repair for compaction", () => {
 			ts: 42,
 			role: "user",
 			content: "Continue as coordinator.",
-			metadata: { humanInput: true, userRunSpan: 0 },
+			metadata: { userInput: true, userRunSpan: 0 },
 		};
 		const source = [
 			{ role: "user" as const, content: "Previous summary" },

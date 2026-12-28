@@ -4784,7 +4784,7 @@ describe("independent local summary allocation", () => {
 			{
 				role: "user",
 				content: "Keep this exact instruction",
-				metadata: { humanInput: true },
+				metadata: { userInput: true },
 			},
 			{ role: "assistant", content: "evidence ".repeat(10000) },
 		];

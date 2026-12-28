@@ -145,7 +145,7 @@ describe("task execution context survives compaction", () => {
 			"latest-human",
 			"Keep this exact instruction and finish the work.",
 			{
-				humanInput: true,
+				userInput: true,
 				userRunSpan: 0,
 			},
 		);
@@ -237,7 +237,7 @@ describe("task execution context survives compaction", () => {
 		user(
 			"steer",
 			"Remove the note, use unit tests, and update the PR checklist.",
-			{ userRunSpan: 0, humanInput: true },
+			{ userRunSpan: 0, userInput: true },
 		),
 		user(
 			"legacy",

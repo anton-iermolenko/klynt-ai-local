@@ -764,7 +764,7 @@ export function runBasicCompaction(options: {
 				metadata: {
 					...message.metadata,
 					...compactionMetadata,
-					...(message.metadata?.userRunSpan === 0 ? { humanInput: true } : {}),
+					...(message.metadata?.userRunSpan === 0 ? { userInput: true } : {}),
 					userRunSpan: getUserRunSpan(message),
 				},
 			});
