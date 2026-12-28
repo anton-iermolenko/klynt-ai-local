@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-SESSION="cline-dev"
+SESSION="klynt-dev"
 WORKSPACE="${KLYNT_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
 ENVIRONMENT="${KLYNT_ENVIRONMENT:-production}"
 

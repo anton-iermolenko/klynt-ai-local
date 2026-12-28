@@ -8,7 +8,7 @@ import {
 } from "./package-plugin-sandbox";
 
 test("platform bootstrap loads and runs hooks without workspace dependencies", async () => {
-	const directory = mkdtempSync(join(tmpdir(), "cline-plugin-regression-"));
+	const directory = mkdtempSync(join(tmpdir(), "klynt-plugin-regression-"));
 	const source = resolve(
 		import.meta.dir,
 		"../../../sdk/packages/core/dist/extensions/plugin-sandbox-bootstrap.js",

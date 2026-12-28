@@ -133,9 +133,9 @@ async function main(): Promise<number> {
 		`\nFound ${published.length} published package(s): ${published.map((pkg) => pkg.name).join(", ")}\n`,
 	);
 
-	const testDir = await mkdtemp(join(tmpdir(), "cline-pkg-verify-"));
-	const packDir = await mkdtemp(join(tmpdir(), "cline-pkg-packs-"));
-	const bunCacheDir = await mkdtemp(join(tmpdir(), "cline-pkg-bun-cache-"));
+	const testDir = await mkdtemp(join(tmpdir(), "klynt-pkg-verify-"));
+	const packDir = await mkdtemp(join(tmpdir(), "klynt-pkg-packs-"));
+	const bunCacheDir = await mkdtemp(join(tmpdir(), "klynt-pkg-bun-cache-"));
 	const tarballs: { name: string; tarball: string }[] = [];
 	const packedManifests = new Map<string, PackedManifest>();
 
@@ -204,7 +204,7 @@ async function main(): Promise<number> {
 			tarballs.map((entry) => [entry.name, `file:${entry.tarball}`]),
 		);
 		const testPkg = {
-			name: "cline-pkg-verify",
+			name: "klynt-pkg-verify",
 			private: true,
 			type: "module",
 			dependencies: tarballDependencies,

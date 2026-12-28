@@ -148,7 +148,7 @@ class ConnectionManager:
 	await ensureInitPy(outDir)
 }
 
-async function generateClineClientPy(outDir, services) {
+async function generateKlyntClientPy(outDir, services) {
 	// Import per-service wrapper clients
 	const importLines = []
 	const seen = new Set()
@@ -184,12 +184,12 @@ import grpc
 from .connection import ConnectionManager
 ${importLines.join("\n")}
 
-class ClineClient:
+class KlyntClient:
     """
-    Unified Python client analogous to src/generated/grpc-go/client/ClineClient.
+    Unified Python client for Klynt gRPC services.
 
     Usage:
-        client = ClineClient("localhost:17611")
+        client = KlyntClient("localhost:17611")
         client.connect()
         # Call wrappers, e.g.: client.Task.SomeRpc(...)
         client.disconnect()
@@ -224,7 +224,7 @@ ${nilLines.join("\n")}
 `
 	const clientDir = outDir
 	await fs.mkdir(clientDir, { recursive: true })
-	await fs.writeFile(path.join(clientDir, "cline_client.py"), content)
+	await fs.writeFile(path.join(clientDir, "klynt_client.py"), content)
 }
 
 async function generatePythonClient(protoDir, pyOutDir, clientDir, protoFiles) {
@@ -244,8 +244,8 @@ async function generatePythonClient(protoDir, pyOutDir, clientDir, protoFiles) {
 	await ensureInitPy(servicesDir)
 	await generateServiceClientsPy(servicesDir, services)
 
-	// cline_client.py (unified that composes service wrappers)
-	await generateClineClientPy(clientDir, services)
+	// klynt_client.py (unified that composes service wrappers)
+	await generateKlyntClientPy(clientDir, services)
 }
 
 async function generateServiceClientsPy(outDir, services) {
@@ -308,9 +308,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cline-grpc-python"
+name = "klynt-grpc-python"
 version = "0.1.0"
-description = "Generated Python gRPC stubs and client wrappers for Cline protos"
+description = "Generated Python gRPC stubs and client wrappers for Klynt protos"
 license = { text: "Apache-2.0" }
 requires-python = ">=3.9"
 dependencies = [

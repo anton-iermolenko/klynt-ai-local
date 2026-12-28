@@ -31,7 +31,7 @@ const pkg = JSON.parse(readFileSync(join(cliDir, "package.json"), "utf-8"));
 const version: string = pkg.version;
 const repository: unknown = pkg.repository;
 
-console.log(`Building @cline/cli v${version}`);
+console.log(`Building Klynt CLI v${version}`);
 
 const buildOptions = parseBuildOptions(process.argv.slice(2));
 
@@ -83,6 +83,7 @@ if (!buildOptions.skipSdkBuild) {
 }
 
 const binaries: Record<string, string> = {};
+const builtTargets: string[] = [];
 // Every platform's bundle, for the notices at the root of the klynt wrapper package.
 const allBundleInputs = new Set<string>();
 
@@ -105,7 +106,7 @@ function findFreePort(): Promise<number> {
 async function assertIgnoresLaunchDirectoryConfig(
 	binary: string,
 ): Promise<void> {
-	const dir = mkdtempSync(join(tmpdir(), "cline-smoke-launch-dir-"));
+	const dir = mkdtempSync(join(tmpdir(), "klynt-smoke-launch-dir-"));
 	try {
 		const home = join(dir, "home");
 		const launchDir = join(dir, "project");
@@ -176,10 +177,11 @@ for (const item of targets) {
 	const displayOs = item.os === "win32" ? "windows" : item.os;
 	const name = `@cline/cli-${displayOs}-${item.arch}`;
 	const dirName = `cli-${displayOs}-${item.arch}`;
+	const displayTarget = `${displayOs}-${item.arch}`;
 	const binaryName = item.os === "win32" ? "klynt.exe" : "klynt";
 	const bunTarget = getBunTarget(item);
 
-	console.log(`\nBuilding ${name} (target: ${bunTarget})...`);
+	console.log(`\nBuilding Klynt CLI for ${displayTarget} (target: ${bunTarget})...`);
 	const outDir = join(cliDir, `dist/${dirName}/bin`);
 	mkdirSync(outDir, { recursive: true });
 
@@ -219,7 +221,7 @@ for (const item of targets) {
 			// daemon from this binary in an isolated data dir and confirm it
 			// answers a health probe before shipping.
 			console.log(`  Smoke test: ${outfile} hub start/status/stop`);
-			const smokeHome = mkdtempSync(join(tmpdir(), "cline-smoke-"));
+			const smokeHome = mkdtempSync(join(tmpdir(), "klynt-smoke-"));
 			const smokeEnv = {
 				...process.env,
 				HOME: smokeHome,
@@ -260,7 +262,7 @@ for (const item of targets) {
 				}
 			}
 		} catch (e) {
-			console.error(`  Smoke test FAILED for ${name}:`, e);
+			console.error(`  Smoke test FAILED for ${displayTarget}:`, e);
 			process.exit(1);
 		}
 	}
@@ -286,7 +288,8 @@ for (const item of targets) {
 	);
 
 	binaries[name] = version;
-	console.log(`  Built ${name}`);
+	builtTargets.push(`Klynt CLI ${displayTarget}@${version}`);
+	console.log(`  Built Klynt CLI for ${displayTarget}`);
 }
 
 writeCliThirdPartyNotices({
@@ -295,10 +298,10 @@ writeCliThirdPartyNotices({
 	outFile: join(cliDir, "dist/THIRD_PARTY_NOTICES.txt"),
 });
 
-console.log(`\nBuild complete. ${Object.keys(binaries).length} targets built.`);
+console.log(`\nBuild complete. ${builtTargets.length} targets built.`);
 console.log("Packages:");
-for (const [name, ver] of Object.entries(binaries)) {
-	console.log(`  ${name}@${ver}`);
+for (const target of builtTargets) {
+	console.log(`  ${target}`);
 }
 
 export { binaries, version };

@@ -322,7 +322,7 @@
 		"configuration": {
 			"title": "Klynt",
 			"properties": {
-				"cline.pushNotifications.responseCompleted": {
+				"klynt.pushNotifications.responseCompleted": {
 					"type": "boolean",
 					"default": false,
 					"scope": "window",

@@ -1,7 +1,7 @@
-// Auto-discovery of OS trust anchors for the Cline CLI.
+// Auto-discovery of OS trust anchors for the Klynt CLI.
 //
 // Bun does not read the OS trust store, so the 3.x CLI cannot see corporate
-// MITM / self-signed CAs out of the box. This runs in the Node `bin/cline`
+// MITM / self-signed CAs out of the box. This runs in the Node `bin/klynt`
 // wrapper (not Bun), reads the full OS store via tls.getCACertificates("system")
 // (Node >= 22, no --use-system-ca flag), and hands the certs to the Bun child
 // via NODE_EXTRA_CA_CERTS, which both runtimes honor. Sourced from the OS
@@ -151,7 +151,7 @@ function resolveKlyntDir(env, os, path) {
 
 /**
  * True when the api-unavailable warning should print. Stamped per Node version
- * in the cline dir so the nudge shows once rather than on every command; a
+ * in the Klynt dir so the nudge shows once rather than on every command; a
  * version change (upgrade that still falls short, or downgrade) re-arms it.
  * When the stamp cannot be read or written, warn — bookkeeping failures must
  * never suppress a real diagnostic.

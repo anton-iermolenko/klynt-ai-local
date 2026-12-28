@@ -76,7 +76,9 @@ function main() {
 		// Platform package not available. The resolver script will find
 		// it at runtime by walking node_modules. This is expected on
 		// platforms we don't ship binaries for.
-		console.log(`Note: ${packageName} not found, skipping binary cache`);
+		console.log(
+			`Note: Klynt CLI binary for ${platform}-${arch} not found, skipping binary cache`,
+		);
 		return;
 	}
 

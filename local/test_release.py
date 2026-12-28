@@ -78,6 +78,34 @@ class ReleaseTests(unittest.TestCase):
         for retired in release.RETIRED_WORKFLOWS:
             self.assertNotIn(retired, surface["workflows"])
 
+    def test_build_surface_uses_klynt_labels_and_no_stale_upstream_paths(self):
+        root = Path(__file__).resolve().parent.parent
+        manifest = json.loads((root / release.MANIFESTS["extension"]).read_text())
+        properties = manifest["contributes"]["configuration"]["properties"]
+        self.assertIn("klynt.pushNotifications.responseCompleted", properties)
+        self.assertNotIn("cline.pushNotifications.responseCompleted", properties)
+        forked = release.fork_extension_manifest(manifest, release.read_release(root))
+        forked_properties = forked["contributes"]["configuration"]["properties"]
+        self.assertIn("klynt.pushNotifications.responseCompleted", forked_properties)
+        self.assertNotIn("cline.pushNotifications.responseCompleted", forked_properties)
+        extension_source = (root / "apps/vscode/src/extension.ts").read_text()
+        self.assertIn('getConfiguration("klynt.pushNotifications")', extension_source)
+        self.assertNotIn("commandPrefix}.pushNotifications", extension_source)
+        self.assertNotIn("apps/vscode/scripts/runclinecore.sh", release.RETIRED_PATHS)
+
+        cli_build = (root / "apps/cli/script/build.ts").read_text()
+        self.assertIn("Building Klynt CLI", cli_build)
+        self.assertNotIn("Building @cline/cli", cli_build)
+        self.assertNotIn("cline-smoke-", cli_build)
+
+        python_proto = (root / "apps/vscode/scripts/build-python-proto.mjs").read_text()
+        self.assertIn('path.join(clientDir, "klynt_client.py")', python_proto)
+        self.assertIn("class KlyntClient:", python_proto)
+        self.assertIn('name = "klynt-grpc-python"', python_proto)
+        self.assertNotIn("cline_client.py", python_proto)
+        self.assertNotIn("cline-grpc-python", python_proto)
+        self.assertNotIn("class ClineClient", python_proto)
+
     def test_identity_rejects_stale_manifest_metadata(self):
         root = Path(__file__).resolve().parent.parent
         with tempfile.TemporaryDirectory() as directory:

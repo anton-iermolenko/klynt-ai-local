@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 export async function verifyPackagedPluginSandbox(
 	bootstrapPath: string,
 ): Promise<void> {
-	const directory = mkdtempSync(join(tmpdir(), "cline-plugin-package-"));
+	const directory = mkdtempSync(join(tmpdir(), "klynt-plugin-package-"));
 	const isolatedExtensions = join(directory, "extensions");
 	const isolatedDist = join(directory, "dist");
 	mkdirSync(isolatedExtensions);

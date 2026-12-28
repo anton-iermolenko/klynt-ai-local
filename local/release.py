@@ -77,7 +77,6 @@ RETIRED_PATHS = (
     "apps/vscode/scripts/test-standalone-core-api-server.ts",
     "apps/vscode/scripts/testing-platform-orchestrator.ts",
     "apps/vscode/scripts/testing-platform-workos-fetch-mock.cjs",
-    "apps/vscode/scripts/runclinecore.sh",
     "apps/vscode/scripts/download-ripgrep.mjs",
     "apps/vscode/scripts/generate-stubs.js",
     "apps/vscode/scripts/get-vscode-usages.sh",

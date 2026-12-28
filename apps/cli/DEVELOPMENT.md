@@ -1,6 +1,6 @@
 # CLI Development Guide
 
-This guide covers everything you need to build and run the Cline CLI locally after cloning the repository. It includes setup instructions, a tech stack overview, and a walkthrough of the TUI architecture.
+This guide covers everything you need to build and run the Klynt CLI locally after cloning the repository. It includes setup instructions, a tech stack overview, and a walkthrough of the TUI architecture.
 
 For CLI command reference and usage, see [DOC.md](./DOC.md) and [README.md](./README.md).
 
@@ -56,12 +56,12 @@ bun link
 
 The `build:sdk` step is required because `bun link` runs without the `--conditions=development` flag, so Bun resolves workspace packages (`@cline/llms`, `@cline/core`, etc.) via their `package.json` exports which point to `dist/`. Without the build, those dist files don't exist and you'll get "Cannot find module" errors.
 
-After linking, you can run `cline` from any directory:
+After linking, you can run `klynt` from any directory:
 
 ```bash
-cline              # interactive mode
-cline "prompt"     # single-prompt mode
-cline auth         # authenticate a provider
+klynt              # interactive mode
+klynt "prompt"     # single-prompt mode
+klynt auth         # authenticate a provider
 ```
 
 If you prefer to skip the build step, use `bun run dev` from `apps/cli/` instead -- it passes `--conditions=development` which resolves packages directly from source.
@@ -74,12 +74,12 @@ If you modify any package in `packages/` (shared, llms, agents, core, etc.), reb
 bun run build:sdk
 ```
 
-If you're using `bun run dev`, you don't need to rebuild after every SDK change -- dev mode resolves packages from source. But if you're using the linked `cline` binary, you do need to rebuild for changes to take effect.
+If you're using `bun run dev`, you don't need to rebuild after every SDK change -- dev mode resolves packages from source. But if you're using the linked `klynt` binary, you do need to rebuild for changes to take effect.
 
 ## Monorepo Structure
 
 ```
-cline-sdk/
+klynt-ai-local/
   packages/           # SDK packages (published to npm)
     shared/           # Contracts, schemas, path helpers, runtime utilities
     llms/             # Provider settings, model catalogs, AI SDK handlers
@@ -360,7 +360,7 @@ bun run dev
 Use a temporary config directory to simulate a fresh install:
 
 ```bash
-bun run dev -- --interactive --config /tmp/cline-test
+bun run dev -- --interactive --config /tmp/klynt-test
 ```
 
 Or set `KLYNT_FORCE_ONBOARDING=1` to force the onboarding view regardless of existing config.
@@ -373,22 +373,22 @@ Or set `KLYNT_FORCE_ONBOARDING=1` to force the onboarding view regardless of exi
 cd apps/cli
 
 # Launch the TUI in a background session
-bunx tuistory -s cline --cols 120 --rows 36 -- bun src/index.ts --provider anthropic -m claude-sonnet-4-6 -k test-key
+bunx tuistory -s klynt --cols 120 --rows 36 -- bun src/index.ts --provider anthropic -m claude-sonnet-4-6 -k test-key
 
 # Wait reactively for the chat view (no sleep guessing)
-bunx tuistory -s cline wait "What can I do for you?" --timeout 30000
+bunx tuistory -s klynt wait "What can I do for you?" --timeout 30000
 
 # Interact and inspect
-bunx tuistory -s cline type "/settings"
-bunx tuistory -s cline press enter
-bunx tuistory -s cline snapshot --trim     # current screen as text
-bunx tuistory -s cline screenshot          # current screen as a styled PNG
+bunx tuistory -s klynt type "/settings"
+bunx tuistory -s klynt press enter
+bunx tuistory -s klynt snapshot --trim     # current screen as text
+bunx tuistory -s klynt screenshot          # current screen as a styled PNG
 
 # A human can watch/drive the same session from another terminal
-tuistory attach -s cline
+tuistory attach -s klynt
 
 # Tear down
-bunx tuistory -s cline close
+bunx tuistory -s klynt close
 ```
 
 The same engine powers the `test:e2e:tuistory` vitest suite (`src/cli.tuistory.e2e.test.ts`), which uses the programmatic `launchTerminal()` API for assertions against the emulated screen.
@@ -445,19 +445,7 @@ Then attach VS Code or Chrome DevTools to `ws://127.0.0.1:6499`.
 
 ## Publishing
 
-The CLI is published as the `cline` wrapper package on npm with platform-specific binaries under `@cline/cli-*`. The release flow lives in the `publish-cli` skill (`.klynt/skills/publish-cli/SKILL.md` at the repo root).
-
-From the `apps/cli` workspace:
-
-```bash
-# Dry run for checking package size and build output
-bun publish --dry-run
-
-# Publish to npm (version bump required first)
-bun run release
-```
-
-See [DISTRIBUTION.md](./DISTRIBUTION.md) for details on how the CLI is packaged.
+The CLI is released as `klynt-ai-local-<version>-linux-<arch>.tar.gz` through `local/release.py` (see [DISTRIBUTION.md](./DISTRIBUTION.md)). The `@cline/cli` workspace name and generated `@cline/cli-*` platform package names remain internal build identifiers; the upstream npm publishing flow was retired, so do not run `bun publish` or package/publish directly from `apps/cli`.
 
 ## Runtime ownership
 
@@ -480,21 +468,13 @@ See [DISTRIBUTION.md](./DISTRIBUTION.md) for details on how the CLI is packaged.
 
 ## Logging adapter
 
-`cline` uses a `pino`-backed adapter that targets the core `BasicLogger` contract:
+The Klynt CLI uses a `pino`-backed adapter that targets the core `BasicLogger` contract:
 
 - CLI runtime passes `logger` directly into local `@cline/core` sessions.
 - Hub-backed sessions include a serialized logger payload in `ChatStartSessionRequest.logger`; the runtime reconstructs the same `pino` settings and injects them into core.
 - Hosts can attach stable runtime logger bindings (for example `clientId`, `clientType`, `clientApp`) through `RuntimeLoggerConfig.bindings`.
 
-After login, OAuth credentials are persisted with `auth.expiresAt`, and `@cline/core` refreshes these tokens automatically during session turns. Provider auth and model settings should be changed through `cline auth`, the interactive config UI, or core provider-settings APIs rather than editing provider settings files directly.
-
-On startup, `cline` also attempts a legacy settings import:
-
-- Source files: `<KLYNT_DATA_DIR>/globalState.json` and `<KLYNT_DATA_DIR>/secrets.json`
-- Target file: `<KLYNT_DATA_DIR>/settings/providers.json` (or `KLYNT_PROVIDER_SETTINGS_PATH`)
-- Existing providers in `providers.json` are never overwritten
-- Missing providers discovered in legacy files are merged into `providers.json`
-- Migrated provider entries are annotated with `tokenSource: "migration"`
+After login, OAuth credentials are persisted with `auth.expiresAt`, and `@cline/core` refreshes these tokens automatically during session turns. Provider auth and model settings should be changed through `klynt auth`, the interactive config UI, or core provider-settings APIs rather than editing provider settings files directly.
 
 Custom provider registry notes:
 

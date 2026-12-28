@@ -216,7 +216,7 @@ function createConsumer(
 	mkdirSync(root, { recursive: true });
 	writeFileSync(
 		join(root, "package.json"),
-		`${JSON.stringify({ name: "cline-ui-smoke", private: true, type: "module", overrides }, null, 2)}\n`,
+		`${JSON.stringify({ name: "klynt-ui-smoke", private: true, type: "module", overrides }, null, 2)}\n`,
 	);
 }
 
@@ -376,7 +376,7 @@ async function verifyTailwindContract(
 	}
 }
 
-const temporaryRoot = mkdtempSync(join(tmpdir(), "cline-ui-package-"));
+const temporaryRoot = mkdtempSync(join(tmpdir(), "klynt-ui-package-"));
 
 try {
 	const archive = process.argv[2]

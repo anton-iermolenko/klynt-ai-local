@@ -174,11 +174,7 @@ if (!resolved) {
 			" " +
 			os.arch() +
 			"\n" +
-			"Looked for: " +
-			names.map(function (n) {
-				return '"' + n + '"';
-			}).join(" or ") +
-			"\n\n" +
+			"Looked for a Klynt CLI binary under node_modules.\n\n" +
 			"Try reinstalling: npm install -g klynt",
 	);
 	process.exit(1);

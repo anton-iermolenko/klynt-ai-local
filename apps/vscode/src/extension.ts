@@ -59,7 +59,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	setResponseCompletedPushPreferenceReader(() =>
 		vscode.workspace
-			.getConfiguration(`${ExtensionRegistryInfo.commandPrefix}.pushNotifications`)
+			.getConfiguration("klynt.pushNotifications")
 			.get<boolean>("responseCompleted", false),
 	)
 	context.subscriptions.push({ dispose: () => setResponseCompletedPushPreferenceReader(undefined) })

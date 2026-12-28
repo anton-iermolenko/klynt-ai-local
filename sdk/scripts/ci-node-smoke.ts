@@ -73,10 +73,10 @@ async function packWorkspace(
 }
 
 async function main(): Promise<void> {
-	const packDir = await mkdtemp(join(tmpdir(), "cline-node-smoke-packs-"));
-	const smokeDir = await mkdtemp(join(tmpdir(), "cline-node-smoke-"));
-	const sessionsDir = await mkdtemp(join(tmpdir(), "cline-node-sessions-"));
-	const npmCacheDir = await mkdtemp(join(tmpdir(), "cline-node-npm-cache-"));
+	const packDir = await mkdtemp(join(tmpdir(), "klynt-node-smoke-packs-"));
+	const smokeDir = await mkdtemp(join(tmpdir(), "klynt-node-smoke-"));
+	const sessionsDir = await mkdtemp(join(tmpdir(), "klynt-node-sessions-"));
+	const npmCacheDir = await mkdtemp(join(tmpdir(), "klynt-node-npm-cache-"));
 	const npmEnv = { npm_config_cache: npmCacheDir };
 
 	try {
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
 			join(smokeDir, "package.json"),
 			`${JSON.stringify(
 				{
-					name: "cline-node-smoke",
+					name: "klynt-node-smoke",
 					private: true,
 					type: "module",
 					dependencies: {
