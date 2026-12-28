@@ -7,7 +7,7 @@ Checking out or building Cline does not install or activate anything here.
   non-YOLO defaults. The rules README maps default coverage to its source files
   and explains which local policies remain. Environment guidance is portable
   across hosts, containers, virtual machines, subsystems and remote systems.
-- [Optional `/goal` team cleanup rule](examples/07-goal-resource-cleanup.md)
+- [Optional `/goal` team cleanup rule](goal-team-example/rules/07-goal-team-basics.md)
   for hosts with limited memory. To enable it, copy just this file to
   `~/.klynt/rules/` on the host or container running Cline. It asks workers to
   close private services and coordinators to resolve any leftovers before
