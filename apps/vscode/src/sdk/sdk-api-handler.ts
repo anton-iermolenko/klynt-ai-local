@@ -118,7 +118,8 @@ export function buildSdkProviderConfig(
 	mode: Mode,
 	options?: BuildApiHandlerOptions,
 ): ProviderConfig {
-	const providerId = (mode === "plan" ? configuration.planModeApiProvider : configuration.actModeApiProvider) ?? "openai-compatible"
+	const providerId =
+		(mode === "plan" ? configuration.planModeApiProvider : configuration.actModeApiProvider) ?? "openai-compatible"
 
 	const apiKey = resolveApiKey(providerId, configuration)
 	const modelId = resolveModelId(providerId, mode, configuration)
@@ -172,7 +173,7 @@ export function buildSdkProviderConfig(
 		apiKey: apiKey ?? "",
 		baseUrl,
 		...(headers ? { headers } : {}),
-		// Proxy-aware fetch (see .clinerules/network.md); local model servers get
+		// Proxy-aware fetch (see .klynt/rules/network.md); local model servers get
 		// the variant without undici's idle timeouts.
 		fetch: resolveProviderFetch(sdkProviderId, baseUrl),
 		// (`num_ctx`) on the provider config; without this, standalone callers

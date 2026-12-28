@@ -1,11 +1,11 @@
 ---
-name: cline-plugin
-description: Self-contained guide to designing, building, packaging, and distributing a plugin for any Cline-based agent (CLI, VS Code, Kanban, custom SDK hosts). Covers both single-file plugins and full plugin packages.
+name: klynt-plugin
+description: Self-contained guide to designing, building, packaging, and distributing a plugin for any Klynt-based agent (CLI, VS Code, Kanban, custom SDK hosts). Covers both single-file plugins and full plugin packages.
 ---
 
-# Authoring a Cline Agent Plugin
+# Authoring a Klynt Agent Plugin
 
-A **Cline plugin** is a TypeScript module that extends any agent built on the Cline Core SDK. The same plugin runs in the Cline CLI, the VS Code extension, the Kanban host, and any custom app built on `@cline/core` — write it once, every host gets the new behavior.
+A **Klynt plugin** is a TypeScript module that extends any agent built on the Klynt core SDK. The same plugin runs in the Klynt CLI, the VS Code extension, the Kanban host, and any custom app built on `@cline/core` — write it once, every host gets the new behavior.
 
 A plugin can:
 
@@ -17,7 +17,7 @@ A plugin can:
 A plugin ships in one of two shapes:
 
 1. **Single-file plugin** — one `.ts` file that exports a default plugin object. Drop it in a discovery folder and it's loaded.
-2. **Plugin package** — a directory with `package.json`, npm dependencies, and (optionally) bundled assets like markdown templates. Installable via `cline plugin install`.
+2. **Plugin package** — a directory with `package.json`, npm dependencies, and (optionally) bundled assets like markdown templates. Installable via `klynt plugin install`.
 
 Both shapes use the same plugin API. The package form just adds dependency management and asset bundling.
 
@@ -327,7 +327,7 @@ Multiple builders run in registration order; the output of one is the input of t
 
 ## 8. Automation events — `api.registerAutomationEventType` + `ctx.automation`
 
-Plugins can declare normalized event types and emit them into Cline automation. Hosts that don't have automation enabled simply ignore both — your plugin should feature-detect `ctx.automation`.
+Plugins can declare normalized event types and emit them into Klynt automation. Hosts that don't have automation enabled simply ignore both — your plugin should feature-detect `ctx.automation`.
 
 ```ts
 manifest: { capabilities: ["automationEvents"] },
@@ -366,12 +366,12 @@ The CLI scans these directories on startup:
 - `~/.klynt/plugins/` — user-scoped plugins.
 - The system "Plugins" folder — host-managed installs.
 
-Drop a `.ts` or `.js` file in, run `cline`, done:
+Drop a `.ts` or `.js` file in, run `klynt`, done:
 
 ```bash
 mkdir -p .klynt/plugins
 cp my-plugin.ts .klynt/plugins/
-cline -i "do the thing my plugin enables"
+klynt -i "do the thing my plugin enables"
 ```
 
 ### 9.2 Explicit `extensions: [...]` in SDK config
@@ -416,9 +416,9 @@ config: {
 Or install one with the CLI:
 
 ```bash
-cline plugin install ./path/to/my-plugin-package
-cline plugin install @scope/my-cline-plugin       # from npm
-cline plugin install --git github.com/owner/repo  # from git
+klynt plugin install ./path/to/my-plugin-package
+klynt plugin install @scope/my-klynt-plugin       # from npm
+klynt plugin install --git github.com/owner/repo  # from git
 ```
 
 ---
@@ -429,14 +429,14 @@ This is the full shape for a single-file plugin. Save as `my-plugin.ts`, drop in
 
 ```ts
 /**
- * My Cline Plugin
+ * My Klynt Plugin
  *
  * What it does: <one paragraph, written for users>.
  *
  * CLI usage:
  *   mkdir -p .klynt/plugins
  *   cp my-plugin.ts .klynt/plugins/
- *   cline -i "trigger something the plugin enables"
+ *   klynt -i "trigger something the plugin enables"
  *
  * Direct demo:
  *   ANTHROPIC_API_KEY=sk-... bun run my-plugin.ts
@@ -537,7 +537,7 @@ The package is still just a normal npm package — what makes it a plugin is the
 A typical package looks like:
 
 ```
-my-cline-plugin/
+my-klynt-plugin/
 ├── package.json
 ├── tsconfig.json          (optional — for local typechecking)
 ├── index.ts               (the plugin entry point)
@@ -552,7 +552,7 @@ my-cline-plugin/
 For larger plugins, you can also organize by feature:
 
 ```
-my-cline-plugin/
+my-klynt-plugin/
 ├── package.json
 ├── index.ts
 ├── tools/
@@ -570,7 +570,7 @@ my-cline-plugin/
 
 ```json
 {
-  "name": "my-cline-plugin",
+  "name": "my-klynt-plugin",
   "version": "0.1.0",
   "private": true,
   "description": "What this plugin does, in one sentence.",
@@ -604,8 +604,8 @@ my-cline-plugin/
 
 Field-by-field:
 
-- **`type: "module"`** — required. Cline plugins are ES modules.
-- **`exports`** — points npm consumers at the entry. For TypeScript-source plugins loaded by Cline at runtime, you can export `./index.ts` directly; the loader handles TS.
+- **`type: "module"`** — required. Klynt plugins are ES modules.
+- **`exports`** — points npm consumers at the entry. For TypeScript-source plugins loaded by Klynt at runtime, you can export `./index.ts` directly; the loader handles TS.
 - **`klynt.plugins`** — the discovery contract. An array of entries, each with:
   - `paths` — entry files relative to the package root. For multiple plugin objects from one package, list all entries.
   - `capabilities` — pre-declared capabilities, validated by the loader before importing the entry.
@@ -652,7 +652,7 @@ const InputSchema = z.object({
 });
 
 const plugin: AgentPlugin = {
-  name: "my-cline-plugin",
+  name: "my-klynt-plugin",
   manifest: {
     capabilities: ["tools"],
   },
@@ -700,7 +700,7 @@ This is the only place `import.meta.url` is appropriate in a plugin — locating
 
 ### 11.6 The override pattern (bundled / global / project)
 
-A package can ship default assets and let users override them with their own. The convention used across Cline plugins is a three-tier lookup, last write wins by `name`:
+A package can ship default assets and let users override them with their own. The convention used across Klynt plugins is a three-tier lookup, last write wins by `name`:
 
 1. **bundled** — files inside the plugin package (defaults shipped with the plugin).
 2. **global** — files under `~/.klynt/data/settings/<kind>/` (user overrides).
@@ -772,9 +772,9 @@ Each entry file should `export default` its own plugin object.
 Once the package is on disk, on npm, or in a git repo, users install it with:
 
 ```bash
-cline plugin install ./my-cline-plugin              # local path
-cline plugin install @scope/my-cline-plugin          # npm
-cline plugin install --git github.com/owner/repo     # git
+klynt plugin install ./my-klynt-plugin              # local path
+klynt plugin install @scope/my-klynt-plugin          # npm
+klynt plugin install --git github.com/owner/repo     # git
 ```
 
 The CLI installs into `<workspace>/.klynt/plugins/.installs/` (or `~/.klynt/plugins/.installs/`) and auto-discovers it on the next session.
@@ -825,14 +825,14 @@ This is the fastest way to verify the plugin works end-to-end.
 ```bash
 mkdir -p .klynt/plugins
 cp my-plugin.ts .klynt/plugins/
-cline -i "trigger something that exercises the plugin"
+klynt -i "trigger something that exercises the plugin"
 ```
 
 For packages:
 
 ```bash
-cline plugin install ./my-cline-plugin
-cline -i "..."
+klynt plugin install ./my-klynt-plugin
+klynt -i "..."
 ```
 
 If the plugin fails validation or setup, the CLI prints a clear error and continues without it.
@@ -889,6 +889,6 @@ If the plugin fails validation or setup, the CLI prints a clear error and contin
 - [ ] State that must not leak between concurrent sessions is keyed by `ctx.session?.sessionId`.
 - [ ] (Package) `package.json` has `type: "module"`, `klynt.plugins`, and `@cline/core` as an optional peer dep.
 - [ ] (Package) Bundled assets resolved via `import.meta.url`, not `process.cwd()`.
-- [ ] Smoke test: drop the plugin into `.klynt/plugins/` (or `cline plugin install`), run `cline -i "..."`, watch it work.
+- [ ] Smoke test: drop the plugin into `.klynt/plugins/` (or `klynt plugin install`), run `klynt -i "..."`, watch it work.
 
 When in doubt, write a tiny tool, get it to fire end-to-end, then grow it.

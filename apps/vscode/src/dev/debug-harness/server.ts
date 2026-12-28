@@ -64,6 +64,16 @@ const EXT_INSPECT_PORT = 9230
 // 60s default, so allow more headroom and let it be overridden.
 const LAUNCH_TIMEOUT_MS = Number.parseInt(getArg("--launch-timeout") || "120000", 10)
 const PROJECT_ROOT = path.resolve(__script_dir, "..", "..", "..")
+// The extension's real id is publisher.name from the manifest — the same
+// derivation as ExtensionRegistryInfo.id / getIdeRedirectUri in the extension.
+const EXTENSION_MANIFEST = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf8")) as {
+	name?: string
+	publisher?: string
+}
+const EXTENSION_ID =
+	EXTENSION_MANIFEST.publisher && EXTENSION_MANIFEST.name
+		? `${EXTENSION_MANIFEST.publisher}.${EXTENSION_MANIFEST.name}`
+		: "aiermolenko.klynt"
 const SCREENSHOT_DIR = path.join(os.tmpdir(), "cline-debug")
 const DEFAULT_WORKSPACE = path.join(os.tmpdir(), "cline-debug-workspace")
 const DEFAULT_KLYNT_DIR = path.join(os.homedir(), ".klynt2") // Separate profile from user's ~/.klynt
@@ -1246,7 +1256,7 @@ class DebugHarness {
 		if (!this.app) throw new Error("VSCode not running")
 
 		// Build the URI
-		const extensionId = "saoudrizwan.claude-dev"
+		const extensionId = EXTENSION_ID
 		const scheme = "vscode"
 		const searchParams = new URLSearchParams()
 		if (params.code) searchParams.set("code", params.code)

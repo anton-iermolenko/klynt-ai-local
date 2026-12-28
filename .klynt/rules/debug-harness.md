@@ -5,7 +5,7 @@ HTTP-controlled debugger for the VSCode extension at `src/dev/debug-harness/serv
 ## Quick start
 
 ```bash
-# Build extension first if needed (protos + esbuild):
+# From apps/vscode. Build extension first if needed (protos + esbuild):
 bun run protos && IS_DEV=true bun esbuild.mjs
 
 # Launch (skip-build if already built). Run with node, NOT bun — Playwright's
@@ -40,15 +40,11 @@ The debugee runs with `KLYNT_CAPTURE_BROWSER=1`, which intercepts `openExternal(
 
 ### OAuth testing flow
 
-For **Cline OAuth** (SDK local callback): The SDK starts a local HTTP server, the auth URL
-is captured. To complete: open the captured URL in a real browser (it redirects back to the
-SDK's callback server), OR extract the callback port and `curl http://127.0.0.1:PORT/callback?code=...`.
-
 For **MCP/Provider OAuth** (vscode:// URI): The redirect goes to a vscode:// URI.
 `oauth.simulate_callback` only *builds* the URI — it does not deliver it, and the ESM
 extension host can't `require()` the handler. To actually deliver the callback, call the
 debug-only hook via `ext.evaluate` (with `awaitPromise: true`):
-`globalThis.__clineHandleUri("vscode://saoudrizwan.claude-dev/...?code=...&state=...")`.
+`globalThis.__clineHandleUri("vscode://aiermolenko.klynt/...?code=...&state=...")`.
 It runs the same `SharedUriHandler.handleUri` as VSCode's real URI handler and exists only
 when `KLYNT_CAPTURE_BROWSER` is set (the harness always sets it; never ships in prod).
 For end-to-end MCP OAuth, get a real `code` from the local MCP OAuth test server
@@ -57,19 +53,18 @@ For end-to-end MCP OAuth, get a real `code` from the local MCP OAuth test server
 ## Navigating Views — Use Commands, Not Clicks
 
 Don't try to find/click small sidebar icons. Use VSCode commands via command palette.
-Registered in `src/registry.ts`:
+Registered in `src/registry.ts` (ids derive from the manifest name, so the prefix is `klynt.`):
 
 | Command | View |
 |---------|------|
-| `cline.accountButtonClicked` | Account / sign-in |
-| `cline.historyButtonClicked` | Task history |
-| `cline.settingsButtonClicked` | Settings |
-| `cline.mcpButtonClicked` | MCP servers |
-| `cline.plusButtonClicked` | New task (chat) |
-| `cline.worktreesButtonClicked` | Worktrees |
+| `klynt.plusButtonClicked` | New task (chat) |
+| `klynt.historyButtonClicked` | Task history |
+| `klynt.settingsButtonClicked` | Settings |
+| `klynt.mcpButtonClicked` | MCP servers |
+| `klynt.marketplaceButtonClicked` | Marketplace |
 
 ```bash
-curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.accountButtonClicked"}}'
+curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"klynt.settingsButtonClicked"}}'
 ```
 
 ## Key commands
@@ -97,12 +92,11 @@ All via `POST localhost:19229/api` with `{"method":"...", "params":{...}}`:
 # 1. Launch
 curl localhost:19229/api -d '{"method":"launch","params":{"skipBuild":true}}'
 
-# 2. Open sidebar + dismiss overlays (ALWAYS do this first)
+# 2. Open sidebar
 curl localhost:19229/api -d '{"method":"ui.open_sidebar"}'
-curl localhost:19229/api -d '{"method":"web.evaluate","params":{"expression":"document.querySelectorAll(\".sr-only\").forEach(el => el.parentElement?.click())"}}'
 
 # 3. Navigate to view
-curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.accountButtonClicked"}}'
+curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"klynt.settingsButtonClicked"}}'
 
 # 4. Check captured OAuth URLs if testing auth
 curl localhost:19229/api -d '{"method":"oauth.captured_urls"}'
@@ -113,11 +107,6 @@ curl localhost:19229/api -d '{"method":"ui.screenshot"}'
 
 ## Caveats
 
-- **⚠️ Dismiss promotional overlays FIRST**: On fresh launches, full-screen promo overlays block the sidebar. **Dismiss immediately after `ui.open_sidebar`**, before any other interaction or screenshot. May need to run twice:
-  ```bash
-  curl localhost:19229/api -d '{"method": "ui.open_sidebar"}'
-  curl localhost:19229/api -d '{"method": "web.evaluate", "params": {"expression": "document.querySelectorAll(\".sr-only\").forEach(el => el.parentElement?.click())"}}'
-  ```
 - **Screenshots — don't open the file**: `ui.screenshot` and `ui.sidebar_screenshot` save PNGs to `/tmp/cline-debug/` and return the `{path}`. Use `read_file` on that path to examine screenshots. Running `open <path>` launches Preview.app on macOS which covers the VSCode window.
 - **Scripts count = 0 after launch**: CDP connects after extension host starts, so scripts parsed during startup aren't tracked. Breakpoints still work via sourcemap resolution.
 - **Port 9230**: Extension host inspector. If another VSCode instance uses this port, the harness will fail to connect. Kill other debug instances first.

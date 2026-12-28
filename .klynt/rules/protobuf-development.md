@@ -1,34 +1,34 @@
-# Cline Protobuf Development Guide
+# Klynt Protobuf Development Guide
 
 This guide outlines how to add new gRPC endpoints for communication between the webview (frontend) and the extension host (backend).
 
 ## Overview
 
-Cline uses [Protobuf](https://protobuf.dev/) to define a strongly-typed API, ensuring efficient and type-safe communication. All definitions are in the `/proto` directory. The compiler and plugins are included as project dependencies, so no manual installation is needed.
+Klynt uses [Protobuf](https://protobuf.dev/) to define a strongly-typed API, ensuring efficient and type-safe communication. Feature definitions live in `apps/vscode/proto/klynt/` (one file per feature domain), and host-bridge definitions in `apps/vscode/proto/host/`. The compiler and plugins are included as project dependencies, so no manual installation is needed.
 
 ## Key Concepts & Best Practices
 
--   **File Structure**: Each feature domain should have its own `.proto` file (e.g., `account.proto`, `task.proto`).
+-   **File Structure**: Each feature domain should have its own `.proto` file (e.g., `mcp.proto`, `task.proto`, `ui.proto`).
 -   **Message Design**:
-    -   For simple, single-value data, use the shared types in `proto/common.proto` (e.g., `StringRequest`, `Empty`, `Int64Request`). This promotes consistency.
+    -   For simple, single-value data, use the shared types in `apps/vscode/proto/klynt/common.proto` (e.g., `StringRequest`, `Empty`, `EmptyRequest`, `Int64Request`). This promotes consistency.
     -   For complex data structures, define custom messages within the feature's `.proto` file (see `task.proto` for examples like `NewTaskRequest`).
 -   **Naming Conventions**:
-    -   Services: `PascalCaseService` (e.g., `AccountService`).
-    -   RPCs: `camelCase` (e.g., `accountEmailIdentified`).
+    -   Services: `PascalCaseService` (e.g., `McpService`).
+    -   RPCs: `camelCase` (e.g., `subscribeToMcpServers`).
     -   Messages: `PascalCase` (e.g., `StringRequest`).
--   **Streaming**: For server-to-client streaming, use the `stream` keyword on the response type. See `subscribeToAuthCallback` in `account.proto` for an example.
+-   **Streaming**: For server-to-client streaming, use the `stream` keyword on the response type. See `subscribeToMcpServers` in `mcp.proto` for an example.
 
 ---
 
 ## 4-Step Development Workflow
 
-Here’s how to add a new RPC, using `scrollToSettings` as an example.
+Here’s how to add a new RPC, using `scrollToSettings` as an example. All paths below are relative to `apps/vscode/`.
 
 ### 1. Define the RPC in a `.proto` File
 
-Add your service method to the appropriate file in the `proto/` directory.
+Add your service method to the appropriate file in the `proto/klynt/` directory.
 
-**File: `proto/ui.proto`**
+**File: `proto/klynt/ui.proto`**
 ```proto
 service UiService {
   // ... other RPCs
@@ -40,11 +40,11 @@ Here, we use the common `StringRequest` and `KeyValuePair` types.
 
 ### 2. Compile Definitions
 
-After editing a `.proto` file, regenerate the TypeScript code. From the project root, run:
+After editing a `.proto` file, regenerate the TypeScript code. From `apps/vscode`, run:
 ```bash
 bun run protos
 ```
-This command compiles all `.proto` files and outputs the generated code to `src/generated/` and `src/shared/`. Do not edit these generated files manually.
+This command compiles all `.proto` files and outputs the generated code to `src/generated/` and `src/shared/proto/` (plus the webview gRPC client). Do not edit these generated files manually.
 
 ### 3. Implement the Backend Handler
 
@@ -52,8 +52,8 @@ Create the RPC implementation in the backend. Handlers are located in `src/core/
 
 **File: `src/core/controller/ui/scrollToSettings.ts`**
 ```typescript
+import { KeyValuePair, StringRequest } from "@shared/proto/klynt/common"
 import { Controller } from ".."
-import { StringRequest, KeyValuePair } from "../../../shared/proto/common"
 
 /**
  * Executes a scroll to settings action
@@ -75,8 +75,8 @@ Call the new RPC from a React component in `webview-ui/`. The generated client m
 
 **File: `webview-ui/src/components/browser/BrowserSettingsMenu.tsx`** (Example)
 ```tsx
-import { UiServiceClient } from "../../../services/grpc"
-import { StringRequest } from "../../../../shared/proto/common"
+import { UiServiceClient } from "@/services/grpc-client"
+import { StringRequest } from "@shared/proto/klynt/common"
 
 // ... inside a React component
 const handleMenuClick = async () => {

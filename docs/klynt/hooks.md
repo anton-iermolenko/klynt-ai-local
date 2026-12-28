@@ -1,8 +1,8 @@
-# Cline Hooks Documentation
+# Klynt Hooks Documentation
 
 ## Overview
 
-Cline hooks allow you to execute custom scripts at specific points in the agentic workflow. Hooks can be placed in either:
+Klynt hooks allow you to execute custom scripts at specific points in the agentic workflow. Hooks can be placed in either:
 - **Global hooks directory**: `~/Documents/Klynt/Hooks/` (applies to all workspaces)
 - **Workspace hooks directory**: `.klynt/hooks/` (applies to the workspace the repo is part of)
 
@@ -10,7 +10,7 @@ Hooks run automatically when enabled.
 
 ## Enabling Hooks
 
-1. Open Cline settings in VSCode
+1. Open Klynt settings in VS Code
 2. Navigate to the Feature Settings section
 3. Check the "Enable Hooks" checkbox
 4. Hooks must be executable files (on Unix/Linux/macOS use `chmod +x hookname`)
@@ -68,7 +68,7 @@ Hooks run automatically when enabled.
 
 ## Cross-Platform Hook Format
 
-Cline uses a git-style approach for hooks that works consistently across all platforms:
+Klynt uses a git-style approach for hooks that works consistently across all platforms:
 
 ### Hook Files (All Platforms)
 - **No file extensions**: Hooks are named exactly `PreToolUse` or `PostToolUse` (no `.bat`, `.cmd`, `.sh` etc.)
@@ -78,7 +78,7 @@ Cline uses a git-style approach for hooks that works consistently across all pla
 
 ### How It Works
 
-Like git hooks, Cline executes hook files through a shell that interprets the shebang line:
+Like git hooks, Klynt executes hook files through a shell that interprets the shebang line:
 - On Unix/Linux/macOS: Native shell execution with shebang support
 
 This means:
@@ -298,7 +298,7 @@ echo '{"cancel": false}'
 
 ## Global vs Workspace Hooks
 
-Cline supports two levels of hooks:
+Klynt supports two levels of hooks:
 
 ### Global Hooks
 - **Location**: `~/Documents/Klynt/Hooks/` (macOS/Linux)
@@ -337,7 +337,7 @@ When multiple hooks exist (global and/or workspace):
    chmod +x ~/Documents/Klynt/Hooks/PreToolUse
    ```
 
-3. Enable hooks in Cline settings
+3. Enable hooks in Klynt settings
 
 ### Example: Global + Workspace Hooks
 
@@ -393,7 +393,7 @@ If you have multiple workspace roots, you can place hooks in each root's `.klynt
 - Ensure the "Enable Hooks" setting is checked
 - Verify the hook file is executable (`chmod +x hookname`)
 - Check the hook file has no syntax errors
-- Look for errors in VSCode's Output panel (Cline channel)
+- Look for errors in VSCode's Output panel (Klynt channel)
 
 ### Hook Timing Out
 - Reduce complexity of the hook script

@@ -15,7 +15,7 @@ docs, or comments.
 - `bun run --parallel ...` for parallel tasks
 
 The root `bun.lock` is the single lockfile for the whole workspace, including
-`apps/vscode` and `webview-ui`. There are no per-package npm
+`apps/vscode` and `apps/vscode/webview-ui`. There are no per-package npm
 lockfiles.
 
 ## Node is the runtime — do NOT rewrite these to bun
@@ -41,9 +41,9 @@ runtime/ABI target, not tooling. If unsure, leave it.
 A test file's runner is decided by its import:
 
 - **`import ... from "bun:test"`** → runs under `bun test` (the node-side unit
-  suites + the SDK/model-catalog suites). `scripts/run-bun-unit-tests.ts`
+  suites + the SDK/model-catalog suites). `apps/vscode/scripts/run-bun-unit-tests.ts`
   discovers these by the `bun:test` import and runs one isolated bun process per
-  file. `build-tests.js` excludes them from the integration compile so the
+  file. `apps/vscode/scripts/build-tests.js` excludes them from the integration compile so the
   `bun:test` builtin never reaches Node.
 - **`import ... from "mocha"`** → runs under `@vscode/test-cli` in a real VS Code
   extension host (Node). These exercise the live `vscode` API and cannot run

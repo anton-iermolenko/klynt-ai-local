@@ -6,7 +6,6 @@ This file is the secret sauce for working effectively in this codebase. It captu
 - You discovered something that required reading many files to understand
 - A change touched files you wouldn't have guessed
 - Something worked differently than you expected
-- User explicitly asks to "add this to CLAUDE.md"
 
 **Proactively suggest additions** when any of the above happen—don't wait to be asked.
 
@@ -18,7 +17,7 @@ This file is the secret sauce for working effectively in this codebase. It captu
 - This is a VS Code extension—check `package.json` for available scripts before trying to verify builds (e.g., `bun run compile`, not `bun run build`).
 - When reading a configuration files that users may edit, use `readFileStrippingUtf8Bom`, `readFileSyncStrippingUtf8Bom`, or `stripUtf8Bom` from `@cline/shared/node`. DON'T strip byte order marks of user files handled by tools/passed to models.
 - When creating PRs, contributors should not create changelog-entry files. Maintainers handle release versioning and changelog curation during the release process.
-- When adding new feature flags, see this PR as a reference https://github.com/cline/cline/pull/7566
+- Avoid `as` casts in extension/SDK adapter code. Use explicit conversion functions with tests; the branded types in `apps/vscode/src/sdk/model-catalog/contracts.ts` exist so casts are unnecessary outside parse/compute boundaries.
 - Additional instructions about making requests: @.klynt/rules/network.md
 
 ## Searching the Codebase — Avoiding Build Output
@@ -64,34 +63,9 @@ normal `grep` shows the entire file as context. Use these approaches:
   used to trace minified output back to original source locations.
 
 ## gRPC/Protobuf Communication
-The extension and webview communicate via gRPC-like protocol over VS Code message passing.
+The extension and webview communicate via a gRPC-like protocol over VS Code message passing. Proto definitions live in `apps/vscode/proto/klynt/` (one file per feature domain, plus shared types in `common.proto`), and `bun run protos` from `apps/vscode` regenerates `src/generated/**` and the webview gRPC client after any proto change.
 
-**Proto files live in `proto/`** (e.g., `proto/cline/task.proto`, `proto/cline/ui.proto`)
-- Each feature domain has its own `.proto` file
-- For simple data, use shared types in `proto/cline/common.proto` (`StringRequest`, `Empty`, `Int64Request`)
-- For complex data, define custom messages in the feature's `.proto` file
-- Naming: Services `PascalCaseService`, RPCs `camelCase`, Messages `PascalCase`
-- For streaming responses, use `stream` keyword (see `subscribeToAuthCallback` in `account.proto`)
-
-**Run `bun run protos`** after any proto changes—generates types in:
-- `src/shared/proto/` - Shared type definitions
-- `src/generated/grpc-js/` - Service implementations
-- `src/generated/nice-grpc/` - Promise-based clients
-- `src/generated/hosts/` - Generated handlers
-
-**Adding new enum values** (like a new `ClineSay` type) requires updating conversion mappings in `src/shared/proto-conversions/cline-message.ts`
-
-**Adding new RPC methods** requires:
-- Handler in `src/core/controller/<domain>/`
-- Call from webview via generated client: `UiServiceClient.scrollToSettings(StringRequest.create({ value: "browser" }))`
-
-**Example—the `explain-changes` feature touched:**
-- `proto/cline/task.proto` - Added `ExplainChangesRequest` message and `explainChanges` RPC
-- `proto/cline/ui.proto` - Added `GENERATE_EXPLANATION = 29` to `ClineSay` enum
-- `src/shared/ExtensionMessage.ts` - Added `ClineSayGenerateExplanation` type
-- `src/shared/proto-conversions/cline-message.ts` - Added mapping for new say type
-- `src/core/controller/task/explainChanges.ts` - Handler implementation
-- `webview-ui/src/components/chat/ChatRow.tsx` - UI rendering
+**See @.klynt/rules/protobuf-development.md for the full guide** — file layout, naming conventions, streaming RPCs, the 4-step workflow for adding an RPC, and codegen output paths.
 
 ## Adding New Global State Keys
 Adding a new key to global state requires updates in multiple places. Missing any step causes silent failures.
@@ -109,7 +83,7 @@ Settings plumbing gotcha: if a key is user-toggleable from settings, wire both c
 Missing one path causes a toggle to appear to change in one surface while the backend state stays unchanged.
 
 Webview toggle gotcha: settings changes must also round-trip back in state payloads.
-- Add the field to `UpdateSettingsRequest` in `proto/cline/state.proto` (for webview update requests), then run `bun run protos`
+- Add the field to `UpdateSettingsRequest` in `apps/vscode/proto/klynt/state.proto` (for webview update requests), then run `bun run protos` from `apps/vscode`
 - Include the key in `Controller.getStateToPostToWebview()` (`src/core/controller/index.ts`)
 - Ensure `ExtensionState` and webview defaults include the key (`src/shared/ExtensionMessage.ts`, `webview-ui/src/context/ExtensionStateContext.tsx`)
 If this round-trip wiring is missing, the backend value can update but the toggle in webview appears stuck or reverts.
