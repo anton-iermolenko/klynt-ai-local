@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="555" viewBox="0 0 640 555" role="img" aria-labelledby="title desc" class="klynt-mascot" data-klynt-fan-root="">
   <title id="title">Klynt mascot</title>
-  <desc id="desc">Flat ember robot head with two cream GPU-fan eyes on a base of two stacked ember SSD drives, with an ink mouth.</desc>
+  <desc id="desc">Flat ember robot head with two cream GPU-fan eyes on a plain ember shoulder base, with an ink mouth.</desc>
   <rect x="20" y="24" width="600" height="369.2" rx="90" fill="#FF7A3D"/>
-  <rect x="148" y="356" width="344" height="76" rx="28" fill="#FF7A3D"/>
-  <rect x="188" y="404.6" width="188" height="16" rx="8" fill="#101216"/>
-  <rect x="404" y="403.6" width="44" height="18" rx="9" fill="#FFF4E6"/>
-  <rect x="148" y="446" width="344" height="76" rx="28" fill="#FF7A3D"/>
-  <rect x="188" y="476.0" width="188" height="16" rx="8" fill="#101216"/>
-  <rect x="404" y="475.0" width="44" height="18" rx="9" fill="#FFF4E6"/>
+  <rect x="181.5" y="370" width="276.9" height="161" rx="62" fill="#FF7A3D"/>
   <g class="klynt-fan klynt-fan--left" data-klynt-fan="left">
       <circle cx="158.5" cy="208.6" r="92.3" fill="#FFF4E6"/>
       <g class="klynt-fan-rotor">
