@@ -151,9 +151,12 @@ describe("fresh evidence recovery", () => {
 		expect(noteText(output)).not.toContain("\uFFFD");
 	});
 	it("retrieves the full inventory on demand beyond the bounded source index", async () => {
-		const canonical = Array.from({ length: 30 }, (_, i) =>
-			read("r" + i, "/input-" + i + ".md", "Reviewed input"),
-		).flat();
+		const canonical = [
+			...Array.from({ length: 30 }, (_, i) =>
+				read("r" + i, "/input-" + i + ".md", "Reviewed input"),
+			).flat(),
+			summary(),
+		];
 		const inventory = formatFileInventory(canonical);
 		expect(inventory).toContain("/input-0.md");
 		expect(inventory).toContain("/input-29.md");

@@ -146,6 +146,19 @@ export function hasCompactedContext(messages: readonly Message[]): boolean {
 		);
 	});
 }
+
+/**
+ * Messages folded into compaction: the canonical prefix up to and including
+ * the newest compaction marker. Rounds after that marker are still verbatim in
+ * the model window, so they need no retrieval index.
+ */
+function compactedScope(messages: readonly Message[]): Message[] {
+	let boundary = -1;
+	messages.forEach((message, index) => {
+		if (hasCompactedContext([message])) boundary = index;
+	});
+	return boundary < 0 ? [] : messages.slice(0, boundary + 1);
+}
 function storedMemory(messages: readonly Message[]): ContextMemory | undefined {
 	for (const message of messages) {
 		const value = metadata(message).contextMemory as
@@ -387,9 +400,12 @@ export function formatEvidenceHistory(messages: readonly Message[]): string {
 
 /** Full recognized file activity with per-file access metadata, retrieved only on explicit demand. */
 export function formatFileInventory(messages: readonly Message[]): string {
-	const files = extractFileOps([...messages]);
+	// Only activity folded into compaction is listed; rounds still verbatim in
+	// the model window need no retrieval index.
+	const scoped = compactedScope(messages);
+	const files = extractFileOps(scoped);
 	const access = new Map<string, FileAccessRecord>();
-	for (const record of extractFileAccess([...messages])) access.set(record.path, record);
+	for (const record of extractFileAccess(scoped)) access.set(record.path, record);
 	// Summary metadata carries paths without access metadata; keep it as a floor.
 	for (const path of files.readFiles) {
 		if (!access.has(path)) access.set(path, { path, lastOp: "read", ops: ["read"] });

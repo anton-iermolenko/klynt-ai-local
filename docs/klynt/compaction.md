@@ -201,7 +201,8 @@ ranges:
 - `klynt://history/files.txt` — recognized file inventory from the
   canonical activity and saved summary metadata. Each entry carries the path,
   the last access timestamp, the last operation kind (`read`, `edit`, `create`,
-  `attach`) and every observed operation kind.
+  `attach`) and every observed operation kind. Only activity folded into
+  compaction is listed; rounds still verbatim in context are not.
 
 These resources aid targeted source checks; they are not a complete
 cross-session search service, and a recorded hash describes a past result
