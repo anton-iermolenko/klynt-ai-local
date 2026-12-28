@@ -38,7 +38,8 @@ export function resolveClientSessionSource(
 	if (identity.includes("cline-platform")) {
 		return SessionSource.WEB;
 	}
-	if (identity.includes("cline-cli") || identity.includes("cline-acp")) {
+	// `cline-cli` is the pre-rebrand identity persisted in older session history.
+	if (identity.includes("klynt-cli") || identity.includes("cline-cli") || identity.includes("cline-acp")) {
 		return SessionSource.CLI;
 	}
 	if (identity.includes("cline-sdk") || identity.includes("cline-core")) {

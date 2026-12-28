@@ -196,15 +196,15 @@ describe("hub launcher identity", () => {
 	it("stamps the launcher onto a daemon environment without overriding an embedding host", () => {
 		const stamped = withHubLauncherIdentity(
 			{ PATH: "/usr/bin" },
-			{ client: "cline-cli", version: "3.0.72" },
+			{ client: "klynt-cli", version: "3.0.72" },
 		);
 		expect(stamped).toEqual({
 			PATH: "/usr/bin",
-			KLYNT_HUB_LAUNCHER_CLIENT: "cline-cli",
+			KLYNT_HUB_LAUNCHER_CLIENT: "klynt-cli",
 			KLYNT_HUB_LAUNCHER_VERSION: "3.0.72",
 			KLYNT_HUB_LAUNCHER_TRANSPORT: "local",
 		});
-		// The desktop app runs `cline-cli hub ensure`; the CLI process that
+		// The desktop app runs `klynt-cli hub ensure`; the CLI process that
 		// actually spawns the daemon must not replace the desktop's stamp.
 		const preserved = withHubLauncherIdentity(stamped, {
 			client: "cline-desktop",
@@ -215,7 +215,7 @@ describe("hub launcher identity", () => {
 		// version filled in next to its name.
 		const clientOnly = withHubLauncherIdentity(
 			{ KLYNT_HUB_LAUNCHER_CLIENT: "cline-desktop" },
-			{ client: "cline-cli", version: "3.0.72" },
+			{ client: "klynt-cli", version: "3.0.72" },
 		);
 		expect(clientOnly).toEqual({ KLYNT_HUB_LAUNCHER_CLIENT: "cline-desktop" });
 		expect(withHubLauncherIdentity({ A: "1" }, undefined)).toEqual({ A: "1" });
@@ -239,9 +239,9 @@ describe("hub launcher identity", () => {
 		expect(env).toEqual({ PATH: "/usr/bin" });
 		// A hub started by a command inside that session records itself.
 		expect(
-			withHubLauncherIdentity(env, { client: "cline-cli", version: "3.0.72" })
+			withHubLauncherIdentity(env, { client: "klynt-cli", version: "3.0.72" })
 				.KLYNT_HUB_LAUNCHER_CLIENT,
-		).toBe("cline-cli");
+		).toBe("klynt-cli");
 		expect(claimHubLauncherIdentity({})).toBeUndefined();
 	});
 
@@ -256,9 +256,9 @@ describe("hub launcher identity", () => {
 		).toEqual({ client: "cline-desktop", version: "0.0.46", transport: "ssh" });
 		expect(
 			readHubLauncherIdentity({
-				KLYNT_HUB_LAUNCHER_CLIENT: "cline-cli",
+				KLYNT_HUB_LAUNCHER_CLIENT: "klynt-cli",
 				KLYNT_HUB_LAUNCHER_TRANSPORT: "carrier-pigeon",
 			}),
-		).toEqual({ client: "cline-cli" });
+		).toEqual({ client: "klynt-cli" });
 	});
 });

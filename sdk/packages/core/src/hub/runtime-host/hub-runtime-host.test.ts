@@ -110,7 +110,7 @@ describe("HubRuntimeHost", () => {
 			localRuntime: {
 				extensionContext: {
 					client: {
-						name: "cline-cli",
+						name: "klynt-cli",
 						version: "3.0.38",
 						platform: "cli",
 						platformVersion: "3.0.38",
@@ -159,7 +159,7 @@ describe("HubRuntimeHost", () => {
 			}),
 			runtimeOptions: {
 				clientContext: {
-					name: "cline-cli",
+					name: "klynt-cli",
 					version: "3.0.38",
 					platform: "cli",
 					platformVersion: "3.0.38",

@@ -10,7 +10,7 @@ import type {
  */
 export type ClientName =
 	| "cline-vscode"
-	| "cline-cli"
+	| "klynt-cli"
 	| "cline-sdk"
 	| "cline-kanban"
 	| "cline-acp"
@@ -21,7 +21,7 @@ export type ClientName =
  * Identity of the calling client and host surface.
  */
 export interface ClientContext {
-	/** Client type emitted to Cline request headers, e.g. "VSCode Extension", "cline-cli", "cline-sdk" */
+	/** Client type emitted to Cline request headers, e.g. "VSCode Extension", "klynt-cli", "cline-sdk" */
 	name: ClientName;
 	/** Cline client/extension semver string, e.g. "3.12.0" */
 	version?: string;

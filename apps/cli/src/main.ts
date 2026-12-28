@@ -131,7 +131,7 @@ function writePromptArgError(args: string[]): void {
 }
 
 export async function runCli(): Promise<void> {
-	registerClineClientIdentity("cline-cli");
+	registerClineClientIdentity("klynt-cli");
 	installStreamErrorGuards();
 	autoUpdateOnStartup();
 
@@ -1042,7 +1042,7 @@ export async function runCli(): Promise<void> {
 			workspaceRoot,
 			extensionContext: {
 				client: {
-					name: "cline-cli",
+					name: "klynt-cli",
 					version: cliBuildInfo.version,
 					platform: "cli",
 					platformVersion: cliBuildInfo.version,

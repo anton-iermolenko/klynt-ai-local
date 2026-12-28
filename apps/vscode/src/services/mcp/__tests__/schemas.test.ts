@@ -101,7 +101,7 @@ describe("McpSettingsSchema", () => {
 		})
 
 		it("preserves metadata field from CLI-authored nested format", () => {
-			const metadata = { addedBy: "cline-cli", version: "1.2.3" }
+			const metadata = { addedBy: "klynt-cli", version: "1.2.3" }
 			const input = {
 				mcpServers: {
 					myServer: {

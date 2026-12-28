@@ -99,7 +99,7 @@ export async function runZen(
 			enableTeams: false,
 			autoApproveTools: true,
 			toolExecutors: ["submit"],
-			source: "cline-cli-zen",
+			source: "klynt-cli-zen",
 			interactive: false,
 			logger: config.loggerConfig,
 		};

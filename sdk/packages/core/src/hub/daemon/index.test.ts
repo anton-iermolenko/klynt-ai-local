@@ -134,7 +134,7 @@ vi.mock("@cline/shared", () => ({
 	},
 	resolveClineBuildEnv: () => "production",
 	withResolvedClineBuildEnv: (env: NodeJS.ProcessEnv) => env,
-	getClineClientIdentity: () => ({ name: "cline-cli", version: "0.0.0" }),
+	getClineClientIdentity: () => ({ name: "klynt-cli", version: "0.0.0" }),
 	withHubLauncherIdentity: (
 		env: NodeJS.ProcessEnv,
 		identity?: { client: string; version?: string; transport?: string },

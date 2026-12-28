@@ -136,7 +136,7 @@ The second argument carries everything the host knows about the current session.
 
 ```ts
 ctx.session?.sessionId       // string — stable core session id
-ctx.client?.name             // host: "cline-cli", "cline-vscode", etc.
+ctx.client?.name             // host: "klynt-cli", "cline-vscode", etc.
 ctx.user                     // authenticated user/org info, when available
 ctx.workspaceInfo            // { rootPath, hint, latestGitBranchName,
                              //   latestGitCommitHash, associatedRemoteUrls }
