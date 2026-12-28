@@ -1,9 +1,20 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ProviderConfig } from "@cline/llms";
-import { hasLocalInferenceTokenCounter } from "@cline/shared";
+import { toGatewayModelCapabilities } from "@cline/llms";
+import {
+	hasLocalInferenceTokenCounter,
+	type ModelInfo,
+	modelSupportsImageInput,
+	modelSupportsToolCalling,
+} from "@cline/shared";
 import { describe, expect, it } from "vitest";
+import { ProviderSettingsManager } from "../storage/provider-settings-manager";
 import {
 	discoverLocalInferenceModels,
 	getLocalModelDefaults,
+	localInferenceModelInfo,
 } from "./local-inference-discovery";
 
 describe.each([
@@ -84,5 +95,83 @@ describe.each(["seppia", "omlx"])("%s native model discovery", (providerId) => {
 			});
 			expect(models.fixture.capabilities).toContain("images");
 		} else expect(defaults.supportsVision).toBeUndefined();
+	});
+});
+describe("capability projection", () => {
+	it("keeps every capability enabled while it is unset (Server default / unknown)", () => {
+		// The discovery baseline for a model whose server declares nothing:
+		// a fabricated "streaming" list is scaffolding, not an authoritative
+		// catalog, and must not read as a denial at any capability gate.
+		const previous: ModelInfo = { id: "fixture", capabilities: ["streaming"] };
+		const unknown = localInferenceModelInfo("fixture", {}, previous);
+		expect(unknown.capabilities).toEqual(
+			expect.arrayContaining(["streaming", "images", "tools", "reasoning"]),
+		);
+		expect(modelSupportsToolCalling(unknown)).toBe(true);
+		expect(modelSupportsImageInput(unknown)).toBe(true);
+		const gateway = toGatewayModelCapabilities(unknown.capabilities);
+		expect(gateway).toEqual(
+			expect.arrayContaining(["text", "images", "tools", "reasoning"]),
+		);
+
+		// A profile saved before any discovery ran keeps the same fail-open
+		// state instead of collapsing to an empty tool-less list.
+		const fresh = localInferenceModelInfo("fixture", {});
+		expect(modelSupportsToolCalling(fresh)).toBe(true);
+		expect(modelSupportsImageInput(fresh)).toBe(true);
+
+		// An explicit "Unsupported" (saved override or server-declared denial)
+		// stays authoritative and revokes exactly that capability.
+		const noTools = localInferenceModelInfo(
+			"fixture",
+			{ supportsTools: false },
+			previous,
+		);
+		expect(modelSupportsToolCalling(noTools)).toBe(false);
+		expect(modelSupportsImageInput(noTools)).toBe(true);
+		const noVision = localInferenceModelInfo(
+			"fixture",
+			{ supportsVision: false },
+			previous,
+		);
+		expect(modelSupportsImageInput(noVision)).toBe(false);
+		expect(modelSupportsToolCalling(noVision)).toBe(true);
+		const noReasoning = localInferenceModelInfo(
+			"fixture",
+			{ supportsReasoning: false },
+			previous,
+		);
+		expect(toGatewayModelCapabilities(noReasoning.capabilities)).not.toContain(
+			"reasoning",
+		);
+		expect(toGatewayModelCapabilities(noVision.capabilities)).not.toContain(
+			"images",
+		);
+	});
+
+	it("projects a saved profile without capability declarations into fail-open runtime metadata", () => {
+		const dir = mkdtempSync(join(tmpdir(), "klynt-unknown-capabilities-"));
+		try {
+			const manager = new ProviderSettingsManager({
+				filePath: join(dir, "providers.json"),
+			});
+			// The settings form's "Server default / unknown" state: a saved
+			// profile exists, but no capability booleans were ever set.
+			manager.saveProviderSettings({
+				provider: "openai-compatible",
+				model: "fixture",
+				baseUrl: "http://fixture/v1",
+				localInference: { contextWindow: 32000, maxOutputTokens: 4000 },
+			});
+			const model =
+				manager.getProviderConfig("openai-compatible")?.knownModels?.fixture;
+			expect(modelSupportsToolCalling(model ?? {})).toBe(true);
+			expect(modelSupportsImageInput(model ?? {})).toBe(true);
+			expect(toGatewayModelCapabilities(model?.capabilities)).toEqual(
+				expect.arrayContaining(["text", "images", "tools", "reasoning"]),
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

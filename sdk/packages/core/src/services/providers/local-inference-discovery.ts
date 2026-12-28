@@ -407,13 +407,23 @@ export function localInferenceModelInfo(
 	const capabilities = new Set<NonNullable<ModelInfo["capabilities"]>[number]>(
 		previous?.capabilities ?? ["streaming"],
 	);
+	// Every capability flag fails open, and the lists projected here are
+	// Klynt's own scaffolding, not an authoritative catalog: the "streaming"
+	// baseline is fabricated by discovery, and a populated list missing a
+	// capability reads as an authoritative denial at the runtime gates
+	// (#13463 pattern for tools; the images and reasoning gates apply the
+	// same populated-list-is-authoritative rule). An unset flag is the
+	// settings form's "Server default / unknown" state and must not declare
+	// the model tool-less, text-only or non-reasoning; only an explicit
+	// `false` ("Unsupported", or a server-declared denial) revokes a
+	// capability.
 	for (const [flag, capability] of [
 		["supportsVision", "images"],
 		["supportsTools", "tools"],
 		["supportsReasoning", "reasoning"],
 	] as const) {
-		if (settings[flag] === true) capabilities.add(capability);
 		if (settings[flag] === false) capabilities.delete(capability);
+		else capabilities.add(capability);
 	}
 	return {
 		...previous,
