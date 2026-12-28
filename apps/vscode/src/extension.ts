@@ -40,7 +40,7 @@ import {
 import { DIFF_VIEW_URI_SCHEME, diffContentProvider } from "./hosts/vscode/VscodeDiffContentProvider"
 import { VscodeWebviewProvider } from "./hosts/vscode/VscodeWebviewProvider"
 import { ExtensionRegistryInfo } from "./registry"
-import { LG_TASK_URI_PATH, SharedUriHandler, TASK_URI_PATH } from "./services/uri/SharedUriHandler"
+import { SharedUriHandler, TASK_URI_PATH } from "./services/uri/SharedUriHandler"
 import { ShowMessageType } from "./shared/proto/host/window"
 import { fileExistsAtPath } from "./utils/fs"
 
@@ -58,9 +58,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	setupHostProvider(context)
 
 	setResponseCompletedPushPreferenceReader(() =>
-		vscode.workspace
-			.getConfiguration("klynt.pushNotifications")
-			.get<boolean>("responseCompleted", false),
+		vscode.workspace.getConfiguration("klynt.pushNotifications").get<boolean>("responseCompleted", false),
 	)
 	context.subscriptions.push({ dispose: () => setResponseCompletedPushPreferenceReader(undefined) })
 
@@ -133,7 +131,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	const handleUri = async (uri: vscode.Uri) => {
 		const url = decodeURIComponent(uri.toString())
 		const uriPath = getUriPath(url)
-		const isTaskUri = uriPath === TASK_URI_PATH || uriPath === LG_TASK_URI_PATH
+		const isTaskUri = uriPath === TASK_URI_PATH
 
 		if (isTaskUri) {
 			await openClineSidebarForTaskUri()
@@ -462,7 +460,6 @@ ${ctx.cellJson || "{}"}
 			abortCommitGeneration()
 		}),
 	)
-
 
 	Logger.log(`[Klynt] extension activated in ${performance.now() - activationStartTime} ms`)
 
