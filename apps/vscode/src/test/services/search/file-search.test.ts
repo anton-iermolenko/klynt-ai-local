@@ -216,13 +216,13 @@ describe("File Search", () => {
 		})
 
 		it("normalizes platform separators in ripgrep results to forward slashes", async () => {
-			// On Windows `path.relative` yields `cline\evals\README.md`; the webview,
+			// On Windows `path.relative` yields `klynt\evals\README.md`; the webview,
 			// the open-tabs dedupe and stored mentions all assume `/` (CLINE-731).
 			// Built with `path.sep` so the conversion is exercised on Windows CI and
 			// the test stays a valid no-op on POSIX.
 			const mockStdout = new Readable({
 				read() {
-					this.push(`/workspace/${["cline", "evals", "README.md"].join(path.sep)}\n`)
+					this.push(`/workspace/${["klynt", "evals", "README.md"].join(path.sep)}\n`)
 					this.push(null)
 				},
 			})
@@ -247,10 +247,10 @@ describe("File Search", () => {
 
 			const paths = result.map((item) => item.path)
 			should(paths.some((p) => p.includes("\\"))).be.false()
-			should(paths).containEql("cline/evals/README.md")
-			should(paths).containEql("cline/evals")
-			should(paths).containEql("cline")
-			should(result.find((item) => item.path === "cline/evals/README.md")).have.property("label", "README.md")
+			should(paths).containEql("klynt/evals/README.md")
+			should(paths).containEql("klynt/evals")
+			should(paths).containEql("klynt")
+			should(result.find((item) => item.path === "klynt/evals/README.md")).have.property("label", "README.md")
 		})
 
 		it("falls back to a system ripgrep when the bundled binary path is missing", async () => {
@@ -343,7 +343,7 @@ describe("File Search", () => {
 
 		it("normalizes platform separators in host-index results and dedupes them against open tabs", async () => {
 			// Native hosts may relativize paths with their own separator, so on Windows every
-			// nested item arrives as `cline\sdk\README.md`. The webview then shows
+			// nested item arrives as `klynt\sdk\README.md`. The webview then shows
 			// only the label for such paths (every README rendered as "/README.md"),
 			// and the open-tabs dedupe, which already normalizes to `/`, misses them.
 			// Built with `path.sep` so the conversion is exercised on Windows CI and
@@ -352,30 +352,30 @@ describe("File Search", () => {
 			const hostResponse = SearchWorkspaceItemsResponse.create({
 				items: [
 					{
-						path: hostPath("cline", "sdk", "README.md"),
+						path: hostPath("klynt", "sdk", "README.md"),
 						type: SearchWorkspaceItemsRequest_SearchItemType.FILE,
 						label: "README.md",
 					},
 					{
-						path: hostPath("cline", "evals", "README.md"),
+						path: hostPath("klynt", "evals", "README.md"),
 						type: SearchWorkspaceItemsRequest_SearchItemType.FILE,
 						label: "README.md",
 					},
-					{ path: hostPath("cline", "evals"), type: SearchWorkspaceItemsRequest_SearchItemType.FOLDER, label: "evals" },
+					{ path: hostPath("klynt", "evals"), type: SearchWorkspaceItemsRequest_SearchItemType.FOLDER, label: "evals" },
 				],
 			})
 			sandbox.stub(HostProvider.workspace, "searchWorkspaceItems").resolves(hostResponse)
-			sandbox.stub(HostProvider.window, "getOpenTabs").resolves({ paths: ["/workspace/cline/sdk/README.md"] } as any)
+			sandbox.stub(HostProvider.window, "getOpenTabs").resolves({ paths: ["/workspace/klynt/sdk/README.md"] } as any)
 
 			const result = await fileSearch.searchWorkspaceFiles("", "/workspace", 20)
 
 			should(result.source).equal("host_index")
 			const paths = result.items.map((item) => item.path)
 			should(paths.some((p) => p.includes("\\"))).be.false()
-			should(paths.filter((p) => p === "cline/sdk/README.md")).have.length(1)
-			should(paths).containEql("cline/evals/README.md")
-			should(paths.filter((p) => p === "cline/evals")).have.length(1)
-			should(paths).containEql("cline")
+			should(paths.filter((p) => p === "klynt/sdk/README.md")).have.length(1)
+			should(paths).containEql("klynt/evals/README.md")
+			should(paths.filter((p) => p === "klynt/evals")).have.length(1)
+			should(paths).containEql("klynt")
 		})
 
 		it.skipIf(process.platform === "win32")("keeps literal backslashes in POSIX filenames", async () => {
