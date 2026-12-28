@@ -45,6 +45,16 @@ const summary = (): MessageWithMetadata => ({
 		userRunSpan: 2,
 	},
 });
+const summaryWrapped = (): MessageWithMetadata => ({
+	id: "summary",
+	role: "user",
+	content: `<contextSummary formatVersion="2" order="oldestFirst">\nContext summary: finish the immediate work.\n</contextSummary>`,
+	metadata: {
+		kind: "compaction_summary",
+		displayRole: "system",
+		userRunSpan: 2,
+	},
+});
 function read(
 	id: string,
 	path: string,
@@ -193,7 +203,7 @@ describe("fresh evidence recovery", () => {
 			...read("r7", "/live/g.ts", "g", undefined, 7000),
 		];
 		const once = withContextRecovery(
-			attachContextMemory([summary()], canonical),
+			attachContextMemory([summaryWrapped()], canonical),
 			canonical,
 		);
 		const text = (m: MessageWithMetadata) =>
@@ -210,6 +220,10 @@ describe("fresh evidence recovery", () => {
 		expect(first).not.toContain("/live/g.ts");
 		expect(first.indexOf("Context summary:")).toBeLessThan(
 			first.indexOf("<fileActivity>"),
+		);
+		// The tasting lives inside the compacted-history wrapper, after the history.
+		expect(first.indexOf("</fileActivity>")).toBeLessThan(
+			first.lastIndexOf("</contextSummary>"),
 		);
 		const twice = withContextRecovery(once, canonical);
 		expect(text(twice[0]).match(/<fileActivity>/g)).toHaveLength(1);

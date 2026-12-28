@@ -462,6 +462,55 @@ export function formatFileInventory(messages: readonly Message[]): string {
 }
 
 /** Enrich the existing summary; never append a synthetic user turn after tools. */
+/**
+ * The activity tasting belongs inside the compacted-history wrapper, after the
+ * history itself; a wrapper-less summary just gets the block appended.
+ */
+function nestTail(
+	bounded: string,
+	content: Message["content"],
+	tail: string,
+): Message["content"] {
+	if (!tail) {
+		return typeof content === "string"
+			? bounded + "\n" + content
+			: [{ type: "text" as const, text: bounded }, ...content];
+	}
+	const place = (text: string): string => {
+		const closing = text.lastIndexOf("</contextSummary>");
+		return closing < 0
+			? text + "\n" + tail
+			: text.slice(0, closing) + tail + "\n" + text.slice(closing);
+	};
+	if (typeof content === "string") return bounded + "\n" + place(content);
+	let index = -1;
+	for (let i = content.length - 1; i >= 0; i -= 1) {
+		const block = content[i];
+		if (
+			block.type === "text" &&
+			(block as { text: string }).text.includes("</contextSummary>")
+		) {
+			index = i;
+			break;
+		}
+	}
+	if (index < 0) {
+		return [
+			{ type: "text" as const, text: bounded },
+			...content,
+			{ type: "text" as const, text: tail },
+		];
+	}
+	return [
+		{ type: "text" as const, text: bounded },
+		...content.map((block, i) =>
+			i === index && block.type === "text"
+				? { ...block, text: place((block as { text: string }).text) }
+				: block,
+		),
+	];
+}
+
 export function withContextRecovery(
 	messages: Message[],
 	canonical?: readonly Message[],
@@ -495,7 +544,7 @@ export function withContextRecovery(
 		[
 			"<contextContinuity>",
 			"Generated context from the SAME conversation, not a new user request. Continue remaining work. Completed edits and checks stay completed unless invalidated. Use retained evidence; retrieve only a missing or changed detail.",
-			`All user inputs in this conversation (requests and clarification answers): ${USER_HISTORY_URI}. Previously consulted sources with line ranges and observed result hashes: ${EVIDENCE_HISTORY_URI}. Later messages take precedence.`,
+			`All user inputs in this conversation (requests and clarification answers): ${USER_HISTORY_URI}. Active index of every source consulted so far, including reads still in the current window, with line ranges and observed result hashes: ${EVIDENCE_HISTORY_URI}. Later messages take precedence.`,
 			...recent.map((v) => {
 				const points = Array.from(v.text);
 				const originalChars = originalInputChars(v);
@@ -525,13 +574,6 @@ export function withContextRecovery(
 	if (Buffer.byteLength(bounded) > headLimit)
 		bounded = `<contextContinuity>Generated context from the SAME conversation, not a new user request. Continue remaining work. All user inputs: ${USER_HISTORY_URI}. Consulted sources: ${EVIDENCE_HISTORY_URI}.</contextContinuity>`;
 	const summary = clean[index];
-	const content =
-		typeof summary.content === "string"
-			? bounded + "\n" + summary.content + (tail ? "\n" + tail : "")
-			: [
-					{ type: "text" as const, text: bounded },
-					...summary.content,
-					...(tail ? [{ type: "text" as const, text: tail }] : []),
-				];
+	const content = nestTail(bounded, summary.content, tail);
 	return clean.map((m, i) => (i === index ? { ...m, content } : m));
 }

@@ -196,13 +196,15 @@ ranges:
 
 - `klynt://history/user-inputs.txt` — retained human requests and clarification
   answers.
-- `klynt://history/evidence.txt` — previously consulted source references,
-  ranges and result hashes.
+- `klynt://history/evidence.txt` — active index of every source consulted so
+  far, including reads still in the current window: ranges and result hashes.
 - `klynt://history/files.txt` — recognized file inventory from the
   canonical activity and saved summary metadata. Each entry carries the path,
   the last access timestamp, the last operation kind (`read`, `edit`, `create`,
   `attach`) and every observed operation kind. Only activity folded into
-  compaction is listed; rounds still verbatim in context are not.
+  compaction is listed; rounds still verbatim in context are not. The five
+  newest entries are nested inside the compacted-history summary wrapper,
+  after the history itself.
 
 These resources aid targeted source checks; they are not a complete
 cross-session search service, and a recorded hash describes a past result
