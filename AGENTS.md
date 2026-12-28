@@ -1,43 +1,71 @@
-This is the **Klynt** monorepo. Klynt is a local-first derivative of Cline, originally created by Cline Bot Inc. and contributors. Toolchain is **Bun 1.4.2** (package manager + task runner) with **Node >=22** as the runtime. Do not use npm/yarn/pnpm.
+This is the **Klynt** monorepo: workspace guidance for agents working here. It reflects the current state of the fork and the owner's intent; where it disagrees with conversation memory or older notes, this file and the docs it links are authoritative.
 
-Don't add `.changeset/` files or other per-PR changelog entries; changesets aren't used here. Release notes are written into the relevant `CHANGELOG.md` at release time.
+## What Klynt is
 
-## Cloud Agent Instructions
+Klynt is a local-first coding agent for the terminal and VS Code, maintained by the owner as a personal derivative of Cline, originally created by Cline Bot Inc. and contributors. Product intent:
 
-### Klynt CLI
+- **Local AI first, no accounts.** Klynt ships a fixed catalog of 10 built-in local and self-hosted providers (default `openai-compatible`); the user connects the model endpoint they already run. There is no Cline account, sign-in, credits or hosted billing, and no clients for Cline-hosted account, telemetry or remote-configuration services — the model endpoint is the only service Klynt requires. Details: `docs/klynt/differences.md`.
+- **Long execution, done right.** Background commands, stable tracked-diff edits, checkpoints and undo, always-on agentic history compaction, selective reads into context, and goal-oriented multi-role workflows (`/goal`). The current pitch lives in `README.md`; keep it in sync with the implementation.
+- **Solo-maintainer distribution.** The CLI installs through the owner's Homebrew tap (`brew install anton-iermolenko/repack/klynt`); the VS Code extension ships as a VSIX from GitHub Releases on `anton-iermolenko/klynt-ai-local`, not the Marketplace.
+- **GitHub-only community and security channels.** Bugs and features go through issues on the fork; security reports through the fork's private vulnerability reporting; the CoC and security contact is the maintainer on GitHub (@anton-iermolenko). See `SECURITY.md` and `CODE_OF_CONDUCT.md`.
+- **Attribution stays.** Legal attribution to Cline Bot Inc. is retained in `README.md` (Credits and license), `NOTICE` and `LICENSE`. Never remove or weaken it.
+
+## Klynt identity policy
+
+The rebrand moved user-visible surfaces to Klynt and intentionally kept internal compatibility identifiers:
+
+- **Klynt (user-visible):** product name in UI, docs and releases; the `~/.klynt` config root; `KLYNT_*` environment variables; the `klynt` binary and commands; release manifests. Authoritative references: `docs/klynt/configuration.md` and `docs/klynt/cli-flags.md`.
+- **Intentionally still Cline:** `@cline/*` package scopes and the `apps/cline-hub` directory/package; protobuf/gRPC wire names (`cline_version`, `ClineRulesToggles`, `proto/cline/**`); VS Code `cline.*` command/config IDs and upstream extension ids; hub/connector/ACP compatibility ids; tracked `.clinerules` dev docs. The full allowlist with rationale is `local/notes/task_0112-rebrand-allowlist.md`: do not "fix" allowlisted items, and treat any non-allowlisted `.cline`/`.clinerules`/`CLINE_*`/legacy-storage-key hit as a regression. Run that note's audit command after upstream merges and identity work.
+- Release tooling enforces the identity: `local/release.py` and `local/test_release.py` require Klynt product metadata and the synced pitch in release manifests.
+- When merging from `upstream`, preserve attribution files and allowlisted wire compatibility, then re-run the identity audit before integrating.
+
+## Toolchain
+
+**Bun 1.4.2** (package manager + task runner) with **Node >=22** as the runtime. Do not use npm/yarn/pnpm. Don't add `.changeset/` files or other per-PR changelog entries; changesets aren't used here. Release notes are written into the relevant `CHANGELOG.md` at release time.
+
+## Klynt CLI
+
 - Run from source: `bun run cli` (interactive: `bun run cli -i`; one-shot: append a prompt). This resolves to `apps/cli` and **auto-spawns the `@cline/cline-hub` daemon** — you do not start the hub separately.
 - Inspect local health with `bun run cli doctor`; `bun run cli version` prints the version.
-- An actual agent turn requires a configured local model endpoint. The default provider is `openai-compatible` (for example an Ollama, LM Studio, llama.cpp, vLLM or OpenAI-compatible server); configure it with `bun run cli auth` or edit `~/.klynt/data/settings/providers.json`; see `apps/cli/README.md`.
+- An actual agent turn requires a configured model endpoint. The default provider is `openai-compatible` (for example an Ollama, LM Studio, llama.cpp, vLLM or OpenAI-compatible server); configure it with `bun run cli auth` or edit `~/.klynt/data/settings/providers.json`; see `apps/cli/README.md`.
+- Never let tests or smoke runs touch real user state: point `KLYNT_DIR` at a fresh temporary directory (see Local integration workflow).
 
-### Build / Lint / test
-- SDK packages (`@cline/shared|llms|agents|core|sdk`) resolve each other through compiled `dist/` (their `exports` point only at `dist/`, with no `development` source condition). You **must** run `bun run build:sdk` after changing SDK dependencies/source before running the CLI or SDK tests, otherwise imports fail with missing `@cline/*` / missing `dist/` errors. Running processes do **not** hot-reload SDK source changes — rebuild and restart.\
+## Build / Lint / test
+
+- SDK packages (`@cline/shared|llms|agents|core|sdk`) resolve each other through compiled `dist/` (their `exports` point only at `dist/`, with no `development` source condition). You **must** run `bun run build:sdk` after changing SDK dependencies/source before running the CLI or SDK tests, otherwise imports fail with missing `@cline/*` / missing `dist/` errors. Running processes do **not** hot-reload SDK source changes — rebuild and restart.
+- Repo-wide gate: `bun run check` (biome, SDK build, CLI build, hub webview, typechecks, publish check). Individual pieces: `bun run format`, `bun run lint`, `bun run fix`, `bun run types`, `bun run test:unit`.
+- Fixtures that start real runtime services must isolate their persistence paths; an in-memory Hub discovery owner does not isolate user history.
 - Known cloud-env test artifact: `@cline/core` test `src/services/workspace/workspace-manifest.test.ts > readGitWorkspaceState > prefers origin and returns the current branch` fails because cloud VMs configure git `insteadOf` rules that rewrite GitHub remotes to `https://x-access-token:...@github.com/...`. This is an environment artifact, not a code bug.
 - Some `@cline/cli` e2e assertions (`bun -F @cline/cli test:e2e`) may fail on exact tool-listing string formats; treat as pre-existing test drift, not an environment problem.
 
-### GUI display
-- A virtual X display is live at **`DISPLAY=:1`** (the same desktop used for screenshots). GUI apps such as VS Code launched with `DISPLAY=:1` render there and can be screenshotted — no need to start your own `xvfb`. Prefer starting long-running GUI/dev processes in a `tmux` session (see the tmux guidance) so they survive.
+## VS Code extension (`apps/vscode`, package `klynt`)
 
-### VS Code extension (`apps/vscode`, package `klynt`)
-Toolchain is pre-installed and persisted in the VM: generated gRPC/proto code, the bundled `ripgrep` binaries (`apps/vscode/bin/`), the built webview (`webview-ui/build`), the esbuild bundle (`dist/extension.js`), VS Code itself (`/usr/bin/code`), and the GUI system libraries its tests need.
 - **Codegen prerequisite:** `bun run protos` (from `apps/vscode`) regenerates `src/generated/*` and the webview grpc client. The `dev`, `build:webview`, and `check-types` scripts already run it, so proto changes are picked up by those commands; run it manually only if you edit `.proto` files without a full build.
 - **Build:** `bun run build:webview` (webview UI, ~15s) then `bun esbuild.mjs` (extension bundle). `bun run package` does the full production build.
-- **Run it (dev host):** `DISPLAY=:1 code --no-sandbox --user-data-dir=/tmp/vscode-userdata --extensionDevelopmentPath=/workspace/apps/vscode <some-folder>`, then click the Klynt icon in the Activity Bar to open the webview. (`--no-sandbox` is required in this container.)
-- **Test:** `bun run test:unit` (bun-based, ~984 tests, no VS Code host needed). `bun run test:integration` (`@vscode/test-electron`, downloads a VS Code build, runs under the GUI libs) and `bun run test:e2e` (Playwright) exercise a real extension host — heavier, and the GUI libs for them are already installed.
-- One-time deps (already installed, listed here in case they must be recreated): VS Code test GUI libs per `CONTRIBUTING.md` (`libnss3`, `libatk*`, `libgbm1`, `xvfb`, etc.).
+- **Test:** `bun run test:unit` (bun-based, ~984 tests, no VS Code host needed). `bun run test:integration` (`@vscode/test-electron`, downloads a VS Code build) and `bun run test:e2e` (Playwright) exercise a real extension host — heavier.
+
+## Cloud environment (this VM)
+
+- Toolchain is pre-installed and persisted: generated gRPC/proto code, the bundled `ripgrep` binaries (`apps/vscode/bin/`), the built webview (`webview-ui/build`), the esbuild bundle (`dist/extension.js`), VS Code itself (`/usr/bin/code`), and the GUI system libraries the extension tests need (listed in `CONTRIBUTING.md` in case they must be recreated).
+- A virtual X display is live at **`DISPLAY=:1`** (the same desktop used for screenshots). GUI apps such as VS Code launched with `DISPLAY=:1` render there and can be screenshotted — no need to start your own `xvfb`. Prefer `tmux` for long-running GUI/dev processes so they survive.
+- Run the extension dev host with `DISPLAY=:1 code --no-sandbox --user-data-dir=/tmp/vscode-userdata --extensionDevelopmentPath=/home/coder/klynt-rebrand/apps/vscode <some-folder>`, then click the Klynt icon in the Activity Bar to open the webview. (`--no-sandbox` is required in this container.)
+- For driving and testing terminal apps (the CLI TUI), the tuistory skill at `.klynt/skills/tuistory/SKILL.md` provides named background PTY sessions — read, wait, snapshot, screenshot, type — instead of blind sleeps.
 
 ## Local integration workflow
 
 Use `feature/` for new features and `fix/` for repairs. Do not create branches with a `codex/` prefix.
 
-`local-main` is the shared integration branch for both the CLI and the VS Code extension. The primary checkout stays on this branch. Keep individual fixes as branches in this repository; use temporary worktrees to develop and verify new changes, then merge the reviewed fix into `local-main` and remove the worktree after preserving its work.
+`local-main` is the shared integration branch for the CLI, the VS Code extension and the SDK. The primary checkout stays on this branch. Keep individual fixes as branches in this repository; use temporary worktrees to develop and verify new changes, then merge the reviewed fix into `local-main` and remove the worktree after preserving its work.
 
-Build both clients from the refreshed primary `local-main` checkout and the same committed SDK source. Build caches and installed release directories are artifacts, never independent source checkouts. Record the source commit with build artifacts and deploy only verified builds after integration.
+Remotes: `origin` is the personal fork `anton-iermolenko/klynt-ai-local` and the publishing destination for `local-main`, work branches and annotated `fork/<version>` release tags. `upstream` is `github.com/cline/cline` — fetch/merge only, never push. Local consolidation does not publish any branch automatically; review the entire branch diff and its history before publishing.
 
-Run workstation test suites with a fresh temporary `KLYNT_DIR`. Fixtures that start real runtime services must also isolate their persistence paths; an in-memory Hub discovery owner does not isolate user history.
+Releases: tag a verified `local-main` commit `fork/<version>`; the **Klynt GitHub Release** workflow reuses that commit's successful SDK/CLI and extension test runs, then builds, verifies and publishes the CLI archive and VSIX to GitHub Releases. Build both clients from the refreshed primary checkout and the same committed SDK source; build caches and installed release directories are artifacts, never independent source checkouts. Record the source commit with build artifacts and deploy only verified builds after integration. See `LOCAL_DEVELOPMENT.md` and `local/README.md`.
 
-Before every new commit, review the staged diff and commit message for secrets, personal paths, private hosts and saved session data; run a redacted local secret scan. Use repository-local author and committer identity `Anton I <inflyer@hotmail.com>`. Preserve existing published history unless a history rewrite is explicitly requested. The `fork` remote is the personal publishing destination; `origin` remains upstream. See `LOCAL_DEVELOPMENT.md` for the workflow.
+Run workstation test suites with a fresh temporary `KLYNT_DIR`.
 
-For user-facing positioning changes, update the root `README.md` and keep the documentation linked from it (`docs/klynt/cli-flags.md`, `docs/klynt/configuration.md`) accurate against the implementation and help output. Check merged history and the final implementation rather than relying on conversation memory. Keep routine fix details in `local/` notes rather than adding a new README headline for every commit.
+Before every new commit, review the staged diff and commit message for secrets, personal paths, private hosts and saved session data; run `gitleaks git --pre-commit --staged --redact`. Use repository-local author and committer identity `Anton I <inflyer@hotmail.com>`. Preserve existing published history unless a history rewrite is explicitly requested.
+
+For user-facing positioning changes, update the root `README.md` and keep the documentation linked from it (`docs/klynt/differences.md`, `docs/klynt/compaction.md`, `docs/klynt/cli-flags.md`, `docs/klynt/configuration.md`) accurate against the implementation and help output. Check merged history and the final implementation rather than relying on conversation memory. Keep routine fix details in `local/` notes rather than adding a new README headline for every commit.
 
 ## Long workstation build handoff
 

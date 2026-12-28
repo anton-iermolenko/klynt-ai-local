@@ -8,8 +8,8 @@ Start from a clean primary checkout and create a temporary worktree:
 
 ```sh
 git switch local-main
-git worktree add -b fix/topic ../cline-topic local-main
-cd ../cline-topic/sdk
+git worktree add -b fix/topic ../klynt-topic local-main
+cd ../klynt-topic/sdk
 bun install --frozen-lockfile
 ```
 
@@ -22,7 +22,7 @@ Once the feature is committed and verified, integrate it from the primary checko
 ```sh
 git switch local-main
 git merge --no-ff fix/topic
-git worktree remove ../cline-topic
+git worktree remove ../klynt-topic
 ```
 
 Retain active work branches for review. Prune obsolete branches after integration into `local-main`. Do not force-remove a worktree containing uncommitted or needed ignored files. Preserve that material before cleanup. Avoid committing per-machine release metadata, helper configuration, credentials, binaries or generated dependencies.
@@ -62,7 +62,7 @@ a workflow is a repository setting, not a source-code deletion. Recheck this
 policy when upstream adds or renames a workflow. Accessible issue/PR maintenance
 workflows remain enabled independently of CI.
 
-Keep the fork-specific **AI Local GitHub Release** workflow enabled on
+Keep the fork-specific **Klynt GitHub Release** workflow enabled on
 `anton-iermolenko/klynt-ai-local`. It publishes CLI and VSIX assets to GitHub
 Releases when an annotated fork release tag is pushed. Release validation reuses
 successful SDK, extension unit/integration and extension end-to-end runs for the
@@ -70,7 +70,7 @@ exact tagged commit instead of starting another matrix. Failed, cancelled or
 missing checks block publication. Release retries are serialized per tag.
 
 Keep only `local-main` and active work branches in the fork. Upstream development
-branches belong to the `origin` remote, not copied fork heads. Push `local-main`
+branches belong to the `upstream` remote, not copied fork heads. Push `local-main`
 explicitly and prune integrated work branches. Release checkout fetches only the
 release tag, `local-main` ancestry and upstream `main`; it never fetches all heads.
 
@@ -102,7 +102,7 @@ bun test src/tests/model-selector-profiles.test.tsx
 
 ## Build the clients from one source
 
-For a release, push validated `local-main` and its annotated `fork/<version>` tag. The **AI Local GitHub Release** workflow builds, verifies and publishes both clients from that exact commit. Workstation packaging is optional; use the shared fork release helper when local artifacts are needed:
+For a release, push validated `local-main` and its annotated `fork/<version>` tag. The **Klynt GitHub Release** workflow builds, verifies and publishes both clients from that exact commit. Workstation packaging is optional; use the shared fork release helper when local artifacts are needed:
 
 ```sh
 python3 local/release.py check
@@ -123,4 +123,4 @@ and retain the prior installed release for rollback.
 
 ## Remotes
 
-`origin` points to the upstream Cline repository. `fork` points to the personal GitHub fork and is the default push destination. Local consolidation does not publish any branch automatically. Review the entire branch diff and its history before publishing, including older retained commits.
+`origin` points to the personal GitHub fork (`anton-iermolenko/klynt-ai-local`) and is the default push destination for `local-main`, work branches and `fork/<version>` release tags. `upstream` points to the Cline repository and is used for fetches and upstream merges only; nothing is pushed to it. Local consolidation does not publish any branch automatically. Review the entire branch diff and its history before publishing, including older retained commits.
