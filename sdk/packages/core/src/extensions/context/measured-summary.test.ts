@@ -1,5 +1,9 @@
-import type { MessageWithMetadata } from "@cline/shared";
+import {
+	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+	type MessageWithMetadata,
+} from "@cline/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_CONTINUITY_BYTES } from "../../session/services/context-recovery";
 import { countUserRunMessages } from "../../session/user-run-messages";
 import type { CoreCompactionContext } from "../../types/config";
 import { runAgenticCompaction } from "./agentic-compaction";
@@ -12,6 +16,13 @@ const mocks = vi.hoisted(() => ({
 	generate: vi.fn(),
 	configs: [] as Record<string, any>[],
 }));
+// The continuity note reservation is charged to the summarized budget, so a
+// configured quota leaves this many tokens of generation headroom.
+function noteReserveTokens(): number {
+	return Math.ceil(
+		MAX_CONTINUITY_BYTES / DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+	);
+}
 vi.mock("../../services/llms/handler-factory", () => ({
 	createAgentModelFromConfig: () => ({ countInputTokens: mocks.count }),
 }));
@@ -481,7 +492,8 @@ describe("measured summary checkpoints", () => {
 		expect(
 			mocks.configs.every(
 				(c) =>
-					c.maxOutputTokens === options.context.budget.request.summaryTokens,
+					c.maxOutputTokens ===
+					options.context.budget.request.summaryTokens - noteReserveTokens(),
 			),
 		).toBe(true);
 		const summary = result!.messages[0].metadata!.summary as string;
@@ -606,7 +618,7 @@ describe("measured summary checkpoints", () => {
 			{ role: "assistant", content: "New completed work." },
 			{ role: "assistant", content: "Recent" },
 		];
-		options.context.budget.request.summaryTokens = 4000;
+		options.context.budget.request.summaryTokens = 4800;
 		const result = await runAgenticCompaction(options),
 			edits = generationRequests().filter((r) =>
 				r.startsWith("Merge these adjacent"),
@@ -1063,7 +1075,7 @@ describe("measured summary checkpoints", () => {
 		return options;
 	}
 	it("merges A+B+C, then D+E+F, then their summaries and the newest block", async () => {
-		const options = balancedOptions(1000);
+		const options = balancedOptions(1800);
 		const result = await runAgenticCompaction(options);
 		const reductions = generationRequests().filter((r) =>
 			r.startsWith("Merge these adjacent"),
@@ -1095,7 +1107,7 @@ describe("measured summary checkpoints", () => {
 		).toBeLessThanOrEqual(1000);
 	});
 	it("remembers the ABC merge across compactions and merges D+E+F next", async () => {
-		const options = balancedOptions(8000);
+		const options = balancedOptions(8800);
 		const first = await runAgenticCompaction(options);
 		let reductions = generationRequests().filter((r) =>
 			r.startsWith("Merge these adjacent"),
@@ -1108,7 +1120,7 @@ describe("measured summary checkpoints", () => {
 			{ role: "assistant", content: "Another new window." },
 			{ role: "assistant", content: "Recent" },
 		];
-		options.context.budget.request.summaryTokens = 2200;
+		options.context.budget.request.summaryTokens = 3000;
 		mocks.generate.mockClear();
 		const second = await runAgenticCompaction(options);
 		reductions = generationRequests().filter((r) =>

@@ -32,6 +32,7 @@ import {
 	serializeConversation,
 } from "./compaction-shared";
 import { summarizeMeasuredChunks } from "./measured-summary";
+import { MAX_CONTINUITY_BYTES } from "../../session/services/context-recovery";
 import { normalizeSummary } from "./summary-format";
 import { generateSummary as generateSummaryOnce } from "./summary-generation";
 import {
@@ -117,10 +118,27 @@ export async function runAgenticCompaction(options: {
 		return undefined;
 	}
 
+	// The continuity note and its activity tasting ride on top of the summary
+	// message, so their byte reservation is charged to the summarized history
+	// budget: continuity + summary + tasting fit inside summaryTokens by
+	// construction, and the retained raw window stays untouched.
+	const noteReserveTokens = Math.ceil(
+		MAX_CONTINUITY_BYTES /
+			resolveTokenEstimateCharsPerToken(
+				options.summarizer?.providerConfig?.localInference ??
+					options.providerConfig.localInference,
+			),
+	);
+	const configuredSummaryTokens = options.context.budget.request.summaryTokens;
+	const cappedSummaryTokens =
+		configuredSummaryTokens === undefined
+			? undefined
+			: Math.max(1, configuredSummaryTokens - noteReserveTokens);
+
 	const summarizerProviderConfig = resolveSummarizerConfig({
 		activeProviderConfig: options.providerConfig,
 		summarizer: options.summarizer,
-		summaryTokens: options.context.budget.request.summaryTokens,
+		summaryTokens: cappedSummaryTokens,
 	});
 	const retryPrompt = resolveCompactionRetryPrompt(
 		summarizerProviderConfig.providerId,
@@ -279,7 +297,7 @@ export async function runAgenticCompaction(options: {
 			providerConfig: summarizerProviderConfig,
 			messages: newMessagesToFold,
 			previousSummary,
-			summaryTokens: summaryReserveTokens,
+			summaryTokens: Math.max(1, summaryReserveTokens - noteReserveTokens),
 			chunkSizeTokens: options.chunkSizeTokens,
 			notesToMerge: options.notesToMerge,
 			inputEstimationFactor:

@@ -117,7 +117,12 @@ automatic compaction target curve unless a target is explicitly configured:
   (`compaction.rawHistoryTokens`); a legacy explicit `targetTokens` derives
   `max(0, targetTokens - 10,000 - summaryTokens)` until converted
 - summarized history budget: `max(1, floor(0.075 × C))`
-  (`compaction.summaryTokens`)
+  (`compaction.summaryTokens`). The continuity note reservation
+  (`ceil(MAX_CONTINUITY_BYTES / charsPerToken)` tokens) is charged to this
+  budget: the summarizer generation allowance and the measured checkpoint cap
+  are `summaryTokens` minus that reservation, so the summarized surface
+  (continuity note + summary + activity tasting) fits inside the budget while
+  the retained raw window stays untouched.
 - history budget: raw history budget + summarized history budget (`37.5%` of `C`
   by default, with each component floored separately)
 - target subtotal: estimated instruction/tool overhead (10,000) + raw history
