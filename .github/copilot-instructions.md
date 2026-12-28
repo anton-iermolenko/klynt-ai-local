@@ -1,6 +1,6 @@
 # Copilot Instructions for Cline
 
-This is a VS Code extension. Read `.clinerules/general.md` for tribal knowledge and nuanced patterns.
+This is a VS Code extension. Read `.klynt/rules/general.md` for tribal knowledge and nuanced patterns.
 
 ## Architecture
 - **Core** (`src/`): `extension.ts` → `WebviewProvider` → `Controller` (single source of truth) → `Task` (agent loop).
