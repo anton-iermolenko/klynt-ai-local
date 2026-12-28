@@ -69,3 +69,33 @@
 		margin: calc(var(--design-unit) * 1px) 0;
 	}
 }
+
+/* Klynt A5 mascot fan rig: state is carried by data-klynt-fan-state on the
+ * .klynt-mascot root and A5 hero SVG rotors follow --klynt-fan-angle, written
+ * by useKlyntFanActivity (rAF velocity integrator; no per-frame React render). */
+.klynt-mascot {
+	--klynt-fan-angle: 0deg;
+}
+.klynt-mascot .klynt-fan-rotor {
+	transform-box: view-box;
+	transform-origin: 158.5px 208.6px;
+	transform: rotate(var(--klynt-fan-angle, 0deg));
+	will-change: transform;
+}
+.klynt-mascot .klynt-fan--right .klynt-fan-rotor {
+	transform-origin: 481.5px 208.6px;
+}
+
+/* Reduced-motion static fallback: rotors keep their approved A3 rest pose. */
+@media (prefers-reduced-motion: reduce) {
+	.klynt-mascot .klynt-fan-rotor {
+		transform: none !important;
+		animation: none !important;
+		transition: none !important;
+		will-change: auto;
+	}
+}
+.klynt-mascot[data-klynt-fan-reduced-motion="true"] .klynt-fan-rotor {
+	transform: none !important;
+	will-change: auto;
+}

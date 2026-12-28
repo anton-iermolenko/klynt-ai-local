@@ -1,5 +1,6 @@
 import { EmptyRequest } from "@shared/proto/cline/common"
-import klyntMascotHero from "@/assets/klynt-mascot-hero.png"
+import KlyntMascotHero from "@/components/welcome/KlyntMascotHero"
+import { useKlyntFanActivityContext } from "@/components/welcome/KlyntFanActivityContext"
 import { UiServiceClient } from "@/services/grpc-client"
 
 interface HomeHeaderProps {
@@ -7,6 +8,7 @@ interface HomeHeaderProps {
 }
 
 const HomeHeader = ({ shouldShowQuickWins = false }: HomeHeaderProps) => {
+	const fanActivity = useKlyntFanActivityContext()
 	const handleTakeATour = async () => {
 		try {
 			await UiServiceClient.openWalkthrough(EmptyRequest.create())
@@ -20,14 +22,7 @@ const HomeHeader = ({ shouldShowQuickWins = false }: HomeHeaderProps) => {
 	return (
 		<div className="flex flex-col items-center mb-5">
 			<div className="my-7 flex w-full justify-center">
-				<img
-					alt="Klynt mascot"
-					className="h-auto w-[168px] max-w-full select-none"
-					draggable={false}
-					height={888}
-					src={klyntMascotHero}
-					width={1024}
-				/>
+				<KlyntMascotHero ref={fanActivity?.heroRef} />
 			</div>
 			<div className="text-center flex items-center justify-center px-4">
 				<h1 className="m-0 font-bold">{headingText}</h1>

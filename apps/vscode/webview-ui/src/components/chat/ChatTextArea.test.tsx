@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { KlyntFanActivityProvider } from "@/components/welcome/KlyntFanActivityContext"
 import ChatTextArea from "./ChatTextArea"
 
 const mocks = vi.hoisted(() => ({
@@ -57,9 +58,9 @@ vi.mock("./ServersToggleModal", () => ({ default: () => <div data-testid="mcp-to
 
 const PNG_DATA_URL = "data:image/png;base64,iVBORw0KGgo="
 
-function renderTextArea(selectedImages: string[] = []) {
+function renderTextArea(selectedImages: string[] = [], withFanProvider = false) {
 	const setSelectedImages = vi.fn()
-	render(
+	const textArea = (
 		<ChatTextArea
 			activeQuote={null}
 			inputValue=""
@@ -73,8 +74,9 @@ function renderTextArea(selectedImages: string[] = []) {
 			setSelectedFiles={vi.fn()}
 			setSelectedImages={setSelectedImages}
 			shouldDisableFilesAndImages={false}
-		/>,
+		/>
 	)
+	render(withFanProvider ? <KlyntFanActivityProvider>{textArea}</KlyntFanActivityProvider> : textArea)
 	return { textarea: screen.getByPlaceholderText("Type a message"), setSelectedImages }
 }
 
@@ -238,5 +240,15 @@ describe("ChatTextArea native profile label", () => {
 		renderTextArea()
 		await waitFor(() => expect(mocks.readProviderConfig).toHaveBeenCalled())
 		expect(screen.getByTitle("Open API Settings")).not.toHaveTextContent("(P1)")
+	})
+})
+
+
+describe("ChatTextArea Klynt fan activity zone", () => {
+	it("tags the outer input container as the input fan zone", () => {
+		const { textarea } = renderTextArea([], true)
+		const zone = textarea.closest('[data-klynt-fan-zone="input"]')
+		expect(zone).not.toBeNull()
+		expect(zone).toContainElement(textarea)
 	})
 })

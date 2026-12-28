@@ -8,6 +8,7 @@ import { GroupedVirtuoso } from "react-virtuoso"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useKlyntFanZone } from "@/components/welcome/KlyntFanActivityContext"
 import { TaskServiceClient } from "@/services/grpc-client"
 import { formatSize } from "@/utils/format"
 import ViewHeader from "../common/ViewHeader"
@@ -38,6 +39,7 @@ const HISTORY_FILTERS = {
 const HISTORY_PAGE_SIZE = 50
 
 const HistoryView = ({ onDone }: HistoryViewProps) => {
+	const fanChatSelectZone = useKlyntFanZone("chat-select")
 	const extensionStateContext = useExtensionState()
 	const { taskHistory, environment } = extensionStateContext
 	const [searchQuery, setSearchQuery] = useState("")
@@ -476,7 +478,7 @@ const HistoryView = ({ onDone }: HistoryViewProps) => {
 			</div>
 
 			{/* HISTORY ITEMS */}
-			<div className="flex-grow overflow-y-auto m-0 w-full py-2">
+			<div {...fanChatSelectZone} className="flex-grow overflow-y-auto m-0 w-full py-2">
 				<GroupedVirtuoso
 					className="flex-grow overflow-y-scroll"
 					components={{

@@ -9,15 +9,14 @@ vi.mock("@/services/grpc-client", () => ({
 }))
 
 describe("HomeHeader new-chat hero", () => {
-	it("renders the mascot hero instead of the KlyntLogo and wordmark lockup", () => {
+	it("renders the inline mascot hero instead of the KlyntLogo and wordmark lockup", () => {
 		render(<HomeHeader shouldShowQuickWins={true} />)
 
 		const hero = screen.getByRole("img", { name: "Klynt mascot" })
-		expect(hero.tagName).toBe("IMG")
-		expect(hero.getAttribute("src")).toMatch(/klynt-mascot-hero/)
-		expect(hero).toHaveAttribute("width", "1024")
-		expect(hero).toHaveAttribute("height", "888")
-		expect(hero).toHaveClass("w-[168px]", "max-w-full", "h-auto")
+		expect(hero.tagName.toLowerCase()).toBe("svg")
+		expect(hero).toHaveAttribute("data-klynt-fan-root")
+		expect(hero).toHaveAttribute("viewBox", "0 0 640 555")
+		expect(hero).toHaveClass("klynt-mascot", "w-[168px]", "max-w-full", "h-auto")
 
 		expect(screen.queryByRole("img", { name: "Klynt" })).not.toBeInTheDocument()
 		expect(screen.queryByText("Klynt")).not.toBeInTheDocument()

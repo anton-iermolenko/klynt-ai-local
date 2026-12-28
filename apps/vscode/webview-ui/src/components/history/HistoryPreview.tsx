@@ -1,5 +1,6 @@
 import { StringRequest } from "@shared/proto/cline/common"
 import { memo, useMemo } from "react"
+import { useKlyntFanZone } from "@/components/welcome/KlyntFanActivityContext"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useUsageCostVisibility } from "@/hooks/useUsageCostVisibility"
 import { TaskServiceClient } from "@/services/grpc-client"
@@ -9,6 +10,7 @@ type HistoryPreviewProps = {
 }
 
 const HistoryPreview = ({ showHistoryView }: HistoryPreviewProps) => {
+	const fanChatSelectZone = useKlyntFanZone("chat-select")
 	const { taskHistory } = useExtensionState()
 	const previewItems = useMemo(() => taskHistory.filter((item) => item.ts && item.task).slice(0, 3), [taskHistory])
 	const isCostVisible = useUsageCostVisibility()
@@ -27,7 +29,7 @@ const HistoryPreview = ({ showHistoryView }: HistoryPreviewProps) => {
 	}
 
 	return (
-		<div style={{ flexShrink: 0 }}>
+		<div {...fanChatSelectZone} style={{ flexShrink: 0 }}>
 			<style>
 				{`
 					.history-preview-item {
