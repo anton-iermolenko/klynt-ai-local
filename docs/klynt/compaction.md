@@ -220,8 +220,8 @@ ranges:
   compaction is listed; rounds still verbatim in context are not. The five
   newest entries are nested inside the compacted-history summary wrapper,
   after the history itself. Entries cover only operations recognized from
-  file tools (`read_files`, `editor`, `apply_draft`, `create_from_draft`,
-  `apply_patch`) and attached files; changes made outside those tools are
+  file tools (`read_files`, `editor`, `apply_draft`, `create_from_draft`)
+  and attached files; changes made outside those tools are
   not recorded per-path.
 
 These resources aid targeted source checks; they are not a complete

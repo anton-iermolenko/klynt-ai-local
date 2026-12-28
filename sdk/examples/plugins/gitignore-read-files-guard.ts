@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { AgentPlugin } from "@cline/core";
 
-const FILE_ACCESS_TOOL_NAMES = new Set(["read_files", "editor", "apply_patch"]);
+const FILE_ACCESS_TOOL_NAMES = new Set(["read_files", "editor"]);
 
 interface IgnoreMatch {
 	path: string;
@@ -73,53 +73,7 @@ function extractStructuredPaths(input: unknown): string[] {
 	return paths;
 }
 
-function getApplyPatchInput(input: unknown): string | undefined {
-	if (typeof input === "string") {
-		return input;
-	}
-
-	const record = asRecord(input);
-	if (typeof record?.input === "string") {
-		return record.input;
-	}
-
-	return undefined;
-}
-
-function extractApplyPatchPaths(input: unknown): string[] {
-	const patch = getApplyPatchInput(input);
-	if (!patch) {
-		return [];
-	}
-
-	const paths: string[] = [];
-	const pathHeaders = [
-		"*** Add File: ",
-		"*** Update File: ",
-		"*** Delete File: ",
-		"*** Move to: ",
-	];
-
-	for (const line of patch.split(/\r?\n/)) {
-		for (const header of pathHeaders) {
-			if (line.startsWith(header)) {
-				const path = line.slice(header.length).trim();
-				if (path.length > 0) {
-					paths.push(path);
-				}
-				break;
-			}
-		}
-	}
-
-	return paths;
-}
-
-function extractRequestedPaths(toolName: string, input: unknown): string[] {
-	if (toolName === "apply_patch") {
-		return extractApplyPatchPaths(input);
-	}
-
+function extractRequestedPaths(_toolName: string, input: unknown): string[] {
 	return extractStructuredPaths(input);
 }
 

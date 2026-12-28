@@ -210,7 +210,7 @@ tells the agent to treat the session as a chat and only create a named
 project folder when the user asks for one.
 The paths in `session.manifest` are the authoritative resolved workspace paths.
 
-`ClineCore` gives the agent built-in tools (`bash`, `editor`, `read_files`, `apply_patch`, `search`, `fetch_web`), persists sessions to SQLite, discovers config from `.klynt/` directories, and optionally connects to a hub for scheduled agents and cross-process session management.
+`ClineCore` gives the agent built-in tools (`bash`, `editor`, `read_files`, `search`, `fetch_web`), persists sessions to SQLite, discovers config from `.klynt/` directories, and optionally connects to a hub for scheduled agents and cross-process session management.
 
 ### Portable Agent Plugins
 

@@ -1,5 +1,4 @@
 import { basename, extname } from "node:path";
-import { hunkHeader } from "./diff";
 
 const EXT_TO_LANGUAGE: Record<string, string> = {
 	".ts": "typescript",
@@ -289,66 +288,6 @@ export function parseAskQuestionInput(
 		? input.options.filter((o): o is string => typeof o === "string")
 		: [];
 	return { question: input.question, options };
-}
-
-export interface ApplyPatchInfo {
-	files: string[];
-	additions: number;
-	deletions: number;
-	diff: string;
-}
-
-const FILE_ACTION_RE = /^\*\*\* (?:Add|Update|Delete) File: (.+)/;
-const SKIP_LINES =
-	/^(?:\*\*\* (?:Begin|End) Patch|%%bash|```|EOF|apply_patch\b|@@|\*\*\* (?:Move to:|End of File))/;
-
-export function parseApplyPatchInput(
-	input: unknown,
-): ApplyPatchInfo | undefined {
-	const raw =
-		typeof input === "string"
-			? input
-			: isRecord(input) && typeof input.input === "string"
-				? input.input
-				: null;
-	if (!raw) return undefined;
-
-	const files: string[] = [];
-	const out: string[] = [];
-	let hunk: string[] = [];
-	let additions = 0;
-	let deletions = 0;
-
-	const flush = () => {
-		if (hunk.length === 0) return;
-		out.push(hunkHeader(hunk), ...hunk);
-		hunk = [];
-	};
-
-	for (const line of raw.split("\n")) {
-		const fileMatch = FILE_ACTION_RE.exec(line);
-		if (fileMatch) {
-			flush();
-			const path = fileMatch[1].trim();
-			files.push(path);
-			out.push(`--- a/${path}`, `+++ b/${path}`);
-			continue;
-		}
-		if (SKIP_LINES.test(line.trim())) continue;
-
-		if (line.startsWith("+")) additions++;
-		else if (line.startsWith("-")) deletions++;
-
-		if (line.startsWith("+") || line.startsWith("-") || line.startsWith(" ")) {
-			hunk.push(line);
-		} else {
-			hunk.push(` ${line}`);
-		}
-	}
-	flush();
-
-	if (files.length === 0) return undefined;
-	return { files, additions, deletions, diff: out.join("\n") };
 }
 
 export function shortenPath(filePath: string, maxLen = 50): string {

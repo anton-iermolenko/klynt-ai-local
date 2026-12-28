@@ -5,7 +5,6 @@ import type React from "react";
 import { useDialogPalette } from "../../hooks/use-theme";
 import {
 	buildReadFilesKeys,
-	parseApplyPatchInput,
 	parseEditorInput,
 	parseReadFilesInput,
 	parseRunCommandsInput,
@@ -57,16 +56,6 @@ export function formatApprovalParams(
 				<text fg="gray" selectable>
 					{"  "}
 					{shortenPath(info.path, 60)}
-				</text>
-			);
-		}
-		case "apply_patch": {
-			const patchInfo = parseApplyPatchInput(rawInput);
-			if (!patchInfo?.files.length) break;
-			return (
-				<text fg="gray" selectable>
-					{"  "}
-					{patchInfo.files.map((f) => shortenPath(f, 60)).join(", ")}
 				</text>
 			);
 		}

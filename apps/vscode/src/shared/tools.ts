@@ -28,7 +28,6 @@ export enum ClineDefaultTool {
 	SUMMARIZE_TASK = "summarize_task",
 	REPORT_BUG = "report_bug",
 	NEW_RULE = "new_rule",
-	APPLY_PATCH = "apply_patch",
 	USE_SKILL = "use_skill",
 	USE_SUBAGENTS = "use_subagents",
 }

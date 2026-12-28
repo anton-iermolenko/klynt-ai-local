@@ -108,37 +108,30 @@ export function setModelToolEnabledGlobally(name: ModelToolName, enabled: boolea
 	}
 }
 
-export {
-	CommandExitError,
-	CommandSpawnError,
-	CommandTerminationError,
-} from "../../../../sdk/packages/core/src/extensions/tools/executors/bash"
-
-export { createShellExecutor } from "../../../../sdk/packages/core/src/extensions/tools/executors/bash"
-
-export { augmentMcpTimeoutError } from "../../../../sdk/packages/core/src/extensions/mcp/timeout"
-export { classifyCompactionError } from "../../../../sdk/packages/core/src/extensions/context/compaction-failure"
 export type {
 	CompactionFailureClass,
 	CompactionFailureInfo,
 	CompactionFailureOptions,
 } from "../../../../sdk/packages/core/src/extensions/context/compaction-failure"
+export { classifyCompactionError } from "../../../../sdk/packages/core/src/extensions/context/compaction-failure"
+
+export { augmentMcpTimeoutError } from "../../../../sdk/packages/core/src/extensions/mcp/timeout"
 // The real createShellTool, so tests exercise the actual description
 // building and shell classification (getShellKind) rather than a stub that
 // would have to duplicate those invariants.
 export { createShellTool } from "../../../../sdk/packages/core/src/extensions/tools/definitions"
+export {
+	CommandExitError,
+	CommandSpawnError,
+	CommandTerminationError,
+	createShellExecutor,
+} from "../../../../sdk/packages/core/src/extensions/tools/executors/bash"
 // Real (dependency-light) edit-executor implementations, re-exported from the sdk source so
 // the diff-edit coordinator and its tests exercise the actual content/parse semantics. These
-// modules only pull in node:fs/node:path and the patch parser — not the heavy core runtime.
-export {
-	computePatchChanges,
-	createApplyPatchExecutor,
-	type PatchFileChange,
-} from "../../../../sdk/packages/core/src/extensions/tools/executors/apply-patch"
-export { PATCH_MARKERS, PatchActionType } from "../../../../sdk/packages/core/src/extensions/tools/executors/apply-patch-parser"
+// modules only pull in node:fs/node:path — not the heavy core runtime.
 export { createEditorExecutor } from "../../../../sdk/packages/core/src/extensions/tools/executors/editor"
 export type { EditFileInput } from "../../../../sdk/packages/core/src/extensions/tools/schemas"
-export type { ApplyPatchExecutor, EditorExecutor, ToolExecutors } from "../../../../sdk/packages/core/src/extensions/tools/types"
+export type { EditorExecutor, ToolExecutors } from "../../../../sdk/packages/core/src/extensions/tools/types"
 // Real rule selection re-exported from SDK source so standalone callers are
 // tested against the same pipeline a session's system prompt uses.
 export { loadRulesForSystemPromptFromRecords } from "../../../../sdk/packages/core/src/runtime/safety/rules"
@@ -455,35 +448,35 @@ export async function loginOpenAICodex(): Promise<OAuthCredentials> {
 	return {}
 }
 
+export {
+	resolveAgentPluginPathsWithDiagnostics,
+	resolvePluginConfigSearchPaths,
+} from "../../../../sdk/packages/core/src/extensions/plugin/plugin-config-loader"
+export type { PluginInitializationFailure } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-load-report"
+export { resolveBundledSamplePluginsDirectory } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-runtime"
 export type {
 	FileEditorExecutor,
 	FileEditorPreview,
 	FileEditorToolName,
 } from "../../../../sdk/packages/core/src/extensions/tools/file-editor"
-
 export { createFileEditorExecutor, createFileEditorTools } from "../../../../sdk/packages/core/src/extensions/tools/file-editor"
-
+export {
+	type BuiltinToolAvailabilityContext,
+	getCoreBuiltinToolCatalog,
+	type ToolCatalogEntry,
+} from "../../../../sdk/packages/core/src/extensions/tools/runtime"
+export {
+	resolveDisabledPluginPaths,
+	resolveDisabledToolNames,
+	resolveModelToolSettings,
+	setDisabledTools,
+} from "../../../../sdk/packages/core/src/services/global-settings"
+export { listPluginToolsWithDiagnostics } from "../../../../sdk/packages/core/src/services/plugin-tools"
+export { isPluginUninstallable, uninstallPlugin } from "../../../../sdk/packages/core/src/services/plugin-uninstall"
 export {
 	getLocalModelDefaults,
 	localModelProfileKey,
 	refreshLocalModelDefaults,
 } from "../../../../sdk/packages/core/src/services/providers/local-inference-discovery"
 export { resolveMessageDisplayRole } from "../../../../sdk/packages/core/src/session/user-run-messages"
-
-export {
-	getCoreBuiltinToolCatalog,
-	type BuiltinToolAvailabilityContext,
-	type ToolCatalogEntry,
-} from "../../../../sdk/packages/core/src/extensions/tools/runtime"
-export {
-	resolveDisabledToolNames,
-	resolveModelToolSettings,
-	setDisabledTools,
-} from "../../../../sdk/packages/core/src/services/global-settings"
-export { resolveDisabledPluginPaths } from "../../../../sdk/packages/core/src/services/global-settings"
 export { createCoreSettingsService } from "../../../../sdk/packages/core/src/settings/settings-service"
-export { isPluginUninstallable, uninstallPlugin } from "../../../../sdk/packages/core/src/services/plugin-uninstall"
-export { listPluginToolsWithDiagnostics } from "../../../../sdk/packages/core/src/services/plugin-tools"
-export { resolveAgentPluginPathsWithDiagnostics, resolvePluginConfigSearchPaths } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-config-loader"
-export { resolveBundledSamplePluginsDirectory } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-runtime"
-export type { PluginInitializationFailure } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-load-report"

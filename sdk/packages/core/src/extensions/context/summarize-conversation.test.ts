@@ -199,7 +199,7 @@ describe("summarizeConversation", () => {
 				{
 					type: "tool_use",
 					id: "call",
-					name: "apply_patch",
+					name: "editor",
 					input: { patch: "x".repeat(96_000) },
 				},
 				"Applied.",

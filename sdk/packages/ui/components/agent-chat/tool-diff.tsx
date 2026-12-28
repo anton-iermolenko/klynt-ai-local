@@ -36,7 +36,7 @@ export type ToolFileDiffProps = {
 	oldText?: string;
 	/**
 	 * Set when oldText/newText are fragments of the file (editor str_replace
-	 * payloads, apply_patch update sections) rather than complete contents.
+	 * payloads) rather than complete contents.
 	 * Fragments hide line numbers, which would otherwise misleadingly start
 	 * at 1.
 	 */

@@ -191,7 +191,6 @@ toolPolicies: {
   search: { autoApprove: true },
   bash: { autoApprove: false },     // require approval
   editor: { autoApprove: false },
-  apply_patch: { autoApprove: false },
   fetch_web: { enabled: false },    // disable entirely
 }
 ```

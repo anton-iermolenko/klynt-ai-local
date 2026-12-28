@@ -69,9 +69,8 @@ describe("builtin tool catalog", () => {
 		expect(names).toContain("team_run_task");
 	});
 
-	it("uses a single editor catalog entry and maps to apply_patch when routed", () => {
+	it("uses a single editor catalog entry for the file-editor tool family", () => {
 		const actCatalog = getCoreBuiltinToolCatalog({ mode: "act" });
-		expect(actCatalog.some((entry) => entry.id === "apply_patch")).toBe(false);
 		expect(
 			actCatalog.find((entry) => entry.id === "editor")?.headlessToolNames,
 		).toEqual([
@@ -84,18 +83,6 @@ describe("builtin tool catalog", () => {
 			"draft_finalize",
 			"draft_discard",
 		]);
-
-		const gptCatalog = getCoreBuiltinToolCatalog({
-			mode: "act",
-			modelId: "openai/gpt-5.4",
-			providerId: "openai",
-		});
-		expect(
-			gptCatalog.find((entry) => entry.id === "editor")?.headlessToolNames,
-		).toEqual(["apply_patch"]);
-		expect(gptCatalog.some((entry) => entry.id === "submit_and_exit")).toBe(
-			false,
-		);
 	});
 
 	it("resolves default selected ids from the catalog", () => {

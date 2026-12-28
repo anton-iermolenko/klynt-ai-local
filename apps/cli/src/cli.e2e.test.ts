@@ -954,7 +954,6 @@ Break work into clear steps.`,
 		);
 		expect(asText(textResult.stdout)).toContain("teams [default: enabled]");
 		expect(asText(textResult.stdout)).not.toContain("submit_and_exit");
-		expect(asText(textResult.stdout)).not.toContain("apply_patch");
 		expect(asText(textResult.stdout)).toContain("Plugin tools:");
 		expect(asText(textResult.stdout)).toContain("plugin_echo");
 		expect(asText(textResult.stdout)).toContain("[disabled]");
@@ -985,9 +984,7 @@ Break work into clear steps.`,
 		expect(
 			parsed.some(
 				(tool) =>
-					tool.id === "editor" &&
-					tool.headlessToolNames?.includes("editor") &&
-					!tool.headlessToolNames?.includes("apply_patch"),
+					tool.id === "editor" && tool.headlessToolNames?.includes("editor"),
 			),
 		).toBe(true);
 		expect(
@@ -998,7 +995,6 @@ Break work into clear steps.`,
 					tool.headlessToolNames?.includes("team_status"),
 			),
 		).toBe(true);
-		expect(parsed.some((tool) => tool.id === "apply_patch")).toBe(false);
 		expect(parsed.some((tool) => tool.id === "submit_and_exit")).toBe(false);
 		expect(
 			parsed.some(

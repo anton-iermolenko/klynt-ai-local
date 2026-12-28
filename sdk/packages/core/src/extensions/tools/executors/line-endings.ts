@@ -1,8 +1,8 @@
 import * as os from "node:os";
 
 /**
- * Line-ending helpers shared by the file-writing executors (editor,
- * apply_patch). Internal to the executors.
+ * Line-ending helpers for the file-writing editor executor. Internal to the
+ * executors.
  *
  * Models emit LF-only text (reads strip "\r", so they never see a file's
  * CRLF endings). Existing files keep their own detected EOL, but a new file

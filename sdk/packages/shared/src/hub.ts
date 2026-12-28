@@ -869,7 +869,6 @@ export type HubToolExecutorName =
 	| "webPages"
 	| "editor"
 	| "fileEditor"
-	| "applyPatch"
 	| "skills"
 	| "askQuestion"
 	| "submit";
@@ -881,7 +880,6 @@ export const HUB_TOOL_EXECUTOR_NAMES = [
 	"webPages",
 	"editor",
 	"fileEditor",
-	"applyPatch",
 	"skills",
 	"askQuestion",
 	"submit",

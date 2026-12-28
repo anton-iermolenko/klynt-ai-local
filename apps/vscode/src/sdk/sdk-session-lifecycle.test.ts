@@ -51,7 +51,6 @@ describe("SdkSessionLifecycle", () => {
 		const createOptions = mockCreateSessionHost.mock.calls[0][0] as Record<string, unknown>
 		expect(createOptions).not.toHaveProperty("editorExecutor")
 		expect(createOptions).not.toHaveProperty("fileEditorExecutor")
-		expect(createOptions).not.toHaveProperty("applyPatchExecutor")
 	})
 
 	it("does not start a host when the caller is superseded", async () => {
@@ -223,7 +222,7 @@ describe("SdkSessionLifecycle", () => {
 		expect(mockCreateSessionHost).toHaveBeenCalledWith(expect.objectContaining({ beforeStartSession }))
 	})
 
-it("marks the active session idle after a non-queued send completes", async () => {
+	it("marks the active session idle after a non-queued send completes", async () => {
 		const onSendComplete = vi.fn()
 		const sdkHost = makeSdkHost({ send: vi.fn().mockResolvedValue(undefined) })
 		mockCreateSessionHost.mockResolvedValueOnce(sdkHost)

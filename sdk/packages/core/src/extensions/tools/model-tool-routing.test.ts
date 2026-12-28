@@ -5,38 +5,8 @@ import {
 } from "./model-tool-routing";
 
 describe("model tool routing", () => {
-	it("applies default codex/gpt routing in act mode", () => {
-		const config = resolveToolRoutingConfig(
-			"openai",
-			"openai/gpt-5.4",
-			"act",
-			DEFAULT_MODEL_TOOL_ROUTING_RULES,
-		);
-
-		expect(config.enableApplyPatch).toBe(true);
-		expect(config.enableEditor).toBe(false);
-	});
-
-	it("does not enable apply_patch for non-codex/gpt models by default", () => {
-		const config = resolveToolRoutingConfig(
-			"anthropic",
-			"claude-sonnet-4-6",
-			"act",
-			DEFAULT_MODEL_TOOL_ROUTING_RULES,
-		);
-
-		expect(config).toEqual({});
-	});
-
-	it("does not apply default codex/gpt routing in plan mode", () => {
-		const config = resolveToolRoutingConfig(
-			"openai",
-			"openai/gpt-5.4",
-			"plan",
-			DEFAULT_MODEL_TOOL_ROUTING_RULES,
-		);
-
-		expect(config).toEqual({});
+	it("ships no default routing rules", () => {
+		expect(DEFAULT_MODEL_TOOL_ROUTING_RULES).toEqual([]);
 	});
 
 	it("applies matching custom rules in order", () => {
@@ -52,31 +22,40 @@ describe("model tool routing", () => {
 					disableTools: ["editor"],
 				},
 				{
-					name: "claude-apply-patch-on",
+					name: "claude-skills-on",
 					mode: "act",
 					modelIdIncludes: ["claude"],
-					enableTools: ["apply_patch"],
+					enableTools: ["skills"],
 				},
 			],
 		);
 
 		expect(config.enableEditor).toBe(false);
-		expect(config.enableApplyPatch).toBe(true);
+		expect(config.enableSkills).toBe(true);
+	});
+
+	it("skips rules whose mode does not match", () => {
+		const config = resolveToolRoutingConfig("openai", "gpt-5.4", "plan", [
+			{
+				name: "act-only",
+				mode: "act",
+				modelIdIncludes: ["gpt"],
+				enableTools: ["skills"],
+				disableTools: ["editor"],
+			},
+		]);
+
+		expect(config).toEqual({});
 	});
 
 	it("returns empty config when no rules match", () => {
-		const config = resolveToolRoutingConfig(
-			"anthropic",
-			"claude-sonnet-4-6",
-			"act",
-			[
-				{
-					mode: "act",
-					modelIdIncludes: ["gpt"],
-					enableTools: ["apply_patch"],
-				},
-			],
-		);
+		const config = resolveToolRoutingConfig("anthropic", "claude-sonnet-4-6", "act", [
+			{
+				mode: "act",
+				modelIdIncludes: ["gpt"],
+				enableTools: ["skills"],
+			},
+		]);
 
 		expect(config).toEqual({});
 	});
@@ -86,12 +65,12 @@ describe("model tool routing", () => {
 			{
 				mode: "act",
 				providerIdIncludes: ["openai"],
-				enableTools: ["apply_patch"],
+				enableTools: ["skills"],
 				disableTools: ["editor"],
 			},
 		]);
 
-		expect(config.enableApplyPatch).toBe(true);
+		expect(config.enableSkills).toBe(true);
 		expect(config.enableEditor).toBe(false);
 	});
 });

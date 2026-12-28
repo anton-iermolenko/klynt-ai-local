@@ -40,7 +40,6 @@ const TOOL_NAME_TO_FLAG: Record<
 		| "enableBash"
 		| "enableProcessWait"
 		| "enableWebPages"
-		| "enableApplyPatch"
 		| "enableEditor"
 		| "enableSkills"
 		| "enableAskQuestion"
@@ -54,7 +53,6 @@ const TOOL_NAME_TO_FLAG: Record<
 	load_web_page: "enableWebPages",
 	search_web_page: "enableWebPages",
 	read_web_page_content: "enableWebPages",
-	apply_patch: "enableApplyPatch",
 	editor: "enableEditor",
 	read_file: "enableEditor",
 	apply_draft: "enableEditor",
@@ -68,15 +66,7 @@ const TOOL_NAME_TO_FLAG: Record<
 	submit_and_exit: "enableSubmitAndExit",
 };
 
-export const DEFAULT_MODEL_TOOL_ROUTING_RULES: ToolRoutingRule[] = [
-	{
-		name: "codex-and-gpt-use-apply-patch",
-		mode: "act",
-		modelIdIncludes: ["codex", "gpt"],
-		enableTools: ["apply_patch"],
-		disableTools: ["editor"],
-	},
-];
+export const DEFAULT_MODEL_TOOL_ROUTING_RULES: ToolRoutingRule[] = [];
 
 function matchesModelId(
 	modelId: string,

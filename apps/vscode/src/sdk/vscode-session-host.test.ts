@@ -37,7 +37,6 @@ describe("VscodeSessionHost background execution capabilities", () => {
 		expect(executors.bash).toBeUndefined()
 		expect(executors).not.toHaveProperty("editor")
 		expect(executors).not.toHaveProperty("fileEditor")
-		expect(executors).not.toHaveProperty("applyPatch")
 	})
 
 	it("adds only the background run_commands extra tool, not editor or preview wrappers", async () => {

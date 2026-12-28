@@ -363,21 +363,7 @@ Use the review guidance.`,
 		expect(runtime.completionPolicy).toBeUndefined();
 	});
 
-	it("uses apply_patch instead of editor for codex/gpt model IDs in act mode", async () => {
-		const runtime = await new DefaultRuntimeBuilder().build({
-			config: makeBaseConfig({
-				providerId: "openai",
-				modelId: "openai/gpt-5.4",
-				mode: "act",
-			}),
-		});
-
-		const names = runtime.tools.map((tool) => tool.name);
-		expect(names).toContain("apply_patch");
-		expect(names).not.toContain("editor");
-	});
-
-	it("keeps editor for non-codex/non-gpt model IDs in act mode", async () => {
+	it("uses the editor tool family in act mode", async () => {
 		const runtime = await new DefaultRuntimeBuilder().build({
 			config: makeBaseConfig({
 				mode: "act",
@@ -386,7 +372,6 @@ Use the review guidance.`,
 
 		const names = runtime.tools.map((tool) => tool.name);
 		expect(names).toContain("editor");
-		expect(names).not.toContain("apply_patch");
 	});
 
 	it("applies custom tool routing rules from session config", async () => {
@@ -398,7 +383,6 @@ Use the review guidance.`,
 						mode: "act",
 						providerIdIncludes: ["openai-compatible"],
 						modelIdIncludes: ["local-model"],
-						enableTools: ["apply_patch"],
 						disableTools: ["editor"],
 					},
 				],
@@ -406,8 +390,8 @@ Use the review guidance.`,
 		});
 
 		const names = runtime.tools.map((tool) => tool.name);
-		expect(names).toContain("apply_patch");
 		expect(names).not.toContain("editor");
+		expect(names).not.toContain("apply_draft");
 	});
 
 	it("omits builtin tools when disabled", async () => {

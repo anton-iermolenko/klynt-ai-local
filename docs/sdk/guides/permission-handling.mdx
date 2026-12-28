@@ -59,7 +59,6 @@ const session = await cline.start({
     run_commands: { autoApprove: true },
     editor: { autoApprove: true },
     read_files: { autoApprove: true },
-    apply_patch: { autoApprove: true },
     search_codebase: { autoApprove: true },
     fetch_web_content: { autoApprove: true },
   },
@@ -105,7 +104,7 @@ A practical middle ground: auto-approve read-only operations, require approval f
 
 ```typescript
 const READ_TOOLS = new Set(["read_files", "search_codebase", "fetch_web_content"])
-const WRITE_TOOLS = new Set(["run_commands", "editor", "apply_patch"])
+const WRITE_TOOLS = new Set(["run_commands", "editor"])
 
 const toolPolicies: Record<string, { autoApprove: boolean }> = {}
 

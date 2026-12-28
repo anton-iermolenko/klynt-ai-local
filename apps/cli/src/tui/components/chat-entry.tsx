@@ -11,7 +11,6 @@ import { getSyntaxStyle, type SyntaxAccentMode } from "../utils/syntax-style";
 import { isWarningToolError } from "../utils/tool-errors";
 import {
 	buildReadFilesKeys,
-	parseApplyPatchInput,
 	parseAskQuestionInput,
 	parseEditorInput,
 	parseReadFilesInput,
@@ -147,11 +146,6 @@ function formatToolParams(
 			const info = parseEditorInput(rawInput);
 			if (!info) return fallback;
 			return shortenPath(info.path);
-		}
-		case "apply_patch": {
-			const patchInfo = parseApplyPatchInput(rawInput);
-			if (!patchInfo?.files.length) return fallback;
-			return patchInfo.files.map((f) => shortenPath(f)).join(", ");
 		}
 		case "search_codebase": {
 			const info = parseSearchInput(rawInput);

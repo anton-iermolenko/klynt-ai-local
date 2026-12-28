@@ -145,7 +145,6 @@ When using `ClineCore` with `enableTools: true`, these tools are available autom
 | Shell | `bash` | Execute shell commands in the session workspace |
 | Editor | `editor` | Create and edit files |
 | Read | `read_files` | Read file contents |
-| Patch | `apply_patch` | Apply unified diffs to files |
 | Search | `search` | Search file contents and directory structure |
 | Web | `fetch_web` | Fetch web content via HTTP |
 

@@ -327,7 +327,6 @@ Available tool names:
 - `search_codebase` — Search across the project
 - `run_commands` — Execute shell commands
 - `fetch_web_content` — Fetch URLs
-- `apply_patch` — Apply code patches
 - `editor` — Edit files
 - `skills` — Call custom skills
 - `ask_question` — Query the user

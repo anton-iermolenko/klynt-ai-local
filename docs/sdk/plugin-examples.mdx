@@ -40,7 +40,7 @@ cline plugin install https://github.com/cline/cline/blob/main/sdk/examples/plugi
 cline -i "Read the ignored .env file"
 ```
 
-The guard uses the `beforeTool` runtime hook. When a `read_files`, `editor`, or `apply_patch` call targets an ignored workspace file, the hook returns `{ skip: true }`, so the tool records a policy error and does not access the file.
+The guard uses the `beforeTool` runtime hook. When a `read_files` or `editor` call targets an ignored workspace file, the hook returns `{ skip: true }`, so the tool records a policy error and does not access the file.
 
 ## Install a Directory Plugin
 

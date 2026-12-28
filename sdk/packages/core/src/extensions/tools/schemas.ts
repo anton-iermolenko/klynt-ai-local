@@ -216,26 +216,6 @@ export const EditFileInputSchema = z
 	);
 
 /**
- * Schema for apply_patch tool input
- */
-export const ApplyPatchInputSchema = z
-	.object({
-		input: z
-			.string()
-			.min(1)
-			.describe(
-				"The freeform apply_patch payload in the canonical patch grammar (e.g *** Begin Patch, *** Update File:, @@, and *** End Patch).",
-			),
-	})
-	.describe(
-		"Modify or create a text file by applying patches using the canonical apply_patch diff grammar. Prefer sending the patch body directly rather than wrapping it in shell syntax. IMPORTANT: large patches can time out, so use small chunks and multiple calls when possible.",
-	);
-export const ApplyPatchInputUnionSchema = z.union([
-	ApplyPatchInputSchema,
-	z.string(),
-]);
-
-/**
  * Schema for skills tool input
  */
 export const SkillsInputSchema = z.object({
@@ -311,11 +291,6 @@ export type StructuredCommandInput = z.infer<
  * Input for the editor tool
  */
 export type EditFileInput = z.infer<typeof EditFileInputSchema>;
-
-/**
- * Input for the apply_patch tool
- */
-export type ApplyPatchInput = z.infer<typeof ApplyPatchInputSchema>;
 
 /**
  * Input for the skills tool

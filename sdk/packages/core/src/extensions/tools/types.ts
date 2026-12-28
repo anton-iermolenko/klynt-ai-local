@@ -12,7 +12,6 @@ import type {
 import type { FileEditorExecutor, FileEditorOptions } from "./file-editor";
 import type { ProcessWaitExecutor } from "./process-wait";
 import type {
-	ApplyPatchInput,
 	EditFileInput,
 	ReadFileRequest,
 	StructuredCommandInput,
@@ -105,20 +104,6 @@ export type EditorExecutor = (
 ) => Promise<string>;
 
 /**
- * Executor for apply_patch operations
- *
- * @param input - apply_patch command payload
- * @param cwd - Current working directory for filesystem operations
- * @param context - Tool execution context
- * @returns A formatted operation result string
- */
-export type ApplyPatchExecutor = (
-	input: ApplyPatchInput,
-	cwd: string,
-	context: AgentToolContext,
-) => Promise<string>;
-
-/**
  * Executor for invoking configured skills
  *
  * @param skill - Skill name to invoke
@@ -205,8 +190,6 @@ export interface ToolExecutors {
 	fileEditor?: FileEditorExecutor;
 	/** Explicit legacy SDK editor override. */
 	editor?: EditorExecutor;
-	/** Apply patch implementation */
-	applyPatch?: ApplyPatchExecutor;
 	/** Skill invocation implementation */
 	skills?: SkillsExecutorWithMetadata;
 	/** Follow-up question implementation */
@@ -230,7 +213,6 @@ export type DefaultToolName =
 	| "load_web_page"
 	| "search_web_page"
 	| "read_web_page_content"
-	| "apply_patch"
 	| "editor"
 	| "read_file"
 	| "apply_draft"
@@ -273,12 +255,6 @@ export interface DefaultToolsConfig {
 	 * @default true
 	 */
 	enableWebPages?: boolean;
-
-	/**
-	 * Enable the apply_patch tool
-	 * @default true
-	 */
-	enableApplyPatch?: boolean;
 
 	/**
 	 * Enable the editor tool
@@ -334,12 +310,6 @@ export interface DefaultToolsConfig {
 	 * @default 30000
 	 */
 	searchTimeoutMs?: number;
-
-	/**
-	 * Timeout for apply_patch operations in milliseconds
-	 * @default 30000
-	 */
-	applyPatchTimeoutMs?: number;
 
 	/**
 	 * Timeout for editor operations in milliseconds

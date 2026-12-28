@@ -851,8 +851,6 @@ export {
 } from "./extensions/plugin/plugin-runtime";
 export {
 	ALL_DEFAULT_TOOL_NAMES,
-	type ApplyPatchExecutor,
-	type ApplyPatchInput,
 	type AskQuestionExecutor,
 	type BuiltinToolAvailabilityContext,
 	CommandExitError,
@@ -860,8 +858,6 @@ export {
 	CommandTerminationError,
 	type CreateBuiltinToolsOptions,
 	type CreateDefaultToolsOptions,
-	computePatchChanges,
-	createApplyPatchExecutor,
 	createBuiltinTools,
 	createDefaultExecutors,
 	createDefaultShellExecutor,
@@ -887,9 +883,6 @@ export {
 	isCoreBuiltinToolAvailable,
 	isSkillsToolAvailable,
 	MAX_COMMAND_OUTPUT_CHARS,
-	PATCH_MARKERS,
-	PatchActionType,
-	type PatchFileChange,
 	type ProcessWaitExecutor,
 	ProcessWaiter,
 	type ProcessWaitInput,

@@ -18,7 +18,6 @@ import {
 	extractOutputText,
 	isRecord,
 	normalizeValue,
-	parseApplyPatchInput,
 	parseAskQuestionInput,
 	parseEditorInput,
 	parseEditorResultDiffCounts,
@@ -39,14 +38,11 @@ export {
 	makeUnifiedDiff,
 } from "./diff.js";
 export {
-	type ApplyPatchFile,
-	type ApplyPatchInfo,
 	type AskQuestionInfo,
 	buildReadFilesKeys,
 	type EditorInfo,
 	extractOutputMedia,
 	extractOutputText,
-	parseApplyPatchInput,
 	parseAskQuestionInput,
 	parseEditorInput,
 	parseEditorResultDiffCounts,
@@ -113,7 +109,7 @@ export type ToolSummaryItem =
 			fragment?: boolean;
 			/**
 			 * Per-hunk before/after texts when the change has more than one
-			 * hunk (apply_patch). Render one diff per hunk — re-diffing
+			 * hunk. Render one diff per hunk — re-diffing
 			 * concatenated hunks pairs deletions with unrelated additions.
 			 * When present, prefer it over oldText/newText.
 			 */
@@ -176,7 +172,6 @@ const DEFAULT_OPTIONS: Required<ToolSummaryOptions> = {
 };
 
 export const TOOL_NAME_ALIASES: Record<string, string> = {
-	"apply-patch": "apply_patch",
 	bash: "run_commands",
 	edit: "editor",
 	edit_file: "editor",
@@ -198,7 +193,7 @@ export function normalizeToolName(toolName: string): string {
 export function classifyTool(toolName: string): ToolKind {
 	const name = normalizeToolName(toolName);
 	if (name === "read_files") return "read";
-	if (name === "editor" || name === "apply_patch") return "edit";
+	if (name === "editor") return "edit";
 	if (name === "run_commands") return "command";
 	if (name === "search_codebase") return "search";
 	if (name === "fetch_web_content") return "web";
@@ -577,91 +572,6 @@ export function buildToolSummary(
 				details: info.urls,
 			};
 		}
-	}
-
-	if (toolName === "apply_patch") {
-		const info = parseApplyPatchInput(input);
-		if (info) {
-			const single = info.files.length === 1 ? info.files[0] : null;
-			const actionVerb = (action: "add" | "update" | "delete") =>
-				action === "add"
-					? inProgress
-						? "Creating file"
-						: "Created file"
-					: action === "delete"
-						? inProgress
-							? "Deleting file"
-							: "Deleted file"
-						: inProgress
-							? "Editing file"
-							: "Edited file";
-			// Renames display as `old → new`.
-			const fileLabel = (file: (typeof info.files)[number]) =>
-				file.movedTo
-					? `${displayFileName(file.path)} → ${displayFileName(file.movedTo)}`
-					: displayFileName(file.path);
-			const filePathDetail = (file: (typeof info.files)[number]) =>
-				file.movedTo
-					? `${formatPath(file.path, opts.pathStyle)} → ${formatPath(file.movedTo, opts.pathStyle)}`
-					: formatPath(file.path, opts.pathStyle);
-			return {
-				...base,
-				...labeled(
-					single
-						? [
-								{ text: `${actionVerb(single.action)} ` },
-								{ text: fileLabel(single), code: true },
-							]
-						: [
-								{
-									text: aggregateLabel(
-										EDIT_AGGREGATE,
-										info.files.length,
-										inProgress,
-									),
-								},
-							],
-				),
-				aggregate: { ...EDIT_AGGREGATE, count: info.files.length },
-				diff: { additions: info.additions, deletions: info.deletions },
-				items: info.files.map((file) => ({
-					type: "file",
-					path: file.movedTo ?? file.path,
-					displayPath: formatPath(file.movedTo ?? file.path, opts.pathStyle),
-					language: detectLanguage(file.movedTo ?? file.path),
-					additions: file.additions,
-					deletions: file.deletions,
-					diff: file.diff,
-					// Deletions have no meaningful rich diff; single-hunk changes
-					// expose plain texts, multi-hunk changes must render per hunk.
-					oldText:
-						file.action !== "delete" && file.hunks.length === 1
-							? file.action === "add"
-								? undefined
-								: file.hunks[0].oldText
-							: undefined,
-					newText:
-						file.action !== "delete" && file.hunks.length === 1
-							? file.hunks[0].newText
-							: undefined,
-					hunks:
-						file.action !== "delete" && file.hunks.length > 1
-							? file.hunks
-							: undefined,
-					fragment: file.action !== "add",
-				})),
-				details: info.files.map((file) =>
-					file.action === "delete"
-						? `Deleted ${filePathDetail(file)}`
-						: `${filePathDetail(file)} +${file.additions} -${file.deletions}`,
-				),
-			};
-		}
-		return {
-			...base,
-			...labeled([{ text: inProgress ? "Applying patch" : "Applied patch" }]),
-			aggregate: { ...EDIT_AGGREGATE, count: 1 },
-		};
 	}
 
 	if (toolName === "editor") {

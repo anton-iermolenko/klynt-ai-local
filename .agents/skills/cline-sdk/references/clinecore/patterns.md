@@ -89,7 +89,6 @@ const cline = await ClineCore.create({
     fetch_web: { autoApprove: true },
     bash: { autoApprove: false },
     editor: { autoApprove: false },
-    apply_patch: { autoApprove: false },
   },
   capabilities: {
     requestToolApproval: async (request) => {

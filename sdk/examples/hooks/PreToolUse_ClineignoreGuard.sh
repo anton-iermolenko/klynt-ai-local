@@ -34,7 +34,7 @@ tool=$(echo "$input" | jq -r '.tool_call.name // .preToolUse.toolName // ""')
 
 # Only guard tools that read or write files or run shell commands.
 case "$tool" in
-  read_files|editor|apply_patch|run_commands) ;;
+  read_files|editor|run_commands) ;;
   *) echo '{"cancel": false}'; exit 0 ;;
 esac
 
@@ -54,18 +54,6 @@ jq_prelude='
 
 # Collect every candidate path from the tool input.
 case "$tool" in
-  apply_patch)
-    # apply_patch carries its paths inside the patch body headers.
-    paths=$(echo "$input" | jq -r "$jq_prelude"'
-        if ($in | type) == "string" then $in
-        elif ($in | type) == "object" then ($in.input // "" | dejson)
-        else "" end | strings' \
-      | sed -n \
-          -e 's/^\*\*\* Add File: //p' \
-          -e 's/^\*\*\* Update File: //p' \
-          -e 's/^\*\*\* Delete File: //p' \
-          -e 's/^\*\*\* Move to: //p')
-    ;;
   run_commands)
     # Conservative shell guard: treat every token of every command as a
     # candidate path. Catches straightforward access like `cat .env`

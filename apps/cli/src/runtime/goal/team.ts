@@ -673,7 +673,6 @@ ${this.prompt}`;
 					"load_web_page",
 					"search_web_page",
 					"read_web_page_content",
-					"apply_patch",
 					...FILE_EDITOR_TOOL_NAMES,
 				]) {
 					if (config.toolPolicies[name]?.enabled !== false) {

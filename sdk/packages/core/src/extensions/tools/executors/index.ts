@@ -13,10 +13,6 @@ import {
 import { createProcessWaitExecutor } from "../process-wait";
 import type { ToolExecutors } from "../types";
 import { createWebPageExecutor, type WebPageOptions } from "../web-pages";
-import {
-	type ApplyPatchExecutorOptions,
-	createApplyPatchExecutor,
-} from "./apply-patch";
 import { createShellExecutor, type ShellExecutorOptions } from "./bash";
 import { createEditorExecutor, type EditorExecutorOptions } from "./editor";
 import {
@@ -27,13 +23,6 @@ import { createSearchExecutor, type SearchExecutorOptions } from "./search";
 
 export { createWebPageExecutor, type WebPageOptions } from "../web-pages";
 // Re-export individual executors and their options types
-export {
-	type ApplyPatchExecutorOptions,
-	computePatchChanges,
-	createApplyPatchExecutor,
-	type PatchFileChange,
-} from "./apply-patch";
-export { PATCH_MARKERS, PatchActionType } from "./apply-patch-parser";
 export {
 	CommandExitError,
 	CommandSpawnError,
@@ -60,7 +49,6 @@ export interface DefaultExecutorsOptions {
 	search?: SearchExecutorOptions;
 	bash?: ShellExecutorOptions;
 	webPages?: WebPageOptions;
-	applyPatch?: ApplyPatchExecutorOptions;
 	editor?: EditorExecutorOptions;
 	fileEditor?: FileEditorOptions;
 }
@@ -103,7 +91,6 @@ export function createDefaultExecutors(
 		bash: createDefaultShellExecutor(options.bash),
 		processWait: createProcessWaitExecutor(),
 		webPages: createWebPageExecutor(options.webPages),
-		applyPatch: createApplyPatchExecutor(options.applyPatch),
 		editor: createEditorExecutor(options.editor),
 		fileEditor: createFileEditorExecutor(options.fileEditor),
 	};

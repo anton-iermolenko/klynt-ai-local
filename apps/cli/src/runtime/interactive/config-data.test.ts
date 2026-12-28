@@ -668,12 +668,12 @@ Find installable skills.`,
 		const item: InteractiveConfigItem = {
 			id: "editor",
 			name: "editor",
-			path: "editor, apply_patch",
+			path: "editor, read_file",
 			enabled: true,
 			source: "builtin",
 			kind: "tool",
 			configKind: "tool",
-			toolNames: ["editor", "apply_patch"],
+			toolNames: ["editor", "read_file"],
 		};
 
 		await loader.onToggleConfigItem(item);
@@ -681,7 +681,7 @@ Find installable skills.`,
 			await readFile(process.env.KLYNT_GLOBAL_SETTINGS_PATH, "utf8"),
 		) as { disabledTools?: string[] };
 
-		expect(settings.disabledTools).toEqual(["apply_patch", "editor"]);
+		expect(settings.disabledTools).toEqual(["editor", "read_file"]);
 	});
 
 	it("loads and toggles plugin enabled state from global settings", async () => {

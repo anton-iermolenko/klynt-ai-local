@@ -632,7 +632,7 @@ export function extractFileAccess(messages: MessageWithMetadata[]): FileAccessRe
 				for (const path of paths) touch(path, ts, "read");
 			} else if (name === "create_from_draft") {
 				for (const path of paths) touch(path, ts, "create");
-			} else if (name === "editor" || name === "apply_draft" || name === "apply_patch") {
+			} else if (name === "editor" || name === "apply_draft") {
 				for (const path of paths) touch(path, ts, "edit");
 			}
 		}
@@ -811,7 +811,6 @@ export function summarizeToolActivity(
 						"editor",
 						"apply_draft",
 						"create_from_draft",
-						"apply_patch",
 					].includes(name)
 				) {
 					const path = collectPaths(input)[0];
@@ -966,7 +965,7 @@ Only actual unfinished work. If edits and relevant checks succeeded, delivery is
 Keep only references needed to continue, with their purpose and unfinished state.
 
 ## Separately maintained indexes
-User inputs, consulted sources (with ranges and result hashes) and file activity (reads, edits, creates, attaches with timestamps) are recorded separately and retrieved on demand via klynt://history/user-inputs.txt, klynt://history/evidence.txt and klynt://history/files.txt. The file inventory only covers operations recognized from file tools (read_files, editor, apply_draft, create_from_draft, apply_patch) and attached files; changes made outside those tools are not recorded per-path. Do not restate them or enumerate reads, edits or user turns. Mention a file, read or user turn only when it carries a fact the notes need: a decision, constraint, correction, or unfinished work.`,
+User inputs, consulted sources (with ranges and result hashes) and file activity (reads, edits, creates, attaches with timestamps) are recorded separately and retrieved on demand via klynt://history/user-inputs.txt, klynt://history/evidence.txt and klynt://history/files.txt. The file inventory only covers operations recognized from file tools (read_files, editor, apply_draft, create_from_draft) and attached files; changes made outside those tools are not recorded per-path. Do not restate them or enumerate reads, edits or user turns. Mention a file, read or user turn only when it carries a fact the notes need: a decision, constraint, correction, or unfinished work.`,
 	];
 
 	if (options.previousSummary?.trim()) {

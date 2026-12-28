@@ -15,7 +15,6 @@ export {
 export { ALL_DEFAULT_TOOL_NAMES, DefaultToolNames } from "./constants";
 // AgentTool Definitions
 export {
-	createApplyPatchTool,
 	createAskQuestionTool,
 	createDefaultTools,
 	createEditorTool,
@@ -27,12 +26,9 @@ export {
 } from "./definitions";
 // Built-in Executors
 export {
-	type ApplyPatchExecutorOptions,
 	CommandExitError,
 	CommandSpawnError,
 	CommandTerminationError,
-	computePatchChanges,
-	createApplyPatchExecutor,
 	createDefaultExecutors,
 	createDefaultShellExecutor,
 	createEditorExecutor,
@@ -42,9 +38,6 @@ export {
 	type DefaultExecutorsOptions,
 	type EditorExecutorOptions,
 	type FileReadExecutorOptions,
-	PATCH_MARKERS,
-	PatchActionType,
-	type PatchFileChange,
 	RunCommandExecutionController,
 	type RunningCommandRegistration,
 	type SearchExecutorOptions,
@@ -92,8 +85,6 @@ export {
 } from "./runtime";
 // Schemas
 export {
-	type ApplyPatchInput,
-	ApplyPatchInputSchema,
 	type AskQuestionInput,
 	AskQuestionInputSchema,
 	type EditFileInput,
@@ -116,7 +107,6 @@ export {
 export { TEAM_TOOL_NAMES } from "./team/team-tools";
 // Types
 export type {
-	ApplyPatchExecutor,
 	AskQuestionExecutor,
 	CreateDefaultToolsOptions,
 	DefaultToolName,

@@ -34,9 +34,6 @@ import {
 } from "./helpers";
 import { createWaitForProcessTool } from "./process-wait";
 import {
-	type ApplyPatchInput,
-	ApplyPatchInputSchema,
-	ApplyPatchInputUnionSchema,
 	type AskQuestionInput,
 	AskQuestionInputSchema,
 	type EditFileInput,
@@ -56,7 +53,6 @@ import {
 	SubmitInputSchema,
 } from "./schemas";
 import type {
-	ApplyPatchExecutor,
 	AskQuestionExecutor,
 	CreateDefaultToolsOptions,
 	DefaultToolsConfig,
@@ -537,93 +533,6 @@ export function createShellTool(
 	return tool;
 }
 
-const APPLY_PATCH_TOOL_DESC = `Use \`apply_patch\` to edit files with the canonical freeform patch grammar. Pass the patch text directly as the \`input\` string. Prefer the exact format below:
-
-*** Begin Patch
-*** Update File: path/to/file.ts
-@@ optional section marker
- [context before]
--[old line]
-+[new line]
- [context after]
-*** End Patch
-
-Supported actions:
-- \`*** Add File: <path>\`
-- \`*** Update File: <path>\`
-- \`*** Delete File: <path>\`
-- optional \`*** Move to: <new path>\` immediately after an Update File header
-
-Rules:
-- In an Add File section, every file-content line must start with \`+\`.
-- In an Update section, use context lines plus \`-\` and \`+\` lines to describe the change.
-- Use \`@@\` markers when extra context is needed to disambiguate repeated code blocks.
-- Do not use line numbers; this format is context-based.
-- Prefer sending the patch body directly. Legacy shell wrappers such as \`%%bash\` and \`apply_patch <<"EOF"\` are accepted for compatibility but are not preferred.
-
-Example:
-
-*** Begin Patch
-*** Update File: src/page.tsx
-@@
-   return (
-     <div>
-       <button onClick={() => console.log("clicked")}>Click me</button>
-+      <button onClick={() => console.log("cancel clicked")}>Cancel</button>
-     </div>
-   );
- }
-*** End Patch`;
-
-/**
- * Create the apply_patch tool
- *
- * Applies the canonical apply_patch format to one or more files.
- */
-export function createApplyPatchTool(
-	executor: ApplyPatchExecutor,
-	config: Pick<DefaultToolsConfig, "cwd" | "applyPatchTimeoutMs"> = {},
-): AgentTool<ApplyPatchInput, ToolOperationResult> {
-	const timeoutMs = config.applyPatchTimeoutMs ?? 30000;
-	const cwd = config.cwd ?? process.cwd();
-
-	return createTool<ApplyPatchInput, ToolOperationResult>({
-		name: "apply_patch",
-		description: APPLY_PATCH_TOOL_DESC,
-		inputSchema: zodToJsonSchema(ApplyPatchInputSchema),
-		timeoutMs,
-		retryable: false,
-		maxRetries: 0,
-		execute: async (input, context) => {
-			const validate = validateWithZod(ApplyPatchInputUnionSchema, input);
-			const patchInput =
-				typeof validate === "string" ? validate : validate.input;
-
-			try {
-				const result = await withTimeout(
-					executor({ input: patchInput }, cwd, context),
-					timeoutMs,
-					`apply_patch timed out after ${timeoutMs}ms`,
-				);
-
-				return {
-					query: "apply_patch",
-					result,
-					success: true,
-				};
-			} catch (error) {
-				const msg = formatError(error);
-				return {
-					query: "apply_patch",
-					result: "",
-					error: `apply_patch failed: ${msg}`,
-					success: false,
-				};
-			}
-		},
-	});
-}
-
 /**
  * Create the editor tool
  *
@@ -883,7 +792,6 @@ export function createDefaultTools(
 		enableBash = true,
 		enableProcessWait = true,
 		enableWebPages = true,
-		enableApplyPatch = false,
 		enableEditor = true,
 		enableSkills = true,
 		enableAskQuestion = true,
@@ -922,8 +830,7 @@ export function createDefaultTools(
 		);
 	}
 
-	// Add editor tool if enabled and executor provided,
-	// else check if apply_patch tool is enabled and executor provided
+	// Add editor tool if enabled and executor provided
 	// NOTE: Do not enable two similar tools at the same time.
 	if (enableEditor && executors.fileEditor) {
 		tools.push(
@@ -935,8 +842,6 @@ export function createDefaultTools(
 		);
 	} else if (enableEditor && executors.editor) {
 		tools.push(createEditorTool(executors.editor, config));
-	} else if (enableApplyPatch && executors.applyPatch) {
-		tools.push(createApplyPatchTool(executors.applyPatch, config));
 	}
 
 	// Add skills tool if enabled and executor provided

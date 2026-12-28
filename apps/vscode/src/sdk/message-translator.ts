@@ -29,7 +29,6 @@
 import type { CompactionFailureInfo, CoreSessionEvent } from "@cline/core"
 import {
 	classifyCompactionError,
-	PATCH_MARKERS,
 	projectSessionMessagesForDisplay,
 	resolveMessageDisplayRole,
 	truncateCommandOutput,
@@ -618,10 +617,6 @@ function toDisplaySayTool(sayTool: KlyntSayTool, cwd: string | undefined): Klynt
 	return {
 		...sayTool,
 		path: toDisplayPath(sayTool.path, cwd),
-		// apply_patch payloads carry "*** Update File: <path>" markers that
-		// DiffEditRow renders as the diff headers, so relativize those too.
-		content: relativizePatchPaths(sayTool.content, cwd),
-		diff: relativizePatchPaths(sayTool.diff, cwd),
 	}
 }
 
@@ -653,21 +648,6 @@ function toDisplayPath(rawPath: string | undefined, cwd: string): string | undef
 	return relative.replace(/\\/g, "/")
 }
 
-/** Rewrite the "*** Add/Update/Delete File:" and "*** Move to:" markers inside a patch payload. */
-function relativizePatchPaths(patch: string | undefined, cwd: string): string | undefined {
-	if (!patch) {
-		return patch
-	}
-	const fileMarkers = [PATCH_MARKERS.ADD, PATCH_MARKERS.UPDATE, PATCH_MARKERS.DELETE, PATCH_MARKERS.MOVE]
-	return patch
-		.split("\n")
-		.map((line) => {
-			const marker = fileMarkers.find((m) => line.startsWith(m))
-			return marker ? marker + (toDisplayPath(line.substring(marker.length).trim(), cwd) ?? "") : line
-		})
-		.join("\n")
-}
-
 // ---------------------------------------------------------------------------
 // SDK tool name → classic KlyntSayTool mapping
 // ---------------------------------------------------------------------------
@@ -685,7 +665,6 @@ function relativizePatchPaths(patch: string | undefined, cwd: string): string | 
  *   list_code_definition_names         → listCodeDefinitionNames
  *   editor/replace_in_file             → editedExistingFile
  *   write_to_file                      → newFileCreated
- *   apply_patch                        → editedExistingFile
  *   delete_file                        → fileDeleted
  *   run_commands/execute_command       → (uses say="command", NOT say="tool")
  *   search_codebase/search_files       → searchFiles
@@ -764,17 +743,6 @@ function sdkToolToKlyntSayTool(toolName: string, input?: unknown): KlyntSayTool 
 				tool: "newFileCreated",
 				path: filePath,
 				content,
-			}
-		}
-
-		case "apply_patch": {
-			const filePath = getStringField(parsedInput, "path") ?? ""
-			const patch = getApplyPatchString(input)
-			return {
-				tool: "editedExistingFile",
-				path: filePath,
-				content: patch,
-				diff: patch,
 			}
 		}
 
@@ -988,67 +956,6 @@ function getNumberField(input: Record<string, unknown> | undefined, field: strin
 	const value = input[field]
 	if (typeof value === "number" && Number.isFinite(value)) return value
 	return undefined
-}
-
-function getApplyPatchString(input: unknown): string | undefined {
-	const parsed = parseToolInput(input)
-	const fromFields = getStringField(parsed, "patch") ?? getStringField(parsed, "diff") ?? getStringField(parsed, "input")
-	if (fromFields !== undefined) {
-		return fromFields
-	}
-	return typeof input === "string" ? input : undefined
-}
-
-/**
- * Split a multi-file apply_patch string into one KlyntSayTool per file so each
- * "Klynt wants to edit this file" row renders only that file's diff (cline#9904).
- *
- * Returns [] for single-file (or unparseable) patches so callers keep the existing
- * single-message behavior — only genuinely multi-file patches are split.
- */
-function splitApplyPatchByFile(patch: string): KlyntSayTool[] {
-	const lines = patch.split("\n")
-	const blocks: { tool: KlyntSayTool["tool"]; path: string; lines: string[] }[] = []
-	let current: { tool: KlyntSayTool["tool"]; path: string; lines: string[] } | undefined
-
-	for (const line of lines) {
-		if (line === PATCH_MARKERS.END) {
-			break
-		}
-		const marker = [PATCH_MARKERS.ADD, PATCH_MARKERS.UPDATE, PATCH_MARKERS.DELETE].find((m) => line.startsWith(m))
-		if (marker) {
-			if (current) {
-				blocks.push(current)
-			}
-			const tool: KlyntSayTool["tool"] =
-				marker === PATCH_MARKERS.ADD
-					? "newFileCreated"
-					: marker === PATCH_MARKERS.DELETE
-						? "fileDeleted"
-						: "editedExistingFile"
-			current = { tool, path: line.substring(marker.length).trim(), lines: [line] }
-		} else if (current) {
-			current.lines.push(line)
-		}
-	}
-	if (current) {
-		blocks.push(current)
-	}
-
-	// Only split genuine multi-file patches. Bail out (→ single whole-patch
-	// message) if fewer than two files, or if any block has an empty path — a
-	// pathless row can't route to the per-file diff view (cline#9904).
-	if (blocks.length < 2 || blocks.some((block) => block.path === "")) {
-		return []
-	}
-
-	return blocks.map((block) => {
-		if (block.tool === "fileDeleted") {
-			return { tool: block.tool, path: block.path }
-		}
-		const subPatch = [PATCH_MARKERS.BEGIN, ...block.lines, PATCH_MARKERS.END].join("\n")
-		return { tool: block.tool, path: block.path, content: subPatch, diff: subPatch }
-	})
 }
 
 /** Get an array field from a parsed input object */
@@ -1542,11 +1449,6 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 					}
 
 					// All other tools → say="tool" with KlyntSayTool JSON
-					// apply_patch is intentionally NOT split per-file here: the streaming
-					// (partial) row shows the whole patch, and the per-file split happens
-					// only at content_end (see below), mirroring read_files. Splitting at
-					// content_start would mint streaming ids that content_end cannot
-					// reproduce for files ≥2, orphaning those partial rows (cline#9904).
 					const sayTool = toDisplaySayTool(sdkToolToKlyntSayTool(toolName, input), state.currentCwd())
 					messages.push({
 						ts: state.getStreamingToolTs(),
@@ -1867,28 +1769,6 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 									path: fileRead.path,
 									...readLineRangeFields(fileRead),
 								}
-								messages.push({
-									ts: index === 0 ? ts : state.nextTs(),
-									type: "say",
-									say: "tool",
-									text: JSON.stringify(toDisplaySayTool(sayTool, cwd)),
-									partial: false,
-								})
-							})
-							break
-						}
-					}
-
-					// apply_patch may edit multiple files in one call. Emit one tool
-					// message per file so each diff row shows only that file's changes
-					// instead of the whole multi-file patch (cline#9904). Single-file
-					// patches fall through to the single-message path below.
-					if (toolName === "apply_patch" && !event.error) {
-						const patch = getApplyPatchString(storedInput)
-						const perFileTools = patch ? splitApplyPatchByFile(patch) : []
-						if (perFileTools.length > 1) {
-							const cwd = state.currentCwd()
-							perFileTools.forEach((sayTool, index) => {
 								messages.push({
 									ts: index === 0 ? ts : state.nextTs(),
 									type: "say",

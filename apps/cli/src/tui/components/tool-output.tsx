@@ -8,10 +8,8 @@ import { getToolErrorPresentation } from "../utils/tool-errors";
 import {
 	detectLanguage,
 	extractFullOutputText,
-	parseApplyPatchInput,
 	parseEditorInput,
 	parseReadFilesInput,
-	shortenPath,
 } from "../utils/tool-parsing";
 
 const MAX_COLLAPSED_LINES = 5;
@@ -38,12 +36,7 @@ function isReadTool(toolName: string): boolean {
 }
 
 function isEditTool(toolName: string): boolean {
-	return (
-		toolName === "editor" ||
-		toolName === "edit" ||
-		toolName === "write" ||
-		toolName === "apply_patch"
-	);
+	return toolName === "editor" || toolName === "edit" || toolName === "write";
 }
 
 function BashOutput(props: { fullText: string; theme: ResolvedTheme }) {
@@ -194,62 +187,6 @@ function EditOutput(props: {
 	);
 }
 
-function ApplyPatchOutput(props: {
-	rawInput?: unknown;
-	outputSummary: string;
-	theme: ResolvedTheme;
-}) {
-	const [expanded, setExpanded] = useState(true);
-	const info = parseApplyPatchInput(props.rawInput);
-
-	if (!info) {
-		return (
-			<box paddingLeft={2}>
-				<text fg="gray">
-					{"  "} {props.outputSummary || "done"}
-				</text>
-			</box>
-		);
-	}
-
-	const fileLabel = info.files.map((f) => shortenPath(f, 40)).join(", ");
-	const language = detectLanguage(info.files[0] ?? "");
-	const diffPalette = props.theme.diff;
-
-	return (
-		<box
-			flexDirection="column"
-			paddingLeft={2}
-			onMouseDown={() => setExpanded(!expanded)}
-		>
-			<DiffStats
-				added={info.additions}
-				removed={info.deletions}
-				language={fileLabel}
-				theme={props.theme}
-			/>
-			{expanded && (
-				<box marginLeft={2} marginTop={1} marginBottom={1}>
-					<diff
-						diff={info.diff}
-						view="unified"
-						filetype={language ?? "text"}
-						syntaxStyle={getSyntaxStyle(props.theme)}
-						showLineNumbers
-						addedBg={diffPalette.addedBg}
-						removedBg={diffPalette.removedBg}
-						addedLineNumberBg={diffPalette.addedLineNumberBg}
-						removedLineNumberBg={diffPalette.removedLineNumberBg}
-						addedSignColor={diffPalette.addedSignColor}
-						removedSignColor={diffPalette.removedSignColor}
-						lineNumberFg={diffPalette.lineNumberFg}
-					/>
-				</box>
-			)}
-		</box>
-	);
-}
-
 function GenericOutput(props: { outputSummary: string; fullText?: string }) {
 	const [expanded, setExpanded] = useState(false);
 	const displayText = props.fullText || props.outputSummary;
@@ -331,7 +268,9 @@ export function ToolOutput(props: ToolOutputProps) {
 	if (toolName === "switch_to_act_mode") return null;
 	if (!outputSummary.trim() && !rawOutput) return null;
 
-	const extractedText = rawOutput ? extractFullOutputText(rawOutput) : undefined;
+	const extractedText = rawOutput
+		? extractFullOutputText(rawOutput)
+		: undefined;
 	const fullText = extractedText ? stripAnsi(extractedText) : undefined;
 
 	if (isAskTool(toolName)) {
@@ -355,16 +294,6 @@ export function ToolOutput(props: ToolOutputProps) {
 	if (isReadTool(toolName)) {
 		return (
 			<ReadOutput fullText={fullText || outputSummary} rawInput={rawInput} />
-		);
-	}
-
-	if (toolName === "apply_patch") {
-		return (
-			<ApplyPatchOutput
-				rawInput={rawInput}
-				outputSummary={outputSummary}
-				theme={terminalTheme}
-			/>
 		);
 	}
 

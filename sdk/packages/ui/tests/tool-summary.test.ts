@@ -7,7 +7,6 @@ import {
 	extractOutputMedia,
 	extractOutputText,
 	normalizeToolName,
-	parseApplyPatchInput,
 	parseReadFilesInput,
 	shortenPath,
 } from "../components/agent-chat/tool-summary";
@@ -22,7 +21,6 @@ describe("normalizeToolName / classifyTool", () => {
 	it("classifies sdk tool names", () => {
 		expect(classifyTool("read_files")).toBe("read");
 		expect(classifyTool("editor")).toBe("edit");
-		expect(classifyTool("apply_patch")).toBe("edit");
 		expect(classifyTool("run_commands")).toBe("command");
 		expect(classifyTool("search_codebase")).toBe("search");
 		expect(classifyTool("fetch_web_content")).toBe("web");
@@ -318,137 +316,6 @@ describe("editor summaries", () => {
 		});
 		expect(summary.label).toBe("Edited file a.ts");
 		expect(summary.diff).toEqual({ additions: 2, deletions: 1 });
-	});
-});
-
-describe("apply_patch summaries", () => {
-	const patch = [
-		"*** Begin Patch",
-		"*** Update File: src/one.ts",
-		"-old line",
-		"+new line",
-		"+extra line",
-		"*** Add File: src/two.ts",
-		"+created",
-		"*** End Patch",
-	].join("\n");
-
-	it("parses per-file additions and deletions", () => {
-		const info = parseApplyPatchInput(patch);
-		expect(info?.files.map((f) => f.path)).toEqual([
-			"src/one.ts",
-			"src/two.ts",
-		]);
-		expect(info?.files[0]).toMatchObject({ additions: 2, deletions: 1 });
-		expect(info?.files[1]).toMatchObject({ additions: 1, deletions: 0 });
-		expect(info?.additions).toBe(3);
-		expect(info?.deletions).toBe(1);
-		expect(info?.files[0].diff).toContain("--- a/src/one.ts");
-		expect(info?.files[0].diff).toContain("+new line");
-		// Update File sections are fragments (no real positions); Add File
-		// sections carry whole contents and keep numeric hunk headers.
-		expect(info?.files[0].diff).toContain("@@ … @@");
-		expect(info?.files[0].diff).not.toMatch(/@@ -\d/);
-		expect(info?.files[1].diff).toMatch(/@@ -\d+,\d+ \+\d+,\d+ @@/);
-		// Reconstructed texts for rich diff renderers.
-		expect(info?.files[0]).toMatchObject({
-			action: "update",
-			hunks: [{ oldText: "old line", newText: "new line\nextra line" }],
-		});
-		expect(info?.files[1]).toMatchObject({
-			action: "add",
-			hunks: [{ oldText: "", newText: "created" }],
-		});
-	});
-
-	it("preserves hunk boundaries instead of re-diffing across them", () => {
-		const multiHunk = [
-			"*** Begin Patch",
-			"*** Update File: src/multi.ts",
-			"@@ first",
-			"-a",
-			"+b",
-			"@@ second",
-			"-b",
-			"+c",
-			"*** End Patch",
-		].join("\n");
-		const info = parseApplyPatchInput(multiHunk);
-		// Concatenated-and-re-diffed would collapse the -b/+b pair into
-		// context; separate hunks keep both changes intact.
-		expect(info?.files[0].hunks).toEqual([
-			{ oldText: "a", newText: "b" },
-			{ oldText: "b", newText: "c" },
-		]);
-		expect(info?.files[0]).toMatchObject({ additions: 2, deletions: 2 });
-		const summary = buildToolSummary({
-			toolName: "apply_patch",
-			input: multiHunk,
-		});
-		const item = summary.items[0];
-		if (item.type === "file") {
-			expect(item.hunks).toHaveLength(2);
-			expect(item.oldText).toBeUndefined();
-		} else {
-			expect.unreachable("expected a file item");
-		}
-	});
-
-	it("labels deleted and renamed files from their section metadata", () => {
-		const patch = [
-			"*** Begin Patch",
-			"*** Delete File: src/gone.ts",
-			"*** End Patch",
-		].join("\n");
-		const summary = buildToolSummary({ toolName: "apply_patch", input: patch });
-		expect(summary.label).toBe("Deleted file gone.ts");
-		expect(summary.details).toEqual(["Deleted src/gone.ts"]);
-		const item = summary.items[0];
-		if (item.type === "file") {
-			expect(item.newText).toBeUndefined();
-			expect(item.hunks).toBeUndefined();
-		}
-
-		const rename = [
-			"*** Begin Patch",
-			"*** Update File: src/old-name.ts",
-			"*** Move to: src/new-name.ts",
-			"-a",
-			"+b",
-			"*** End Patch",
-		].join("\n");
-		const renamed = buildToolSummary({
-			toolName: "apply_patch",
-			input: rename,
-		});
-		expect(renamed.label).toBe("Edited file old-name.ts → new-name.ts");
-		expect(renamed.details).toEqual([
-			"src/old-name.ts → src/new-name.ts +1 -1",
-		]);
-	});
-
-	it("labels multi-file patches with counts and per-file details", () => {
-		const summary = buildToolSummary({ toolName: "apply_patch", input: patch });
-		expect(summary.label).toBe("Edited 2 files");
-		expect(summary.diff).toEqual({ additions: 3, deletions: 1 });
-		expect(summary.details).toEqual(["src/one.ts +2 -1", "src/two.ts +1 -0"]);
-	});
-
-	it("labels single-file patches with the file name", () => {
-		const single = [
-			"*** Begin Patch",
-			"*** Update File: src/only.ts",
-			"+added",
-			"*** End Patch",
-		].join("\n");
-		expect(
-			buildToolSummary({ toolName: "apply_patch", input: single }).label,
-		).toBe("Edited file only.ts");
-	});
-
-	it("degrades to a generic label when the envelope is unparsable", () => {
-		const summary = buildToolSummary({ toolName: "apply_patch", input: 42 });
-		expect(summary.label).toBe("Applied patch");
 	});
 });
 

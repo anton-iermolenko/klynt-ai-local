@@ -132,7 +132,6 @@ const TOOL_NAME_TO_FLAG: Partial<
 			| "enableBash"
 			| "enableProcessWait"
 			| "enableWebPages"
-			| "enableApplyPatch"
 			| "enableEditor"
 			| "enableSkills"
 			| "enableAskQuestion"
@@ -145,7 +144,6 @@ const TOOL_NAME_TO_FLAG: Partial<
 	run_commands: "enableBash",
 	wait_for_process: "enableProcessWait",
 	web_pages: "enableWebPages",
-	apply_patch: "enableApplyPatch",
 	editor: "enableEditor",
 	skills: "enableSkills",
 	ask_question: "enableAskQuestion",
@@ -164,7 +162,6 @@ type ResolvedToolFlags = Pick<
 	| "enableBash"
 	| "enableProcessWait"
 	| "enableWebPages"
-	| "enableApplyPatch"
 	| "enableEditor"
 	| "enableSkills"
 	| "enableAskQuestion"
@@ -240,7 +237,7 @@ function isEntryEnabledByDefault(
 	if (entryId === "wait_for_process")
 		return flags.enableBash === true && flags.enableProcessWait === true;
 	if (entryId === "editor") {
-		return flags.enableEditor === true || flags.enableApplyPatch === true;
+		return flags.enableEditor === true;
 	}
 
 	const flag = TOOL_NAME_TO_FLAG[entryId];
@@ -252,15 +249,10 @@ function buildCatalogEntry(
 	context: BuiltinToolAvailabilityContext,
 ): ToolCatalogEntry {
 	if (entry.id === "editor") {
-		const { flags } = resolvePresetFlags(context);
-		const usesApplyPatch =
-			flags.enableApplyPatch === true && flags.enableEditor !== true;
 		return {
 			...entry,
 			defaultEnabled: isEntryEnabledByDefault(entry.id, context),
-			headlessToolNames: usesApplyPatch
-				? ["apply_patch"]
-				: [...FILE_EDITOR_TOOL_NAMES],
+			headlessToolNames: [...FILE_EDITOR_TOOL_NAMES],
 		};
 	}
 

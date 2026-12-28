@@ -42,7 +42,6 @@ describe("default tool presets", () => {
 				search: async () => "ok",
 				bash: async () => "ok",
 				webPages: async () => "ok",
-				applyPatch: async () => "ok",
 				editor: async () => "ok",
 				skills: async () => "ok",
 				askQuestion: async () => "ok",

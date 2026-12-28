@@ -50,7 +50,6 @@ ClineCore provides these tools automatically when `enableTools: true`:
 | `bash` | Execute shell commands |
 | `editor` | Edit files |
 | `read_files` | Read file contents |
-| `apply_patch` | Apply unified diffs |
 | `search` | Search file contents and structure |
 | `fetch_web` | HTTP requests and web content |
 
