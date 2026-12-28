@@ -9,7 +9,7 @@ const FIXTURE_DIRECTORY = fileURLToPath(
 	new URL("../../../fixtures/session", import.meta.url),
 );
 
-function runScript(strategy: "agentic" | "basic") {
+function runScript() {
 	return spawnSync(
 		"bun",
 		[
@@ -17,8 +17,6 @@ function runScript(strategy: "agentic" | "basic") {
 			"run",
 			SCRIPT_PATH,
 			FIXTURE_DIRECTORY,
-			"--strategy",
-			strategy,
 			"--provider",
 			"anthropic",
 			"--model",
@@ -34,9 +32,8 @@ function runScript(strategy: "agentic" | "basic") {
 }
 
 describe("test:compaction script", () => {
-
 	it("still requires an API key for agentic compaction", () => {
-		const result = runScript("agentic");
+		const result = runScript();
 
 		expect(result.error).toBeUndefined();
 		expect(result.status).not.toBe(0);

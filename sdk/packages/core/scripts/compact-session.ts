@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { MessageWithMetadata } from "@cline/shared";
 import { createContextCompactionPrepareTurn } from "../src/extensions/context/compaction";
@@ -11,9 +11,6 @@ import {
 } from "../src/extensions/context/compaction-shared";
 import { normalizeStoredMessagesForPersistence } from "../src/services/session-data";
 import type { ProviderConfig } from "../src/types/provider-settings";
-
-type CompactionStrategy = "basic" | "agentic";
-type StrategySelection = CompactionStrategy | "both";
 
 const PROVIDER_API_KEY_ENV: Record<string, string> = {
 	anthropic: "ANTHROPIC_API_KEY",
@@ -29,22 +26,18 @@ function usage(): never {
 	  bun -F @cline/core test:compaction -- <session-directory> [options]
 
 Options:
-	  --strategy <strategy>       basic, agentic, or both (default: both)
-	  --provider <provider-id>    Required for agentic compaction
-	  --model <model-id>          Required for agentic compaction
+	  --provider <provider-id>    Required
+	  --model <model-id>          Required
 	  --api-key-env <name>        Environment variable containing the API key
-	                              (agentic compaction only)
   --base-url <url>            Custom provider base URL
   --max-input-tokens <count>  Summarizer input limit (default: 128000)
   --max-output-tokens <count> Summarizer output limit (default: 4096)
   --preserve-recent-tokens <count>
                               Verbatim tail to retain (default: 0)
-	  --output <path>             Write canonical compacted messages JSON. With
-	                              --strategy both, .basic and .agentic are added
-	                              before the file extension.
+	  --output <path>             Write canonical compacted messages JSON.
 
 The directory must contain messages.json or exactly one *.messages.json file.
-For agentic compaction, provider API key defaults are ANTHROPIC_API_KEY,
+Provider API key defaults are ANTHROPIC_API_KEY,
 KLYNT_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY, or MISTRAL_API_KEY, according
 to --provider.`);
 	process.exit(1);
@@ -74,34 +67,6 @@ function nonNegativeInteger(
 		throw new Error(`${name} must be a non-negative integer`);
 	}
 	return parsed;
-}
-
-function parseStrategy(value: string | undefined): StrategySelection {
-	const strategy = value ?? "both";
-	if (strategy !== "basic" && strategy !== "agentic" && strategy !== "both") {
-		throw new Error("--strategy must be basic, agentic, or both");
-	}
-	return strategy;
-}
-
-function selectedStrategies(
-	selection: StrategySelection,
-): CompactionStrategy[] {
-	return selection === "both" ? ["basic", "agentic"] : [selection];
-}
-
-function strategyOutputPath(
-	path: string,
-	strategy: CompactionStrategy,
-	selection: StrategySelection,
-): string {
-	const absolutePath = resolve(path);
-	if (selection !== "both") return absolutePath;
-	const extension = extname(absolutePath);
-	const stem = extension
-		? absolutePath.slice(0, -extension.length)
-		: absolutePath;
-	return `${stem}.${strategy}${extension}`;
 }
 
 async function resolveMessagesPath(directory: string): Promise<string> {
@@ -162,7 +127,6 @@ const { values, positionals } = parseArgs({
 	allowPositionals: true,
 	strict: true,
 	options: {
-		strategy: { type: "string" },
 		provider: { type: "string" },
 		model: { type: "string" },
 		"api-key-env": { type: "string" },
@@ -178,12 +142,8 @@ const directory = positionals[0];
 const providerId = values.provider;
 const modelId = values.model;
 if (!directory || positionals.length !== 1) usage();
-const strategySelection = parseStrategy(values.strategy);
-const strategies = selectedStrategies(strategySelection);
-if (strategies.includes("agentic") && (!providerId || !modelId)) {
-	console.error(
-		"Error: --provider and --model are required for agentic compaction\n",
-	);
+if (!providerId || !modelId) {
+	console.error("Error: --provider and --model are required\n");
 	usage();
 }
 
@@ -202,11 +162,9 @@ const preserveRecentTokens = nonNegativeInteger(
 	"--preserve-recent-tokens",
 	0,
 );
-const needsProviderCredentials = strategies.includes("agentic");
-const apiKeyEnvironment = needsProviderCredentials
-	? (values["api-key-env"] ??
-		(providerId ? PROVIDER_API_KEY_ENV[providerId] : undefined))
-	: undefined;
+const apiKeyEnvironment =
+	values["api-key-env"] ??
+	(providerId ? PROVIDER_API_KEY_ENV[providerId] : undefined);
 const apiKey = apiKeyEnvironment ? process.env[apiKeyEnvironment] : undefined;
 if (apiKeyEnvironment && !apiKey)
 	throw new Error(`Missing API key in ${apiKeyEnvironment}`);
@@ -231,76 +189,67 @@ const providerConfig = {
 } as ProviderConfig;
 
 console.error(`Reading ${messages.length} messages from ${messagesPath}`);
-for (const strategy of strategies) {
-	const compact = createContextCompactionPrepareTurn(
-		{
-			providerId: resolvedProviderId,
-			modelId: resolvedModelId,
-			providerConfig,
-			sessionId,
-			compaction: { enabled: true, strategy, preserveRecentTokens },
-			logger: {
-				debug: (message, metadata) =>
-					console.error(`[${strategy}:debug] ${message}`, metadata ?? ""),
-				log: (message, metadata) =>
-					console.error(`[${strategy}:log] ${message}`, metadata ?? ""),
-			},
+const compact = createContextCompactionPrepareTurn(
+	{
+		providerId: resolvedProviderId,
+		modelId: resolvedModelId,
+		providerConfig,
+		sessionId,
+		compaction: { enabled: true, preserveRecentTokens },
+		logger: {
+			debug: (message, metadata) =>
+				console.error(`[compaction:debug] ${message}`, metadata ?? ""),
+			log: (message, metadata) =>
+				console.error(`[compaction:log] ${message}`, metadata ?? ""),
 		},
-		{ mode: "manual" },
-	);
-	if (!compact) throw new Error(`${strategy} compaction was not initialized`);
-	console.error(
-		strategy === "agentic"
-			? `Running agentic compaction with ${resolvedProviderId}/${resolvedModelId}`
-			: "Running basic compaction",
-	);
-	const result = await compact({
-		agentId: "offline-compaction",
-		conversationId: sessionId,
-		parentAgentId: null,
-		iteration: 1,
-		messages,
-		apiMessages: messages,
-		abortSignal: new AbortController().signal,
-		systemPrompt,
-		tools: [],
-		model: {
+	},
+	{ mode: "manual" },
+);
+if (!compact) throw new Error("compaction was not initialized");
+console.error(
+	`Running agentic compaction with ${resolvedProviderId}/${resolvedModelId}`,
+);
+const result = await compact({
+	agentId: "offline-compaction",
+	conversationId: sessionId,
+	parentAgentId: null,
+	iteration: 1,
+	messages,
+	apiMessages: messages,
+	abortSignal: new AbortController().signal,
+	systemPrompt,
+	tools: [],
+	model: {
+		id: resolvedModelId,
+		provider: resolvedProviderId,
+		info: {
 			id: resolvedModelId,
-			provider: resolvedProviderId,
-			info: {
-				id: resolvedModelId,
-				contextWindow: maxInputTokens,
-				maxInputTokens,
-				maxTokens: maxOutputTokens,
-			},
+			contextWindow: maxInputTokens,
+			maxInputTokens,
+			maxTokens: maxOutputTokens,
 		},
-	});
-	if (!result?.messages)
-		throw new Error(`${strategy} compaction produced no result`);
+	},
+});
+if (!result?.messages) throw new Error("compaction produced no result");
 
-	console.log(`\n===== ${strategy.toUpperCase()} COMPACTION =====`);
-	const summary = result.messages
-		.map(getCompactionSummaryMetadata)
-		.find(Boolean)?.summary;
-	if (summary) console.log(summary);
-	else console.log(JSON.stringify(result.messages, null, 2));
+console.log(`\n===== COMPACTION =====`);
+const summary = result.messages
+	.map(getCompactionSummaryMetadata)
+	.find(Boolean)?.summary;
+if (summary) console.log(summary);
+else console.log(JSON.stringify(result.messages, null, 2));
 
-	if (values.output) {
-		const outputPath = strategyOutputPath(
-			values.output,
-			strategy,
-			strategySelection,
-		);
-		const outputPayload = {
-			...(payload as Record<string, unknown>),
-			updated_at: new Date().toISOString(),
-			messages: normalizeStoredMessagesForPersistence(result.messages),
-		};
-		await writeFile(
-			outputPath,
-			`${JSON.stringify(outputPayload, null, 2)}\n`,
-			"utf8",
-		);
-		console.error(`Wrote ${strategy} compacted messages to ${outputPath}`);
-	}
+if (values.output) {
+	const outputPath = resolve(values.output);
+	const outputPayload = {
+		...(payload as Record<string, unknown>),
+		updated_at: new Date().toISOString(),
+		messages: normalizeStoredMessagesForPersistence(result.messages),
+	};
+	await writeFile(
+		outputPath,
+		`${JSON.stringify(outputPayload, null, 2)}\n`,
+		"utf8",
+	);
+	console.error(`Wrote compacted messages to ${outputPath}`);
 }
