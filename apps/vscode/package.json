@@ -1,5 +1,5 @@
 {
-	"name": "claude-dev",
+	"name": "klynt",
 	"displayName": "Klynt",
 	"description": "Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you already run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or sign-in step.",
 	"version": "4.1.26",
@@ -11,7 +11,7 @@
 		"name": "Anton Iermolenko"
 	},
 	"license": "Apache-2.0",
-	"publisher": "anton-iermolenko",
+	"publisher": "aiermolenko",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/anton-iermolenko/klynt-ai-local"
@@ -104,17 +104,17 @@
 		"viewsContainers": {
 			"activitybar": [
 				{
-					"id": "claude-dev-ActivityBar",
+					"id": "klynt-ActivityBar",
 					"title": "Klynt",
 					"icon": "assets/icons/icon.svg"
 				}
 			]
 		},
 		"views": {
-			"claude-dev-ActivityBar": [
+			"klynt-ActivityBar": [
 				{
 					"type": "webview",
-					"id": "claude-dev.SidebarProvider",
+					"id": "klynt.SidebarProvider",
 					"name": "",
 					"icon": "assets/icons/icon.svg"
 				}
@@ -246,22 +246,22 @@
 				{
 					"command": "klynt.plusButtonClicked",
 					"group": "navigation@1",
-					"when": "view == claude-dev.SidebarProvider"
+					"when": "view == klynt.SidebarProvider"
 				},
 				{
 					"command": "klynt.marketplaceButtonClicked",
 					"group": "navigation@2",
-					"when": "view == claude-dev.SidebarProvider"
+					"when": "view == klynt.SidebarProvider"
 				},
 				{
 					"command": "klynt.historyButtonClicked",
 					"group": "navigation@3",
-					"when": "view == claude-dev.SidebarProvider"
+					"when": "view == klynt.SidebarProvider"
 				},
 				{
 					"command": "klynt.settingsButtonClicked",
 					"group": "navigation@6",
-					"when": "view == claude-dev.SidebarProvider"
+					"when": "view == klynt.SidebarProvider"
 				}
 			],
 			"editor/context": [

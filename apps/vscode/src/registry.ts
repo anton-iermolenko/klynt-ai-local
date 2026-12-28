@@ -1,14 +1,13 @@
 import { contributes, name, publisher, version } from "../package.json"
 import { HostProvider } from "./hosts/host-provider"
 
-const prefix = name === "claude-dev" ? "klynt" : name
+const prefix = name
 
 /**
  * List of commands with the name of the extension they are registered under.
  * These should match the command IDs defined in package.json.
- * Upstream releases use "cline"; this fork maps the claude-dev package to the
- * "klynt" prefix (Nightly packaging namespaces with the stamped extension
- * name). The contributed IDs must match that prefix.
+ * The source manifest is the published identity (`klynt`), so the contributed
+ * IDs are namespaced with that prefix; Nightly packaging keeps the same scheme.
  */
 const KlyntCommands = {
 	PlusButton: prefix + ".plusButtonClicked",

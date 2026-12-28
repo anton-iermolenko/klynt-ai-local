@@ -129,13 +129,16 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "npm lockfiles"):
             release.verify_packaging_surface(root, tracked=tracked)
 
-    def test_fork_identity_namespaces_real_commands_views_settings_and_conditions(self):
+    def test_source_manifest_is_published_identity_and_fork_stamping_is_idempotent(self):
         root = Path(__file__).resolve().parent.parent
         original = json.loads((root / release.MANIFESTS["extension"]).read_text())
         fork = release.fork_extension_manifest(original, {"displayName": "Klynt"})
         release.verify_extension_identity(fork)
         self.assertEqual(fork["publisher"] + "." + fork["name"], "aiermolenko.klynt")
-        self.assertEqual(original["name"], "claude-dev")
+        self.assertEqual(original["name"], "klynt")
+        self.assertEqual(original["publisher"], "aiermolenko")
+        release.verify_extension_identity(original)
+        self.assertEqual(fork, original)
         self.assertEqual(fork["homepage"], original["homepage"])
         self.assertEqual(fork["repository"], original["repository"])
         self.assertEqual(fork["contributes"]["viewsContainers"]["activitybar"][0]["id"], "klynt-ActivityBar")
@@ -144,8 +147,10 @@ class ReleaseTests(unittest.TestCase):
         menu = fork["contributes"]["menus"]["view/title"][0]
         self.assertEqual(menu["command"], "klynt.plusButtonClicked")
         self.assertEqual(menu["when"], "view == klynt.SidebarProvider")
+        mutated = json.loads(json.dumps(original))
+        mutated["publisher"] = "saoudrizwan"
         with self.assertRaisesRegex(ValueError, "aiermolenko.klynt"):
-            release.verify_extension_identity(original)
+            release.verify_extension_identity(mutated)
         fork["contributes"]["commands"][0]["command"] = "cline.plusButtonClicked"
         with self.assertRaisesRegex(ValueError, "command namespace"):
             release.verify_extension_identity(fork)
