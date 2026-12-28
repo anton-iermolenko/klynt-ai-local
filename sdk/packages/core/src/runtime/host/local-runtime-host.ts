@@ -37,7 +37,10 @@ import {
 	RunCommandExecutionController,
 } from "../../extensions/tools";
 import { cleanupStaleDetachedCommandLogs } from "../../extensions/tools/executors/bash";
-import type { TeamEvent } from "../../extensions/tools/team";
+import type {
+	DelegatedAgentCompactionFactory,
+	TeamEvent,
+} from "../../extensions/tools/team";
 import type { HookEventPayload } from "../../hooks";
 import { resolveWorkspacePath } from "../../services/config";
 import { prepareLocalRuntimeBootstrap } from "../../services/local-runtime-bootstrap";
@@ -162,9 +165,7 @@ const MAX_SCAN_LIMIT = 5000;
 // cleared so a later host construction can retry it.
 let detachedCommandLogRecovery: Promise<void> | undefined;
 
-function recoverDetachedCommandLogsOnce(
-	logger?: BasicLogger,
-): void {
+function recoverDetachedCommandLogsOnce(logger?: BasicLogger): void {
 	if (detachedCommandLogRecovery) return;
 	detachedCommandLogRecovery = cleanupStaleDetachedCommandLogs()
 		.then(() => undefined)
@@ -317,12 +318,10 @@ export class LocalRuntimeHost implements RuntimeHost {
 			options.oauthTokenManager ??
 			new RuntimeOAuthTokenManager({
 				providerSettingsManager: this.providerSettingsManager,
-
 			});
 		this.defaultLogger = options.logger;
 		this.pluginCommandManager = new PluginCommandManager({
 			logger: options.logger,
-
 		});
 		this.pluginCommands = {
 			list: async (target) => {
@@ -730,12 +729,41 @@ export class LocalRuntimeHost implements RuntimeHost {
 			},
 		);
 		if (!resumedArtifacts) manifest.metadata = initialSessionMetadata;
+		// Compaction for delegated agents (spawn_agent sub-agents, configured
+		// agents, team members): buildDelegatedAgentConfig invokes this factory
+		// once per spawn. It resolves the agent's effective provider settings so
+		// budgets and the summarizer match the model the agent actually runs,
+		// and reuses the main-session merge/gate in
+		// createContextCompactionPrepareTurn. Returning undefined (compaction
+		// disabled) leaves delegated agents exactly as before.
+		const delegatedAgentCompactionPrepareTurn: DelegatedAgentCompactionFactory =
+			({ providerId, modelId, agentId }) => {
+				const resolvedProviderConfig =
+					providerId && providerId !== bootstrap.config.providerId
+						? this.providerSettingsManager.getProviderConfig(providerId)
+						: undefined;
+				return createContextCompactionPrepareTurn(
+					{
+						providerConfig: resolvedProviderConfig ?? bootstrap.providerConfig,
+						providerId: providerId || bootstrap.config.providerId,
+						modelId: modelId || bootstrap.config.modelId,
+						apiKey: bootstrap.config.apiKey,
+						baseUrl: bootstrap.config.baseUrl,
+						headers: bootstrap.config.headers,
+						compaction: bootstrap.config.compaction,
+						logger: bootstrap.config.logger,
+						sessionId: `${sessionId}:delegated:${agentId}`,
+					},
+					{ providerSettingsManager: this.providerSettingsManager },
+				);
+			};
 		let runtime: Awaited<ReturnType<typeof this.runtimeBuilder.build>>;
 		try {
 			runtime = await this.runtimeBuilder.build({
 				...bootstrap.runtimeBuilderInput,
 				distinctId: this.distinctId,
 				runCommandExecutionController: this.runCommandExecutionController,
+				delegatedAgentCompaction: delegatedAgentCompactionPrepareTurn,
 			});
 		} catch (error) {
 			// The session never registers, so its stop/dispose paths will not

@@ -22,6 +22,7 @@ import type {
 } from "../../extensions/tools";
 import type {
 	AgentTeamsRuntime,
+	DelegatedAgentCompactionFactory,
 	DelegatedAgentConfigProvider,
 	SubAgentEndContext,
 	SubAgentStartContext,
@@ -86,6 +87,15 @@ export interface RuntimeBuilderInput {
 	requestToolApproval?: (
 		request: ToolApprovalRequest,
 	) => Promise<ToolApprovalResult> | ToolApprovalResult;
+	/**
+	 * Host-provided factory that builds per-spawn compaction prepare turns
+	 * for delegated agents (spawn_agent sub-agents, configured agents, team
+	 * members). Returns `undefined` when compaction is disabled for the
+	 * agent's effective provider/model, leaving those agents exactly as
+	 * before. Optional: hosts that do not supply it keep the legacy
+	 * no-compaction delegated-agent behavior.
+	 */
+	delegatedAgentCompaction?: DelegatedAgentCompactionFactory;
 }
 
 export interface RuntimeBuilder {

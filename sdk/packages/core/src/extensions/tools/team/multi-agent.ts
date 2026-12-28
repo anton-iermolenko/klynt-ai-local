@@ -190,6 +190,13 @@ export interface AgentTeamsRuntimeOptions {
 export interface SpawnTeammateOptions {
 	agentId: string;
 	config: TeamMemberConfig;
+	/**
+	 * Called right after the teammate's `SessionRuntime` is constructed, so
+	 * callers can late-bind references (e.g. the compaction prepare turn's
+	 * `prepareApiMessages`) that cannot resolve the runtime at config-build
+	 * time.
+	 */
+	onSessionCreated?: (session: SessionRuntime) => void;
 }
 
 function isAbortLikeError(error: unknown): boolean {
@@ -916,7 +923,11 @@ export class AgentTeamsRuntime {
 		return !!member && member.role === "teammate" && !!member.agent;
 	}
 
-	spawnTeammate({ agentId, config }: SpawnTeammateOptions): TeamMemberSnapshot {
+	spawnTeammate({
+		agentId,
+		config,
+		onSessionCreated,
+	}: SpawnTeammateOptions): TeamMemberSnapshot {
 		const existing = this.members.get(agentId);
 		if (existing && existing.role !== "teammate") {
 			throw new Error(
@@ -949,6 +960,7 @@ export class AgentTeamsRuntime {
 		};
 
 		const agent = new SessionRuntime(wrappedConfig);
+		onSessionCreated?.(agent);
 		if (wrappedConfig.onEvent) {
 			agent.subscribeEvents(wrappedConfig.onEvent);
 		}

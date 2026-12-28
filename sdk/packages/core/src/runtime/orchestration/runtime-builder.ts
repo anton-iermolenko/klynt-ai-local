@@ -449,6 +449,7 @@ export class DefaultRuntimeBuilder implements RuntimeBuilder {
 			userInstructionService: sharedUserInstructionService,
 			configExtensions,
 			toolExecutors,
+			delegatedAgentCompaction,
 		} = input;
 		const onTeamEvent = input.onTeamEvent ?? (() => {});
 		const normalized = normalizeConfig(config);
@@ -590,9 +591,7 @@ export class DefaultRuntimeBuilder implements RuntimeBuilder {
 		// the guard appears/disappears with the mode.
 		const planModeCommandGuard =
 			normalized.mode === "plan" && normalized.enableTools
-				? createPlanModeCommandGuardExtension({
-
-					})
+				? createPlanModeCommandGuardExtension({})
 				: undefined;
 		const injectedExtensions = [
 			userInstructionPlugin,
@@ -692,6 +691,9 @@ export class DefaultRuntimeBuilder implements RuntimeBuilder {
 			logger: logger ?? config.logger,
 
 			workspaceMetadata: config.workspaceMetadata,
+			// Host-provided compaction factory for delegated agents; undefined
+			// keeps the legacy no-compaction behavior.
+			compactionPrepareTurn: delegatedAgentCompaction,
 		});
 		if (normalized.enableSpawnAgent) {
 			if (configuredAgents.configs.length > 0) {

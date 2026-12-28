@@ -130,7 +130,7 @@ export function buildConfiguredAgentToolDescriptors(
 	return descriptors;
 }
 
-function buildAgentRuntimeConfig(
+export function buildAgentRuntimeConfig(
 	base: DelegatedAgentRuntimeConfig,
 	agent: ConfiguredAgentConfig,
 ): DelegatedAgentRuntimeConfig {

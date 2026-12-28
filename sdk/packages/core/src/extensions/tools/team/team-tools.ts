@@ -73,6 +73,7 @@ import {
 	validateWithZod,
 	zodToJsonSchema,
 } from "@cline/shared";
+import type { SessionRuntime } from "../../../runtime/orchestration/session-runtime-orchestrator";
 import {
 	buildDelegatedAgentConfig,
 	type DelegatedAgentConfigProvider,
@@ -238,6 +239,7 @@ function spawnTeamTeammate(
 			includeSpawnTool: false,
 		}),
 	);
+	let teammateSession: SessionRuntime | undefined;
 	options.runtime.spawnTeammate({
 		agentId: options.spec.agentId,
 		config: buildDelegatedAgentConfig({
@@ -248,7 +250,14 @@ function spawnTeamTeammate(
 			tools: teammateTools,
 			maxIterations: options.spec.maxIterations,
 			cwd: options.teammateConfigProvider.getRuntimeConfig().cwd,
+			// Late-bind the runtime for the compaction prepare turn's
+			// API-safe message estimation; spawnTeammate constructs the
+			// SessionRuntime internally.
+			getSession: () => teammateSession,
 		}),
+		onSessionCreated: (session) => {
+			teammateSession = session;
+		},
 	});
 }
 

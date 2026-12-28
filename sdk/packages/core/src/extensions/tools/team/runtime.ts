@@ -2,6 +2,7 @@ export {
 	buildDelegatedAgentConfig,
 	createDelegatedAgent,
 	createDelegatedAgentConfigProvider,
+	type DelegatedAgentCompactionFactory,
 	type DelegatedAgentConfigProvider,
 	type DelegatedAgentConnectionConfig,
 	type DelegatedAgentKind,
