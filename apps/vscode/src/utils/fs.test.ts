@@ -109,7 +109,7 @@ describe("Filesystem Utilities", () => {
 			const linkedPath = path.join(testDir, "linked.md")
 			const nestedPath = path.join(nestedDir, "linked.md")
 			const workflowPath = path.join(workflowsDir, "linked.md")
-			await fs.symlink(path.join("..", "external", "source.md"), linkedPath, "file")
+			await fs.symlink(path.join("..", "..", "external", "source.md"), linkedPath, "file")
 			await fs.symlink(sourcePath, nestedPath, "file")
 			await fs.symlink(sourcePath, workflowPath, "file")
 			await fs.symlink(sourcePath, path.join(testDir, ".DS_Store"), "file")
@@ -120,7 +120,7 @@ describe("Filesystem Utilities", () => {
 
 			const files = await readDirectory(testDir)
 			files.sort().should.deepEqual([regularPath, linkedPath, nestedPath, workflowPath].sort())
-			const filteredFiles = await readDirectory(testDir, [[".klynt", "workflows"]])
+			const filteredFiles = await readDirectory(testDir, [[".klynt", "rules", "workflows"]])
 			filteredFiles.sort().should.deepEqual([regularPath, linkedPath, nestedPath].sort())
 		})
 
@@ -232,7 +232,7 @@ describe("Filesystem Utilities", () => {
 		files.sort().should.deepEqual(expectedFiles.sort())
 	})
 
-	it("should exclude .klynt/workflows directory specifically", async () => {
+	it("should exclude .klynt/rules/workflows directory specifically", async () => {
 		// Create a test directory structure
 		const clinerulesDirTest = path.join(tmpDir, "clinerules-test")
 		const clinerulesDirPath = path.join(clinerulesDirTest, ".klynt/rules")
@@ -248,7 +248,7 @@ describe("Filesystem Utilities", () => {
 		await fs.writeFile(path.join(otherDirPath, "helper.js"), "// helper code")
 		await fs.writeFile(path.join(otherDirPath, "util.js"), "// util functions")
 
-		// Create .klynt/workflows directory and files
+		// Create .klynt/rules/workflows directory and files
 		const workflowsDirPath = path.join(clinerulesDirPath, "workflows")
 		await fs.mkdir(workflowsDirPath, { recursive: true })
 		await fs.writeFile(path.join(workflowsDirPath, "workflow1.js"), "// workflow1")
@@ -263,7 +263,7 @@ describe("Filesystem Utilities", () => {
 		allFiles.some((file) => file.includes("workflow2.js")).should.be.true()
 
 		// Get files WITH workflows directory excluded
-		const filteredFiles = await readDirectory(clinerulesDirPath, [[".klynt", "workflows"]])
+		const filteredFiles = await readDirectory(clinerulesDirPath, [[".klynt", "rules", "workflows"]])
 
 		// Verify workflows files are excluded but others remain
 		filteredFiles.length.should.equal(4) // 2 in root + 2 in other
@@ -279,8 +279,8 @@ describe("Filesystem Utilities", () => {
 
 		// Test with multiple exclusions
 		const multiExcludeFiles = await readDirectory(clinerulesDirPath, [
-			[".klynt", "workflows"],
-			[".klynt/rules", "other"],
+			[".klynt", "rules", "workflows"],
+			[".klynt", "rules", "other"],
 		])
 
 		// Verify both workflows and other directories are excluded
@@ -291,7 +291,7 @@ describe("Filesystem Utilities", () => {
 		multiExcludeFiles.sort().should.deepEqual(rootOnlyFiles.sort())
 	})
 
-	it("should exclude .klynt/hooks directory specifically", async () => {
+	it("should exclude .klynt/rules/hooks directory specifically", async () => {
 		// Create a test directory structure
 		const clinerulesDirTest = path.join(tmpDir, "clinerules-hooks-test")
 		const clinerulesDirPath = path.join(clinerulesDirTest, ".klynt/rules")
@@ -306,7 +306,7 @@ describe("Filesystem Utilities", () => {
 		await fs.mkdir(workflowsDirPath, { recursive: true })
 		await fs.writeFile(path.join(workflowsDirPath, "workflow1.js"), "// workflow1")
 
-		// Create .klynt/hooks directory and files
+		// Create .klynt/rules/hooks directory and files
 		const hooksDirPath = path.join(clinerulesDirPath, "hooks")
 		await fs.mkdir(hooksDirPath, { recursive: true })
 		await fs.writeFile(path.join(hooksDirPath, "PreToolUse"), "#!/usr/bin/env bash")
@@ -321,7 +321,7 @@ describe("Filesystem Utilities", () => {
 		allFiles.some((file) => file.includes("PostToolUse")).should.be.true()
 
 		// Get files WITH hooks directory excluded
-		const filteredFiles = await readDirectory(clinerulesDirPath, [[".klynt", "hooks"]])
+		const filteredFiles = await readDirectory(clinerulesDirPath, [[".klynt", "rules", "hooks"]])
 
 		// Verify hooks files are excluded but others remain
 		filteredFiles.length.should.equal(3) // 2 in root + 1 in workflows
@@ -336,8 +336,8 @@ describe("Filesystem Utilities", () => {
 
 		// Test with multiple exclusions (both workflows and hooks)
 		const multiExcludeFiles = await readDirectory(clinerulesDirPath, [
-			[".klynt", "workflows"],
-			[".klynt", "hooks"],
+			[".klynt", "rules", "workflows"],
+			[".klynt", "rules", "hooks"],
 		])
 
 		// Verify both workflows and hooks directories are excluded
