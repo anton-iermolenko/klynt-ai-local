@@ -26,8 +26,7 @@ export function resolveToolClientType(
 	source?: string,
 ): ToolClientType | undefined {
 	if (source === "vscode") return "vscode";
-	// `cline-cli` is the pre-rebrand identity persisted in older task sources.
-	if (source === "cli" || source?.startsWith("klynt-cli") || source?.startsWith("cline-cli")) return "cli";
+	if (source === "cli" || source?.startsWith("klynt-cli")) return "cli";
 	return undefined;
 }
 

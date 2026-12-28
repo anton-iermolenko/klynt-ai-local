@@ -56,7 +56,6 @@ describe("session history origin", () => {
 	it.each([
 		{ name: "VSCode Extension", source: "vscode" },
 		{ name: "klynt-cli", source: "cli" },
-		{ name: "cline-cli", source: "cli" },
 		{ name: "cline-acp", source: "cli" },
 		{ name: "cline-sdk", source: "core" },
 		{ name: "cline-kanban", source: "kanban" },
