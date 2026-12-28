@@ -31,7 +31,6 @@ import {
 } from "../../services/llms/cline-recommended-models";
 import {
 	getLiveModelsCatalog,
-	isPrivateModelCatalogProvider,
 	resolveProviderConfig,
 } from "../../services/llms/provider-defaults";
 import {
@@ -181,8 +180,7 @@ async function resolveProviderModelMap(
 	// initial listLocalProviders snapshot remains entirely network-free.
 	// Endpoint-owned lists do not use the shared catalog.
 	const provider = await LlmsModels.getProvider(providerId);
-	const shouldLoadLiveCatalog =
-		!isPrivateModelCatalogProvider(providerId) && !provider?.modelsSourceUrl;
+	const shouldLoadLiveCatalog = !provider?.modelsSourceUrl;
 
 	const resolved = await resolveProviderConfig(
 		providerId,
@@ -190,20 +188,15 @@ async function resolveProviderModelMap(
 			loadLatestOnInit: shouldLoadLiveCatalog || options.loadLatest,
 			includeClineCloudModels: options.loadLatest,
 			loadPrivateOnAuth: true,
-			// Endpoint-owned catalogs (LiteLLM, Baseten, Ollama, custom
-			// `modelsSourceUrl` providers, ...) have no bundled fallback, so a
+			// Endpoint-owned catalogs (Baseten, Ollama, custom `modelsSourceUrl`
+			// providers, ...) have no bundled fallback, so a
 			// failed refresh (unreachable host, TLS rejection, bad key) must
 			// reach the caller instead of silently yielding an empty list.
-			failOnError:
-				isPrivateModelCatalogProvider(providerId) ||
-				Boolean(provider?.modelsSourceUrl),
+			failOnError: Boolean(provider?.modelsSourceUrl),
 		},
 		config,
 	);
 
-	if (providerId === "litellm" && resolved?.knownModels) {
-		return resolved.knownModels;
-	}
 	return resolved?.knownModels
 		? {
 				...registeredModels,
@@ -1365,7 +1358,6 @@ async function saveLocalProviderSettingsUnlocked(
 		"reasoning",
 		"aws",
 		"gcp",
-		"azure",
 		"sap",
 		"oca",
 	] as const) {

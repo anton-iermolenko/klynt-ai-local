@@ -1,6 +1,5 @@
 import {
 	getLocalModelDefaults,
-	isPrivateModelCatalogProvider,
 	localModelProfileKey,
 	type ProviderTokenSource,
 	readModelsFileSync,
@@ -49,7 +48,6 @@ const providerConfigStateKeys: Record<ProviderSettingsPatchKey, Partial<Record<s
 		"openai-compatible": "openAiApiKey",
 		ollama: "ollamaApiKey",
 		lmstudio: "apiKey",
-		litellm: "liteLlmApiKey",
 		"anthropic-compatible": "apiKey",
 	},
 	baseUrl: {
@@ -57,10 +55,11 @@ const providerConfigStateKeys: Record<ProviderSettingsPatchKey, Partial<Record<s
 		"openai-compatible": "openAiBaseUrl",
 		ollama: "ollamaBaseUrl",
 		lmstudio: "lmStudioBaseUrl",
-		litellm: "liteLlmBaseUrl",
 	},
 	apiLine: {},
-	headers: { openai: "openAiHeaders", "openai-compatible": "openAiHeaders" },
+	// Custom headers are stored per provider in providers.json; legacy global
+	// state headers are not written or read under clean-slate storage.
+	headers: {},
 	region: {},
 	auth: {},
 	extras: {},
@@ -71,7 +70,6 @@ const providerConfigStateKeys: Record<ProviderSettingsPatchKey, Partial<Record<s
 const modelInfoKeysByProvider: Partial<Record<string, ModelInfoKeys>> = {
 	openai: { plan: "planModeOpenAiModelInfo", act: "actModeOpenAiModelInfo" },
 	"openai-compatible": { plan: "planModeOpenAiModelInfo", act: "actModeOpenAiModelInfo" },
-	litellm: { plan: "planModeLiteLlmModelInfo", act: "actModeLiteLlmModelInfo" },
 }
 
 // In-memory selection envelope for providers that have a mode-specific model
@@ -409,17 +407,10 @@ function resolveSelection(selection: ModelSelection, baseModelInfoHint?: BaseMod
 		? { modelInfo: stateModelInfoHint, source: "state" }
 		: undefined
 
-	// Private catalogs belong to the customer's configured endpoint. Their
-	// persisted snapshot therefore remains authoritative after the live cache
-	// is gone, including when that endpoint reuses an id from the static SDK
-	// catalog. Public providers retain static-catalog-over-snapshot semantics so
-	// SDK catalog updates can refresh an existing selection.
-	const authoritativeStateCandidate = isPrivateModelCatalogProvider(providerKey(selection.providerId))
-		? stateCandidate
-		: undefined
+	// Static-catalog-over-snapshot semantics let SDK catalog updates refresh an
+	// existing selection.
 	const base =
 		liveCatalogCandidate ??
-		authoritativeStateCandidate ??
 		staticCatalogCandidate ??
 		stateCandidate ??
 		({ modelInfo: fallbackModelInfo(selection.modelId), source: "fallback" } satisfies BaseModelInfoCandidate)
@@ -600,6 +591,17 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 			next.contextWindow = Math.floor(contextWindow)
 		} else {
 			delete next.contextWindow
+		}
+	}
+
+	if ("timeoutMs" in patch) {
+		const timeoutMs = patch.timeoutMs
+		if (timeoutMs === null || timeoutMs === undefined) {
+			delete next.timeout
+		} else if (typeof timeoutMs === "number" && Number.isSafeInteger(timeoutMs) && timeoutMs > 0) {
+			next.timeout = timeoutMs
+		} else {
+			throw new Error("timeout_ms must be a positive safe integer")
 		}
 	}
 

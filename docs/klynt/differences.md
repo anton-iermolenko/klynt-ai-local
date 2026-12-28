@@ -11,13 +11,13 @@ schema, see [CLI flags](cli-flags.md) and [Configuration](configuration.md).
 
 ## Local-first providers
 
-- Klynt ships a fixed catalog of **11 built-in local and self-hosted providers**:
+- Klynt ships a fixed catalog of **10 built-in local and self-hosted providers**:
   `ninfer-all` (alias `ninfer`), `qengine`, `seppia`, `omlx`, `vllm`,
-  `llamacpp`, `ollama`, `lmstudio`, `litellm`, `openai-compatible` (alias
+  `llamacpp`, `ollama`, `lmstudio`, `openai-compatible` (alias
   `openai`) and `anthropic-compatible`.
 - The default provider is `openai-compatible`. Point it at any local or remote
-  OpenAI chat-completions endpoint (for example Ollama, LM Studio, llama.cpp,
-  vLLM or LiteLLM) and set its base URL and model; no account is created.
+  OpenAI chat-completions endpoint (for example Ollama, LM Studio, llama.cpp
+  or vLLM) and set its base URL and model; no account is created.
 - Provider settings live in `~/.klynt/data/settings/providers.json` and are
   shared by the CLI and the VS Code extension. Aliases normalize to canonical
   ids on read, and legacy provider ids that are no longer supported load with a

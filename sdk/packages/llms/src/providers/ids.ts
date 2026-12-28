@@ -16,7 +16,6 @@ export enum BUILT_IN_PROVIDER {
 	LLAMACPP = "llamacpp",
 	OLLAMA = "ollama",
 	LMSTUDIO = "lmstudio",
-	LITELLM = "litellm",
 	OPENAI_COMPATIBLE = "openai-compatible",
 	ANTHROPIC_COMPATIBLE = "anthropic-compatible",
 }

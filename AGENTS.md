@@ -7,7 +7,7 @@ Don't add `.changeset/` files or other per-PR changelog entries; changesets aren
 ### Klynt CLI
 - Run from source: `bun run cli` (interactive: `bun run cli -i`; one-shot: append a prompt). This resolves to `apps/cli` and **auto-spawns the `@cline/cline-hub` daemon** — you do not start the hub separately.
 - Inspect local health with `bun run cli doctor`; `bun run cli version` prints the version.
-- An actual agent turn requires a configured local model endpoint. The default provider is `openai-compatible` (for example an Ollama, LM Studio, llama.cpp, vLLM or LiteLLM server); configure it with `bun run cli auth` or edit `~/.klynt/data/settings/providers.json`; see `apps/cli/README.md`.
+- An actual agent turn requires a configured local model endpoint. The default provider is `openai-compatible` (for example an Ollama, LM Studio, llama.cpp, vLLM or OpenAI-compatible server); configure it with `bun run cli auth` or edit `~/.klynt/data/settings/providers.json`; see `apps/cli/README.md`.
 
 ### Build / Lint / test
 - SDK packages (`@cline/shared|llms|agents|core|sdk`) resolve each other through compiled `dist/` (their `exports` point only at `dist/`, with no `development` source condition). You **must** run `bun run build:sdk` after changing SDK dependencies/source before running the CLI or SDK tests, otherwise imports fail with missing `@cline/*` / missing `dist/` errors. Running processes do **not** hot-reload SDK source changes — rebuild and restart.\

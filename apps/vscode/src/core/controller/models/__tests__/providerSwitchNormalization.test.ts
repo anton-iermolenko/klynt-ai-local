@@ -20,7 +20,7 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "litellm" as never, actModeApiModelId: "stale-model-id" },
+			{ actModeApiProvider: "seppia" as never, actModeApiModelId: "stale-model-id" },
 			{ actModeApiProvider: "vllm" as never, actModeApiModelId: undefined },
 		)
 
@@ -39,7 +39,7 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "litellm" as never, actModeApiModelId: "stale-model-id" },
+			{ actModeApiProvider: "seppia" as never, actModeApiModelId: "stale-model-id" },
 			{ actModeApiProvider: "vllm" as never, actModeApiModelId: undefined },
 		)
 
@@ -54,7 +54,7 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "litellm" as never, actModeApiModelId: "stale-model-id" },
+			{ actModeApiProvider: "seppia" as never, actModeApiModelId: "stale-model-id" },
 			{ actModeApiProvider: "my-custom-provider" as never },
 		)
 

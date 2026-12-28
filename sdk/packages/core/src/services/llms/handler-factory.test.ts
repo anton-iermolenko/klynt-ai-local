@@ -534,7 +534,7 @@ describe("createAgentModelFromConfig", () => {
 
 ;
 
-	it("forwards Azure settings as OpenAI-compatible gateway provider options", async () => {
+	it("ignores legacy Azure settings as gateway provider options", async () => {
 		const { createAgentModelFromConfig } = await import("./handler-factory");
 
 		createAgentModelFromConfig(
@@ -550,7 +550,7 @@ describe("createAgentModelFromConfig", () => {
 						apiVersion: "2025-01-01-preview",
 						useIdentity: false,
 					},
-				},
+				} as never,
 			},
 			undefined,
 		);
@@ -560,42 +560,6 @@ describe("createAgentModelFromConfig", () => {
 				providerConfigs: [
 					expect.objectContaining({
 						providerId: "openai-compatible",
-						options: expect.objectContaining({
-							apiVersion: "2025-01-01-preview",
-							useIdentity: false,
-						}),
-					}),
-				],
-			}),
-		);
-	});
-
-	it("does not forward Azure settings for non-OpenAI-compatible providers", async () => {
-		const { createAgentModelFromConfig } = await import("./handler-factory");
-
-		createAgentModelFromConfig(
-			{
-				providerId: "anthropic",
-				modelId: "claude-3-5-sonnet",
-				systemPrompt: "",
-				tools: [],
-				providerConfig: {
-					providerId: "anthropic",
-					modelId: "claude-3-5-sonnet",
-					azure: {
-						apiVersion: "2025-01-01-preview",
-						useIdentity: false,
-					},
-				},
-			},
-			undefined,
-		);
-
-		expect(gatewayMock.createGateway).toHaveBeenLastCalledWith(
-			expect.objectContaining({
-				providerConfigs: [
-					expect.objectContaining({
-						providerId: "anthropic",
 						options: undefined,
 					}),
 				],
@@ -610,7 +574,7 @@ describe("createAgentModelFromConfig", () => {
 		gatewayMock.hasRegisteredHandler.mockReturnValue(true);
 		const apiHandler = {
 			getMessages: () => [],
-			getModel: () => ({ id: "vscode-lm", info: { id: "vscode-lm" } }),
+			getModel: () => ({ id: "custom-host", info: { id: "custom-host" } }),
 			// eslint-disable-next-line require-yield
 			async *createMessage() {
 				/* no chunks for this assertion */
@@ -621,8 +585,8 @@ describe("createAgentModelFromConfig", () => {
 
 		const result = createAgentModelFromConfig(
 			{
-				providerId: "vscode-lm",
-				modelId: "copilot/claude-sonnet",
+				providerId: "custom-host",
+				modelId: "custom-model",
 				apiKey: "",
 				systemPrompt: "",
 				tools: [],

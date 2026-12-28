@@ -218,7 +218,7 @@ export function adaptSdkModelInfo(input: unknown): ModelInfo {
 		})
 	}
 
-	// Live provider catalogs (e.g. a LiteLLM proxy's /model/info) report
+	// Live provider catalogs (e.g. a self-hosted proxy's /model/info) report
 	// unknown limits as explicit nulls; treat null like "missing" (same as
 	// pricing below) so one such model doesn't fail the whole catalog.
 	const rawContextWindow = input.contextWindow

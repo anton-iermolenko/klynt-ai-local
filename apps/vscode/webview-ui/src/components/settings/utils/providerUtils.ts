@@ -36,9 +36,7 @@ export function getModeSpecificFields(apiConfiguration: ApiConfiguration | undef
 			openAiModelId: undefined,
 			lmStudioModelId: undefined,
 			ollamaModelId: undefined,
-			liteLlmModelId: undefined,
 			openAiModelInfo: undefined,
-			liteLlmModelInfo: undefined,
 			thinkingBudgetTokens: undefined,
 			reasoningEffort: undefined,
 		}
@@ -50,9 +48,7 @@ export function getModeSpecificFields(apiConfiguration: ApiConfiguration | undef
 		openAiModelId: mode === "plan" ? apiConfiguration.planModeOpenAiModelId : apiConfiguration.actModeOpenAiModelId,
 		lmStudioModelId: mode === "plan" ? apiConfiguration.planModeLmStudioModelId : apiConfiguration.actModeLmStudioModelId,
 		ollamaModelId: mode === "plan" ? apiConfiguration.planModeOllamaModelId : apiConfiguration.actModeOllamaModelId,
-		liteLlmModelId: mode === "plan" ? apiConfiguration.planModeLiteLlmModelId : apiConfiguration.actModeLiteLlmModelId,
 		openAiModelInfo: mode === "plan" ? apiConfiguration.planModeOpenAiModelInfo : apiConfiguration.actModeOpenAiModelInfo,
-		liteLlmModelInfo: mode === "plan" ? apiConfiguration.planModeLiteLlmModelInfo : apiConfiguration.actModeLiteLlmModelInfo,
 		thinkingBudgetTokens:
 			mode === "plan" ? apiConfiguration.planModeThinkingBudgetTokens : apiConfiguration.actModeThinkingBudgetTokens,
 		reasoningEffort: mode === "plan" ? apiConfiguration.planModeReasoningEffort : apiConfiguration.actModeReasoningEffort,
@@ -107,13 +103,6 @@ export async function syncModeConfigurations(
 		case "lmstudio":
 			updates.planModeLmStudioModelId = sourceFields.lmStudioModelId
 			updates.actModeLmStudioModelId = sourceFields.lmStudioModelId
-			break
-
-		case "litellm":
-			updates.planModeLiteLlmModelId = sourceFields.liteLlmModelId
-			updates.actModeLiteLlmModelId = sourceFields.liteLlmModelId
-			updates.planModeLiteLlmModelInfo = sourceFields.liteLlmModelInfo
-			updates.actModeLiteLlmModelInfo = sourceFields.liteLlmModelInfo
 			break
 
 		default:

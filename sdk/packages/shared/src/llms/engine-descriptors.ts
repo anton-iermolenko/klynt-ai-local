@@ -14,7 +14,6 @@ export type EngineTokenCountAdapter =
 	| "openai-input-tokens"
 	| "messages-count-tokens"
 	| "vllm-tokenize"
-	| "litellm-token-counter"
 	| "llama-input-tokens";
 export type EngineTokenCountContextSource =
 	| "response"
@@ -54,7 +53,6 @@ export type EngineSamplingField =
 	| "repeatPenalty";
 export type EngineTransportAdapter =
 	| "llama.cpp-tokenizer"
-	| "litellm-bounded-counter"
 	| "ollama-options";
 
 export interface EngineTokenCountDescriptor {
@@ -102,7 +100,7 @@ export interface EngineDiscoveryDescriptor {
 	selectedModelQueryParams?: readonly string[];
 	selectedModelAutoload?: boolean;
 	selectedModelMethod?: "GET" | "POST";
-	selectedModelCollection?: "lmstudio" | "litellm";
+	selectedModelCollection?: "lmstudio";
 	urlStyle?: "local-inference" | "ollama";
 	headers?: "anthropic-version";
 	defaultSettings?: Partial<LocalInferenceSettings>;
@@ -450,41 +448,6 @@ export const ENGINE_DESCRIPTORS = [
 			selectedModelFallbackPath: "/api/v0/models",
 			selectedModelCollection: "lmstudio",
 		},
-	} as const satisfies EngineDescriptor,
-	{
-		providerId: "litellm",
-		displayName: "LiteLLM",
-		engine: "litellm",
-		apiStyle: "openai-chat",
-		inferencePath: "/v1/chat/completions",
-		tokenCount: {
-			kind: "bounded",
-			route: "/utils/token_counter",
-			adapter: "litellm-token-counter",
-			responseField: "total_tokens",
-			contextSource: "settings",
-			bufferTokens: 2048,
-		},
-		thinking: {
-			offMode: "anthropic-thinking-object",
-			transport: "generic-compatible",
-			budgetMode: "compatible-field",
-			supportsReasoningEffort: true,
-			supportsThinkingBudget: true,
-			defaultReasoningFormat: "thinking",
-		},
-		sampling: {
-			fields: ALL_SAMPLING_FIELDS,
-			repeatPenaltyWire: "repeat_penalty",
-		},
-		engineDefinedSettings: ["preserveThinking"],
-		discovery: {
-			modelsPath: "/v1/models",
-			selectedModelPath: "/model/info",
-			selectedModelQueryParams: ["model"],
-			selectedModelCollection: "litellm",
-		},
-		transportAdapter: "litellm-bounded-counter",
 	} as const satisfies EngineDescriptor,
 	{
 		providerId: "openai-compatible",

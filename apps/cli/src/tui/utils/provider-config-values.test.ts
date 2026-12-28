@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	getDefaultAwsRegion,
 	resolveProviderConfigAwsRegion,
-	resolveProviderConfigAzure,
 	resolveProviderConfigGcp,
 	resolveProviderConfigSap,
 	updateProviderConfigValue,
@@ -98,23 +97,4 @@ describe("provider config values", () => {
 		});
 	});
 
-	it("resolves Azure API version into Azure settings", () => {
-		expect(
-			resolveProviderConfigAzure({
-				azureApiVersion: " 2025-01-01-preview ",
-			}),
-		).toEqual({
-			apiVersion: "2025-01-01-preview",
-		});
-	});
-
-	it("keeps blank Azure API version so persisted settings can be cleared", () => {
-		expect(
-			resolveProviderConfigAzure({
-				azureApiVersion: "   ",
-			}),
-		).toEqual({
-			apiVersion: "",
-		});
-	});
 });

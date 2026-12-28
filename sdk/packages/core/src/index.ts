@@ -967,19 +967,16 @@ export {
 } from "./services/llms/cline-recommended-models";
 export {
 	clearLiveModelsCatalogCache,
-	clearPrivateModelsCatalogCache,
 	clearPublicModelsCatalogCache,
 	DEFAULT_MODELS_CATALOG_URL,
 	getLiveModelsCatalog,
 	getProviderConfig,
-	isPrivateModelCatalogProvider,
 	OPENAI_COMPATIBLE_PROVIDERS,
 	resolveProviderConfig,
 } from "./services/llms/provider-defaults";
 export type {
 	AuthSettings,
 	AwsSettings,
-	AzureSettings,
 	BuiltInProviderId,
 	GcpSettings,
 	ModelCatalogConfig,
@@ -999,7 +996,6 @@ export type {
 export {
 	AuthSettingsSchema,
 	AwsSettingsSchema,
-	AzureSettingsSchema,
 	BUILT_IN_PROVIDER,
 	BUILT_IN_PROVIDER_IDS,
 	createProviderConfig,

@@ -9,7 +9,6 @@ import { clearOnboardingModelsCache } from "./core/controller/models/getClineOnb
 import { HookDiscoveryCache } from "./core/hooks/HookDiscoveryCache"
 import { HookProcessRegistry } from "./core/hooks/HookProcessRegistry"
 import { StateManager } from "./core/storage/StateManager"
-import { registerVsCodeLmHandler } from "./sdk/vscode-lm/register-vscode-lm"
 import { registerClineClientIdentity } from "./services/ClineClientIdentity"
 import { getDistinctId } from "./services/logging/distinctId"
 import { ClineTempManager } from "./services/temp"
@@ -62,7 +61,6 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 	// Register host-only SDK provider handlers (e.g. VS Code Language Model API),
 	// which depend on the `vscode` module and cannot live in the SDK package.
 	// Must run before any handler is built (standalone utilities or task loop).
-	registerVsCodeLmHandler()
 
 	// =============== External services ===============
 

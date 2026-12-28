@@ -8,8 +8,7 @@ export default defineConfig({
 	test: {
 		include: [
 			"src/sdk/**/*.test.ts",
-			"src/shared/vsCodeSelectorUtils.test.ts",
-			"src/shared/net.test.ts",
+					"src/shared/net.test.ts",
 			"src/shared/proto-conversions/models/**/*.test.ts",
 			"src/core/storage/remote-config/**/*.test.ts",
 			"src/core/storage/__tests__/migration-registry.test.ts",

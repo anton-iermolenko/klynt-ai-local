@@ -1,6 +1,6 @@
 # Klynt CLI
 
-Klynt is a local-first coding agent for the terminal. Connect the local model server you already run — Ollama, LM Studio, llama.cpp, vLLM, LiteLLM, or any OpenAI/Anthropic-compatible endpoint — and Klynt plans, edits, runs commands, and tracks changes without a sign-in step.
+Klynt is a local-first coding agent for the terminal. Connect the local model server you already run — Ollama, LM Studio, llama.cpp, vLLM, or any OpenAI/Anthropic-compatible endpoint — and Klynt plans, edits, runs commands, and tracks changes without a sign-in step.
 
 ## Install
 
@@ -37,7 +37,7 @@ See `klynt --help` for all root flags and subcommands. The full references are m
 
 ## Local providers
 
-Klynt supports these provider ids: `ninfer-all` (alias `ninfer`), `qengine`, `seppia`, `omlx`, `vllm`, `llamacpp`, `ollama`, `lmstudio`, `litellm`, `openai-compatible` (alias `openai`), and `anthropic-compatible`. Configure a provider with `klynt auth` or edit `~/.klynt/data/settings/providers.json`; settings and credentials stay on your machine.
+Klynt supports these provider ids: `ninfer-all` (alias `ninfer`), `qengine`, `seppia`, `omlx`, `vllm`, `llamacpp`, `ollama`, `lmstudio`, `openai-compatible` (alias `openai`), and `anthropic-compatible`. Configure a provider with `klynt auth` or edit `~/.klynt/data/settings/providers.json`; settings and credentials stay on your machine.
 
 ## Development
 

@@ -83,31 +83,6 @@ describe("buildEffectiveProviderConfig", () => {
 		})
 	})
 
-	it("builds LiteLLM config by merging providers.json fields and StateManager overlays", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({
-			litellm: {
-				provider: "litellm",
-				apiKey: "provider-litellm-key",
-				baseUrl: "https://provider-litellm.example.com/v1",
-				headers: { "x-provider": "provider-header" },
-				extras: { providerOnly: true },
-			},
-		})
-		mocks.setApiConfiguration({
-			liteLlmBaseUrl: "https://state-litellm.example.com/v1",
-			liteLlmUsePromptCache: true,
-		})
-
-		expect(buildEffectiveProviderConfig(parseProviderId("litellm"))).toEqual({
-			providerId: parseProviderId("litellm"),
-			apiKey: "provider-litellm-key",
-			baseUrl: "https://state-litellm.example.com/v1",
-			headers: { "x-provider": "provider-header" },
-			extras: { providerOnly: true, liteLlmUsePromptCache: true },
-		})
-	})
-
 	it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
 		const { buildEffectiveProviderConfig } = await import("./effective-config")
 		mocks.setProviderSettings({
@@ -127,24 +102,5 @@ describe("buildEffectiveProviderConfig", () => {
 		})
 	})
 
-	it("respects remote-config-locked LiteLLM key already applied by StateManager", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({
-			litellm: {
-				provider: "litellm",
-				apiKey: "local-litellm-key-from-providers-json",
-				baseUrl: "https://provider-litellm.example.com/v1",
-			},
-		})
-		mocks.setApiConfiguration({
-			liteLlmApiKey: "remote-config-locked-litellm-key",
-			liteLlmBaseUrl: "https://remote-litellm.example.com/v1",
-		})
 
-		expect(buildEffectiveProviderConfig(parseProviderId("litellm"))).toEqual({
-			providerId: parseProviderId("litellm"),
-			apiKey: "remote-config-locked-litellm-key",
-			baseUrl: "https://remote-litellm.example.com/v1",
-		})
-	})
 })

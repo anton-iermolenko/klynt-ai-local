@@ -10,6 +10,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import * as LlmsModels from "@cline/llms";
 import {
+	isRemovedProviderId,
 	ApiFormatSchema,
 	type ModelCapability,
 	ModelCapabilitySchema,
@@ -547,7 +548,7 @@ export function registerProviderSettingsProvider(
 	settings: ProviderSettings,
 ): void {
 	const providerId = settings.provider.trim();
-	if (!providerId || LlmsModels.isBuiltInProviderId(providerId)) {
+	if (!providerId || LlmsModels.isBuiltInProviderId(providerId) || isRemovedProviderId(providerId)) {
 		return;
 	}
 
@@ -631,6 +632,9 @@ export function registerCustomProvider(
 	providerId: string,
 	entry: StoredProviderEntry,
 ): void {
+	if (isRemovedProviderId(providerId)) {
+		return;
+	}
 	const storedModels = entry.models ?? {};
 	if (!isCompleteProviderMetadata(entry.provider)) {
 		registerCustomModels(providerId, storedModels);

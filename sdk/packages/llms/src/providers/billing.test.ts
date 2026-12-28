@@ -9,7 +9,6 @@ describe("provider usage cost display", () => {
 		for (const providerId of [
 			"ollama",
 			"lmstudio",
-			"litellm",
 			"vllm",
 			"llamacpp",
 			"ninfer-all",

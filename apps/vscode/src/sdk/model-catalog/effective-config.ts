@@ -22,6 +22,7 @@ type ProviderSettingsLike = {
 	readonly baseUrl?: string
 	readonly apiLine?: string
 	readonly headers?: Readonly<Record<string, string>>
+	readonly timeoutMs?: number
 	readonly region?: string
 	readonly aws?: AwsProviderConfig
 	readonly gcp?: GcpProviderConfig
@@ -35,7 +36,6 @@ const apiKeyFields: Partial<Record<string, keyof ApiConfiguration>> = {
 	"openai-compatible": "openAiApiKey",
 	ollama: "ollamaApiKey",
 	lmstudio: "apiKey",
-	litellm: "liteLlmApiKey",
 	"anthropic-compatible": "apiKey",
 }
 
@@ -44,17 +44,10 @@ const baseUrlFields: Partial<Record<string, keyof ApiConfiguration>> = {
 	"openai-compatible": "openAiBaseUrl",
 	ollama: "ollamaBaseUrl",
 	lmstudio: "lmStudioBaseUrl",
-	litellm: "liteLlmBaseUrl",
-}
-
-const headerFields: Partial<Record<string, keyof ApiConfiguration>> = {
-	openai: "openAiHeaders",
-	"openai-compatible": "openAiHeaders",
 }
 
 const extrasFields: Partial<Record<string, Partial<Record<string, keyof ApiConfiguration>>>> = {
 	lmstudio: { lmStudioMaxTokens: "lmStudioMaxTokens" },
-	litellm: { liteLlmUsePromptCache: "liteLlmUsePromptCache" },
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -167,6 +160,7 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 			baseUrl: readString(settings, "baseUrl"),
 			apiLine: readString(settings, "apiLine"),
 			headers: readHeaders(settings, "headers"),
+			timeoutMs: readPositiveInteger(settings.timeout),
 			region: readString(settings, "region"),
 			aws: readAws(settings),
 			gcp: readGcp(settings),
@@ -183,15 +177,6 @@ function readStringFromConfig(config: ApiConfiguration, field: keyof ApiConfigur
 	if (!field) return undefined
 	const value = config[field]
 	return typeof value === "string" && value.length > 0 ? value : undefined
-}
-
-function readHeadersFromConfig(
-	config: ApiConfiguration,
-	field: keyof ApiConfiguration | undefined,
-): Readonly<Record<string, string>> | undefined {
-	if (!field) return undefined
-	const value = config[field]
-	return isPlainRecord(value) ? readHeaders({ value }, "value") : undefined
 }
 
 function readStateExtras(provider: string, config: ApiConfiguration): ExtrasConfig | undefined {
@@ -211,8 +196,7 @@ function readStateConfig(providerId: ProviderId, config: ApiConfiguration): Conf
 	return {
 		apiKey: readStringFromConfig(config, apiKeyFields[provider]),
 		baseUrl: readStringFromConfig(config, baseUrlFields[provider]),
-		headers: readHeadersFromConfig(config, headerFields[provider]),
-		contextWindow: provider === "ollama" ? readPositiveInteger(config.ollamaApiOptionsCtxNum) : undefined,
+			contextWindow: provider === "ollama" ? readPositiveInteger(config.ollamaApiOptionsCtxNum) : undefined,
 		extras: readStateExtras(provider, config),
 	}
 }
@@ -240,6 +224,7 @@ export function buildEffectiveProviderConfig(providerId: ProviderId): EffectiveP
 	assignIfDefined(merged, "apiKey", stateConfig.apiKey ?? providerSettings.apiKey)
 	assignIfDefined(merged, "baseUrl", stateConfig.baseUrl ?? providerSettings.baseUrl)
 	assignIfDefined(merged, "headers", stateConfig.headers ?? providerSettings.headers)
+	assignIfDefined(merged, "timeoutMs", providerSettings.timeoutMs)
 	assignIfDefined(merged, "region", providerSettings.region)
 	assignIfDefined(merged, "aws", providerSettings.aws)
 	assignIfDefined(merged, "gcp", providerSettings.gcp)

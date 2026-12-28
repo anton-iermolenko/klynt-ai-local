@@ -224,6 +224,43 @@ export function toProviderModelsResponse(
 	})
 }
 
+export const MASKED_HEADER_VALUE = "••••••••"
+
+const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+
+export function maskProviderHeaders(headers: Readonly<Record<string, string>> | undefined): Record<string, string> {
+	return Object.fromEntries(Object.keys(headers ?? {}).map((name) => [name, MASKED_HEADER_VALUE]))
+}
+
+export function mergeMaskedHeaderPatch(
+	patch: ProviderConfigPatch,
+	existingHeaders: Readonly<Record<string, string>> | undefined,
+): ProviderConfigPatch {
+	const patchHeaders = patch.headers
+	if (patchHeaders === undefined || patchHeaders === null) return patch
+	const existing = existingHeaders ?? {}
+	const merged: Record<string, string> = {}
+	for (const [rawName, value] of Object.entries(patchHeaders)) {
+		const name = rawName.trim()
+		if (!name) {
+			throw new Error("header name is required")
+		}
+		if (!HEADER_NAME_PATTERN.test(name)) {
+			throw new Error(`Invalid header name: ${name}`)
+		}
+		if (/[\r\n]/.test(value)) {
+			throw new Error(`Invalid header value for ${name}`)
+		}
+		if (value === MASKED_HEADER_VALUE) {
+			const storedName = Object.keys(existing).find((key) => key.toLowerCase() === name.toLowerCase())
+			if (storedName !== undefined) merged[name] = existing[storedName]
+			continue
+		}
+		merged[name] = value
+	}
+	return { ...patch, headers: merged }
+}
+
 export function toRedactedProviderConfigResponse(
 	config: EffectiveProviderConfig,
 	store?: ProviderConfigStore,
@@ -232,7 +269,7 @@ export function toRedactedProviderConfigResponse(
 		providerId: config.providerId,
 		baseUrl: config.baseUrl,
 		apiLine: config.apiLine,
-		headers: config.headers ?? {},
+		headers: maskProviderHeaders(config.headers),
 		region: config.region,
 		apiKeyLength: config.apiKey?.length ?? 0,
 		hasAccessToken: Boolean(config.auth?.accessToken),
@@ -251,7 +288,15 @@ export function toRedactedProviderConfigResponse(
 			? JSON.stringify(config.localInferenceCompaction)
 			: undefined,
 		localInferenceP2MigrationNotice: config.localInferenceP2MigrationNotice,
+		timeoutMs: config.timeoutMs,
 	})
+}
+
+function validateTimeoutMs(value: number): number {
+	if (!Number.isSafeInteger(value) || value <= 0) {
+		throw new Error("timeout_ms must be a positive safe integer")
+	}
+	return value
 }
 
 export function toProviderConfigPatch(protoPatch: WriteProviderConfigPatch | undefined): ProviderConfigPatch {
@@ -295,6 +340,11 @@ export function toProviderConfigPatch(protoPatch: WriteProviderConfigPatch | und
 		// A zero context window over the wire means "clear the setting".
 		...(protoPatch.contextWindow !== undefined
 			? { contextWindow: protoPatch.contextWindow > 0 ? protoPatch.contextWindow : null }
+			: {}),
+		...(protoPatch.timeoutMs !== undefined
+			? {
+					timeoutMs: protoPatch.timeoutMs === 0 ? null : validateTimeoutMs(protoPatch.timeoutMs),
+				}
 			: {}),
 		...(protoPatch.accessToken !== undefined || protoPatch.refreshToken !== undefined || protoPatch.accountId !== undefined
 			? {

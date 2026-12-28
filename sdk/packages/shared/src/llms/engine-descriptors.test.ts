@@ -13,8 +13,8 @@ import {
 import { LOCAL_FIRST_PROVIDER_IDS } from "./local-inference";
 
 describe("engine descriptors", () => {
-	it("covers exactly the frozen 11 providers and is serializable", () => {
-		expect(ENGINE_DESCRIPTORS).toHaveLength(11);
+	it("covers exactly the frozen 10 providers and is serializable", () => {
+		expect(ENGINE_DESCRIPTORS).toHaveLength(10);
 		assertEngineDescriptorInvariants(LOCAL_FIRST_PROVIDER_IDS);
 		expect([...ENGINE_DESCRIPTORS.map((d) => d.providerId)].sort()).toEqual(
 			[...LOCAL_FIRST_PROVIDER_IDS].sort(),
@@ -57,7 +57,6 @@ describe("engine descriptors", () => {
 		],
 		["ollama", "ollama-chat", "/api/chat", undefined],
 		["lmstudio", "openai-chat", "/v1/chat/completions", undefined],
-		["litellm", "openai-chat", "/v1/chat/completions", "/utils/token_counter"],
 		["openai-compatible", "openai-chat", "/v1/chat/completions", undefined],
 	] as const)("%s keeps its API style, inference path and count route", (providerId, apiStyle, inferencePath, route) => {
 		const descriptor = ENGINE_DESCRIPTOR_BY_PROVIDER_ID[providerId];

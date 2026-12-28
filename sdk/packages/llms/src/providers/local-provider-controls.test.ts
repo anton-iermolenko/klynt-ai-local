@@ -60,7 +60,6 @@ describe("local provider controls", () => {
 	it.each([
 		"ollama",
 		"lmstudio",
-		"litellm",
 		"openai-compatible",
 	] as const)("does not claim a native counter for %s", (engine) => {
 		expect(
@@ -202,15 +201,6 @@ describe("local provider controls", () => {
 			}),
 		).not.toHaveProperty("reasoning");
 	});
-	it("encodes LiteLLM thinking separately from effort", () => {
-		const result = normalizeLocalInferenceRequest(body, "litellm", {
-			...settings,
-			thinking: true,
-			thinkingBudgetTokens: 2048,
-		});
-		expect(result.thinking).toEqual({ type: "enabled", budget_tokens: 2048 });
-		expect(result).not.toHaveProperty("chat_template_kwargs");
-	});
 	it("selects Anthropic Messages budget or effort without leaking either into the other transport", () => {
 		const configured = {
 			...settings,
@@ -302,38 +292,5 @@ describe("local provider controls", () => {
 			source: "tokenized",
 		});
 		expect(count.maxInputTokens).toBeLessThan(24000);
-	});
-});
-
-it("uses LiteLLM's full-request counter with conservative estimated margins", async () => {
-	const fetcher = vi.fn(
-		async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
-			expect(String(url)).toBe("http://proxy/mount/utils/token_counter");
-			expect(JSON.parse(String(init?.body))).toEqual(body);
-			return Response.json({ total_tokens: 1234, request_model: "fixture" });
-		},
-	);
-	const opts = {
-		engine: "litellm" as const,
-		baseUrl: "http://proxy/mount/v1",
-		settings: {
-			...settings,
-			inputTokenCounting: false,
-			useServerTokenCounter: true,
-		},
-	};
-	expect(nativeCountingEnabled(opts)).toBe(true);
-	const count = await countLocalInferenceRequest(
-		fetcher as typeof fetch,
-		body,
-		new Headers(),
-		new AbortController().signal,
-		opts,
-	);
-	expect(count).toMatchObject({
-		inputTokens: 1234,
-		source: "bounded",
-		contextWindow: 40000,
-		compactionBufferTokens: 2048,
 	});
 });

@@ -69,10 +69,9 @@ discovery or entered manually. Engine descriptors decide counting: engines with
 a native count-only endpoint (`ninfer-all`, `qengine`, `seppia`, `omlx`, `vllm`,
 `llamacpp`) count automatically with a fixed **Native** mode and a 128-token
 default margin, without probing. Generic engines (`openai-compatible`,
-`anthropic-compatible`, `ollama`, `lmstudio`) and LiteLLM estimate complete
-requests locally by default (2,048-token default margin) and can optionally use
-a counting plugin; LiteLLM's bounded server counter is opt-in through legacy
-configuration but Auto behaves as the fixed estimate. Token counting lives in
+`anthropic-compatible`, `ollama`, `lmstudio`) estimate complete requests
+locally by default (2,048-token default margin) and can optionally use a
+counting plugin. Token counting lives in
 the **Compaction** tab's **Advanced settings**. If provider usage shows the
 estimator is undercounting, Klynt conservatively scales the budget down for
 subsequent requests.

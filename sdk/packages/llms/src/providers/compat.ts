@@ -469,8 +469,6 @@ function buildGatewayConfig(config: ProviderConfig) {
 			profile: config.aws?.profile,
 			endpoint: config.aws?.endpoint,
 			customModelBaseId: config.aws?.customModelBaseId,
-			apiVersion: config.azure?.apiVersion,
-			useIdentity: config.azure?.useIdentity,
 			mode: config.oca?.mode,
 			usePromptCache: config.aws?.usePromptCache ?? config.oca?.usePromptCache,
 			...config.codex,

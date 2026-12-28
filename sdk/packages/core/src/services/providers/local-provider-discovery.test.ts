@@ -73,7 +73,6 @@ describe("Local-Only provider discovery", () => {
 		"ninfer",
 		"ollama",
 		"lmstudio",
-		"litellm",
 		"openai-compatible",
 	])("persists independent model slots for %s", (provider) => {
 		const dir = mkdtempSync(join(tmpdir(), "cline-provider-profile-"));

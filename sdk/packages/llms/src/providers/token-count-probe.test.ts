@@ -74,17 +74,4 @@ describe("probeLocalInferenceTokenCounting", () => {
 		});
 		expect(result.status).toBe("invalid_response");
 	});
-
-	it("does not probe LiteLLM bounded counting unless enabled", async () => {
-		const fetcher = vi.fn();
-		const result = await probeLocalInferenceTokenCounting({
-			engine: "litellm",
-			baseUrl: "http://localhost:4000/v1",
-			modelId: "local-model",
-			settings,
-			fetcher: fetcher as unknown as typeof fetch,
-		});
-		expect(result.status).toBe("not_supported");
-		expect(fetcher).not.toHaveBeenCalled();
-	});
 });

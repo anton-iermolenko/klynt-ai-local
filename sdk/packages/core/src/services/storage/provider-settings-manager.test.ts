@@ -531,15 +531,15 @@ describe("ProviderSettingsManager", () => {
 			const { manager, filePath } = createManager();
 
 			manager.saveProviderSettings({
-				provider: "litellm",
-				baseUrl: "https://litellm.example.com",
+				provider: "openai-compatible",
+				baseUrl: "https://example.com",
 				headers: {
 					Authorization: " Bearer token-value\u200b\r\n",
 					"X-Custom": "plain-value",
 				},
 			});
 
-			expect(readStoredSettings(filePath, "litellm")?.headers).toEqual({
+			expect(readStoredSettings(filePath, "openai-compatible")?.headers).toEqual({
 				Authorization: "Bearer token-value",
 				"X-Custom": "plain-value",
 			});

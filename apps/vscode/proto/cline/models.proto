@@ -15,14 +15,8 @@ service ModelsService {
   rpc getOllamaModels(StringRequest) returns (StringArray);
   // Fetches available models from LM Studio
   rpc getLmStudioModels(StringRequest) returns (StringArray);
-  // Fetches available models from VS Code LM API
-  rpc getVsCodeLmModels(EmptyRequest) returns (VsCodeLmModelsArray);
   // Refreshes and returns OpenAI-compatible endpoint models
   rpc refreshOpenAiCompatibleModels(OpenAiModelsRequest) returns (StringArray);
-  // Refreshes and returns LiteLLM models
-  rpc refreshLiteLlmModelsRpc(EmptyRequest) returns (OpenRouterCompatibleModelInfo);
-  // Subscribe to LiteLLM models updates
-  rpc subscribeToLiteLlmModels(EmptyRequest) returns (stream OpenRouterCompatibleModelInfo);
   // Updates API configuration (legacy - uses combined configuration)
   rpc updateApiConfigurationProto(UpdateApiConfigurationRequest) returns (Empty);
   // Updates API configuration (new - uses separate options and secrets)
@@ -41,11 +35,6 @@ service ModelsService {
   rpc writeProviderConfig(WriteProviderConfigRequest) returns (ProviderConfigResponse);
   // Commits a mode-specific model ID with optional user-authored metadata overrides
   rpc commitModelSelection(CommitModelSelectionRequest) returns (Empty);
-}
-
-// List of VS Code LM models
-message VsCodeLmModelsArray {
-  repeated LanguageModelChatSelector models = 1;
 }
 
 // Structure representing a language model chat selector
@@ -240,6 +229,8 @@ message ProviderConfigResponse {
   optional string local_inference_profile = 18;
   optional string local_inference_compaction_json = 19;
   optional bool local_inference_p2_migration_notice = 20;
+  // Per-provider request timeout in milliseconds. Absent when unset.
+  optional int64 timeout_ms = 21;
 }
 
 message CommittedModelSelection {
@@ -274,6 +265,8 @@ message WriteProviderConfigPatch {
   optional string local_inference_model_id = 15;
   optional string local_inference_scope = 16;
   optional string local_inference_profile = 17;
+  // Per-provider request timeout in ms; 0 clears the setting.
+  optional int64 timeout_ms = 18;
 }
 
 message WriteProviderConfigRequest {

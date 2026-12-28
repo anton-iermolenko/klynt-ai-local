@@ -8,7 +8,6 @@ afterEach(() => {
 });
 
 describe("getProviderConfigFields", () => {
-;
 
 	it("returns api-key auth with apiKey + baseUrl for ollama", () => {
 		const result = getProviderConfigFields("ollama");
@@ -26,15 +25,6 @@ describe("getProviderConfigFields", () => {
 		expect(result.fields.apiKey).toEqual({});
 		expect(result.fields.baseUrl?.defaultValue).toBe(
 			"http://localhost:1234/v1",
-		);
-	});
-
-	it("returns api-key auth with apiKey + baseUrl for LiteLLM", () => {
-		const result = getProviderConfigFields("litellm");
-		expect(result.authMethod).toBe("api-key");
-		expect(result.fields.apiKey).toEqual({});
-		expect(result.fields.baseUrl?.defaultValue).toBe(
-			"http://localhost:4000/v1",
 		);
 	});
 
@@ -59,13 +49,9 @@ describe("getProviderConfigFields", () => {
 		);
 	});
 
-;
 
-;
 
-;
 
-;
 
 	it("returns api-key auth with a local default baseUrl for OpenAI Compatible", () => {
 		const result = getProviderConfigFields("openai-compatible");
@@ -77,11 +63,8 @@ describe("getProviderConfigFields", () => {
 		);
 	});
 
-;
 
-;
 
-;
 
 	it("falls back to a single api-key field for unknown providers", () => {
 		const result = getProviderConfigFields("not-a-real-provider");

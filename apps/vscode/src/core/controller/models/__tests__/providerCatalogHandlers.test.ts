@@ -254,6 +254,63 @@ describe("provider model catalog handlers", () => {
 		expect(store.write).toHaveBeenCalledWith(providerId, { headers: {} })
 	})
 
+	it("readProviderConfig masks stored custom header values", async () => {
+		const { readProviderConfig } = await import("../readProviderConfig")
+		const providerId = parseProviderId("openai-compatible")
+		const store = makeStore({ providerId, headers: { "X-Secret": "SECRET_HEADER_VALUE" }, timeoutMs: 45_000 })
+		const controller = makeController(store, makeCatalog())
+
+		const response = await readProviderConfig(controller, { value: "openai-compatible" })
+
+		expect(response.headers).toEqual({ "X-Secret": "••••••••" })
+		expect(response.timeoutMs).toBe(45_000)
+		expect(JSON.stringify(response)).not.toContain("SECRET_HEADER_VALUE")
+	})
+
+	it("writeProviderConfig preserves masked headers and replaces edited values", async () => {
+		const { writeProviderConfig } = await import("../writeProviderConfig")
+		const providerId = parseProviderId("openai-compatible")
+		const existingConfig: EffectiveProviderConfig = {
+			providerId,
+			headers: { "X-Secret": "SECRET_HEADER_VALUE", "X-Remove": "old" },
+		}
+		const updatedConfig: EffectiveProviderConfig = {
+			providerId,
+			headers: { "x-secret": "SECRET_HEADER_VALUE", "X-New": "new-value" },
+			timeoutMs: 12_000,
+		}
+		const store = makeStore(existingConfig)
+		vi.mocked(store.write).mockReturnValue(updatedConfig)
+
+		const response = await writeProviderConfig(makeController(store, makeCatalog()), {
+			providerId: "openai-compatible",
+			patch: { headers: { "x-secret": "••••••••", "X-New": "new-value" }, timeoutMs: 12_000 },
+		})
+
+		expect(store.write).toHaveBeenCalledWith(providerId, {
+			headers: { "x-secret": "SECRET_HEADER_VALUE", "X-New": "new-value" },
+			timeoutMs: 12_000,
+		})
+		expect(response.headers).toEqual({ "x-secret": "••••••••", "X-New": "••••••••" })
+		expect(response.timeoutMs).toBe(12_000)
+		expect(JSON.stringify(response)).not.toContain("SECRET_HEADER_VALUE")
+		expect(JSON.stringify(response)).not.toContain("new-value")
+	})
+
+	it("writeProviderConfig clears and validates request timeouts", async () => {
+		const { writeProviderConfig } = await import("../writeProviderConfig")
+		const providerId = parseProviderId("ollama")
+		const store = makeStore({ providerId, timeoutMs: 45_000 })
+		const controller = makeController(store, makeCatalog())
+
+		await writeProviderConfig(controller, { providerId: "ollama", patch: { headers: {}, timeoutMs: 0 } })
+		expect(store.write).toHaveBeenCalledWith(providerId, { timeoutMs: null })
+
+		await expect(
+			writeProviderConfig(controller, { providerId: "ollama", patch: { headers: {}, timeoutMs: -1 } }),
+		).rejects.toThrow("positive safe integer")
+	})
+
 	it("commitModelSelection validates mode and commits model settings", async () => {
 		const { commitModelSelection } = await import("../commitModelSelection")
 		const providerId = parseProviderId("deepseek")
@@ -293,8 +350,8 @@ describe("provider model catalog handlers", () => {
 
 	it("commitModelSelection carries cached dynamic model metadata into the host store", async () => {
 		const { commitModelSelection } = await import("../commitModelSelection")
-		const providerId = parseProviderId("litellm")
-		const store = makeStore({ providerId, apiKey: "litellm-key" })
+		const providerId = parseProviderId("openai-compatible")
+		const store = makeStore({ providerId, apiKey: "openai-key" })
 		const catalog = makeCatalog()
 		const modelInfo = {
 			name: "xai/grok-4.6",
@@ -306,7 +363,7 @@ describe("provider model catalog handlers", () => {
 		vi.mocked(catalog.peekModels).mockReturnValue({
 			ok: true,
 			providerId,
-			configFingerprint: computeConfigFingerprint(providerId, { providerId, apiKey: "litellm-key" }),
+			configFingerprint: computeConfigFingerprint(providerId, { providerId, apiKey: "openai-key" }),
 			models: new Map([["openai/grok-4.6", modelInfo]]),
 			defaultModelId: "openai/grok-4.6",
 			source: "sdk-dynamic",
@@ -315,7 +372,7 @@ describe("provider model catalog handlers", () => {
 		const controller = makeController(store, catalog)
 
 		await commitModelSelection(controller, {
-			providerId: "litellm",
+			providerId: "openai-compatible",
 			mode: "act",
 			modelId: "openai/grok-4.6",
 		})
@@ -335,13 +392,13 @@ describe("provider model catalog handlers", () => {
 
 	it("commitModelSelection does not substitute a different cached model when the selected ID has no metadata", async () => {
 		const { commitModelSelection } = await import("../commitModelSelection")
-		const providerId = parseProviderId("litellm")
-		const store = makeStore({ providerId, apiKey: "litellm-key" })
+		const providerId = parseProviderId("openai-compatible")
+		const store = makeStore({ providerId, apiKey: "openai-key" })
 		const catalog = makeCatalog()
 		vi.mocked(catalog.peekModels).mockReturnValue({
 			ok: true,
 			providerId,
-			configFingerprint: computeConfigFingerprint(providerId, { providerId, apiKey: "litellm-key" }),
+			configFingerprint: computeConfigFingerprint(providerId, { providerId, apiKey: "openai-key" }),
 			models: new Map([
 				["openai/other-model", { name: "Other model", maxInputTokens: 200_000, supportsPromptCache: false }],
 			]),
@@ -352,7 +409,7 @@ describe("provider model catalog handlers", () => {
 		const controller = makeController(store, catalog)
 
 		await commitModelSelection(controller, {
-			providerId: "litellm",
+			providerId: "openai-compatible",
 			mode: "act",
 			modelId: "custom/no-metadata",
 		})

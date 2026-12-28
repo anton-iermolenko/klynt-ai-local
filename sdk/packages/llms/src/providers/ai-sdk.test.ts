@@ -248,7 +248,6 @@ describe("ai-sdk usage normalization", () => {
 		});
 		it.each([
 			"openai-compatible",
-			"litellm",
 		])("preserves paid usage for %s", (providerId) => {
 			expect(
 				normalizeUsage(

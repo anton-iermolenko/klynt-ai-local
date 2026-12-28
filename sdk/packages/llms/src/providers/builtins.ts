@@ -329,7 +329,7 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 		capabilities: ["tools"],
 		defaultModelId: "local-model",
 		apiKeyEnv: [],
-		defaults: { baseUrl: "http://localhost:8000/v1" },
+		defaults: { baseUrl: "http://localhost:8000/v1", timeoutMs: 300000 },
 		metadata: {
 			apiKeyOptional: true,
 			localInferenceEngine: "openai-compatible",
@@ -351,18 +351,6 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 			apiKeyOptional: true,
 			localInferenceEngine: "anthropic-compatible",
 		},
-	},
-	{
-		id: BUILT_IN_PROVIDER.LITELLM,
-		name: "LiteLLM",
-		description: "Self-hosted LLM proxy",
-		family: "openai-compatible",
-		popular: 40,
-		capabilities: ["prompt-cache"],
-		defaultModelId: "gpt-5.4",
-		apiKeyEnv: ["LITELLM_API_KEY"],
-		defaults: { baseUrl: "http://localhost:4000/v1" },
-		metadata: { apiKeyOptional: true, localInferenceEngine: "litellm" },
 	},
 	{
 		id: BUILT_IN_PROVIDER.OLLAMA,

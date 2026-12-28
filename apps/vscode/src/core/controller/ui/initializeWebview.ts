@@ -3,7 +3,6 @@ import { refreshWorkflowToggles } from "@/core/context/instructions/user-instruc
 import { Logger } from "@/shared/services/Logger"
 import { getCwd, getDesktopDir } from "@/utils/path"
 import type { Controller } from "../index"
-import { refreshLiteLlmModels } from "../models/refreshLiteLlmModels"
 
 /**
  * Initialize webview when it launches
@@ -23,13 +22,6 @@ export async function initializeWebview(controller: Controller, _request: EmptyR
 				await controller.postStateToWebview()
 			})
 			.catch((error) => Logger.warn("Failed to refresh workflow toggles on webview launch:", error))
-
-		// Refresh models only for the kept local LiteLLM provider when configured.
-		const liteLlmBaseUrl = controller.stateManager.getGlobalSettingsKey("liteLlmBaseUrl")
-		const liteLlmApiKey = controller.stateManager.getSecretKey("liteLlmApiKey")
-		if (liteLlmBaseUrl && liteLlmApiKey) {
-			await refreshLiteLlmModels(controller)
-		}
 
 		return Empty.create({})
 	} catch (error) {

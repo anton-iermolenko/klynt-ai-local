@@ -31,7 +31,6 @@ describe("provider-ids", () => {
 		}
 	});
 
-;
 
 	it("uses openai-compatible as the OpenAI Compatible built-in provider", async () => {
 		expect(normalizeProviderId("openai")).toBe("openai-compatible");
@@ -80,35 +79,8 @@ describe("provider-ids", () => {
 		);
 	});
 
-;
 
-;
 
-;
 
-	it("routes LiteLLM through Chat Completions like other openai-compatible built-ins", async () => {
-		// LiteLLM proxies commonly serve /chat/completions but not /responses;
-		// pinning the provider to the Responses API broke them (#10781, #13003).
-		const provider = await getProvider("litellm");
-		expect(provider).toMatchObject({
-			id: "litellm",
-			protocol: "openai-chat",
-			client: "openai-compatible",
-		});
 
-		const registration = BUILTIN_PROVIDER_REGISTRATIONS.find(
-			(item) => item.manifest.id === "litellm",
-		);
-		await expect(registration?.loadProvider?.()).resolves.toMatchObject({
-			createProvider: createOpenAICompatibleProvider,
-		});
-	});
-
-;
-
-;
-
-;
-
-;
 });

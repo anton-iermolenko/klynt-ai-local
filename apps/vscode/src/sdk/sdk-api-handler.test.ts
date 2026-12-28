@@ -134,14 +134,17 @@ describe("buildSdkProviderConfig", () => {
 		expect(mocks.providerSettingsManager.getProviderSettings).toHaveBeenCalledWith("v0")
 	})
 
-	it("forwards the Ollama request timeout and context window to standalone handlers", () => {
+	it("ignores the legacy global request timeout and forwards the per-provider timeout for Ollama", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockReturnValue(undefined)
+		mocks.providerSettingsManager.getProviderConfig.mockImplementationOnce((providerId: string) =>
+			providerId === "ollama" ? { providerId, timeoutMs: 45_000 } : undefined,
+		)
 
 		const providerConfig = buildSdkProviderConfig(
 			{
 				actModeApiProvider: "ollama",
 				actModeOllamaModelId: "qwen2.5:7b",
-				requestTimeoutMs: 45_000,
+				requestTimeoutMs: 12_000,
 				ollamaApiOptionsCtxNum: "16384",
 			},
 			"act",
@@ -154,6 +157,22 @@ describe("buildSdkProviderConfig", () => {
 			modelInfo: { id: "qwen2.5:7b", contextWindow: 16384 },
 		})
 		expect(providerConfig.localInference).toBeUndefined()
+	})
+
+	it("ignores the legacy global request timeout when no per-provider timeout is stored", () => {
+		mocks.providerSettingsManager.getProviderSettings.mockReturnValue(undefined)
+		mocks.providerSettingsManager.getProviderConfig.mockReturnValue(undefined)
+
+		const providerConfig = buildSdkProviderConfig(
+			{
+				actModeApiProvider: "ollama",
+				actModeOllamaModelId: "qwen2.5:7b",
+				requestTimeoutMs: 12_000,
+			},
+			"act",
+		)
+
+		expect(providerConfig.timeoutMs).toBeUndefined()
 	})
 
 	it("migrates the legacy Ollama context into a saved profile without a discovered limit", () => {

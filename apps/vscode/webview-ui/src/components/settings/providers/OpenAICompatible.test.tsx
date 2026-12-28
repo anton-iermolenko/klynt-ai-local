@@ -146,30 +146,6 @@ vi.mock("../common/ApiKeyField", () => ({
 	),
 }))
 
-vi.mock("../common/OptionalBaseUrlField", () => ({
-	OptionalBaseUrlField: ({
-		disabled,
-		initialValue,
-		label,
-		onChange,
-	}: {
-		disabled?: boolean
-		initialValue?: string
-		label: string
-		onChange: (value: string) => void
-	}) => (
-		<label>
-			{label}
-			<input
-				aria-label={label}
-				disabled={disabled}
-				onChange={(event) => onChange(event.target.value)}
-				value={initialValue ?? ""}
-			/>
-		</label>
-	),
-}))
-
 vi.mock("../common/DebouncedTextField", () => ({
 	DebouncedTextField: ({
 		children,
@@ -246,7 +222,7 @@ describe("OpenAICompatibleProvider", () => {
 		mocks.write.mockResolvedValue(undefined)
 		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: [] })
 		mocks.useExtensionState.mockReturnValue({
-			apiConfiguration: { azureApiVersion: "2025-04-01-preview", azureIdentity: false },
+			apiConfiguration: {},
 			remoteConfigSettings: undefined,
 		})
 		mocks.useDynamicProviderSelection.mockReturnValue({
@@ -726,14 +702,11 @@ describe("OpenAICompatibleProvider", () => {
 		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledTimes(1)
 	})
 
-	it("writes editable Azure settings through the legacy handlers", async () => {
+	it("does not render Azure API version or identity controls", async () => {
 		renderProvider()
 		await act(async () => {})
 
-		fireEvent.change(screen.getByLabelText("Set Azure API version"), { target: { value: "2026-01-01" } })
-		fireEvent.click(screen.getByRole("checkbox", { name: "Use Azure Identity Authentication" }))
-
-		expect(mocks.handleFieldChange).toHaveBeenCalledWith("azureApiVersion", "2026-01-01")
-		expect(mocks.handleFieldChange).toHaveBeenCalledWith("azureIdentity", true)
+		expect(screen.queryByLabelText("Set Azure API version")).not.toBeInTheDocument()
+		expect(screen.queryByText("Use Azure Identity Authentication")).not.toBeInTheDocument()
 	})
 })

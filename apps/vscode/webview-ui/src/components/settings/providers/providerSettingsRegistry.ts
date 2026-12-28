@@ -10,7 +10,7 @@ type GenericProviderPresentationOverride = Pick<GenericProviderSettingsConfig, "
 // (including anthropic-compatible, which only has presentation overrides below)
 // must not be listed here or they render neither their dedicated form nor the
 // generic one.
-const CUSTOM_PROVIDER_SETTINGS_IDS = new Set(["litellm", "lmstudio", "ollama", "openai-compatible"])
+const CUSTOM_PROVIDER_SETTINGS_IDS = new Set(["lmstudio", "ollama", "openai-compatible"])
 
 const GENERIC_PROVIDER_PRESENTATION_OVERRIDES: Record<string, GenericProviderPresentationOverride> = {
 	"anthropic-compatible": {
@@ -47,7 +47,6 @@ const GENERIC_PROVIDER_PRESENTATION_OVERRIDES: Record<string, GenericProviderPre
 	},
 	ollama: { allowsCustomIds: true },
 	lmstudio: { allowsCustomIds: true },
-	litellm: { allowsCustomIds: true },
 }
 
 const GENERIC_PROVIDER_PROTOCOLS = new Set(["anthropic", "openai-chat"])

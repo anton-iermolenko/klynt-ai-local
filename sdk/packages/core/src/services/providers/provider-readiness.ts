@@ -38,10 +38,6 @@ function hasGcpCredentials(settings: ProviderSettings): boolean {
 	return hasText(gcp?.projectId);
 }
 
-function hasAzureCredentials(settings: ProviderSettings): boolean {
-	return settings.azure?.useIdentity === true;
-}
-
 function hasSapCredentials(settings: ProviderSettings): boolean {
 	const sap = settings.sap;
 	return (
@@ -57,7 +53,7 @@ function hasSapCredentials(settings: ProviderSettings): boolean {
  * endpoint configuration for a turn to plausibly succeed. Unlike the mere
  * existence of a settings entry (which migrations and empty "connect" saves
  * can create), this requires provider-appropriate evidence: an API key or
- * OAuth token, cloud credentials (AWS/GCP/Azure/SAP), a local-auth CLI, or a
+ * OAuth token, cloud credentials (AWS/GCP/SAP), a local-auth CLI, or a
  * resolvable endpoint + model for keyless local providers.
  */
 export function isProviderSettingsUsable(
@@ -96,9 +92,6 @@ export function isProviderSettingsUsable(
 	}
 	if (normalizedProviderId === "vertex") {
 		return hasGcpCredentials(settings);
-	}
-	if (normalizedProviderId === "azure") {
-		return hasAzureCredentials(settings);
 	}
 	if (!fields.fields.baseUrl) {
 		return false;

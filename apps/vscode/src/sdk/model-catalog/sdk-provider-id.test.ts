@@ -5,7 +5,6 @@ import { toSdkProviderId } from "./sdk-provider-id"
 describe("toSdkProviderId", () => {
 	it("passes through local provider ids unchanged", () => {
 		expect(toSdkProviderId(parseProviderId("ollama"))).toBe("ollama")
-		expect(toSdkProviderId("litellm")).toBe("litellm")
 		expect(toSdkProviderId("openai-compatible")).toBe("openai-compatible")
 	})
 

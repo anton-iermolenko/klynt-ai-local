@@ -1,5 +1,52 @@
 import type { GatewayProviderSettings } from "@cline/shared";
 
+/**
+ * Default time a provider request may wait for response headers before it is
+ * aborted. Streaming body chunks are not bounded once headers arrive.
+ */
+export const DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS = 300_000;
+
+/** Read a configured timeout, falling back when absent or invalid. */
+export function resolveProviderRequestTimeoutMs(
+	value: number | undefined,
+	fallback = DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
+): number {
+	if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+		return Math.floor(value);
+	}
+	return fallback;
+}
+
+/**
+ * Wrap a fetch so the *response headers* must arrive within `timeoutMs`.
+ * Once headers arrive the timer is cleared, so long generations keep
+ * streaming. Upstream cancellation stays live via `AbortSignal.any`.
+ */
+export function withResponseTimeout(
+	baseFetch: typeof fetch,
+	timeoutMs: number,
+): typeof fetch {
+	return (async (input, init) => {
+		const timeoutController = new AbortController();
+		const timer = setTimeout(
+			() =>
+				timeoutController.abort(
+					new Error(`Request timed out after ${timeoutMs / 1000} seconds`),
+				),
+			timeoutMs,
+		);
+		const upstreamSignal = init?.signal;
+		const signal = upstreamSignal
+			? AbortSignal.any([upstreamSignal, timeoutController.signal])
+			: timeoutController.signal;
+		try {
+			return await baseFetch(input, { ...init, signal });
+		} finally {
+			clearTimeout(timer);
+		}
+	}) as typeof fetch;
+}
+
 export function ensureFetch(fetchImpl?: typeof fetch): typeof fetch {
 	const resolved = fetchImpl ?? globalThis.fetch;
 	if (!resolved) {

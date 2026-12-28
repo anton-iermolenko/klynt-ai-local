@@ -1,6 +1,6 @@
 import type { ProviderSettings } from "@cline/core";
 import { describe, expect, it } from "vitest";
-import { isProviderConfigured } from "./provider-auth";
+import { isProviderConfigured, resolveCliProvider } from "./provider-auth";
 
 describe("isProviderConfigured", () => {
 	it("returns false when settings is undefined", () => {
@@ -65,5 +65,25 @@ describe("isProviderConfigured", () => {
 				auth: { accessToken: "workos:abc" },
 			} satisfies ProviderSettings),
 		).toBe(true);
+	});
+});
+
+
+describe("resolveCliProvider", () => {
+	it.each(["litellm", "github-copilot", "vscode-lm"])(
+		"ignores saved config for removed provider %s",
+		(raw) => {
+			expect(resolveCliProvider(raw)).toEqual({
+				provider: "openai-compatible",
+				removedProvider: raw,
+			});
+		},
+	);
+
+	it("normalizes kept aliases without a removal notice", () => {
+		expect(resolveCliProvider("openai")).toEqual({
+			provider: "openai-compatible",
+		});
+		expect(resolveCliProvider("ninfer")).toEqual({ provider: "ninfer-all" });
 	});
 });

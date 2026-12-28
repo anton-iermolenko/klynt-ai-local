@@ -24,7 +24,6 @@ describe("supportsModelTool", () => {
 		for (const providerId of [
 			"ollama",
 			"lmstudio",
-			"litellm",
 			"vllm",
 			"llamacpp",
 			"ninfer-all",

@@ -196,6 +196,7 @@ export {
 	ExecutionModelProfileIdSchema,
 	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
+	isRemovedProviderId,
 	LOCAL_FIRST_PROVIDER_IDS,
 	LOCAL_MODEL_PROFILE_LABELS,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,

@@ -55,7 +55,6 @@ describe("provider model catalog backend smoke", () => {
 		// R7 onboarding offers only the frozen local-first provider set.
 		expect(providers.providers.map((provider) => provider.id).sort()).toEqual([
 			"anthropic-compatible",
-			"litellm",
 			"llamacpp",
 			"lmstudio",
 			"ninfer-all",

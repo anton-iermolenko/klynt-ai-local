@@ -23,65 +23,6 @@ function trimTrailingSlashes(value: string): string {
 	return value.slice(0, end);
 }
 
-function readAzureApiVersion(
-	config: GatewayResolvedProviderConfig,
-): string | undefined {
-	const apiVersion = config.options?.apiVersion;
-	if (typeof apiVersion !== "string") {
-		return undefined;
-	}
-	const trimmed = apiVersion.trim();
-	return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function shouldAddAzureApiVersion(url: URL): boolean {
-	return (
-		url.pathname.startsWith("/openai/deployments/") &&
-		!url.searchParams.has("api-version")
-	);
-}
-
-function withAzureApiVersion(
-	input: FetchInput,
-	apiVersion: string,
-): FetchInput {
-	let url: URL;
-	try {
-		url = new URL(input instanceof Request ? input.url : input.toString());
-	} catch {
-		return input;
-	}
-	if (!shouldAddAzureApiVersion(url)) {
-		return input;
-	}
-	url.searchParams.set("api-version", apiVersion);
-	if (input instanceof Request) {
-		return new Request(url.toString(), input);
-	}
-	return (typeof input === "string" ? url.toString() : url) as FetchInput;
-}
-
-function createAzureApiVersionFetch(
-	config: GatewayResolvedProviderConfig,
-): typeof fetch | undefined {
-	const apiVersion = readAzureApiVersion(config);
-	if (!apiVersion) {
-		return config.fetch;
-	}
-	const baseFetch = config.fetch ?? globalThis.fetch;
-	if (!baseFetch) {
-		return config.fetch;
-	}
-	const azureFetch = ((input, init) =>
-		baseFetch(withAzureApiVersion(input, apiVersion), init)) as typeof fetch;
-	const baseFetchWithPreconnect = baseFetch as FetchWithOptionalPreconnect;
-	(azureFetch as FetchWithOptionalPreconnect).preconnect =
-		typeof baseFetchWithPreconnect.preconnect === "function"
-			? baseFetchWithPreconnect.preconnect.bind(baseFetch)
-			: () => undefined;
-	return azureFetch;
-}
-
 type ResponseErrorHandler = (response: Response) => Promise<void> | void;
 
 function readResponseErrorHandler(
@@ -118,7 +59,7 @@ function createResponseErrorFetch(input: {
  * models ("Unsupported parameter: 'max_tokens' is not supported with this
  * model. Use 'max_completion_tokens' instead."). Rename the parameter only
  * for model ids that require it: OpenAI, Azure OpenAI, and the major
- * OpenAI-compatible gateways (OpenRouter, LiteLLM) all accept
+ * OpenAI-compatible gateways all accept
  * `max_completion_tokens`, while older third-party servers that only know
  * `max_tokens` do not serve o-series/gpt-5 model ids — so every other
  * request keeps its exact current wire format.
@@ -208,7 +149,7 @@ export async function createOpenAICompatibleProviderModule(
 	// authoritative error and is surfaced to the user as-is. This keeps
 	// `llms` unopinionated about which providers do or don't need a key.
 	const apiKey = await resolveApiKey(config);
-	const fetch = createAzureApiVersionFetch(config);
+	const fetch = config.fetch;
 	const onResponseError = readResponseErrorHandler(config);
 	const providerFetch = onResponseError
 		? createResponseErrorFetch({

@@ -13,7 +13,7 @@ describe("toLegacyApiProvider", () => {
 
 	it("passes through canonical local provider ids unchanged", () => {
 		expect(toLegacyApiProvider("ollama")).toBe("ollama")
-		expect(toLegacyApiProvider("litellm")).toBe("litellm")
+		expect(toLegacyApiProvider("vllm")).toBe("vllm")
 		expect(toLegacyApiProvider("anthropic-compatible")).toBe("anthropic-compatible")
 	})
 })

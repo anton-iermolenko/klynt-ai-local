@@ -72,7 +72,7 @@ export async function loadProviders(
 			providers.find((provider) => provider.id === defaults.provider)) ||
 		providers[0];
 	if (selected) {
-		// Endpoint-owned model lists (LiteLLM etc.) reject when the host is
+		// Endpoint-owned model lists reject when the host is
 		// unreachable; report it without aborting the rest of peer setup.
 		await loadModels(ctx, peer, selected.id).catch((error: unknown) => {
 			ctx.send(peer, {

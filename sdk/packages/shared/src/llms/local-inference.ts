@@ -133,7 +133,7 @@ export const LocalInferenceSettingsSchema = z
 		repeatPenalty: z.number().positive().optional(),
 		thinking: z.boolean().optional(),
 		preserveThinking: z.boolean().optional(),
-		/** LiteLLM server counting can use a local tokenizer, so it keeps estimated margins. */
+		/** Use the server token counter when the local runtime exposes one. */
 		useServerTokenCounter: z.boolean().optional(),
 		/** Explicit counting strategy; absent falls back to legacy inputTokenCounting. */
 		tokenCountMode: z.enum(["auto", "native", "estimate", "plugin"]).optional(),
@@ -222,11 +222,24 @@ export const LOCAL_FIRST_PROVIDER_IDS = [
 	"llamacpp",
 	"ollama",
 	"lmstudio",
-	"litellm",
 	"openai-compatible",
 	"anthropic-compatible",
 ] as const;
 export type LocalFirstProviderId = (typeof LOCAL_FIRST_PROVIDER_IDS)[number];
+
+/** Providers removed from Klynt; saved configs are ignored, not migrated. */
+export const REMOVED_PROVIDER_IDS = [
+	"litellm",
+	"github-copilot",
+	"vscode-lm",
+] as const;
+export type RemovedProviderId = (typeof REMOVED_PROVIDER_IDS)[number];
+
+export function isRemovedProviderId(provider: string): boolean {
+	return (REMOVED_PROVIDER_IDS as readonly string[]).includes(
+		normalizeLocalProviderId(provider),
+	);
+}
 
 assertEngineDescriptorInvariants(LOCAL_FIRST_PROVIDER_IDS);
 
@@ -258,7 +271,6 @@ export type LocalInferenceEngine =
 	| "omlx"
 	| "ollama"
 	| "lmstudio"
-	| "litellm"
 	| "openai-compatible"
 	| "anthropic-compatible";
 export function localInferenceEngine(

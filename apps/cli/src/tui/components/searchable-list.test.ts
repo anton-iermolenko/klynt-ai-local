@@ -60,7 +60,7 @@ describe("searchable list sections", () => {
 			{ key: "openrouter", label: "OpenRouter", section: "Popular" },
 			{ key: "ollama", label: "Ollama", section: "Popular" },
 			{ key: "bedrock", label: "Bedrock", section: "Popular" },
-			{ key: "litellm", label: "LiteLLM", section: "Popular" },
+			{ key: "vllm", label: "vLLM", section: "Popular" },
 			{ key: "gemini", label: "Gemini", section: "Popular" },
 			{ key: "zai", label: "Zai", section: "Other" },
 		];

@@ -8,7 +8,6 @@
 export {
 	type AuthConfig,
 	type AwsConfig,
-	type AzureConfig,
 	BUILT_IN_PROVIDER,
 	BUILT_IN_PROVIDER_IDS,
 	type BuiltInProviderId,

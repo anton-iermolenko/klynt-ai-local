@@ -152,7 +152,6 @@ describe("persisted provider id aliases", () => {
 
 		const manager = new ProviderSettingsManager({
 			filePath: path.join(dataDir, "settings", "providers.json"),
-			dataDir,
 		});
 
 		expect(manager.getProviderSettings("openai-compatible")).toEqual({
@@ -216,7 +215,6 @@ describe("persisted provider id aliases", () => {
 
 		const manager = new ProviderSettingsManager({
 			filePath: path.join(dataDir, "settings", "providers.json"),
-			dataDir,
 		});
 
 		expect(manager.getProviderSettings("ninfer-all")).toEqual({
@@ -283,5 +281,40 @@ describe("persisted provider id aliases", () => {
 			providers: Record<string, unknown>;
 		};
 		expect(Object.keys(persisted.providers)).toEqual(["ninfer-all"]);
+	});
+
+	it("loads a saved removed-provider entry without rewriting it", () => {
+		const dataDir = makeDataDir();
+		const settingsPath = path.join(dataDir, "settings", "providers.json");
+		writeProviders(dataDir, {
+			version: 1,
+			lastUsedProvider: "litellm",
+			modes: {},
+			providers: {
+				litellm: {
+					settings: {
+						provider: "litellm",
+						apiKey: "sk-removed-fixture-token",
+						baseUrl: "https://removed.example.invalid/v1",
+						model: "gpt-4.1",
+						timeout: 45_000,
+						azure: { apiVersion: "2025-01-01-preview", useIdentity: true },
+					},
+					updatedAt: "2026-12-20T00:00:00.000Z",
+					tokenSource: "manual",
+				},
+			},
+		});
+		const before = readFileSync(settingsPath, "utf8");
+
+		const manager = new ProviderSettingsManager({ filePath: settingsPath });
+
+		expect(manager.getLastUsedProviderSettings()).toMatchObject({
+			provider: "litellm",
+			baseUrl: "https://removed.example.invalid/v1",
+			timeout: 45_000,
+		});
+		expect(manager.getProviderSettings("litellm")).not.toHaveProperty("azure");
+		expect(readFileSync(settingsPath, "utf8")).toBe(before);
 	});
 });

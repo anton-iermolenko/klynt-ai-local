@@ -370,10 +370,7 @@ export async function refreshLocalModelDefaults(
 				)
 			: undefined;
 		if (!entry) return;
-		value =
-			collection === "litellm"
-				? { ...record(entry.model_info), ...entry }
-				: entry;
+		value = entry;
 		if (collection === "lmstudio" && Array.isArray(entry.loaded_instances)) {
 			const instances = entry.loaded_instances as Record<string, unknown>[];
 			const instance =

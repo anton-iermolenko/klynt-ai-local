@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe("parseProviderId", () => {
 	it("trims whitespace and lowercases the provider id", () => {
-		expect(parseProviderId("  LiteLLM  ")).toBe("litellm")
+		expect(parseProviderId("  OpenAI-Compatible  ")).toBe("openai-compatible")
 		expect(parseProviderId("\tOLLAMA\n")).toBe("ollama")
 	})
 
@@ -44,7 +44,7 @@ describe("parseProviderId", () => {
 	})
 
 	it("does not warn for known local provider ids", () => {
-		for (const id of ["ninfer-all", "qengine", "seppia", "omlx", "vllm", "llamacpp", "ollama", "lmstudio", "litellm", "openai-compatible", "anthropic-compatible"]) {
+		for (const id of ["ninfer-all", "qengine", "seppia", "omlx", "vllm", "llamacpp", "ollama", "lmstudio", "openai-compatible", "anthropic-compatible"]) {
 			parseProviderId(id)
 		}
 		expect(warnSpy).not.toHaveBeenCalled()
@@ -53,7 +53,7 @@ describe("parseProviderId", () => {
 
 describe("isKnownProviderId", () => {
 	it("returns true for known local provider ids after parsing", () => {
-		for (const id of ["vllm", "llamacpp", "qengine", "ollama", "litellm", "anthropic-compatible"]) {
+		for (const id of ["vllm", "llamacpp", "qengine", "ollama", "anthropic-compatible"]) {
 			expect(isKnownProviderId(parseProviderId(id))).toBe(true)
 		}
 		expect(isKnownProviderId(parseProviderId("openai"))).toBe(true)
@@ -65,11 +65,11 @@ describe("isKnownProviderId", () => {
 	})
 
 	it("acts as a type predicate", () => {
-		const id = parseProviderId("litellm")
+		const id = parseProviderId("vllm")
 		if (!isKnownProviderId(id)) {
-			throw new Error("expected litellm to be known")
+			throw new Error("expected vllm to be known")
 		}
 		const knownProviderId: KnownProviderId = id
-		expect(knownProviderId).toBe("litellm")
+		expect(knownProviderId).toBe("vllm")
 	})
 })

@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import type { ChangeEventHandler, ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { LiteLlmProvider } from "./LiteLlmProvider"
 import { OpenAICompatibleProvider } from "./OpenAICompatible"
 
 // Regression tests for edits made while the provider config is still loading:
@@ -30,10 +29,10 @@ vi.mock("@/services/grpc-client", () => ({
 			source: "estimate",
 			httpStatus: 404,
 			elapsedMs: 1,
-			engine: "litellm",
+			engine: "openai-compatible",
 		})),
 		getCompactionRetryPrompt: vi.fn(async () => ({
-			engine: "litellm",
+			engine: "openai-compatible",
 			enabled: false,
 			path: "",
 			exists: false,
@@ -219,40 +218,5 @@ describe("provider settings edits made before config loads", () => {
 		expect(screen.getByPlaceholderText("Enter API Key...")).toHaveValue("•".repeat("early-secret".length))
 	})
 
-	it("LiteLLM: persists a base URL typed before the initial read resolves", async () => {
-		const initialRead = deferred<ReturnType<typeof storedConfig>>()
-		mocks.readProviderConfig.mockReturnValue(initialRead.promise)
-		render(<LiteLlmProvider currentMode="act" showModelOptions={false} />)
 
-		const baseUrlInput = screen.getByPlaceholderText("http://localhost:4000/v1")
-		fireEvent.change(baseUrlInput, { target: { value: "http://typed.example:4000" } })
-		await flushDebounce()
-
-		expect(mocks.writeProviderConfig).toHaveBeenCalledTimes(1)
-		expect(mocks.writeProviderConfig.mock.calls[0][0].patch.baseUrl).toBe("http://typed.example:4000")
-
-		await act(async () => {
-			initialRead.resolve(storedConfig("litellm"))
-		})
-
-		expect(baseUrlInput).toHaveValue("http://typed.example:4000")
-	})
-
-	it("LiteLLM: persists an API key typed before the initial read resolves", async () => {
-		const initialRead = deferred<ReturnType<typeof storedConfig>>()
-		mocks.readProviderConfig.mockReturnValue(initialRead.promise)
-		render(<LiteLlmProvider currentMode="act" showModelOptions={false} />)
-
-		fireEvent.change(screen.getByPlaceholderText("Enter API Key..."), { target: { value: "sk-early" } })
-		await flushDebounce()
-
-		expect(mocks.writeProviderConfig).toHaveBeenCalledTimes(1)
-		expect(mocks.writeProviderConfig.mock.calls[0][0].patch.apiKey).toBe("sk-early")
-
-		await act(async () => {
-			initialRead.resolve(storedConfig("litellm"))
-		})
-
-		expect(screen.getByPlaceholderText("Enter API Key...")).toHaveValue("•".repeat("sk-early".length))
-	})
 })

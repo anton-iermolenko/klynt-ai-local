@@ -42,7 +42,6 @@ function getActiveProviderAndModelId(apiConfiguration: ReturnType<typeof useExte
 
 	const providerSpecificModelIds: Partial<Record<string, string | undefined>> = {
 		"openai-compatible": modeFields.openAiModelId,
-		litellm: modeFields.liteLlmModelId,
 		ollama: modeFields.ollamaModelId,
 		lmstudio: modeFields.lmStudioModelId,
 	}

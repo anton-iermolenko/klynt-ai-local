@@ -180,7 +180,6 @@ vi.mock("@cline/core", async () => {
 		"llamacpp",
 		"ollama",
 		"lmstudio",
-		"litellm",
 		"openai-compatible",
 		"anthropic-compatible",
 	]);

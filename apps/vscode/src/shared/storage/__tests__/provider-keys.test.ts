@@ -7,7 +7,6 @@ describe("Provider key mapping", () => {
 		expect(getProviderModelIdKey("openai-compatible", "act")).to.equal("actModeOpenAiModelId")
 		expect(getProviderModelIdKey("ollama", "plan")).to.equal("planModeOllamaModelId")
 		expect(getProviderModelIdKey("lmstudio", "act")).to.equal("actModeLmStudioModelId")
-		expect(getProviderModelIdKey("litellm", "plan")).to.equal("planModeLiteLlmModelId")
 	})
 
 	it("returns generic model keys for other local providers", () => {

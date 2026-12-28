@@ -547,7 +547,6 @@ describe("model profile buttons", () => {
 		expect(screen.queryByLabelText("Characters per token (fixed estimate)")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
-		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
 		await waitFor(() => expect(getTokenCounterPlugins).toHaveBeenCalled())
 		await act(async () => {})
 		fireEvent.change(mode, { target: { value: "estimate" } })
@@ -653,7 +652,6 @@ describe("provider-specific local controls", () => {
 	it.each([
 		"ollama",
 		"lmstudio",
-		"litellm",
 		"openai",
 		"anthropic-compatible",
 	])("shows estimated counting in Compaction for %s", (providerId) => {
@@ -727,15 +725,7 @@ describe("provider-specific local controls", () => {
 		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
 	})
-	it("shows generic counting controls for LiteLLM and other non-native engines without a hidden server counter", () => {
-		const { unmount } = render(
-			<LocalInferenceSettingsForm config={{ ...config(), providerId: "litellm" }} selectedModelId="A" write={vi.fn()} />,
-		)
-		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		expect(screen.getByRole("combobox", { name: "Token counting mode" })).toHaveValue("auto")
-		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
-		unmount()
+	it("shows generic counting controls for non-native engines without a hidden server counter", () => {
 		render(
 			<LocalInferenceSettingsForm
 				config={{ ...config(), providerId: "openai-compatible" }}
@@ -745,7 +735,6 @@ describe("provider-specific local controls", () => {
 		)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByRole("combobox", { name: "Token counting mode" })).toHaveValue("auto")
-		expect(screen.queryByLabelText("LiteLLM server token counter")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
 	})
 	it("renders the styled retry prompt row with switch, pencil edit and trash delete", async () => {

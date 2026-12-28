@@ -8,9 +8,9 @@ import { useProviderUsageCostDisplay } from "./useProviderUsageCostDisplay"
  * Reads the `(modelId, modelInfo)` pair that a dynamic-list provider
  * has committed to its provider-specific slot in `ApiConfiguration`.
  * Dynamic-list providers (openrouter, cline, openai-compatible, ollama,
- * lmstudio, requesty, litellm, hicap, groq, baseten, huggingface,
+ * lmstudio, requesty, hicap, groq, baseten, huggingface,
  * vercel-ai-gateway, aihubmix, oca, huawei-cloud-maas, dify, fireworks,
- * together, vscode-lm) all store the user's commit in their own
+ * together) all store the user's commit in their own
  * provider-named field instead of the common `apiModelId` plus a shared
  * catalog. This hook surfaces those fields uniformly so picker
  * components do not need to know which field stores their model id.
@@ -56,8 +56,6 @@ export function useDynamicProviderSelection(
 			case "openai":
 			case "openai-compatible":
 				return resolve(fields.openAiModelId, fields.openAiModelInfo)
-			case "litellm":
-				return resolve(fields.liteLlmModelId, fields.liteLlmModelInfo)
 			case "ollama":
 				return resolve(fields.ollamaModelId, undefined)
 			case "lmstudio":

@@ -12,7 +12,6 @@ import {
 } from "../llms/cline-recommended-models";
 import {
 	clearLiveModelsCatalogCache,
-	clearPrivateModelsCatalogCache,
 } from "../llms/provider-defaults";
 import { ProviderSettingsManager } from "../storage/provider-settings-manager";
 import * as LocalProviderRegistry from "./local-provider-registry";
@@ -68,7 +67,6 @@ function makeTempManager(): {
 
 afterEach(() => {
 	clearLiveModelsCatalogCache();
-	clearPrivateModelsCatalogCache();
 	resetClineRecommendedModelsCacheForTests();
 	LlmsModels.resetRegistry();
 	vi.restoreAllMocks();
@@ -94,16 +92,7 @@ describe("live provider model loading", () => {
 		expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.any(Object));
 	});
 
-	it.each([
-		"litellm",
-	])("does not fetch public models for unconfigured %s", async (providerId) => {
-		const fetchMock = vi.fn();
-		vi.stubGlobal("fetch", fetchMock);
-		await getLocalProviderModels(providerId);
-		expect(fetchMock).not.toHaveBeenCalled();
-	});
 
-;
 
 	it("keeps explicit model overrides above live metadata", async () => {
 		LlmsModels.registerModel("opencode", "live-model", {
@@ -316,7 +305,6 @@ describe("models registry parsing", () => {
 		expect(models["image-gen"]?.capabilities).not.toContain("tools");
 	});
 
-;
 
 	it("skips malformed provider entries while preserving valid providers", () => {
 		expect(
@@ -790,13 +778,9 @@ describe("addLocalProvider – model ID parsing via modelsSourceUrl", () => {
 		expect(models.map((m) => m.id).sort()).toEqual(["llama3.1", "qwen3:8b"]);
 	});
 
-;
 
-;
 
-;
 
-;
 
 	it("parses a { models: { id1: {}, id2: {} } } object-keyed payload", async () => {
 		vi.stubGlobal(
@@ -1232,95 +1216,6 @@ describe("addLocalProvider – capabilities", () => {
 		expect(models[0].supportsReasoning).toBeFalsy();
 	});
 
-	it("uses LiteLLM private models as the authoritative provider model listing when auth is configured", async () => {
-		manager.saveProviderSettings(
-			{
-				provider: "litellm",
-				apiKey: "test-key-catalog",
-				baseUrl: "http://localhost:4010",
-				model: "gpt-4o",
-			},
-			{ setLastUsed: false },
-		);
-		vi.stubGlobal(
-			"fetch",
-			vi.fn().mockResolvedValue({
-				ok: true,
-				json: async () => ({
-					data: [
-						{
-							model_name: "private-proxy-model",
-							litellm_params: { model: "openai/gpt-4o-mini" },
-							model_info: {
-								supports_vision: true,
-								supports_reasoning: true,
-							},
-						},
-					],
-				}),
-			}),
-		);
-
-		const { models } = await getLocalProviderModels(
-			"litellm",
-			manager.getProviderConfig("litellm"),
-		);
-
-		expect(models.map((model) => model.id).sort()).toEqual([
-			"openai/gpt-4o-mini",
-			"private-proxy-model",
-		]);
-		expect(models.map((model) => model.id)).not.toContain("gpt-5.4");
-		expect(
-			models.find((model) => model.id === "private-proxy-model"),
-		).toMatchObject({
-			supportsVision: true,
-			supportsReasoning: true,
-		});
-	});
-
-	it("uses an empty LiteLLM model list when no private model list is fetched", async () => {
-		manager.saveProviderSettings(
-			{
-				provider: "litellm",
-				baseUrl: "http://localhost:4010",
-				model: "gpt-4o",
-			},
-			{ setLastUsed: false },
-		);
-		const fetchMock = vi.fn();
-		vi.stubGlobal("fetch", fetchMock);
-
-		const { models } = await getLocalProviderModels(
-			"litellm",
-			manager.getProviderConfig("litellm"),
-		);
-
-		expect(fetchMock).not.toHaveBeenCalled();
-		expect(models).toEqual([]);
-	});
-
-	it("surfaces the LiteLLM model refresh failure instead of an empty list", async () => {
-		manager.saveProviderSettings(
-			{
-				provider: "litellm",
-				apiKey: "test-key-catalog",
-				baseUrl: "https://litellm.corp.invalid",
-				model: "gpt-4o",
-			},
-			{ setLastUsed: false },
-		);
-		vi.stubGlobal(
-			"fetch",
-			vi
-				.fn()
-				.mockRejectedValue(new Error("unable to get local issuer certificate")),
-		);
-
-		await expect(
-			getLocalProviderModels("litellm", manager.getProviderConfig("litellm")),
-		).rejects.toThrow(/unable to get local issuer certificate/);
-	});
 });
 
 describe("audio transcription", () => {
@@ -1383,7 +1278,6 @@ describe("audio transcription", () => {
 		).toBe(false);
 	});
 
-;
 
 	it.each([])("offers and saves streaming transcription for %s", async (providerId, modelId) => {
 		manager.saveProviderSettings(
@@ -1403,7 +1297,6 @@ describe("audio transcription", () => {
 		});
 	});
 
-;
 
 	it.each([
 		["groq", "realtime-whisper"],
@@ -1442,7 +1335,6 @@ describe("audio transcription", () => {
 		expect(manager.getVoiceInputSettings()).toBeUndefined();
 	});
 
-;
 });
 
 // ===========================================================================
@@ -1495,7 +1387,6 @@ describe("authoritative voice model validation", () => {
 	});
 	afterEach(() => cleanup());
 
-;
 
 	it.each([
 		"transcribe-chat",
@@ -1524,11 +1415,8 @@ describe("authoritative voice model validation", () => {
 		expect(stream).not.toHaveBeenCalled();
 	});
 
-;
 
-;
 
-;
 
 	it("does not advertise voice models for providers without a transcription transport", async () => {
 		LlmsModels.registerModel("anthropic", "transcribe", {
@@ -1863,7 +1751,6 @@ describe("saveLocalProviderSettings", () => {
 
 	afterEach(() => cleanup());
 
-;
 
 	it("disabling a provider removes it from settings", async () => {
 		manager.setVoiceInputSettings({
@@ -2233,7 +2120,6 @@ describe("listLocalProviders", () => {
 
 	afterEach(() => cleanup());
 
-;
 
 	it("declares user-added endpoints keyless-capable", async () => {
 		await addLocalProvider(manager, {
@@ -2272,13 +2158,9 @@ describe("listLocalProviders", () => {
 		expect(ids).toContain("list-provider-b");
 	});
 
-;
 
-;
 
-;
 
-;
 
 	it("marks enabled providers correctly", async () => {
 		await addLocalProvider(manager, {
@@ -2293,7 +2175,6 @@ describe("listLocalProviders", () => {
 		expect(p?.enabled).toBe(true);
 	});
 
-;
 
 	it("marks alias providers enabled without copying shared OAuth credentials", async () => {
 		manager.saveProviderSettings(
@@ -2316,11 +2197,8 @@ describe("listLocalProviders", () => {
 		expect(state.providers["cline-pass"]?.tokenSource).toBe("oauth");
 	});
 
-;
 
-;
 
-;
 
 	it("exposes model count", async () => {
 		await addLocalProvider(manager, {
@@ -2371,43 +2249,8 @@ describe("listLocalProviders", () => {
 		).toBe(true);
 	});
 
-;
 
-;
 
-	it("does not eagerly fetch LiteLLM private models while listing providers", async () => {
-		manager.saveProviderSettings(
-			{
-				provider: "litellm",
-				apiKey: "test-key",
-				baseUrl: "http://localhost:4000",
-				model: "gpt-4o",
-			},
-			{ setLastUsed: false },
-		);
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			json: async () => ({
-				data: [
-					{
-						model_name: "team-private-model",
-						litellm_params: { model: "team/private-model" },
-						model_info: {},
-					},
-				],
-			}),
-		});
-		vi.stubGlobal("fetch", fetchMock);
-
-		const { providers } = await listLocalProviders(manager);
-		const litellm = providers.find((provider) => provider.id === "litellm");
-
-		expect(fetchMock).not.toHaveBeenCalled();
-		expect(litellm?.modelList?.length).toBeGreaterThan(0);
-		expect(
-			litellm?.modelList?.some((model) => model.id === "team/private-model"),
-		).toBe(false);
-	});
 });
 
 // ===========================================================================
@@ -2415,11 +2258,8 @@ describe("listLocalProviders", () => {
 // ===========================================================================
 
 describe("normalizeOAuthProvider", () => {
-;
 
-;
 
-;
 
 	it("throws for unsupported providers", () => {
 		expect(() => normalizeOAuthProvider("anthropic")).toThrow(

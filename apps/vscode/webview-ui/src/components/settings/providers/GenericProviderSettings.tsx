@@ -1,21 +1,19 @@
 import { isLocalHostingProvider } from "@cline/shared"
 import { fromProtobufModelOverrides } from "@shared/proto-conversions/models/modelOverrides"
 import { Mode } from "@shared/storage/types"
-import { useState } from "react"
-import { type ProviderId, useExtensionState } from "@/context/ExtensionStateContext"
+import type { ProviderId } from "@/context/ExtensionStateContext"
 import { type ProviderConfigWritePatch, useProviderConfig } from "@/hooks/useProviderConfig"
 import { useProviderModelSelection } from "@/hooks/useProviderModelSelection"
 import { useProviderModels } from "@/hooks/useProviderModels"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { BaseUrlField } from "../common/BaseUrlField"
-import { DebouncedTextField } from "../common/DebouncedTextField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import ReasoningEffortSelector from "../ReasoningEffortSelector"
-import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
 import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
 import { LocalModelCostSettings } from "./LocalModelCostSettings"
 import { type ModelPickerSelection, ModelPickerWithManualEntry } from "./ModelPickerWithManualEntry"
+import { ProviderConnectionSettings } from "./ProviderConnectionSettings"
 
 interface GenericProviderBaseUrlFieldConfig {
 	label?: string
@@ -51,9 +49,6 @@ export const GenericProviderSettings = ({
 	isPopup,
 	currentMode,
 }: GenericProviderSettingsProps) => {
-	const [connectionError, setConnectionError] = useState<string>()
-	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange } = useApiConfigurationHandlers()
 	const { models, defaultModelId, isLoading, isStale, error, refresh } = useProviderModels(providerId)
 	const { config, write, commitSelection } = useProviderConfig(providerId)
 	const isLocalInference = isLocalHostingProvider(providerId.toString())
@@ -110,51 +105,7 @@ export const GenericProviderSettings = ({
 				/>
 			)}
 
-			{isLocalInference && (
-				<details style={{ marginTop: 12 }}>
-					<summary>Provider-specific connection settings</summary>
-					{providerId === "ollama" && (
-						<DebouncedTextField
-							initialValue={String(apiConfiguration?.requestTimeoutMs ?? 300000)}
-							onChange={(value) => {
-								const timeout = Number(value)
-								if (
-									Number.isSafeInteger(timeout) &&
-									timeout > 0 &&
-									timeout !== (apiConfiguration?.requestTimeoutMs ?? 300000)
-								)
-									handleFieldChange("requestTimeoutMs", timeout)
-							}}>
-							<span>Request timeout (ms)</span>
-						</DebouncedTextField>
-					)}
-					<DebouncedTextField
-						initialValue={JSON.stringify(config?.headers ?? {}, null, 2)}
-						onChange={(value) => {
-							try {
-								const headers = JSON.parse(value || "{}")
-								if (
-									!headers ||
-									typeof headers !== "object" ||
-									Array.isArray(headers) ||
-									Object.values(headers).some((value) => typeof value !== "string")
-								)
-									throw new Error("Headers must be a JSON object of strings")
-								if (JSON.stringify(headers) !== JSON.stringify(config?.headers ?? {}))
-									void write({ headers })
-										.then(() => setConnectionError(undefined))
-										.catch((error) =>
-											setConnectionError(error instanceof Error ? error.message : String(error)),
-										)
-							} catch (error) {
-								setConnectionError(error instanceof Error ? error.message : String(error))
-							}
-						}}>
-						<span>Custom headers (JSON)</span>
-					</DebouncedTextField>
-					{connectionError && <p role="alert">{connectionError}</p>}
-				</details>
-			)}
+			<ProviderConnectionSettings config={nativeConfig ?? config} providerId={providerId} write={write} />
 			{(showModelOptions || isLocalInference) && (
 				<>
 					<ModelPickerWithManualEntry

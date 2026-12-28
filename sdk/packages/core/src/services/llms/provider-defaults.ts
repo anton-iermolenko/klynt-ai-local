@@ -116,8 +116,8 @@ function toRuntimeCapabilities(
 
 export const DEFAULT_MODELS_CATALOG_URL = "https://models.dev/api.json";
 const DEFAULT_MODELS_CATALOG_CACHE_TTL_MS = 10 * 60 * 1000;
-const DEFAULT_PRIVATE_MODELS_CACHE_TTL_MS = 5 * 60 * 1000;
-const DEFAULT_PRIVATE_MODELS_REQUEST_TIMEOUT_MS = 5_000;
+const DEFAULT_MODELS_SOURCE_CACHE_TTL_MS = 5 * 60 * 1000;
+const MODELS_CATALOG_REQUEST_TIMEOUT_MS = 5_000;
 
 const MODELS_CATALOG_CACHE = new Map<
 	string,
@@ -126,14 +126,6 @@ const MODELS_CATALOG_CACHE = new Map<
 const MODELS_CATALOG_IN_FLIGHT = new Map<
 	string,
 	Promise<Record<string, Record<string, ModelInfo>>>
->();
-const PRIVATE_MODELS_CACHE = new Map<
-	string,
-	{ expiresAt: number; data: Record<string, ModelInfo> }
->();
-const PRIVATE_MODELS_IN_FLIGHT = new Map<
-	string,
-	Promise<Record<string, ModelInfo>>
 >();
 
 async function loadGeneratedProviderModels(): Promise<
@@ -146,16 +138,9 @@ async function mergeKnownModels(
 	providerId: string,
 	defaultKnownModels: Record<string, ModelInfo> = {},
 	liveModels: Record<string, ModelInfo> = {},
-	privateModels: Record<string, ModelInfo> = {},
 	publicModels: Record<string, ModelInfo> = {},
 	userKnownModels: Record<string, ModelInfo> = {},
 ): Promise<Record<string, ModelInfo>> {
-	if (providerId === "litellm") {
-		// Runtime profile metadata must not turn an unadvertised selection into
-		// a deployment in the proxy's authoritative catalog.
-		return Llms.sortModelsByReleaseDate(privateModels);
-	}
-
 	const generatedProviderModels = await loadGeneratedProviderModels();
 	const generatedKeys = Llms.resolveProviderModelCatalogKeys(providerId);
 	const generated = Object.assign(
@@ -184,7 +169,6 @@ async function mergeKnownModels(
 		...generated,
 		...defaultKnownModels,
 		...liveModels,
-		...privateModels,
 		...publicModels,
 	});
 	return Llms.sortModelsByReleaseDate({
@@ -234,23 +218,6 @@ function resolvePrivateCacheKey(
 	config: ProviderConfig,
 ): string {
 	return `${providerId}:${normalizeBaseUrl(config.baseUrl)}:${fingerprint(resolveAuthToken(config) ?? "")}`;
-}
-
-async function fetchWithTimeout(
-	input: string,
-	init: RequestInit,
-	timeoutMs = DEFAULT_PRIVATE_MODELS_REQUEST_TIMEOUT_MS,
-): Promise<Response> {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), timeoutMs);
-	try {
-		return await fetch(input, {
-			...init,
-			signal: controller.signal,
-		});
-	} finally {
-		clearTimeout(timer);
-	}
 }
 
 function includeCapability(
@@ -303,140 +270,6 @@ function buildModelFromPrivateSource(
 	};
 }
 
-interface LiteLlmModelInfoResponse {
-	model_name?: string;
-	litellm_params?: {
-		model?: string;
-	};
-	model_info?: {
-		max_output_tokens?: number;
-		max_tokens?: number;
-		max_input_tokens?: number;
-		supports_vision?: boolean;
-		supports_prompt_caching?: boolean;
-		supports_reasoning?: boolean;
-	};
-}
-
-function normalizeLiteLlmBaseUrl(baseUrl: string | undefined): string {
-	const normalized = normalizeBaseUrl(baseUrl).replace(/\/+$/, "");
-	if (!normalized) {
-		return "http://localhost:4000";
-	}
-	return normalized.endsWith("/v1") ? normalized.slice(0, -3) : normalized;
-}
-
-function buildLiteLlmModelInfoUrls(baseUrl: string): string[] {
-	return [`${baseUrl}/v1/model/info`, `${baseUrl}/model/info`];
-}
-
-async function describeLiteLlmHttpFailure(response: Response): Promise<string> {
-	const body = (await response.text().catch(() => ""))
-		.replace(/\s+/g, " ")
-		.trim();
-	const bodyLimit = 500;
-	const bodyText = body
-		? `: ${body.slice(0, bodyLimit)}${body.length > bodyLimit ? "..." : ""}`
-		: "";
-	return `HTTP ${response.status}${bodyText}`;
-}
-
-async function fetchLiteLlmPrivateModels(
-	config: ProviderConfig,
-	token: string,
-): Promise<Record<string, ModelInfo>> {
-	const baseUrl = normalizeLiteLlmBaseUrl(config.baseUrl);
-	const failures: string[] = [];
-	const authHeaders = [
-		["x-litellm-api-key", { "x-litellm-api-key": token }],
-		["Authorization", { Authorization: `Bearer ${token}` }],
-	] as const;
-
-	for (const endpoint of buildLiteLlmModelInfoUrls(baseUrl)) {
-		for (const [authLabel, authHeader] of authHeaders) {
-			try {
-				const response = await fetchWithTimeout(endpoint, {
-					method: "GET",
-					headers: {
-						accept: "application/json",
-						...authHeader,
-					},
-				});
-
-				if (response.ok) {
-					const payload = (await response.json()) as {
-						data?: LiteLlmModelInfoResponse[];
-					};
-					const entries = payload?.data ?? [];
-					const models: Record<string, ModelInfo> = {};
-					for (const model of entries) {
-						const displayName = model.model_name?.trim();
-						const actualModelId = model.litellm_params?.model?.trim();
-						const modelId = actualModelId || displayName;
-						if (!modelId) {
-							continue;
-						}
-						const info = model.model_info;
-						const converted = buildModelFromPrivateSource(modelId, {
-							name: displayName ?? modelId,
-							maxTokens: info?.max_output_tokens ?? info?.max_tokens,
-							maxInputTokens: info?.max_input_tokens ?? info?.max_tokens,
-							supportsImages: info?.supports_vision,
-							supportsPromptCache: info?.supports_prompt_caching,
-							supportsReasoning: info?.supports_reasoning,
-						});
-						models[modelId] = converted;
-						if (displayName) {
-							models[displayName] = {
-								...converted,
-								id: displayName,
-								name: displayName,
-							};
-						}
-					}
-					return models;
-				}
-
-				failures.push(
-					`${new URL(endpoint).pathname} (${authLabel}): ${await describeLiteLlmHttpFailure(response)}`,
-				);
-			} catch (error) {
-				const message = error instanceof Error ? error.message : String(error);
-				failures.push(
-					`${new URL(endpoint).pathname} (${authLabel}): ${message}`,
-				);
-			}
-		}
-	}
-
-	throw new Error(
-		`LiteLLM model refresh failed. Attempts: ${failures.join("; ")}`,
-	);
-}
-
-type PrivateProviderModelFetcher = (
-	config: ProviderConfig,
-	token: string,
-) => Promise<Record<string, ModelInfo>>;
-
-const PRIVATE_PROVIDER_MODEL_FETCHERS: Record<
-	string,
-	PrivateProviderModelFetcher
-> = {
-	litellm: fetchLiteLlmPrivateModels,
-};
-
-/**
- * Whether a provider's model catalog comes from the customer's configured
- * endpoint rather than a shared public catalog.
- *
- * Keep this derived from the fetcher registry so host consumers cannot drift
- * from the providers whose live metadata is endpoint-specific.
- */
-export function isPrivateModelCatalogProvider(providerId: string): boolean {
-	return Object.hasOwn(PRIVATE_PROVIDER_MODEL_FETCHERS, providerId);
-}
-
 const PUBLIC_MODELS_CACHE = new Map<
 	string,
 	{ data: Record<string, ModelInfo>; expiresAt: number }
@@ -481,7 +314,7 @@ async function getPublicProviderModels(
 		return {};
 	}
 	const cacheTtlMs =
-		modelCatalog?.cacheTtlMs ?? DEFAULT_PRIVATE_MODELS_CACHE_TTL_MS;
+		modelCatalog?.cacheTtlMs ?? DEFAULT_MODELS_SOURCE_CACHE_TTL_MS;
 	const cacheKey = `${resolvePublicCacheKey(providerId, config)}:${sourceUrl}`;
 	const now = Date.now();
 
@@ -526,75 +359,6 @@ export function clearPublicModelsCatalogCache(): void {
 	PUBLIC_MODELS_IN_FLIGHT.clear();
 }
 
-async function fetchPrivateProviderModels(
-	providerId: string,
-	config: ProviderConfig,
-): Promise<Record<string, ModelInfo>> {
-	const token = resolveAuthToken(config);
-	if (!token) {
-		return {};
-	}
-
-	const fetcher = PRIVATE_PROVIDER_MODEL_FETCHERS[providerId];
-	if (!fetcher) {
-		return {};
-	}
-	return fetcher(config, token);
-}
-
-function shouldLoadPrivateModels(
-	providerId: string,
-	modelCatalog: ModelCatalogConfig | undefined,
-	config: ProviderConfig | undefined,
-): boolean {
-	if (!config) {
-		return false;
-	}
-	if (!PRIVATE_PROVIDER_MODEL_FETCHERS[providerId]) {
-		return false;
-	}
-	if (modelCatalog?.loadPrivateOnAuth === false) {
-		return false;
-	}
-	return Boolean(resolveAuthToken(config));
-}
-
-async function getPrivateProviderModels(
-	providerId: string,
-	modelCatalog: ModelCatalogConfig | undefined,
-	config: ProviderConfig,
-): Promise<Record<string, ModelInfo>> {
-	const cacheTtlMs =
-		modelCatalog?.cacheTtlMs ?? DEFAULT_PRIVATE_MODELS_CACHE_TTL_MS;
-	const cacheKey = resolvePrivateCacheKey(providerId, config);
-	const now = Date.now();
-
-	const cached = PRIVATE_MODELS_CACHE.get(cacheKey);
-	if (cached && cached.expiresAt > now) {
-		return cached.data;
-	}
-
-	const inFlight = PRIVATE_MODELS_IN_FLIGHT.get(cacheKey);
-	if (inFlight) {
-		return inFlight;
-	}
-
-	const request = fetchPrivateProviderModels(providerId, config)
-		.then((data) => {
-			PRIVATE_MODELS_CACHE.set(cacheKey, {
-				data,
-				expiresAt: now + cacheTtlMs,
-			});
-			return data;
-		})
-		.finally(() => {
-			PRIVATE_MODELS_IN_FLIGHT.delete(cacheKey);
-		});
-
-	PRIVATE_MODELS_IN_FLIGHT.set(cacheKey, request);
-	return request;
-}
-
 async function fetchLiveModelsCatalog(
 	url: string,
 ): Promise<Record<string, Record<string, ModelInfo>>> {
@@ -602,7 +366,7 @@ async function fetchLiveModelsCatalog(
 		(...args: Parameters<typeof fetch>) => {
 			const [input, init] = args;
 			const timeout = AbortSignal.timeout(
-				DEFAULT_PRIVATE_MODELS_REQUEST_TIMEOUT_MS,
+				MODELS_CATALOG_REQUEST_TIMEOUT_MS,
 			);
 			const signal = init?.signal
 				? AbortSignal.any([init.signal, timeout])
@@ -666,11 +430,6 @@ export function clearLiveModelsCatalogCache(url?: string): void {
 	MODELS_CATALOG_IN_FLIGHT.clear();
 }
 
-export function clearPrivateModelsCatalogCache(): void {
-	PRIVATE_MODELS_CACHE.clear();
-	PRIVATE_MODELS_IN_FLIGHT.clear();
-}
-
 function toRuntimeProviderDefaults(
 	manifests: ReturnType<typeof getOpenAICompatibleProviderManifests>,
 ): Record<string, ProviderDefaults> {
@@ -722,10 +481,6 @@ export async function resolveProviderConfig(
 		const liveModels = liveCatalog
 			? resolveCatalogModels(providerId, liveCatalog)
 			: {};
-		const privateModels =
-			config && shouldLoadPrivateModels(providerId, modelCatalog, config)
-				? await getPrivateProviderModels(providerId, modelCatalog, config)
-				: {};
 		// Live model sources (optionally authenticated) run whenever `modelsSourceUrl` is
 		// registered for the provider — even if the caller didn't pass a
 		// `config`. Falls back to the spec's default base URL so a fresh install
@@ -757,7 +512,6 @@ export async function resolveProviderConfig(
 			providerId,
 			defaults.knownModels,
 			liveModels,
-			privateModels,
 			publicModels,
 			config?.knownModels,
 		);
@@ -769,12 +523,6 @@ export async function resolveProviderConfig(
 	} catch (error) {
 		if (modelCatalog?.failOnError) {
 			throw error;
-		}
-		if (providerId === "litellm") {
-			return {
-				...defaults,
-				knownModels: {},
-			};
 		}
 		return defaults;
 	}

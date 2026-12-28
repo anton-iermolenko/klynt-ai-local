@@ -48,6 +48,7 @@ import {
 	isRetryableBeyondSdkRetries,
 } from "./error-classification";
 import { extractErrorMessage } from "./format";
+import { resolveProviderRequestTimeoutMs, withResponseTimeout } from "./http";
 import { createInputTokenCountFetch } from "./input-token-count";
 import {
 	createLocalInferenceFetch,
@@ -2072,11 +2073,19 @@ function createAiSdkProvider(
 				yield { type: "finish", reason: "stop" };
 				return;
 			}
+			const providerBaseFetch = config.fetch ?? globalThis.fetch;
+			const timeoutFetch =
+				kind === "ollama"
+					? providerBaseFetch
+					: withResponseTimeout(
+							providerBaseFetch,
+							resolveProviderRequestTimeoutMs(config.timeoutMs),
+						);
 			let measuredInput: RequestInputTokenCount | undefined;
 			let countingFetch =
 				typeof countEndpoint === "string"
 					? createInputTokenCountFetch(
-							config.fetch ?? globalThis.fetch,
+							timeoutFetch,
 							countEndpoint,
 							request.inputTokenCountOnly === true,
 							(count) => {
@@ -2085,14 +2094,11 @@ function createAiSdkProvider(
 							nativeCounter,
 						)
 					: native
-						? createLocalInferenceFetch(
-								config.fetch ?? globalThis.fetch,
-								native,
-							)
-						: config.fetch;
+						? createLocalInferenceFetch(timeoutFetch, native)
+						: timeoutFetch;
 			if (native && !nativeCounter && typeof countEndpoint === "string")
 				countingFetch = createLocalInferenceFetch(
-					countingFetch ?? config.fetch ?? globalThis.fetch,
+					countingFetch ?? timeoutFetch,
 					native,
 				);
 			const log = request.inputTokenCountOnly ? undefined : context.logger;

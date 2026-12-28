@@ -369,11 +369,6 @@ export interface SaveProviderSettingsActionRequest {
 		projectId?: string;
 		region?: string;
 	};
-	// Azure configuration
-	azure?: {
-		apiVersion?: string;
-		useIdentity?: boolean;
-	};
 	// SAP AI Core configuration
 	sap?: {
 		clientId?: string;

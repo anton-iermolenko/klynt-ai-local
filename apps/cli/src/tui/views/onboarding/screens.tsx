@@ -104,7 +104,6 @@ export function OnboardingDoneScreen(props: { mouse: MouseTrackerState }) {
 const DEFAULT_FIELD_LABELS: Partial<Record<ProviderConfigFieldKey, string>> = {
 	apiKey: "API key",
 	baseUrl: "Base URL",
-	azureApiVersion: "Azure API Version",
 };
 
 const DEFAULT_FIELD_PLACEHOLDERS: Partial<
@@ -112,7 +111,6 @@ const DEFAULT_FIELD_PLACEHOLDERS: Partial<
 > = {
 	apiKey: "Paste your API key here...",
 	baseUrl: "",
-	azureApiVersion: "2025-01-01-preview",
 };
 
 export function OnboardingProviderConfigScreen(props: {

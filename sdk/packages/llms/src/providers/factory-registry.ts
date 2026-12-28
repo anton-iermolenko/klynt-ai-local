@@ -10,17 +10,17 @@
  * import { registerHandler, BaseHandler, type ProviderConfig, type ApiStream, type Message } from "@cline/providers"
  * import * as vscode from "vscode"
  *
- * class VSCodeLmHandler extends BaseHandler {
+ * class CustomProviderHandler extends BaseHandler {
  *   async *createMessage(systemPrompt: string, messages: Message[]): ApiStream {
  *     // Implementation using vscode.lm API
  *   }
  * }
  *
  * // Register the handler
- * registerHandler("vscode-lm", (config) => new VSCodeLmHandler(config))
+ * registerHandler("custom-provider", (config) => new CustomHandler(config))
  *
- * // Now createHandler will use your custom handler for "vscode-lm"
- * const handler = createHandler({ providerId: "vscode-lm", modelId: "copilot" })
+ * // Now createHandler will use your custom handler for "custom-provider"
+ * const handler = createHandler({ providerId: "custom-provider", modelId: "model" })
  * ```
  */
 

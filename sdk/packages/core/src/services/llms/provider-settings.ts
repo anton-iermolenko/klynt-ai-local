@@ -102,13 +102,6 @@ export const GcpSettingsSchema = z.object({
 
 export type GcpSettings = z.infer<typeof GcpSettingsSchema>;
 
-export const AzureSettingsSchema = z.object({
-	apiVersion: z.string().optional(),
-	useIdentity: z.boolean().optional(),
-});
-
-export type AzureSettings = z.infer<typeof AzureSettingsSchema>;
-
 export const SapSettingsSchema = z.object({
 	clientId: z.string().optional(),
 	clientSecret: z.string().optional(),
@@ -158,7 +151,6 @@ export const ProviderSettingsSchema = z.object({
 	reasoning: ReasoningSettingsSchema.optional(),
 	aws: AwsSettingsSchema.optional(),
 	gcp: GcpSettingsSchema.optional(),
-	azure: AzureSettingsSchema.optional(),
 	sap: SapSettingsSchema.optional(),
 	oca: OcaSettingsSchema.optional(),
 	region: z.string().optional(),
@@ -286,8 +278,7 @@ export function toProviderConfig(
 					region: settings.gcp.region,
 				}
 			: undefined,
-		azure: settings.azure,
-		sap: settings.sap,
+			sap: settings.sap,
 		oca: settings.oca,
 		capabilities: (settings.capabilities ?? providerDefaults?.capabilities) as
 			| ProviderCapability[]

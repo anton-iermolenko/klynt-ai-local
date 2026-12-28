@@ -11,7 +11,6 @@ export type ApiProvider =
 	| "llamacpp"
 	| "ollama"
 	| "lmstudio"
-	| "litellm"
 	| "openai-compatible"
 	| "anthropic-compatible"
 
@@ -104,7 +103,6 @@ export const openAiModelInfoSafeDefaults: OpenAiCompatibleModelInfo = {
 	temperature: 0,
 }
 
-export const liteLlmDefaultModelId = "local-model"
 export interface LiteLLMModelInfo extends ModelInfo {
 	temperature?: number
 }

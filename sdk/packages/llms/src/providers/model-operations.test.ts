@@ -42,7 +42,6 @@ describe("model operation capabilities", () => {
 			"anthropic-compatible",
 			"ollama",
 			"lmstudio",
-			"litellm",
 			"vllm",
 			"llamacpp",
 			"ninfer-all",
@@ -72,7 +71,7 @@ describe("model operation capabilities", () => {
 			modalities: { input: ["audio"] as const, output: ["text"] as const },
 		};
 
-		for (const providerId of ["openai-compatible", "litellm", "ollama"]) {
+		for (const providerId of ["openai-compatible", "ollama"]) {
 			expect(
 				builtinProviderSupportsModelOperation({
 					providerId,

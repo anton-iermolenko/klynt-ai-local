@@ -19,7 +19,6 @@ import {
 import { useTheme } from "../../hooks/use-theme";
 import {
 	type ProviderConfigValues,
-	resolveProviderConfigAzure,
 	updateProviderConfigValue,
 } from "../../utils/provider-config-values";
 import { getProviderSection } from "../../utils/provider-sections";
@@ -224,10 +223,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 					config.fields.baseUrl?.defaultValue ??
 					"";
 			}
-			if (config.fields.azureApiVersion) {
-				initialValues.azureApiVersion =
-					existing?.azure?.apiVersion?.trim() ?? "";
-			}
 			if (config.fields.apiKey) {
 				initialValues.apiKey = existing?.apiKey?.trim() ?? "";
 			}
@@ -249,7 +244,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		// the provider's own auth response is the authoritative error and is
 		// surfaced by model discovery or the first turn.
 		const apiKey = byoValues.apiKey?.trim();
-		const hasAzureFields = byoFields.azureApiVersion;
 
 		setProviderSaveError("");
 		try {
@@ -257,9 +251,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				providerId: activeProviderId,
 				apiKey: byoFields.apiKey ? apiKey : undefined,
 				baseUrl: byoFields.baseUrl ? byoValues.baseUrl?.trim() : undefined,
-				azure: hasAzureFields
-					? resolveProviderConfigAzure(byoValues)
-					: undefined,
 			});
 			transitionToModelPicker(activeProviderId);
 		} catch (error) {

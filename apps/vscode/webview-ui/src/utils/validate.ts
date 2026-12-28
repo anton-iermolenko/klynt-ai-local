@@ -6,7 +6,7 @@ export function validateApiConfiguration(currentMode: Mode, apiConfiguration?: A
 	if (!apiConfiguration) {
 		return undefined
 	}
-	const { apiProvider, openAiModelId, ollamaModelId, lmStudioModelId, liteLlmModelId } = getModeSpecificFields(
+	const { apiProvider, openAiModelId, ollamaModelId, lmStudioModelId } = getModeSpecificFields(
 		apiConfiguration,
 		currentMode,
 	)
@@ -15,7 +15,7 @@ export function validateApiConfiguration(currentMode: Mode, apiConfiguration?: A
 		case "openai-compatible":
 			if (
 				!apiConfiguration.openAiBaseUrl ||
-				(!apiConfiguration.openAiApiKey && !apiConfiguration.azureIdentity && !apiConfiguration.apiKey) ||
+				(!apiConfiguration.openAiApiKey && !apiConfiguration.apiKey) ||
 				!openAiModelId
 			) {
 				return "You must provide a valid base URL, API key, and model ID."
@@ -29,11 +29,6 @@ export function validateApiConfiguration(currentMode: Mode, apiConfiguration?: A
 		case "lmstudio":
 			if (!lmStudioModelId) {
 				return "You must provide a valid model ID."
-			}
-			break
-		case "litellm":
-			if (!apiConfiguration.liteLlmBaseUrl || !liteLlmModelId) {
-				return "You must provide a valid base URL and model ID."
 			}
 			break
 		default:

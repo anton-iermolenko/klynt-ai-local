@@ -4,13 +4,12 @@ import { getProviderCollectionSync } from "@cline/llms"
 import { SettingsKey } from "@shared/storage/state-keys"
 import { toSdkProviderId } from "@/sdk/model-catalog/sdk-provider-id"
 import { toLegacyApiProvider } from "@shared/model-catalog/provider-helpers"
-import { type ApiProvider, liteLlmDefaultModelId } from "../api"
+import { type ApiProvider } from "../api"
 
 const ProviderKeyMap: Partial<Record<ApiProvider, string>> = {
 	"openai-compatible": "OpenAiModelId",
 	ollama: "OllamaModelId",
 	lmstudio: "LmStudioModelId",
-	litellm: "LiteLlmModelId",
 } as const
 
 /**
@@ -25,7 +24,6 @@ const ProviderKeyMap: Partial<Record<ApiProvider, string>> = {
  * its `providerId` (handled by `getProviderDefaultModelId` below).
  */
 const NON_SDK_PROVIDER_DEFAULTS: Partial<Record<ApiProvider, string>> = {
-	litellm: liteLlmDefaultModelId,
 	// Local-only providers have no remote default to nominate.
 	ollama: "",
 	lmstudio: "",

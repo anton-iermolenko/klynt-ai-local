@@ -37,7 +37,6 @@ it("exposes exactly the local-first provider set for interactive pickers", async
 		"llamacpp",
 		"ollama",
 		"lmstudio",
-		"litellm",
 		"openai-compatible",
 		"anthropic-compatible",
 	].map((id) => ({ id }));

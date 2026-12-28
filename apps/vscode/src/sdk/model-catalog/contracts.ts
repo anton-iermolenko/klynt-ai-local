@@ -102,6 +102,7 @@ export interface EffectiveProviderConfig {
 	readonly baseUrl?: string
 	readonly apiLine?: string
 	readonly headers?: Readonly<Record<string, string>>
+	readonly timeoutMs?: number
 	readonly region?: string
 	readonly aws?: AwsProviderConfig
 	readonly gcp?: GcpProviderConfig
@@ -154,6 +155,7 @@ export interface ProviderConfigPatch {
 	readonly baseUrl?: string | null
 	readonly apiLine?: string | null
 	readonly headers?: Readonly<Record<string, string>> | null
+	readonly timeoutMs?: number | null
 	readonly region?: string | null
 	readonly aws?: AwsProviderConfig | null
 	readonly gcp?: GcpProviderConfig | null
@@ -215,7 +217,7 @@ export interface ResolvedModelSelection extends ModelSelection {
 	 *  - "catalog"  — SDK catalog metadata (generated snapshot, registry, or live host cache).
 	 *  - "state"    — the mode-specific `*ModeModelInfo` snapshot persisted by
 	 *    the host at selection time. Authoritative for dynamic-list providers
-	 *    (litellm, …) whose models are not in the static
+	 *    (openai-compatible, …) whose models are not in the static
 	 *    catalog.
 	 *  - "fallback" — provider-safe defaults fabricated because nothing better
 	 *    was available. Consumers should treat a "fallback" resolution without
@@ -294,7 +296,7 @@ export interface ProviderListing {
 	 * Whether arbitrary model ids are meaningful for this provider. Drives
 	 * the manual-entry affordance in `ModelPickerWithManualEntry`.
 	 *
-	 * Example: Ollama, LM Studio, LiteLLM, OpenAI-compatible → true.
+	 * Example: Ollama, LM Studio, OpenAI-compatible → true.
 	 * Anthropic, DeepSeek, Gemini → false.
 	 */
 	readonly allowsCustomModelIds: boolean

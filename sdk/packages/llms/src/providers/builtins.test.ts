@@ -11,7 +11,6 @@ import { GENERATED_PROVIDER_SPECS } from "./providers.generated";
 
 const KEPT_PROVIDER_IDS = [
 	"anthropic-compatible",
-	"litellm",
 	"llamacpp",
 	"lmstudio",
 	"ninfer-all",
@@ -41,6 +40,7 @@ describe("kept builtin provider set", () => {
 			"anthropic",
 			"openai-native",
 			"openai-codex",
+			"litellm",
 			"vertex",
 			"gemini",
 			"cerebras",
@@ -95,7 +95,6 @@ describe("kept builtin provider metadata", () => {
 				baseUrl: "http://localhost:8080/v1",
 				engine: "anthropic-compatible",
 			},
-			litellm: { baseUrl: "http://localhost:4000/v1", engine: "litellm" },
 			llamacpp: { baseUrl: "http://localhost:8080/v1", engine: "llama.cpp" },
 			lmstudio: { baseUrl: "http://localhost:1234/v1", engine: "lmstudio" },
 			"ninfer-all": { baseUrl: "http://localhost:8080/v1", engine: "ninfer" },
@@ -131,12 +130,6 @@ describe("kept builtin provider metadata", () => {
 	});
 
 	it("uses local runtime defaults for the openai-compatible servers", async () => {
-		await expect(getProvider("litellm")).resolves.toMatchObject({
-			id: "litellm",
-			defaultModelId: "gpt-5.4",
-			client: "openai-compatible",
-			protocol: "openai-chat",
-		});
 		for (const providerId of ["vllm", "llamacpp", "lmstudio"]) {
 			await expect(getProvider(providerId)).resolves.toMatchObject({
 				id: providerId,
@@ -163,10 +156,6 @@ describe("kept builtin provider metadata", () => {
 	});
 
 	it("marks popular providers with a provider capability and rank", async () => {
-		await expect(getProvider("litellm")).resolves.toMatchObject({
-			capabilities: expect.arrayContaining(["popular"]),
-			metadata: { popularRank: 40 },
-		});
 		await expect(getProvider("openai-compatible")).resolves.toMatchObject({
 			capabilities: expect.arrayContaining(["popular"]),
 			metadata: { popularRank: 35 },

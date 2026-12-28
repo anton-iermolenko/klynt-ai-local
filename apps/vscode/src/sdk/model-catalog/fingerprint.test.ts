@@ -3,7 +3,7 @@ import type { EffectiveProviderConfig } from "./contracts"
 import { computeConfigFingerprint } from "./fingerprint"
 import { parseProviderId } from "./provider-id"
 
-const providerId = parseProviderId("litellm")
+const providerId = parseProviderId("openai-compatible")
 
 function makeConfig(overrides: Partial<EffectiveProviderConfig> = {}): EffectiveProviderConfig {
 	return {
@@ -185,7 +185,7 @@ describe("computeConfigFingerprint", () => {
 	})
 
 	it("changes when the providerId argument changes", () => {
-		const otherProviderId = parseProviderId("openai")
+		const otherProviderId = parseProviderId("vllm")
 
 		expect(computeConfigFingerprint(providerId, makeConfig())).not.toBe(
 			computeConfigFingerprint(otherProviderId, makeConfig({ providerId: otherProviderId })),
@@ -193,7 +193,7 @@ describe("computeConfigFingerprint", () => {
 	})
 
 	it("uses config providerId as part of the fingerprint input", () => {
-		const otherProviderId = parseProviderId("openai")
+		const otherProviderId = parseProviderId("vllm")
 
 		expect(computeConfigFingerprint(providerId, makeConfig({ providerId }))).not.toBe(
 			computeConfigFingerprint(providerId, makeConfig({ providerId: otherProviderId })),

@@ -294,13 +294,6 @@
 											"enterprise-solutions/configuration/remote-configuration/anthropic/admin-configuration",
 											"enterprise-solutions/configuration/remote-configuration/anthropic/member-configuration"
 										]
-									},
-									{
-										"group": "LiteLLM",
-										"pages": [
-											"enterprise-solutions/configuration/remote-configuration/litellm/admin-configuration",
-											"enterprise-solutions/configuration/remote-configuration/litellm/member-configuration"
-										]
 									}
 								]
 							},

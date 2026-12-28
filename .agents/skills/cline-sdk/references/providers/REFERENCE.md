@@ -123,7 +123,7 @@ For any provider with an OpenAI-compatible API:
 }
 ```
 
-Works with: vLLM, Together AI, Fireworks, Groq, Ollama, LiteLLM, etc.
+Works with: vLLM, Together AI, Fireworks, Groq, Ollama, etc.
 
 ## Custom Base URL
 

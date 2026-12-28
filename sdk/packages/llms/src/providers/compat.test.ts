@@ -501,7 +501,7 @@ describe("createGatewayApiHandler.createMessage", () => {
 		);
 	});
 
-	it("adds Azure API version to deployment-style OpenAI-compatible requests", async () => {
+	it("ignores legacy Azure apiVersion on deployment-style OpenAI-compatible requests", async () => {
 		streamTextSpy.mockReturnValue({
 			fullStream: (async function* () {
 				yield { type: "finish", finishReason: "stop" };
@@ -519,8 +519,8 @@ describe("createGatewayApiHandler.createMessage", () => {
 			apiKey: "test-key",
 			baseUrl: "https://example.openai.azure.com/openai/deployments/gpt-4.1",
 			fetch: providerFetch,
-			azure: { apiVersion: "2025-01-01-preview" },
-		});
+			azure: { apiVersion: "2025-01-01-preview", useIdentity: true },
+		} as never);
 
 		for await (const _chunk of handler.createMessage("", [
 			{ role: "user", content: "Hello" },
@@ -539,52 +539,10 @@ describe("createGatewayApiHandler.createMessage", () => {
 		);
 
 		expect(providerFetch).toHaveBeenCalledWith(
-			"https://example.openai.azure.com/openai/deployments/gpt-4.1/chat/completions?api-version=2025-01-01-preview",
-			{ method: "POST" },
+			"https://example.openai.azure.com/openai/deployments/gpt-4.1/chat/completions",
+			expect.objectContaining({ method: "POST", signal: expect.any(AbortSignal) }),
 		);
 	});
-
-	it("does not add Azure API version to OpenAI v1-compatible requests", async () => {
-		streamTextSpy.mockReturnValue({
-			fullStream: (async function* () {
-				yield { type: "finish", finishReason: "stop" };
-			})(),
-			usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
-		});
-		const providerFetch = vi.fn(
-			async () => new Response("{}"),
-		) as unknown as typeof fetch;
-
-		const handler = createGatewayApiHandler({
-			providerId: "openai-compatible",
-			clientType: "openai-compatible",
-			modelId: "gpt-4.1",
-			apiKey: "test-key",
-			baseUrl: "https://example.openai.azure.com/openai/v1",
-			fetch: providerFetch,
-			azure: { apiVersion: "2025-01-01-preview" },
-		});
-
-		for await (const _chunk of handler.createMessage("", [
-			{ role: "user", content: "Hello" },
-		])) {
-			// Drain the stream so the provider is constructed.
-		}
-
-		const factoryConfig = openaiCompatibleFactorySpy.mock.calls.at(-1)?.[0] as
-			| { fetch?: typeof fetch }
-			| undefined;
-		await factoryConfig?.fetch?.(
-			"https://example.openai.azure.com/openai/v1/chat/completions",
-			{ method: "POST" },
-		);
-
-		expect(providerFetch).toHaveBeenCalledWith(
-			"https://example.openai.azure.com/openai/v1/chat/completions",
-			{ method: "POST" },
-		);
-	});
-
 });
 
 describe("createGatewayApiHandlerAsync", () => {

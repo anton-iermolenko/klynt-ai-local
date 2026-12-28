@@ -13,7 +13,6 @@ describe("local-first provider keep list", () => {
 			[
 				"anthropic-compatible",
 				"llamacpp",
-				"litellm",
 				"lmstudio",
 				"ninfer-all",
 				"ollama",
@@ -24,7 +23,7 @@ describe("local-first provider keep list", () => {
 				"vllm",
 			].sort(),
 		);
-		expect(LOCAL_FIRST_PROVIDER_IDS).toHaveLength(11);
+		expect(LOCAL_FIRST_PROVIDER_IDS).toHaveLength(10);
 	});
 
 	it("normalizes only the documented D2 aliases", () => {
@@ -53,6 +52,7 @@ describe("local-first provider keep list", () => {
 			"cline-pass",
 			"openai-native",
 			"openai-codex",
+			"litellm",
 			"mistral",
 			"groq",
 			"cerebras",
@@ -66,7 +66,5 @@ describe("local-first provider keep list", () => {
 		for (const id of ["ninfer-all", "qengine", "seppia", "omlx", "vllm", "llamacpp"]) {
 			expect(hasLocalInferenceTokenCounter(id)).toBe(true);
 		}
-		expect(hasLocalInferenceTokenCounter("litellm")).toBe(false);
-		expect(hasLocalInferenceTokenCounter("litellm", { useServerTokenCounter: true })).toBe(true);
 	});
 });

@@ -178,14 +178,6 @@ export interface GcpConfig {
 }
 
 /**
- * Azure configuration (for Azure OpenAI)
- */
-export interface AzureConfig {
-	apiVersion?: string;
-	useIdentity?: boolean;
-}
-
-/**
  * SAP AI Core configuration
  */
 export interface SapConfig {
@@ -242,8 +234,6 @@ export interface CloudConfig {
 	aws?: AwsConfig;
 	/** Google Cloud/Vertex options */
 	gcp?: GcpConfig;
-	/** Azure options */
-	azure?: AzureConfig;
 	/** SAP AI Core options */
 	sap?: SapConfig;
 	/** OCA options */
@@ -417,7 +407,6 @@ export type ProviderSpecificConfig = Pick<
 	ProviderConfig,
 	| "aws"
 	| "gcp"
-	| "azure"
 	| "sap"
 	| "oca"
 	| "maxInputTokens"

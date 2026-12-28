@@ -12,7 +12,6 @@ import { fromProtobufProviderModelOverrides, type ProviderModelOverrides, usePro
 import { ModelsServiceClient } from "@/services/grpc-client"
 import { getAsVar, VSC_DESCRIPTION_FOREGROUND } from "@/utils/vscStyles"
 import { ApiKeyField } from "../common/ApiKeyField"
-import { OptionalBaseUrlField } from "../common/OptionalBaseUrlField"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import { DropdownContainer } from "../common/ModelSelector"
@@ -20,6 +19,7 @@ import ReasoningEffortSelector from "../ReasoningEffortSelector"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
 import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
+import { ProviderConnectionSettings } from "./ProviderConnectionSettings"
 import { LocalModelCostSettings } from "./LocalModelCostSettings"
 
 /**
@@ -42,7 +42,7 @@ export const OpenAICompatibleProvider = ({
 	currentMode,
 }: OpenAICompatibleProviderProps) => {
 	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange, handleModeFieldChange } = useApiConfigurationHandlers()
+	const { handleModeFieldChange } = useApiConfigurationHandlers()
 	const { config, write, commitSelection } = useProviderConfig(providerId)
 
 	const [modelConfigurationSelected, setModelConfigurationSelected] = useState(false)
@@ -403,113 +403,7 @@ export const OpenAICompatibleProvider = ({
 				/>
 			)}
 
-			{/* OpenAI Compatible Custom Headers */}
-			{(() => {
-				const headers = config?.headers ?? {}
-				const headerEntries = Object.entries(headers)
-
-				return (
-					<div style={{ marginBottom: 10 }}>
-						<div
-							style={{
-								display: "flex",
-								justifyContent: "space-between",
-								alignItems: "center",
-							}}>
-							<Tooltip>
-								<TooltipTrigger>
-									<div className="flex items-center gap-2">
-										<span style={{ fontWeight: 500 }}>Custom Headers</span>
-										{false && <i className="codicon codicon-lock text-description text-sm" />}
-									</div>
-								</TooltipTrigger>
-								<TooltipContent hidden={true}>
-									This setting is managed by your organization's remote configuration
-								</TooltipContent>
-							</Tooltip>
-							<VSCodeButton
-								disabled={false}
-								onClick={() => {
-									const currentHeaders = { ...headers }
-									const headerCount = Object.keys(currentHeaders).length
-									const newKey = `header${headerCount + 1}`
-									currentHeaders[newKey] = ""
-									void write({ headers: currentHeaders }).catch((error) =>
-										handleProviderConfigWriteError("headers", error),
-									)
-								}}>
-								Add Header
-							</VSCodeButton>
-						</div>
-
-						<div>
-							{headerEntries.map(([key, value], index) => (
-								<div key={index} style={{ display: "flex", gap: 5, marginTop: 5 }}>
-									<DebouncedTextField
-										disabled={false}
-										initialValue={key}
-										onChange={(newValue) => {
-											const currentHeaders = config?.headers ?? {}
-											if (newValue && newValue !== key) {
-												const { [key]: _, ...rest } = currentHeaders
-												void write({
-													headers: {
-														...rest,
-														[newValue]: value,
-													},
-												}).catch((error) => handleProviderConfigWriteError("headers", error))
-											}
-										}}
-										placeholder="Header name"
-										style={{ width: "40%" }}
-									/>
-									<DebouncedTextField
-										disabled={false}
-										initialValue={value}
-										onChange={(newValue) => {
-											void write({
-												headers: {
-													...(config?.headers ?? {}),
-													[key]: newValue,
-												},
-											}).catch((error) => handleProviderConfigWriteError("headers", error))
-										}}
-										placeholder="Header value"
-										style={{ width: "40%" }}
-									/>
-									<VSCodeButton
-										appearance="secondary"
-										disabled={false}
-										onClick={() => {
-											const { [key]: _, ...rest } = config?.headers ?? {}
-											void write({ headers: rest }).catch((error) =>
-												handleProviderConfigWriteError("headers", error),
-											)
-										}}>
-										Remove
-									</VSCodeButton>
-								</div>
-							))}
-						</div>
-					</div>
-				)
-			})()}
-
-			<OptionalBaseUrlField
-				initialValue={apiConfiguration?.azureApiVersion}
-				label="Set Azure API version"
-				onChange={(value) => handleFieldChange("azureApiVersion", value)}
-				placeholder={`Default: 2024-08-01-preview`}
-			/>
-
-			<VSCodeCheckbox
-				checked={apiConfiguration?.azureIdentity || false}
-				onChange={(e: any) => {
-					const isChecked = e.target.checked === true
-					return handleFieldChange("azureIdentity", isChecked)
-				}}>
-				Use Azure Identity Authentication
-			</VSCodeCheckbox>
+			<ProviderConnectionSettings config={config} providerId={providerId} write={write} />
 
 			{!isOpenAiProvider && (
 				<div

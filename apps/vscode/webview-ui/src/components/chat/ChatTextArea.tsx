@@ -1193,7 +1193,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 
 		// Get model display name
 		const modelDisplayName = useMemo(() => {
-			const { lmStudioModelId, ollamaModelId, liteLlmModelId } = getModeSpecificFields(apiConfiguration, mode)
+			const { lmStudioModelId, ollamaModelId } = getModeSpecificFields(apiConfiguration, mode)
 			const unknownModel = "unknown"
 
 			if (!apiConfiguration) {
@@ -1216,8 +1216,6 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					return `${selectedProvider}:${lmStudioModelId}`
 				case "ollama":
 					return `${selectedProvider}:${ollamaModelId}`
-				case "litellm":
-					return `${selectedProvider}:${liteLlmModelId}`
 				default:
 					return `${selectedProvider}:${selectedModelId}`
 			}

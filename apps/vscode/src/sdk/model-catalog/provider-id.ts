@@ -17,7 +17,6 @@ const KNOWN_API_PROVIDERS: Record<string, true> = {
 	llamacpp: true,
 	ollama: true,
 	lmstudio: true,
-	litellm: true,
 	"openai-compatible": true,
 	"anthropic-compatible": true,
 }
