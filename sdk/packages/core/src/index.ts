@@ -1061,7 +1061,6 @@ export type {
 	CoreCompactionConfig,
 	CoreCompactionContext,
 	CoreCompactionResult,
-	CoreCompactionStrategy,
 	CoreCompactionSummarizerConfig,
 	CoreModelConfig,
 	CoreRuntimeFeatures,

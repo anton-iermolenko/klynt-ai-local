@@ -31,9 +31,15 @@ turn is running. In VS Code, `/compact` is unavailable when there is no active
 task or while error recovery is being offered.
 
 When a provider rejects a request because it is already over the context
-window, Klynt performs a deterministic emergency fold before the retry so
-recovery does not depend on another model summary request that could overflow
-the same window. That recovery path is not a selectable compaction strategy.
+window, Klynt runs the same agentic compaction as an overflow recovery before
+the retry. A custom compactor configured for the task gets first shot, but its
+transcript must be strictly smaller than the input and within the recovery
+token target; a custom failure or an unacceptable transcript fails the turn
+instead of falling back to a mechanical fold. A declined custom compactor — or
+no custom compactor at all — hands the retry to the agentic method. If the
+agentic method cannot produce an acceptable summary, the turn fails loudly and
+the original context is preserved. That recovery path is not a selectable
+compaction strategy.
 
 Legacy settings (`compactionStrategy: "basic"`, `compactionEnabled: false` and
 the extension-state `useAutoCondense: false`) are accepted on load and ignored.
@@ -57,8 +63,8 @@ The file is plain UTF-8 Markdown up to 32 KiB with optional
 single-pass placeholders `{{maxWords}}`, `{{maxChars}}`, `{{targetTokens}}` and
 `{{summaryTokens}}`. Missing or invalid override files never fail compaction:
 Klynt warns and uses the built-in prompt. The override applies only to retry
-attempts, not first attempts, merge/reduce folds, basic/overflow-recovery
-fallbacks, or cancelled/aborted runs. See
+attempts, not first attempts, merge/reduce folds, or cancelled/aborted runs.
+See
 [Configuration](configuration.md#compaction-retry-prompt-override) for the full
 schema and validation rules.
 

@@ -40,12 +40,10 @@ import type {
 	CoreCompactionContext,
 	CoreCompactionMode,
 	CoreCompactionResult,
-	CoreCompactionStrategy,
 	CoreSessionConfig,
 } from "../../types/config";
 import type { ProviderConfig } from "../../types/provider-settings";
 import { runAgenticCompaction } from "./agentic-compaction";
-import { runBasicCompaction } from "./basic-compaction";
 import {
 	classifyCompactionError,
 	isTransientCompactionFailure,
@@ -194,12 +192,6 @@ function summarizeToolResults(messages: CoreCompactionContext["messages"]): {
 }
 
 const BUILTIN_COMPACTION_STRATEGIES = {
-	basic: ({ context, estimateMessageTokens, logger }) =>
-		runBasicCompaction({
-			context,
-			estimateMessageTokens,
-			logger,
-		}),
 	agentic: ({
 		context,
 		providerConfig,
@@ -217,7 +209,7 @@ const BUILTIN_COMPACTION_STRATEGIES = {
 			estimateMessageTokens,
 			logger,
 		}),
-} satisfies Record<CoreCompactionStrategy, BuiltinCompactionStrategyRunner>;
+} satisfies Record<"agentic", BuiltinCompactionStrategyRunner>;
 
 function resolveManualMessageTargetTokens(input: {
 	messageInputTokens: number;
@@ -392,10 +384,13 @@ export function createContextCompactionPrepareTurn(
 	) => estimateRequestInputTokens(request, estimateCharsPerToken);
 	const baseEstimateMessageTokens = createTokenEstimator(estimateCharsPerToken);
 	const irreducibleRequests = new Set<string>();
-	const strategy = userCompaction?.strategy ?? "agentic";
+	// A single agentic method owns compaction. A configured strategy of
+	// "basic" from older settings no longer selects a mechanical fold; the
+	// field is ignored and the agentic path always runs.
+	const strategy = "agentic" as const;
 	const runBuiltinStrategy = BUILTIN_COMPACTION_STRATEGIES[strategy];
 	const mode = options.mode ?? "auto";
-	const strategyLabel: "basic" | "agentic" | "custom" = userCompaction?.compact
+	const strategyLabel: "agentic" | "custom" = userCompaction?.compact
 		? "custom"
 		: strategy;
 
@@ -916,17 +911,15 @@ export function createContextCompactionPrepareTurn(
 		let result: CoreCompactionResult | undefined;
 		if (effectiveMode === "overflow_recovery") {
 			// The provider already rejected the request, so recovery must end
-			// deterministically: the agentic strategy's own summarizer call could
-			// overflow the same window (its input budgeting trusts the same
-			// estimator that just undercounted). A custom compactor gets first
-			// shot — it sees mode "overflow_recovery" and owns its transcript
-			// invariants — but its result is held to the same bar basic
-			// compaction aims for: strictly smaller than the input (the runtime
-			// refuses to retry with a request that is not smaller) AND within
-			// the recovery token target. A marginal shrink would spend the
-			// run's single retry on a request that still cannot fit. On throw,
-			// decline, or an insufficient result, basic compaction runs so
-			// recovery never depends on another successful LLM request.
+			// deterministically. A custom compactor gets first shot — it sees
+			// mode "overflow_recovery" and owns its transcript invariants —
+			// but its result is held to the same bar: strictly smaller than
+			// the input (the runtime refuses to retry with a request that is
+			// not smaller) AND within the recovery token target. A marginal
+			// shrink would spend the run's single retry on a request that
+			// still cannot fit. A custom failure aborts the turn; a decline
+			// (or no custom compactor at all) hands the retry to the single
+			// agentic method.
 			if (userCompaction?.compact) {
 				try {
 					result = await userCompaction.compact(compactionContext);
@@ -934,14 +927,13 @@ export function createContextCompactionPrepareTurn(
 					if (isCompactionCancellation(error, context.abortSignal)) {
 						throw error;
 					}
-					config.logger?.log(
-						"Custom compaction failed during overflow recovery; falling back to basic compaction",
-						{
-							severity: "warn",
-							...describeCompactionError(error),
-						},
+					// A custom failure during recovery fails the turn: the
+					// runtime never silently cuts when a compactor broke.
+					throw new Error(
+						"Custom compaction failed during overflow recovery; original context was preserved. " +
+							(error instanceof Error ? error.message : String(error)),
+						{ cause: error },
 					);
-					result = undefined;
 				}
 				if (result?.messages) {
 					const customMessageTokens = result.messages.reduce(
@@ -961,22 +953,17 @@ export function createContextCompactionPrepareTurn(
 						customMessageTokens < messageInputTokens &&
 						customMessageTokens <= messageTargetTokens;
 					if (!acceptable) {
-						config.logger?.log(
-							"Custom compaction did not produce an acceptable overflow-recovery transcript; falling back to basic compaction",
-							{
-								severity: "warn",
-								customMessageCount: result.messages.length,
-								customMessageTokens,
-								messageTargetTokens,
-							},
+						throw new Error(
+							"Custom compaction did not produce an acceptable overflow-recovery transcript; original context was preserved.",
 						);
-						result = undefined;
 					}
 				}
 			}
 			if (!result?.messages) {
-				executedStrategy = "basic";
-				result = await BUILTIN_COMPACTION_STRATEGIES.basic(builtinOptions);
+				// No usable custom transcript (declined, or no custom
+				// compactor configured): the single agentic method owns the
+				// overflow retry.
+				result = await runBuiltinStrategy(builtinOptions);
 			}
 		} else if (userCompaction?.compact) {
 			result = await userCompaction.compact(compactionContext);
@@ -1007,28 +994,18 @@ export function createContextCompactionPrepareTurn(
 					}
 				}
 				if (error !== undefined) {
-					if (
-						strategy !== "agentic" ||
-						isCompactionCancellation(error, context.abortSignal)
-					) {
+					// A single agentic method owns compaction: a failed
+					// summarizer call fails the turn instead of falling back to
+					// a mechanical fold.
+					if (isCompactionCancellation(error, context.abortSignal)) {
 						throw error;
 					}
-					if (beforeMeasurement || localBudget)
-						throw new Error(
-							(beforeMeasurement ? "Measured" : "Estimated") +
-								" summary compaction failed; original context was preserved. " +
-								(error instanceof Error ? error.message : String(error)),
-							{ cause: error },
-						);
-					config.logger?.log(
-						"Agentic compaction failed; falling back to basic compaction",
-						{
-							severity: "warn",
-							...describeCompactionError(error),
-						},
+					throw new Error(
+						(beforeMeasurement ? "Measured" : "Estimated") +
+							" summary compaction failed; original context was preserved. " +
+							(error instanceof Error ? error.message : String(error)),
+						{ cause: error },
 					);
-					executedStrategy = "basic";
-					result = await BUILTIN_COMPACTION_STRATEGIES.basic(builtinOptions);
 				}
 			}
 		}
@@ -1078,13 +1055,15 @@ export function createContextCompactionPrepareTurn(
 			}
 		}
 
-		// A declined summary is not a reason to send the same oversized request.
-		// Retry with a deterministic fold, including previously preserved output.
+		// A declined summary is not a reason to send the same oversized
+		// request: skip when there is nothing reducible and the request
+		// already fits, and fail loudly otherwise.
 		if (
 			!beforeMeasurement &&
 			!estimatedSemantic &&
 			!userCompaction?.compact &&
 			(effectiveMode === "auto" ||
+				effectiveMode === "overflow_recovery" ||
 				(effectiveMode === "manual" &&
 					requestInputTokens >= requestTriggerTokens))
 		) {
@@ -1092,6 +1071,36 @@ export function createContextCompactionPrepareTurn(
 				(total, message) => total + estimateMessageTokens(message),
 				0,
 			);
+			if (!result?.messages?.length) {
+				context.abortSignal.throwIfAborted();
+				// A declined strategy (nothing reducible) is a skip, not a
+				// failure — except during overflow recovery, where the
+				// provider already rejected the request and a skip would
+				// resend it: pass the transcript through when the request is
+				// already under the trigger, and fail loudly when compaction
+				// was the only way to fit.
+				if (
+					effectiveMode !== "overflow_recovery" &&
+					requestInputTokens <= requestTriggerTokens
+				) {
+					if (irreducibleRequests.size >= 32) irreducibleRequests.clear();
+					irreducibleRequests.add(
+						`estimate-only:${requestInputTokens}:${requestTriggerTokens}`,
+					);
+					context.emitStatusNotice?.(`${noticePrefix}compaction-skipped`, {
+						kind: statusReason,
+						phase: "skipped",
+						reason: "no_reducible_context",
+						inputTokens: requestInputTokens,
+						targetTokens: requestTargetTokens,
+						maxInputTokens,
+					});
+					return undefined;
+				}
+				throw new Error(
+					`Compaction had nothing reducible but the request exceeds the trigger (${requestInputTokens} tokens vs trigger ${requestTriggerTokens}). Original context was preserved.`,
+				);
+			}
 			if (
 				resultTokens === undefined ||
 				resultTokens >
@@ -1101,26 +1110,14 @@ export function createContextCompactionPrepareTurn(
 				resultTokens >= messageInputTokens
 			) {
 				context.abortSignal.throwIfAborted();
-				config.logger?.log(
-					"Compaction returned no usable bounded context; retrying basic fold",
-					{
-						severity: "warn",
-						mode: effectiveMode,
-						strategy: executedStrategy,
-						reason: resultTokens === undefined ? "no_result" : "over_target",
-						resultTokens,
-						messageInputTokens,
-						messageTargetTokens,
-						maxInputTokens,
-					},
+				// A single agentic method owns compaction: an unusable or
+				// over-target result fails the turn instead of falling back to a
+				// lossy mechanical fold.
+				throw new Error(
+					`Compaction returned no usable summary within the request budget (reason: ${
+						resultTokens === undefined ? "no_result" : "over_target"
+					}; result ${resultTokens ?? "n/a"} tokens vs target ${messageTargetTokens}). Original context was preserved.`,
 				);
-				executedStrategy = "basic";
-				result = runBasicCompaction({
-					context: compactionContext,
-					estimateMessageTokens,
-					logger: config.logger,
-					refoldPreserved: true,
-				});
 			}
 			const finalTokens = result?.messages?.reduce(
 				(total, message) => total + estimateMessageTokens(message),
@@ -1184,18 +1181,17 @@ export function createContextCompactionPrepareTurn(
 				!!afterMeasurement &&
 				!!result?.messages?.length &&
 				protectsCurrentPrompt(result) &&
-				(executedStrategy !== "basic" ||
-					context.messages
-						.filter(
-							(message) => message.metadata?.kind === "compaction_summary",
-						)
-						.every((checkpoint) =>
-							result?.messages.some(
-								(message) =>
-									JSON.stringify(message.content) ===
-									JSON.stringify(checkpoint.content),
-							),
-						)) &&
+				context.messages
+					.filter(
+						(message) => message.metadata?.kind === "compaction_summary",
+					)
+					.every((checkpoint) =>
+						result?.messages.some(
+							(message) =>
+								JSON.stringify(message.content) ===
+								JSON.stringify(checkpoint.content),
+						),
+					) &&
 				afterMeasurement.inputTokens <= afterMeasurement.maxInputTokens &&
 				(!localBudget ||
 					afterMeasurement.inputTokens <=
@@ -1227,54 +1223,9 @@ export function createContextCompactionPrepareTurn(
 							userCompaction.maxTargetTokens !== undefined) &&
 						(afterMeasurement?.inputTokens ?? Number.POSITIVE_INFINITY) <=
 							continuityCeiling));
-			// Reproject from the original transcript so repeated fallback attempts
-			// do not stack summaries or lose the protected prompt's identity.
-			for (
-				let attempt = 0;
-				attempt < 8 && !acceptable() && executedStrategy !== "agentic";
-				attempt++
-			) {
-				context.abortSignal.throwIfAborted();
-				const current = afterMeasurement?.inputTokens ?? requestInputTokens;
-				const adjustedTarget = Math.max(
-					1,
-					Math.floor(
-						messageTargetTokens *
-							Math.min(0.8, requestTargetTokens / Math.max(1, current)) **
-								(attempt + 1),
-					),
-				);
-				const folded = runBasicCompaction({
-					context: {
-						...compactionContext,
-						budget: {
-							...compactionContext.budget,
-							messages: {
-								...compactionContext.budget.messages,
-								targetTokens: adjustedTarget,
-							},
-						},
-					},
-					estimateMessageTokens,
-					logger: config.logger,
-					refoldPreserved: true,
-				});
-				if (!folded?.messages?.length) continue;
-				const counted = await measure(folded);
-				if (!counted)
-					throw new Error(
-						"Input token counter became unavailable; original context was preserved",
-					);
-				if (
-					protectsCurrentPrompt(folded) &&
-					(!validCandidate() ||
-						counted.inputTokens < (afterMeasurement?.inputTokens ?? Infinity))
-				) {
-					result = folded;
-					afterMeasurement = counted;
-					executedStrategy = "basic";
-				}
-			}
+			// A single agentic method owns compaction: when the measured
+			// candidate is unacceptable the turn fails below instead of
+			// re-folding the transcript mechanically.
 			if (!acceptable()) {
 				const reason = !result?.messages?.length
 					? "no_usable_result"
@@ -1456,7 +1407,7 @@ export function createImportedHistoryCompactionPrepareTurn(input: {
 	const summarize = createContextCompactionPrepareTurn(input.config, {
 		providerSettingsManager: input.providerSettingsManager,
 		mode: "manual",
-		compaction: { enabled: true, strategy: "agentic", preserveRecentTokens: 0 },
+		compaction: { enabled: true, preserveRecentTokens: 0 },
 	});
 	let pending = summarize !== undefined;
 	return async (context) => {

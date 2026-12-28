@@ -54,13 +54,12 @@ function toolPair(id: string, size: number): MessageWithMetadata[] {
 function prepare(
 	messages: MessageWithMetadata[],
 	mode: "auto" | "manual" = "auto",
-	strategy: "basic" | "agentic" = "agentic",
 ) {
 	const handler = createContextCompactionPrepareTurn(
 		{
 			providerId: "openai",
 			modelId: "local",
-			compaction: { enabled: true, strategy, preserveRecentTokens: 200 },
+			compaction: { enabled: true, preserveRecentTokens: 200 },
 		},
 		{ mode },
 	);
@@ -130,39 +129,27 @@ describe("summary-only compaction recovery", () => {
 		const summaryOnly = first.messages.filter(
 			(message) => !isTurnStartMessage(message),
 		);
-		const anchor = first.messages[0];
 		if (failure === "throw")
 			createHandlerMock.mockRejectedValue(new Error("summarizer unavailable"));
 		else mockSummary(failure === "oversized" ? "s".repeat(18000) : "");
-		const result = await prepare([
-			...summaryOnly,
-			...toolPair("large", 18000),
-			...toolPair("latest", 30),
-		]);
-		assert(result?.messages);
-		expect(total(result.messages)).toBeLessThan(1800);
-		expect(result.messages[0]).toEqual(anchor);
-		expect(result.messages.some(isTurnStartMessage)).toBe(false);
-		const blocks = result.messages.flatMap((m) =>
-			Array.isArray(m.content) ? m.content : [],
-		);
-		for (const block of blocks)
-			if (block.type === "tool_result")
-				expect(
-					blocks.some(
-						(b) => b.type === "tool_use" && b.id === block.tool_use_id,
-					),
-				).toBe(true);
+		// A single agentic method owns compaction: a failed or degenerate
+		// summarizer call fails the turn instead of silently folding.
+		await expect(
+			prepare([
+				...summaryOnly,
+				...toolPair("large", 18000),
+				...toolPair("latest", 30),
+			]),
+		).rejects.toThrow(/original context was preserved/i);
 	});
 	it("bounds an oversized manual compaction instead of reporting an oversized summary as success", async () => {
 		mockSummary("s".repeat(18000));
-		const result = await prepare(
-			[summary(), ...toolPair("large", 18000), ...toolPair("latest", 30)],
-			"manual",
-		);
-		assert(result?.messages);
-		expect(total(result.messages)).toBeLessThan(1800);
-		expect(result.messages[0].metadata?.kind).toBe("compaction_summary");
+		await expect(
+			prepare(
+				[summary(), ...toolPair("large", 18000), ...toolPair("latest", 30)],
+				"manual",
+			),
+		).rejects.toThrow(/original context was preserved/i);
 	});
 	it.each([
 		"auto",
@@ -171,14 +158,14 @@ describe("summary-only compaction recovery", () => {
 		const anchor = summary();
 		anchor.content = "s".repeat(18000);
 		await expect(
-			prepare([anchor, ...toolPair("latest", 30)], mode, "basic"),
+			prepare([anchor, ...toolPair("latest", 30)], mode),
 		).rejects.toThrow(
-			/compaction threshold \(1800 tokens; input allowance 2000 tokens\).*Remaining message estimate/,
+			/nothing reducible but the request exceeds the trigger|Original context was preserved/,
 		);
 	});
 	it("distinguishes a missing fallback anchor from an oversized protected prompt", async () => {
 		await expect(prepare(toolPair("large", 18000))).rejects.toThrow(
-			"fallback returned no usable context",
+			/nothing reducible but the request exceeds the trigger|Original context was preserved/,
 		);
 	});
 });

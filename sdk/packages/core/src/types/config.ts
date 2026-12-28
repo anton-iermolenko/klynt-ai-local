@@ -167,7 +167,6 @@ export interface CoreCompactionSummarizerConfig {
 	maxOutputTokens?: number;
 }
 
-export type CoreCompactionStrategy = "basic" | "agentic";
 
 export interface CoreCompactionConfig {
 	/** Preferred full-request size after automatic or overflow compaction (legacy subtotal override). */
@@ -185,7 +184,6 @@ export interface CoreCompactionConfig {
 	/** Proactive input headroom for providers with token counting. Defaults to 128. */
 	bufferTokens?: number;
 	enabled?: boolean;
-	strategy?: CoreCompactionStrategy;
 	/** Optional recent-history limit. Defaults to the preferred target minus summary, protected prompt and request overhead. Tool-pair boundaries remain intact. */
 	preserveRecentTokens?: number;
 	/** Maximum source-token budget for one summarization batch. Defaults to max(12,000, 10% of context). */

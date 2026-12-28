@@ -970,7 +970,7 @@ describe("runCli lightweight command dispatch", () => {
 			await expect(runCli()).resolves.toBeUndefined();
 			expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
 				expect.objectContaining({
-					compaction: { enabled: true, strategy: "agentic" },
+					compaction: { enabled: true },
 				}),
 				expect.anything(),
 				undefined,
@@ -993,7 +993,7 @@ describe("runCli lightweight command dispatch", () => {
 			expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
 				"say hello",
 				expect.objectContaining({
-					compaction: { enabled: true, strategy: "agentic" },
+					compaction: { enabled: true },
 					mode: "plan",
 				}),
 				expect.anything(),

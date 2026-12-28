@@ -755,7 +755,6 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 				ollamaProviderConfig = resolveOllamaProviderConfig(apiConfig, modelId)
 			}
 
-
 			Logger.log(
 				`[SessionFactory] Resolved from StateManager: provider=${providerId}, model=${modelId}, hasApiKey=${!!apiKey}`,
 			)
@@ -814,7 +813,9 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	const overriddenMaxTokens = committedRuntimeModel?.overrides?.maxTokens
 	const maxTokensPerTurn =
 		positiveFiniteNumber(overriddenMaxTokens) ??
-		(providerId === "openai" || providerId === "openai-compatible" ? resolveOpenAiCompatibleMaxTokens(apiConfig, mode) : undefined)
+		(providerId === "openai" || providerId === "openai-compatible"
+			? resolveOpenAiCompatibleMaxTokens(apiConfig, mode)
+			: undefined)
 	const temperature = nonNegativeFiniteNumber(committedRuntimeModel?.overrides?.temperature)
 	const reasoningConfig = resolveProviderReasoningConfig(providerId)
 
@@ -933,7 +934,6 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 		compaction: {
 			...readGlobalSettings().compaction,
 			enabled: true,
-			strategy: "agentic" as const,
 		},
 		disableMcpSettingsTools: true,
 		mode: mode === "plan" ? "plan" : "act",
@@ -952,7 +952,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 						localInference: nativeSettings,
 						maxOutputTokens: nativeSettings?.maxOutputTokens,
 					},
-					compaction: { ...nativeSettings?.compaction, enabled: true, strategy: "agentic" as const },
+					compaction: { ...nativeSettings?.compaction, enabled: true },
 				}
 			: {}),
 		maxIterations: undefined,

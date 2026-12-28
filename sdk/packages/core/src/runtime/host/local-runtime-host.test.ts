@@ -6330,7 +6330,6 @@ describe("LocalRuntimeHost", () => {
 					sessionId,
 					compaction: {
 						enabled: true,
-						strategy: "basic",
 						compact,
 					},
 				}),
@@ -6411,7 +6410,6 @@ describe("LocalRuntimeHost", () => {
 					sessionId,
 					compaction: {
 						enabled: true,
-						strategy: "basic",
 						compact: vi.fn(),
 					},
 				}),
@@ -6509,7 +6507,6 @@ describe("LocalRuntimeHost", () => {
 					sessionId,
 					compaction: {
 						enabled: false,
-						strategy: "basic",
 					},
 				}),
 				initialMessages,
@@ -6910,7 +6907,6 @@ describe("LocalRuntimeHost", () => {
 						sessionId,
 						compaction: {
 							enabled: true,
-							strategy: "basic",
 							compact: vi.fn().mockResolvedValue(undefined),
 						},
 					}),
@@ -7049,7 +7045,6 @@ describe("LocalRuntimeHost", () => {
 					sessionId,
 					compaction: {
 						enabled: true,
-						strategy: "basic",
 						compact: vi.fn().mockResolvedValue({
 							messages: [{ role: "user", content: "summary" }],
 						}),

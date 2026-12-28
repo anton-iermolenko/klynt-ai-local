@@ -92,7 +92,6 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 				...readGlobalSettings().compaction,
 				...input.config.compaction,
 				enabled: true,
-				strategy: "agentic",
 			},
 			logger: input.config.logger,
 

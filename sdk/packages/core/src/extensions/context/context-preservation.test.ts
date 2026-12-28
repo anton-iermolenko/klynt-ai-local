@@ -8,7 +8,6 @@ import { createSessionCompactionState } from "../../session/models/session-compa
 import { MessageBuilder } from "../../session/services/message-builder";
 import type { CoreCompactionContext } from "../../types/config";
 import { runAgenticCompaction } from "./agentic-compaction";
-import { runBasicCompaction } from "./basic-compaction";
 import {
 	createCompactionStateAwarePrepareTurn,
 	createContextCompactionPrepareTurn,
@@ -18,11 +17,9 @@ import {
 	createTokenEstimator,
 	extractFileOps,
 	findCutIndex,
-	isTurnStartMessage,
 	serializeConversation,
 	summarizeToolActivity,
 } from "./compaction-shared";
-import { escapeXml } from "./summary-format";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), count: vi.fn() }));
 vi.mock("@cline/llms", () => ({
@@ -96,13 +93,6 @@ function context(
 			messages: { inputTokens: 20000, triggerTokens: 71679, targetTokens },
 		},
 	} as CoreCompactionContext;
-}
-function basic(messages: MessageWithMetadata[], targetTokens = 1500) {
-	return runBasicCompaction({
-		context: context(messages, targetTokens),
-		estimateMessageTokens: createTokenEstimator(),
-		refoldPreserved: true,
-	});
 }
 const providerConfig = {
 	providerId: "openai-compatible",
@@ -179,7 +169,6 @@ describe("task execution context survives compaction", () => {
 			providerConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 		});
@@ -191,7 +180,8 @@ describe("task execution context survives compaction", () => {
 			prepareApiMessages: async (messages) =>
 				new MessageBuilder().buildForApi(messages),
 		});
-		const compacted = await prepare({
+		const run = () =>
+		prepare({
 			agentId: "coordinator",
 			conversationId: "repair-test",
 			parentAgentId: null,
@@ -220,6 +210,12 @@ describe("task execution context survives compaction", () => {
 				serverBoundaryTokens: 1,
 			}),
 		});
+		if (savedCheckpoint) {
+			await expect(run()).rejects.toThrow(/Original context was preserved/);
+			expect(JSON.stringify(canonical)).toBe(before);
+			return;
+		}
+		const compacted = await run();
 		expect(mocks.generate).toHaveBeenCalled();
 		const summaryRequests = JSON.stringify(mocks.generate.mock.calls);
 		expect(summaryRequests).toContain("UNCOMPACTED_HISTORY");
@@ -232,109 +228,6 @@ describe("task execution context survives compaction", () => {
 		expect(saveState).toHaveBeenCalledTimes(1);
 		expect(saveState.mock.calls[0][1]).toBe(canonical);
 		expect(JSON.stringify(canonical)).toBe(before);
-	});
-	it.each([
-		user(
-			"steer",
-			"Remove the note, use unit tests, and update the PR checklist.",
-			{ userRunSpan: 0, userInput: true },
-		),
-		user(
-			"legacy",
-			'<user_input mode="act">Remove the note, use unit tests, and update the PR checklist.</user_input>',
-			{ userRunSpan: 0 },
-		),
-	])("preserves human steering independently of run-count bookkeeping: $id", (steering) => {
-		const messages = [
-			user("initial", "Install dependencies and verify."),
-			steering,
-		];
-		for (let i = 0; i < 10; i++)
-			messages.push(
-				call(`poll-${i}`, "run_commands", {
-					commands: ["tail /tmp/build.log"],
-				}),
-				result(`poll-${i}`, "routine output ".repeat(300)),
-			);
-		expect(isTurnStartMessage(steering)).toBe(true);
-		expect(text(basic(messages)?.messages)).toContain(
-			(steering.content as { text: string }[])[0].text,
-		);
-		expect(steering.metadata?.userRunSpan).toBe(0);
-		const onlySteering = basic([steering, ...messages.slice(2)])!;
-		expect(
-			text(basic([...onlySteering.messages, ...messages.slice(2)])?.messages),
-		).toContain((steering.content as { text: string }[])[0].text);
-		expect(
-			isTurnStartMessage(
-				user(
-					"notice",
-					'<user_input mode="act">Quoted instruction.</user_input>',
-					{ userRunSpan: 0, kind: "compaction_work_summary" },
-				),
-			),
-		).toBe(false);
-	});
-	it("keeps confirmed namespaced edits and typecheck results across repeated folds", () => {
-		const messages = [
-			user("task", "Fix and verify Logger, then commit the fix."),
-			call("edit", "file-editor__editor", {
-				path: "/repo/Logger.ts",
-				old_text: "old",
-				new_text: "type LogSink = (msg: string) => unknown",
-			}),
-			result(
-				"edit",
-				JSON.stringify({
-					content: [
-						{
-							type: "text",
-							text: JSON.stringify({
-								success: true,
-								changed: true,
-								path: "/repo/Logger.ts",
-								diff: {
-									preview: "+4: type LogSink = (msg: string) => unknown",
-								},
-							}),
-						},
-					],
-				}),
-			),
-			call("typecheck", "run_commands", { commands: ["bun run check-types"] }),
-			result("typecheck", [
-				{
-					query: "bun run check-types",
-					result: "CHECK_TYPES_EXIT=0",
-					success: true,
-				},
-			]),
-		];
-		for (let i = 0; i < 8; i++)
-			messages.push(
-				call(`poll-${i}`, "run_commands", {
-					commands: ["tail /tmp/build.log"],
-				}),
-				result(`poll-${i}`, "routine output ".repeat(300)),
-			);
-		const first = basic(messages)!;
-		expect(text(first.messages)).toContain(
-			escapeXml("LogSink = (msg: string) => unknown"),
-		);
-		expect(text(first.messages)).toContain("CHECK_TYPES_EXIT=0");
-		expect(text(first.messages)).toContain("may still need committing");
-		const next = [
-			...first.messages,
-			call("new", "run_commands", { commands: ["read a large log"] }),
-			result("new", "large log ".repeat(1000)),
-		];
-		expect(text(basic(next)?.messages)).toContain(
-			escapeXml("LogSink = (msg: string) => unknown"),
-		);
-		expect(text(basic(next)?.messages)).toContain("CHECK_TYPES_EXIT=0");
-		expect(summarizeToolActivity(messages).editedFiles.join("\n")).toContain(
-			"/repo/Logger.ts",
-		);
 	});
 	it("records failed and pending edits without claiming that they were saved", () => {
 		const messages = [
@@ -469,7 +362,6 @@ describe("task execution context survives compaction", () => {
 			providerConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 				targetTokens: 35000,
 				maxTargetTokens: 62000,
@@ -587,7 +479,6 @@ describe("task execution context survives compaction", () => {
 			providerConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 		})!;
@@ -646,7 +537,7 @@ it("fails closed for a bad measured summary instead of committing a basic fallba
 			providerId: "vllm",
 			localInference: { contextWindow: 81920, maxOutputTokens: 8192 },
 		},
-		compaction: { enabled: true, strategy: "agentic" },
+		compaction: { enabled: true },
 	})!;
 	await expect(
 		prepare({

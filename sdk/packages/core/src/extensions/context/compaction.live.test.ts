@@ -272,7 +272,6 @@ async function runOversizedToolResultCompaction(
 			providerConfig: target.config,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 		},

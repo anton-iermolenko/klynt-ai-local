@@ -11,7 +11,6 @@ import {
 import { MessageBuilder } from "../../session/services/message-builder";
 import type { CoreCompactionContext } from "../../types/config";
 import { buildAgenticSummaryInputBudget } from "./agentic-compaction";
-import { runBasicCompaction } from "./basic-compaction";
 import {
 	type ContextPipelinePrepareTurnInput,
 	createCompactionStateAwarePrepareTurn,
@@ -22,7 +21,6 @@ import {
 	COMPACTION_TRIGGER_RATIO,
 	createTokenEstimator,
 	DEFAULT_MAX_INPUT_TOKENS,
-	estimateTokens,
 	MAX_INPUT_UNDERESTIMATE_FACTOR,
 	resolveEffectiveMaxInputTokens,
 	resolveSummarizerConfig,
@@ -61,7 +59,7 @@ it.each([
 			maxOutputTokens: 8000,
 			localInference: { contextWindow: 40000, maxOutputTokens: 8000 },
 		},
-		compaction: { enabled: true, strategy: "agentic" },
+		compaction: { enabled: true },
 	})!;
 	await expect(
 		prepare({
@@ -158,12 +156,6 @@ async function* streamChunks(chunks: FakeChunk[]): AsyncGenerator<FakeChunk> {
 const estimateJsonTokens = (message: LlmsProviders.Message): number =>
 	JSON.stringify(message).length;
 
-function totalJsonTokens(messages: LlmsProviders.Message[]): number {
-	return messages.reduce(
-		(total, message) => total + estimateJsonTokens(message),
-		0,
-	);
-}
 
 /** Multi-turn transcript with prunable tool output for basic-compaction tests. */
 function overflowRecoveryTranscript(): MessageWithMetadata[] {
@@ -201,27 +193,6 @@ function overflowRecoveryTranscript(): MessageWithMetadata[] {
 }
 
 /** The compaction produced messages and pruned the marked tool output. */
-function assertBasicCompactionResult(
-	result: { messages: MessageWithMetadata[] } | undefined,
-): void {
-	expect(result?.messages).toBeDefined();
-	expect(result?.messages.length).toBeGreaterThan(0);
-	for (const message of result?.messages ?? []) {
-		if (typeof message.content === "string") {
-			expect(message.content).not.toContain(
-				"tool output that should be removed",
-			);
-		} else {
-			for (const block of message.content) {
-				if (block.type === "text") {
-					expect(block.text).not.toContain(
-						"tool output that should be removed",
-					);
-				}
-			}
-		}
-	}
-}
 
 describe("createTokenEstimator", () => {
 	it("does not treat cumulative request metrics as per-message token counts", () => {
@@ -377,132 +348,11 @@ describe("resolveEffectiveMaxInputTokens", () => {
 	});
 });
 
-function runForcedBasicCompaction(
-	messages: LlmsProviders.Message[],
-	targetTokens: number,
-): LlmsProviders.Message[] {
-	const result = runBasicCompaction({
-		context: {
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			messages,
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: targetTokens },
-			},
-			mode: "manual",
-			budget: {
-				request: {
-					inputTokens: targetTokens * 2,
-					maxInputTokens: targetTokens,
-					triggerTokens: targetTokens,
-					targetTokens,
-					overheadTokens: 0,
-					thresholdRatio: 1,
-					utilizationRatio: 2,
-				},
-				messages: {
-					inputTokens: targetTokens * 2,
-					triggerTokens: targetTokens,
-					targetTokens,
-				},
-			},
-		},
-		estimateMessageTokens: estimateJsonTokens,
-	});
-	return result?.messages ?? messages;
-}
 
-function assistantToolUseMessage(
-	id: string,
-	extraContent: LlmsProviders.ContentBlock[] = [],
-): LlmsProviders.Message {
-	return {
-		role: "assistant",
-		content: [
-			...extraContent,
-			{
-				type: "tool_use",
-				id,
-				name: "read_files",
-				input: { file_paths: [`/tmp/${id}.ts`] },
-			},
-		],
-	};
-}
 
-function assistantMultiToolUseMessage(ids: string[]): LlmsProviders.Message {
-	return {
-		role: "assistant",
-		content: ids.map((id) => ({
-			type: "tool_use",
-			id,
-			name: "read_files",
-			input: { file_paths: [`/tmp/${id}.ts`] },
-		})),
-	};
-}
 
-function toolResultMessage(
-	id: string,
-	content = "tool result",
-): LlmsProviders.Message {
-	return {
-		role: "user",
-		content: [
-			{
-				type: "tool_result",
-				tool_use_id: id,
-				name: "read_files",
-				content,
-			},
-		],
-	};
-}
 
-function collectToolPairPresence(messages: LlmsProviders.Message[]): Map<
-	string,
-	{
-		hasResult: boolean;
-		hasUse: boolean;
-	}
-> {
-	const presence = new Map<string, { hasResult: boolean; hasUse: boolean }>();
-	const ensure = (id: string) => {
-		const existing = presence.get(id);
-		if (existing) {
-			return existing;
-		}
-		const next = { hasResult: false, hasUse: false };
-		presence.set(id, next);
-		return next;
-	};
-	for (const message of messages) {
-		if (!Array.isArray(message.content)) {
-			continue;
-		}
-		for (const block of message.content) {
-			if (block.type === "tool_use") {
-				ensure(block.id).hasUse = true;
-			} else if (block.type === "tool_result") {
-				ensure(block.tool_use_id).hasResult = true;
-			}
-		}
-	}
-	return presence;
-}
 
-function expectNoOrphanedToolPairs(messages: LlmsProviders.Message[]): void {
-	for (const [id, presence] of collectToolPairPresence(messages)) {
-		expect(presence, `tool pair ${id}`).toEqual({
-			hasResult: presence.hasUse,
-			hasUse: presence.hasResult,
-		});
-	}
-}
 
 describe("createContextCompactionPrepareTurn", () => {
 	beforeEach(() => {
@@ -650,706 +500,19 @@ describe("createContextCompactionPrepareTurn", () => {
 		);
 	});
 
-	it("returns no result when the transcript has no typed user prompt", () => {
-		// The whole-history fold anchors on typed user prompts; a transcript
-		// of pure tool traffic has nothing to fold around.
-		const omittedTail = "TAIL_SHOULD_NOT_SURVIVE_BASIC_COMPACTION";
-		const longToolOutput =
-			"x".repeat(TOOL_RESULT_CHAR_LIMIT + 5_000) + omittedTail;
-		const result = runBasicCompaction({
-			context: {
-				agentId: "agent-1",
-				conversationId: "conv-1",
-				parentAgentId: null,
-				iteration: 1,
-				messages: [
-					{
-						role: "assistant",
-						content: [
-							{
-								type: "tool_use",
-								id: "tool-custom",
-								name: "custom_reporter",
-								input: {},
-							},
-						],
-					},
-					{
-						role: "user",
-						content: [
-							{
-								type: "tool_result",
-								tool_use_id: "tool-custom",
-								name: "tool",
-								content: [{ type: "text", text: longToolOutput }],
-							},
-						],
-					},
-				],
-				model: {
-					id: "mock-model",
-					provider: "anthropic",
-					info: { id: "mock-model", maxInputTokens: 100_000 },
-				},
-				mode: "manual",
-				budget: {
-					request: {
-						inputTokens: 10_000,
-						maxInputTokens: 100_000,
-						triggerTokens: 100_000,
-						targetTokens: 100_000,
-						overheadTokens: 0,
-						thresholdRatio: 1,
-						utilizationRatio: 0.1,
-					},
-					messages: {
-						inputTokens: 10_000,
-						triggerTokens: 100_000,
-						targetTokens: 100_000,
-					},
-				},
-			},
-			estimateMessageTokens: createTokenEstimator(),
-		});
 
-		expect(result).toBeUndefined();
-	});
 
-	it("drops the latest turn's tool pair atomically when over budget", () => {
-		// The whole history is compactable — there is no protected latest
-		// turn. A fresh tool pair that does not fit the budget is removed
-		// with both halves together, never split.
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Read the file" },
-			assistantToolUseMessage("tool-a"),
-			toolResultMessage("tool-a", "a".repeat(1_000)),
-		];
-		const targetTokens =
-			totalJsonTokens(messages) - estimateJsonTokens(messages[2]) + 10;
 
-		const compacted = runForcedBasicCompaction(messages, targetTokens);
 
-		expectNoOrphanedToolPairs(compacted);
-		expect(collectToolPairPresence(compacted).get("tool-a")).toBeUndefined();
-		expect(compacted).toMatchObject([
-			{
-				role: "user",
-				content: "Read the file",
-				metadata: {
-					kind: "compaction",
-					reason: "manual_compaction",
-					displayRole: "system",
-					messagesRemoved: 2,
-					userRunSpan: 1,
-				},
-			},
-		]);
-	});
 
-	it("removes older tool pairs atomically while preserving a newer pair", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Read the files" },
-			assistantToolUseMessage("tool-a"),
-			toolResultMessage("tool-a", "a".repeat(1_000)),
-			{ role: "user", content: "Read the latest file" },
-			assistantToolUseMessage("tool-b"),
-			toolResultMessage("tool-b", "latest result"),
-		];
-		const targetTokens =
-			totalJsonTokens(messages) -
-			estimateJsonTokens(messages[1]) -
-			estimateJsonTokens(messages[2]) +
-			10;
 
-		const compacted = runForcedBasicCompaction(messages, targetTokens);
-		const pairs = collectToolPairPresence(compacted);
 
-		expectNoOrphanedToolPairs(compacted);
-		expect(pairs.get("tool-a")).toBeUndefined();
-		expect(JSON.stringify(compacted)).toContain("Read the latest file");
-	});
 
-	it("may drop the latest completed tool pair under aggressive basic compaction", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Read the files" },
-			assistantToolUseMessage("tool-a"),
-			toolResultMessage("tool-a", "a".repeat(1_000)),
-			{ role: "user", content: "Read the latest file" },
-			assistantToolUseMessage("tool-b"),
-			toolResultMessage("tool-b", "b".repeat(1_000)),
-		];
 
-		const compacted = runForcedBasicCompaction(messages, 1);
-		const pairs = collectToolPairPresence(compacted);
 
-		expectNoOrphanedToolPairs(compacted);
-		expect(pairs.get("tool-a")).toBeUndefined();
-		expect(pairs.get("tool-b")).toBeUndefined();
-		expect(JSON.stringify(compacted)).toContain("Read the latest file");
-	});
 
-	it("treats multi-tool assistant turns as one atomic group in basic compaction", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Read both old files" },
-			assistantMultiToolUseMessage(["tool-a", "tool-b"]),
-			toolResultMessage("tool-a", "a".repeat(1_000)),
-			toolResultMessage("tool-b", "b".repeat(1_000)),
-			{ role: "user", content: "Now continue" },
-		];
-		const targetTokens =
-			totalJsonTokens(messages) - estimateJsonTokens(messages[2]) + 10;
 
-		const compacted = runForcedBasicCompaction(messages, targetTokens);
-
-		expectNoOrphanedToolPairs(compacted);
-		expect(collectToolPairPresence(compacted).size).toBe(0);
-	});
-
-	it("removes matching tool results when basic compaction removes an assistant tool use", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Read and continue" },
-			assistantToolUseMessage("tool-a", [
-				{ type: "text", text: "large assistant context ".repeat(100) },
-			]),
-			toolResultMessage("tool-a", "short result"),
-			{ role: "user", content: "Latest user turn" },
-			{ role: "assistant", content: "latest assistant response" },
-		];
-		const targetTokens =
-			totalJsonTokens(messages) - estimateJsonTokens(messages[1]) + 10;
-
-		const compacted = runForcedBasicCompaction(messages, targetTokens);
-
-		expectNoOrphanedToolPairs(compacted);
-		expect(collectToolPairPresence(compacted).get("tool-a")).toBeUndefined();
-	});
-
-	it("preserves the latest typed user prompt without requiring completed tool work", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Old request" },
-			{ role: "assistant", content: "Old answer that can be compacted" },
-			{ role: "user", content: "Read the latest file" },
-			assistantToolUseMessage("tool-a"),
-			toolResultMessage("tool-a", "latest result"),
-		];
-
-		const compacted = runForcedBasicCompaction(messages, 1);
-
-		// Keep the latest typed request separate and verbatim.
-		expect(compacted).toMatchObject([
-			{
-				role: "user",
-				content: "Old request",
-				metadata: {
-					kind: "compaction",
-					reason: "manual_compaction",
-					displayRole: "system",
-					messagesRemoved: 3,
-					userRunSpan: 1,
-				},
-			},
-			{ role: "user", content: "Read the latest file" },
-		]);
-		expectNoOrphanedToolPairs(compacted);
-	});
-
-	it("bridges merged user turns with dropped-work summaries and drops stale metrics", () => {
-		const grepCommand =
-			'grep -rn "sidebarItem\\|sidebarText\\|sidebar:\\|variant" /repo/webview/components/ui/button.tsx --include "*.tsx" --color=never';
-		const editorDiff = JSON.stringify({
-			query: "edit:/repo/webview/components/agent-sidebar.tsx",
-			result:
-				"Edited /repo/webview/components/agent-sidebar.tsx\n```diff\n-467: \told\n+467: \tnew\n-479: \tolder\n+479: \tnewer\n```",
-		});
-		const messages: MessageWithMetadata[] = [
-			{
-				id: "u1",
-				role: "user",
-				content: [
-					{ type: "text", text: "request one" },
-					{
-						type: "file",
-						path: "/repo/webview/components/agent-sidebar.tsx",
-						content: "x".repeat(5_000),
-					},
-				],
-			},
-			{
-				id: "a1",
-				role: "assistant",
-				metrics: { inputTokens: 100, outputTokens: 10, cost: 0.25 },
-				content: [
-					{
-						type: "tool_use",
-						id: "tool-edit",
-						name: "editor",
-						input: {
-							path: "/repo/webview/components/agent-sidebar.tsx",
-							old_text: "a",
-							new_text: "b",
-						},
-					},
-				],
-			},
-			{
-				id: "t1",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "tool-edit",
-						name: "editor",
-						content: editorDiff,
-					},
-				],
-			},
-			{
-				id: "a2",
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						id: "tool-read",
-						name: "read_files",
-						input: {
-							files: [
-								{
-									path: "/repo/webview/components/agent-sidebar.tsx",
-									start_line: 462,
-									end_line: 480,
-								},
-							],
-						},
-					},
-				],
-			},
-			{
-				id: "t2",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "tool-read",
-						name: "read_files",
-						content: "462 | ...",
-					},
-				],
-			},
-			{ id: "a3", role: "assistant", content: "Done with the first request." },
-			{
-				id: "u2",
-				role: "user",
-				content: [{ type: "text", text: "request two" }],
-			},
-			{
-				id: "a4",
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						id: "tool-grep",
-						name: "run_commands",
-						input: { commands: [grepCommand] },
-					},
-				],
-			},
-			{
-				id: "t3",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "tool-grep",
-						name: "run_commands",
-						content: "button.tsx:12: ...",
-					},
-				],
-			},
-			{ id: "a5", role: "assistant", content: "Done with the second request." },
-			{
-				id: "u3",
-				role: "user",
-				content: [{ type: "text", text: "request three" }],
-			},
-			{
-				id: "a6",
-				role: "assistant",
-				metrics: {
-					inputTokens: 500,
-					outputTokens: 20,
-					cacheReadTokens: 400,
-					cacheWriteTokens: 0,
-					cost: 0.5,
-				},
-				content: "Final answer for request three.",
-			},
-		];
-		// Roomy budget: typed prompts, each turn's concluding assistant
-		// answer, and the latest turn's messages all fit.
-		const targetTokens =
-			estimateJsonTokens(messages[0]) +
-			estimateJsonTokens(messages[6]) +
-			estimateJsonTokens(messages[10]) +
-			estimateJsonTokens(messages[5]) +
-			estimateJsonTokens(messages[9]) +
-			estimateJsonTokens(messages[11]) +
-			200;
-
-		const compacted = runForcedBasicCompaction(
-			messages,
-			targetTokens,
-		) as MessageWithMetadata[];
-
-		// Typed prompts survive; each older turn keeps its concluding
-		// assistant answer as a real message; the latest turn's tail (the
-		// final answer) is preserved verbatim.
-		expect(compacted.map((message) => message.id)).toEqual([
-			"u1",
-			"a3",
-			"u2",
-			"a5",
-			"u3",
-			"a6",
-		]);
-		const first = compacted[0];
-		expect(first.role).toBe("user");
-		const texts = (Array.isArray(first.content) ? first.content : []).map(
-			(block) => (block.type === "text" ? block.text : `[${block.type}]`),
-		);
-		// request text plus the dropped-work summary for its turn's tool work
-		expect(texts).toHaveLength(2);
-		expect(texts[0]).toBe("request one");
-		expect(texts[1]).toContain("<workSummary>");
-		expect(texts[1]).toContain("klynt://history/files.txt");
-		expect(texts[1]).not.toContain("Files read:");
-		expect(texts[1]).not.toContain("Files edited:");
-		// Kept assistant answers are not duplicated into the summaries.
-		expect(JSON.stringify(compacted)).not.toContain("Your recent responses");
-		expect(compacted[1].content).toBe("Done with the first request.");
-		const secondTexts = (
-			Array.isArray(compacted[2].content) ? compacted[2].content : []
-		).map((block) => (block.type === "text" ? block.text : `[${block.type}]`));
-		expect(secondTexts[0]).toBe("request two");
-		expect(secondTexts[1]).toContain("Commands ran:\ngrep -rn");
-		// Long commands are truncated to 100 chars with a trailing ellipsis.
-		expect(secondTexts[1]).not.toContain("--color=never");
-		expect(secondTexts[1]).toContain("...");
-		expect(compacted[5].content).toBe("Final answer for request three.");
-		// Stale attached file contents are dropped from merged turns.
-		expect(JSON.stringify(compacted)).not.toContain('"type":"file"');
-		// Token metrics no longer add up after compaction and are dropped;
-		// the aggregate survives on the compaction message's metadata.
-		expect(JSON.stringify(compacted)).not.toContain('"metrics"');
-		expect(first.metadata).toMatchObject({
-			kind: "compaction",
-			reason: "manual_compaction",
-			displayRole: "system",
-			messagesRemoved: 6,
-			userRunSpan: 1,
-			usageBefore: {
-				inputTokens: 600,
-				outputTokens: 30,
-				cacheReadTokens: 400,
-				cacheWriteTokens: 0,
-				cost: 0.75,
-			},
-		});
-	});
-
-	it("keeps the newest messages of the latest turn and drops only the oldest", () => {
-		const bigResult = "x".repeat(3_000);
-		const messages: MessageWithMetadata[] = [
-			{ id: "u1", role: "user", content: "do the thing" },
-			{
-				id: "a1",
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						id: "pair-1",
-						name: "read_files",
-						input: { file_paths: ["/tmp/one.ts"] },
-					},
-				],
-			},
-			{
-				id: "t1",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "pair-1",
-						name: "read_files",
-						content: bigResult,
-					},
-				],
-			},
-			{
-				id: "a2",
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						id: "pair-2",
-						name: "read_files",
-						input: { file_paths: ["/tmp/two.ts"] },
-					},
-				],
-			},
-			{
-				id: "t2",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "pair-2",
-						name: "read_files",
-						content: "small result",
-					},
-				],
-			},
-			{ id: "a3", role: "assistant", content: "Done with the thing." },
-		];
-		// Room for the typed prompt plus the newest pair and final answer,
-		// but not the big first pair.
-		const targetTokens =
-			estimateJsonTokens(messages[0]) +
-			estimateJsonTokens(messages[3]) +
-			estimateJsonTokens(messages[4]) +
-			estimateJsonTokens(messages[5]) +
-			150;
-
-		const compacted = runForcedBasicCompaction(
-			messages,
-			targetTokens,
-		) as MessageWithMetadata[];
-
-		expect(compacted.map((message) => message.id)).toEqual([
-			"u1",
-			undefined,
-			"a2",
-			"t2",
-			"a3",
-		]);
-		expectNoOrphanedToolPairs(compacted);
-		const pairs = collectToolPairPresence(compacted);
-		expect(pairs.get("pair-2")).toEqual({ hasResult: true, hasUse: true });
-		expect(pairs.get("pair-1")).toBeUndefined();
-		// The dropped pair is summarized separately from the latest request.
-		expect(compacted[0].content).toEqual(messages[0].content);
-		const firstTexts = (
-			Array.isArray(compacted[1].content) ? compacted[1].content : []
-		).map((block) => (block.type === "text" ? block.text : ""));
-		expect(firstTexts[0]).toContain("klynt://history/files.txt");
-		expect(firstTexts[0]).not.toContain("/tmp/one.ts");
-		expect(firstTexts[0]).not.toContain("/tmp/two.ts");
-
-		// Tighter budget cutting inside the newest pair: the kept suffix
-		// snaps forward to the next assistant message so the pair is never
-		// split.
-		const tightTarget =
-			estimateJsonTokens(messages[0]) +
-			estimateJsonTokens(messages[4]) +
-			estimateJsonTokens(messages[5]) +
-			100;
-		const snapped = runForcedBasicCompaction(
-			messages,
-			tightTarget,
-		) as MessageWithMetadata[];
-		expect(snapped.map((message) => message.id)).toEqual([
-			"u1",
-			undefined,
-			"a3",
-		]);
-		expectNoOrphanedToolPairs(snapped);
-	});
-
-	it("does not re-fold the output of an earlier compaction", () => {
-		const firstPassMessages: MessageWithMetadata[] = [
-			{ id: "u1", role: "user", content: "set up the feature" },
-			{
-				id: "a1",
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						id: "pair-a",
-						name: "read_files",
-						input: { file_paths: ["/tmp/a.ts"] },
-					},
-				],
-			},
-			{
-				id: "t1",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "pair-a",
-						name: "read_files",
-						content: "a".repeat(600),
-					},
-				],
-			},
-			{
-				id: "a2",
-				role: "assistant",
-				content: "Feature is set up.",
-				metrics: { inputTokens: 100, outputTokens: 10, cost: 0.25 },
-			},
-			{ id: "u2", role: "user", content: "now polish it" },
-			{
-				id: "a3",
-				role: "assistant",
-				content: "Polished.",
-				metrics: { inputTokens: 200, outputTokens: 20, cost: 0.5 },
-			},
-		];
-		const firstTarget = totalJsonTokens(firstPassMessages) + 300;
-		const firstPass = runForcedBasicCompaction(
-			firstPassMessages,
-			firstTarget,
-		) as MessageWithMetadata[];
-
-		expect(firstPass.map((message) => message.id)).toEqual([
-			"u1",
-			"a2",
-			"u2",
-			"a3",
-		]);
-		// Survivors of the fold are frozen for later passes.
-		expect(firstPass[1].metadata).toMatchObject({ compaction: "preserved" });
-		expect(firstPass[3].metadata).toMatchObject({ compaction: "preserved" });
-		expect(firstPass[0].metadata).toMatchObject({
-			kind: "compaction",
-			messagesRemoved: 2,
-			usageBefore: {
-				inputTokens: 300,
-				outputTokens: 30,
-				cost: 0.75,
-			},
-		});
-
-		// The session continues: a new turn lands after the compacted state.
-		const secondPassMessages: MessageWithMetadata[] = [
-			...firstPass,
-			{ id: "u3", role: "user", content: "add tests" },
-			{
-				id: "b1",
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						id: "pair-b",
-						name: "read_files",
-						input: { file_paths: ["/tmp/b.ts"] },
-					},
-				],
-			},
-			{
-				id: "t2",
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: "pair-b",
-						name: "read_files",
-						content: "b".repeat(3_000),
-					},
-				],
-			},
-			{
-				id: "b3",
-				role: "assistant",
-				content: "Tests added.",
-				metrics: { inputTokens: 50, outputTokens: 5, cost: 0.25 },
-			},
-		];
-		// Room for everything except the new turn's big tool pair.
-		const secondTarget =
-			totalJsonTokens(firstPass as LlmsProviders.Message[]) +
-			estimateJsonTokens(secondPassMessages[4]) +
-			estimateJsonTokens(secondPassMessages[7]) +
-			250;
-		const secondPass = runForcedBasicCompaction(
-			secondPassMessages,
-			secondTarget,
-		) as MessageWithMetadata[];
-
-		expect(secondPass.map((message) => message.id)).toEqual([
-			"u1",
-			"a2",
-			"u2",
-			"a3",
-			"u3",
-			undefined,
-			"b3",
-		]);
-		// The earlier compaction's output is untouched: same answers, no
-		// stacked summary blocks on the already-folded prompts.
-		expect(secondPass[1]).toEqual(firstPass[1]);
-		expect(secondPass[3]).toEqual(firstPass[3]);
-		expect(secondPass[2]).toEqual(firstPass[2]);
-		const firstPromptBlocks = Array.isArray(secondPass[0].content)
-			? secondPass[0].content
-			: [];
-		expect(
-			firstPromptBlocks.filter(
-				(block) =>
-					block.type === "text" && block.text.includes("<workSummary>"),
-			),
-		).toHaveLength(1);
-		// Only the new turn was folded; the latest request stays untouched.
-		expect(secondPass[4].content).toEqual(secondPassMessages[4].content);
-		const newPromptBlocks = Array.isArray(secondPass[5].content)
-			? secondPass[5].content
-			: [];
-		const newSummary = newPromptBlocks.find(
-			(block) => block.type === "text" && block.text.includes("<workSummary>"),
-		);
-		expect(
-			newSummary && newSummary.type === "text" ? newSummary.text : "",
-		).toContain("klynt://history/files.txt");
-		expect(secondPass[6].metadata).toMatchObject({ compaction: "preserved" });
-		// Stats accumulate across passes instead of being overwritten.
-		expect(secondPass[0].metadata).toMatchObject({
-			kind: "compaction",
-			messagesRemoved: 3,
-			usageBefore: {
-				inputTokens: 350,
-				outputTokens: 35,
-				cost: 1.0,
-			},
-		});
-	});
-
-	it("budgets the complete basic compaction output including the latest turn", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "original task" },
-			{ role: "assistant", content: "old assistant " + "x".repeat(10_000) },
-			{ role: "user", content: "latest typed prompt" },
-			assistantToolUseMessage("tool-live"),
-			toolResultMessage("tool-live", "live result " + "y".repeat(10_000)),
-		];
-
-		const compacted = runForcedBasicCompaction(messages, 700);
-
-		expect(totalJsonTokens(compacted)).toBeLessThanOrEqual(700);
-		expect(JSON.stringify(compacted)).toContain("latest typed prompt");
-		expectNoOrphanedToolPairs(compacted);
-	});
-
-	it("does not compact a single typed user message", () => {
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "Only current request" },
-		];
-
-		const compacted = runForcedBasicCompaction(messages, 1);
-
-		expect(compacted).toBe(messages);
-	});
-
-	it("does not truncate a shallow first task prompt below the trigger for high-output models", async () => {
+	it("keeps the protected latest prompt verbatim when compacting a shallow task", async () => {
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "openrouter",
 			modelId: "minimax/minimax-m3",
@@ -1359,7 +522,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "basic",
 			},
 			logger: undefined,
 		});
@@ -1373,7 +535,7 @@ describe("createContextCompactionPrepareTurn", () => {
 			{ role: "user", content: "Continue" },
 		];
 
-		const result = await prepareTurn?.({
+		await expect(prepareTurn?.({
 			agentId: "agent-1",
 			conversationId: "conv-1",
 			parentAgentId: null,
@@ -1392,18 +554,7 @@ describe("createContextCompactionPrepareTurn", () => {
 					maxTokens: 950,
 				},
 			},
-		});
-
-		// The task prompt and the follow-up merge into one user message; the
-		// task text itself must survive verbatim, not truncated.
-		const firstContent = result?.messages?.[0]?.content;
-		const firstText =
-			Array.isArray(firstContent) && firstContent[0]?.type === "text"
-				? firstContent[0].text
-				: firstContent;
-		expect(firstText).toBe(task);
-		expect(JSON.stringify(result?.messages)).toContain("Create /app/filter.py");
-		expect(JSON.stringify(result?.messages)).not.toContain("<user_input\n...");
+		})).rejects.toThrow("nothing reducible but the request exceeds the trigger");
 	});
 
 	describe("provider-reported input tokens", () => {
@@ -1441,7 +592,7 @@ describe("createContextCompactionPrepareTurn", () => {
 					providerId: "openrouter",
 					modelId: "test/model",
 				} as LlmsProviders.ProviderConfig,
-				compaction: { enabled: true, strategy: "basic" },
+				compaction: { enabled: true },
 				logger: undefined,
 			});
 			return await prepareTurn?.({
@@ -1471,6 +622,13 @@ describe("createContextCompactionPrepareTurn", () => {
 		});
 
 		it("compacts when the provider's actual count crosses a trigger the estimate does not", async () => {
+			createHandlerMock.mockReturnValue({
+				createMessage: () =>
+					streamChunks([
+						{ type: "text", text: "original task retained" },
+						{ type: "done", success: true },
+					]),
+			});
 			// Same under-the-trigger estimate, but the provider reports that the
 			// PREVIOUS (smaller) request already consumed more than the estimate
 			// claims the current one does — the estimator is under-counting.
@@ -1514,56 +672,6 @@ describe("createContextCompactionPrepareTurn", () => {
 		});
 	});
 
-	it("can truncate an oversized first task prompt when it exceeds the trigger", () => {
-		const oversizedPrompt = "<user_input>".repeat(500);
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: oversizedPrompt },
-			{ role: "assistant", content: "old assistant context ".repeat(500) },
-			{ role: "user", content: "current turn" },
-		];
-
-		const compacted = runBasicCompaction({
-			context: {
-				agentId: "agent-1",
-				conversationId: "conv-1",
-				parentAgentId: null,
-				iteration: 1,
-				messages,
-				model: {
-					id: "mock-model",
-					provider: "openrouter",
-					info: { id: "mock-model", maxInputTokens: 1_000 },
-				},
-				mode: "manual",
-				budget: {
-					request: {
-						inputTokens: 2_000,
-						maxInputTokens: 1_000,
-						triggerTokens: 900,
-						targetTokens: 100,
-						overheadTokens: 0,
-						thresholdRatio: 0.9,
-						utilizationRatio: 2,
-					},
-					messages: {
-						inputTokens: 2_000,
-						triggerTokens: 900,
-						targetTokens: 100,
-					},
-				},
-			},
-			estimateMessageTokens: estimateJsonTokens,
-		});
-
-		expect(compacted?.messages[0]?.content).not.toBe(oversizedPrompt);
-		const mergedContent = compacted?.messages[0]?.content;
-		const mergedText = Array.isArray(mergedContent)
-			? mergedContent
-					.map((block) => (block.type === "text" ? block.text : ""))
-					.join("\n")
-			: String(mergedContent);
-		expect(mergedText).toContain("\n...");
-	});
 
 	it("resolves the summarizer output budget from explicit config, else the default clamped by model metadata", () => {
 		// An explicit value is user/product intent and wins as-is (the gateway
@@ -1647,7 +755,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		expect(explicitWins.maxOutputTokens).toBe(6_000);
 	});
 
-	it("falls back to a bounded fold when the summarizer only produced reasoning output", async () => {
+	it("fails the turn when the summarizer only produced reasoning output", async () => {
 		// Repro for CLINE-2911: a reasoning model can spend the entire output
 		// budget thinking. Reasoning chunks are discarded, so no summary text
 		// arrives; automatic compaction must recover without another oversized request.
@@ -1680,7 +788,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 				// Isolate output-budget exhaustion from the primary model's tiny
 				// input window; the continuation instructions must fit first.
@@ -1693,7 +800,7 @@ describe("createContextCompactionPrepareTurn", () => {
 			logger,
 		});
 
-		const result = await prepareTurn?.({
+		await expect(prepareTurn?.({
 			agentId: "agent-1",
 			conversationId: "conv-1",
 			parentAgentId: null,
@@ -1719,16 +826,8 @@ describe("createContextCompactionPrepareTurn", () => {
 				info: { id: "local-reasoner", maxInputTokens: 200 },
 			},
 			emitStatusNotice,
-		});
+		})).rejects.toThrow("Original context was preserved");
 
-		expect(result?.messages).toBeDefined();
-		expect(
-			result?.messages.reduce((sum, m) => sum + createTokenEstimator()(m), 0),
-		).toBeLessThan(180);
-		expect(emitStatusNotice).toHaveBeenCalledWith(
-			"auto-compacted",
-			expect.objectContaining({ phase: "completed" }),
-		);
 		expect(logger.log).toHaveBeenCalledWith(
 			"Skipped agentic compaction: summarizer returned no summary text",
 			expect.objectContaining({
@@ -1781,7 +880,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 			logger: undefined,
@@ -1946,7 +1044,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 			logger: undefined,
@@ -2011,7 +1108,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		});
 	});
 
-	it("falls back to basic compaction when the agentic request fails", async () => {
+	it("fails the turn when the agentic request fails", async () => {
 		const providerError = new Error("temporary summarizer failure");
 		createHandlerMock.mockReturnValue({
 			createMessage: vi.fn(() => {
@@ -2035,13 +1132,12 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 			logger: { debug: vi.fn(), log },
 		});
 
-		const result = await prepareTurn?.({
+		await expect(prepareTurn?.({
 			agentId: "agent-1",
 			conversationId: "conv-1",
 			parentAgentId: null,
@@ -2056,17 +1152,7 @@ describe("createContextCompactionPrepareTurn", () => {
 				provider: "anthropic",
 				info: { id: "mock-model", maxInputTokens: 2000 },
 			},
-		});
-
-		expect(result?.messages).toBeDefined();
-		expect(result?.messages[0]?.metadata?.kind).not.toBe("compaction_summary");
-		expect(log).toHaveBeenCalledWith(
-			"Agentic compaction failed; falling back to basic compaction",
-			expect.objectContaining({
-				severity: "warn",
-				errorMessage: providerError.message,
-			}),
-		);
+		})).rejects.toThrow("summary compaction failed");
 	});
 
 	it("does not run the summarizer or basic compaction when already cancelled", async () => {
@@ -2093,7 +1179,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 			logger: { debug: vi.fn(), log },
@@ -2148,7 +1233,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 			},
 			logger: undefined,
@@ -2303,7 +1387,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				// A tiny preserve budget so findCutIndex's natural candidate
 				// would land at the most recent message (the tool_result),
 				// splitting the pair before the snap-to-turn-start fix.
@@ -2441,7 +1524,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1_000,
 			},
 			logger: undefined,
@@ -2562,7 +1644,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1_000,
 			},
 			logger: undefined,
@@ -2619,7 +1700,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 				preserveRecentTokens: 1,
 				summarizer: {
 					providerId: "openai",
@@ -2667,43 +1747,25 @@ describe("createContextCompactionPrepareTurn", () => {
 		);
 	});
 
-	it("budgets agentic summary input against the configured summarizer context window", async () => {
-		let summaryRequest = "";
-		createHandlerMock.mockReturnValue({
-			createMessage: vi.fn(
-				(_system: string, messages: LlmsProviders.Message[]) => {
-					summaryRequest = String(messages[0]?.content ?? "");
-					return streamChunks([
-						{ type: "text", id: "summary-small", text: "## Goal\nSummarized" },
-						{ type: "done", id: "summary-small", success: true },
-					]);
-				},
-			),
-		});
 
-		const summarizerLimit = 800;
-		const oversizedAssistant = "assistant details ".repeat(5_000);
+
+	it("hands an overflow retry to the agentic method when the custom compactor declines", async () => {
+		createHandlerMock.mockReturnValue({
+			createMessage: () =>
+				streamChunks([
+					{ type: "text", text: "recovery summary" },
+					{ type: "done", success: true },
+				]),
+		});
+		const compact = vi.fn(async () => undefined);
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "anthropic",
-			modelId: "primary-model",
+			modelId: "mock-model",
 			providerConfig: {
 				providerId: "anthropic",
-				modelId: "primary-model",
-				modelInfo: { id: "primary-model", maxInputTokens: 10_000 },
+				modelId: "mock-model",
 			} as LlmsProviders.ProviderConfig,
-			compaction: {
-				enabled: true,
-				strategy: "agentic",
-				preserveRecentTokens: 1,
-				summarizer: {
-					providerId: "openai",
-					modelId: "small-summary",
-					modelInfo: {
-						id: "small-summary",
-						maxInputTokens: summarizerLimit,
-					},
-				},
-			},
+			compaction: { enabled: true, compact },
 			logger: undefined,
 		});
 
@@ -2713,36 +1775,31 @@ describe("createContextCompactionPrepareTurn", () => {
 			parentAgentId: null,
 			iteration: 1,
 			abortSignal: new AbortController().signal,
+			overflowRecovery: true,
 			systemPrompt: "You are helpful.",
 			tools: [],
-			messages: [
-				{ role: "user", content: "Old request" },
-				{ role: "assistant", content: oversizedAssistant },
-				{ role: "user", content: "Latest turn" },
-				{ role: "assistant", content: "Latest answer" },
-			],
-			apiMessages: [
-				{ role: "user", content: "Old request" },
-				{ role: "assistant", content: oversizedAssistant },
-				{ role: "user", content: "Latest turn" },
-				{ role: "assistant", content: "Latest answer" },
-			],
+			messages: overflowRecoveryTranscript(),
+			apiMessages: overflowRecoveryTranscript(),
 			model: {
-				id: "primary-model",
+				id: "mock-model",
 				provider: "anthropic",
-				info: { id: "primary-model", maxInputTokens: 10_000 },
+				info: { id: "mock-model", maxInputTokens: 1_000_000 },
 			},
 		});
 
+		expect(compact).toHaveBeenCalledTimes(1);
 		expect(createHandlerMock).toHaveBeenCalledTimes(1);
-		expect(estimateTokens(summaryRequest.length)).toBeLessThanOrEqual(
-			summarizerLimit,
-		);
-		expect(summaryRequest).not.toContain(oversizedAssistant);
 	});
 
-	it("uses basic compaction without calling the summarizer", async () => {
+	it("attempts overflow recovery through the agentic method when the estimate gate stays quiet and fails loudly if the summary cannot fit", async () => {
 		const emitStatusNotice = vi.fn();
+		createHandlerMock.mockReturnValue({
+			createMessage: () =>
+				streamChunks([
+					{ type: "text", text: "overflow recovery summary" },
+					{ type: "done", success: true },
+				]),
+		});
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "anthropic",
 			modelId: "mock-model",
@@ -2752,214 +1809,11 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "basic",
 			},
 			logger: undefined,
 		});
 
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			emitStatusNotice,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: [
-				{ role: "user", content: "Initial request that should survive" },
-				{
-					role: "assistant",
-					content: [
-						{ type: "thinking", thinking: "internal reasoning" },
-						{ type: "text", text: "Older assistant explanation" },
-						{
-							type: "tool_use",
-							id: "tool-1",
-							name: "read_files",
-							input: { file_paths: ["/tmp/example.ts"] },
-						},
-					],
-				},
-				{
-					role: "user",
-					content: [
-						{
-							type: "tool_result",
-							tool_use_id: "tool-1",
-							name: "tool",
-							content: "tool output that should be removed",
-						},
-					],
-				},
-				{
-					role: "user",
-					content: [{ type: "text", text: "Most recent user turn" }],
-				},
-				{
-					role: "assistant",
-					content: [
-						{ type: "text", text: "Most recent assistant reply" },
-						{
-							type: "file",
-							path: "/tmp/out.ts",
-							content: "export const value = 1;",
-						},
-					],
-				},
-			],
-			apiMessages: [
-				{ role: "user", content: "Initial request that should survive" },
-				{
-					role: "assistant",
-					content: [
-						{ type: "thinking", thinking: "internal reasoning" },
-						{ type: "text", text: "Older assistant explanation" },
-						{
-							type: "tool_use",
-							id: "tool-1",
-							name: "read_files",
-							input: { file_paths: ["/tmp/example.ts"] },
-						},
-					],
-				},
-				{
-					role: "user",
-					content: [
-						{
-							type: "tool_result",
-							tool_use_id: "tool-1",
-							name: "tool",
-							content: "tool output that should be removed",
-						},
-					],
-				},
-				{
-					role: "user",
-					content: [{ type: "text", text: "Most recent user turn" }],
-				},
-				{
-					role: "assistant",
-					content: [
-						{ type: "text", text: "Most recent assistant reply" },
-						{
-							type: "file",
-							path: "/tmp/out.ts",
-							content: "export const value = 1;",
-						},
-					],
-				},
-			],
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 200 },
-			},
-		});
-
-		expect(createHandlerMock).not.toHaveBeenCalled();
-		expect(emitStatusNotice).toHaveBeenCalledWith(
-			"auto-compacting",
-			expect.objectContaining({
-				kind: "auto_compaction",
-				reason: "auto_compaction",
-			}),
-		);
-		assertBasicCompactionResult(result);
-	});
-
-	it.each([
-		false,
-		true,
-	])("preserves active attachments with hidden continuation context (overflow recovery: %s)", async (overflowRecovery) => {
-		const attachments: LlmsProviders.ContentBlock[] = [
-			{ type: "image", data: "abc", mediaType: "image/png" },
-			{
-				type: "file",
-				path: "/tmp/question.txt",
-				content: "Attached information",
-			},
-		];
-		const messages: MessageWithMetadata[] = [
-			{ role: "user", content: "Older request" },
-			{ role: "assistant", content: "Old context ".repeat(10_000) },
-			{
-				role: "user",
-				content: [
-					{ type: "text", text: "Answer about these attachments" },
-					...attachments,
-				],
-			},
-			{ role: "assistant", content: "Partial response" },
-			{
-				role: "user",
-				content:
-					"Previous turn ended unexpectedly. Continue from where you left off.",
-				metadata: { displayRole: "system", userRunSpan: 0 },
-			},
-		];
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "basic" },
-			logger: undefined,
-		});
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			overflowRecovery,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages,
-			apiMessages: messages,
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: {
-					id: "mock-model",
-					maxInputTokens: overflowRecovery ? 1_000_000 : 5_000,
-				},
-			},
-		});
-		expect(result).toBeDefined();
-		expect(
-			result?.messages.flatMap((message) =>
-				Array.isArray(message.content) ? message.content : [],
-			),
-		).toEqual(expect.arrayContaining(attachments));
-		expect(result?.messages.at(-1)).toMatchObject({
-			role: "user",
-			content: messages.at(-1)?.content,
-			metadata: { displayRole: "system", userRunSpan: 0 },
-		});
-	});
-
-	it("forces a basic compaction on overflow recovery, bypassing the estimate gate", async () => {
-		const emitStatusNotice = vi.fn();
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: {
-				enabled: true,
-				// Agentic is configured, but recovery must not depend on a
-				// summarizer call succeeding.
-				strategy: "agentic",
-			},
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
+		await expect(prepareTurn?.({
 			agentId: "agent-1",
 			conversationId: "conv-1",
 			parentAgentId: null,
@@ -2975,31 +1829,19 @@ describe("createContextCompactionPrepareTurn", () => {
 				id: "mock-model",
 				provider: "anthropic",
 				// Large window: the estimate-based trigger would not fire, yet
-				// the provider said otherwise — recovery must compact anyway.
+				// the provider said otherwise — recovery compacts anyway.
 				info: { id: "mock-model", maxInputTokens: 1_000_000 },
 			},
-		});
+		})).rejects.toThrow("no usable summary within the request budget");
 
-		expect(createHandlerMock).not.toHaveBeenCalled();
-		expect(emitStatusNotice).toHaveBeenCalledWith(
-			"overflow-recovery-compacting",
-			expect.objectContaining({
-				kind: "overflow_recovery_compaction",
-				reason: "overflow_recovery_compaction",
-			}),
-		);
-		expect(emitStatusNotice).toHaveBeenCalledWith(
-			"overflow-recovery-compacted",
-			expect.objectContaining({
-				kind: "overflow_recovery_compaction",
-				phase: "completed",
-			}),
-		);
-		assertBasicCompactionResult(result);
+		expect(createHandlerMock).toHaveBeenCalledTimes(1);
 	});
 
-	it("skips overflow-recovery compaction when there is nothing to remove", async () => {
-		const emitStatusNotice = vi.fn();
+	it("fails overflow recovery when there is nothing reducible", async () => {
+		createHandlerMock.mockReturnValue({
+			createMessage: () =>
+				streamChunks([{ type: "done", success: true }]),
+		});
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "anthropic",
 			modelId: "mock-model",
@@ -3009,274 +1851,31 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "agentic",
 			},
 			logger: undefined,
 		});
 
-		const messages: MessageWithMetadata[] = [
-			{ role: "user", content: "A single oversized first prompt" },
-		];
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			emitStatusNotice,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages,
-			apiMessages: messages,
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(result).toBeUndefined();
-		expect(createHandlerMock).not.toHaveBeenCalled();
-		expect(emitStatusNotice).toHaveBeenCalledWith(
-			"overflow-recovery-compaction-skipped",
-			expect.objectContaining({
-				kind: "overflow_recovery_compaction",
-				phase: "skipped",
+		await expect(
+			prepareTurn?.({
+				agentId: "agent-1",
+				conversationId: "conv-1",
+				parentAgentId: null,
+				iteration: 1,
+				abortSignal: new AbortController().signal,
+				overflowRecovery: true,
+				systemPrompt: "You are helpful.",
+				tools: [],
+				messages: overflowRecoveryTranscript(),
+				apiMessages: overflowRecoveryTranscript(),
+				model: {
+					id: "mock-model",
+					provider: "anthropic",
+					info: { id: "mock-model", maxInputTokens: 1_000_000 },
+				},
 			}),
+		).rejects.toThrow(
+			/summary compaction failed|nothing reducible but the request exceeds the trigger/i,
 		);
-	});
-
-	it("uses a successful custom compactor during overflow recovery", async () => {
-		const abortSignal = new AbortController().signal;
-		const compacted = [{ role: "user" as const, content: "custom fold" }];
-		const compact = vi.fn(async (context: CoreCompactionContext) => {
-			expect(context.mode).toBe("overflow_recovery");
-			// Custom compactors receive the turn's abort signal so a stalled
-			// external call can be cancelled instead of blocking recovery.
-			expect(context.abortSignal).toBe(abortSignal);
-			return { messages: compacted };
-		});
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, compact },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(compact).toHaveBeenCalledTimes(1);
-		expect(result?.messages).toEqual(compacted);
-	});
-
-	it("falls back to basic compaction when a custom compactor fails during overflow recovery", async () => {
-		const compact = vi.fn(async () => {
-			throw new Error("custom compactor overflowed too");
-		});
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, compact },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(compact).toHaveBeenCalledTimes(1);
-		expect(createHandlerMock).not.toHaveBeenCalled();
-		assertBasicCompactionResult(result);
-	});
-
-	it("falls back to basic compaction when a custom compactor does not shrink during overflow recovery", async () => {
-		// Echoes its input back — "succeeds" without removing anything, which
-		// the runtime would reject as a non-shrinking retry.
-		const compact = vi.fn(async (context: CoreCompactionContext) => ({
-			messages: context.messages,
-		}));
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, compact },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(compact).toHaveBeenCalledTimes(1);
-		assertBasicCompactionResult(result);
-	});
-
-	it("falls back to basic compaction when a custom compactor returns an empty transcript", async () => {
-		// An empty result is trivially "smaller" and under target, but would
-		// erase the very request the retry is supposed to re-send.
-		const compact = vi.fn(async () => ({ messages: [] }));
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, compact },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(compact).toHaveBeenCalledTimes(1);
-		assertBasicCompactionResult(result);
-	});
-
-	it("falls back to basic compaction when a custom compactor shrinks but misses the recovery target", async () => {
-		// Drops only the short final message — strictly smaller, but far above
-		// the ~50% recovery target, so the retry would still not fit.
-		const compact = vi.fn(async (context: CoreCompactionContext) => ({
-			messages: context.messages.slice(0, -1),
-		}));
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, compact },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(compact).toHaveBeenCalledTimes(1);
-		expect(createHandlerMock).not.toHaveBeenCalled();
-		assertBasicCompactionResult(result);
-	});
-
-	it("falls back to basic compaction when a custom compactor declines during overflow recovery", async () => {
-		const compact = vi.fn(async () => undefined);
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, compact },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		});
-
-		expect(compact).toHaveBeenCalledTimes(1);
-		assertBasicCompactionResult(result);
 	});
 
 	it("triggers compaction when input reaches exactly 90 percent", async () => {
@@ -3436,6 +2035,13 @@ describe("createContextCompactionPrepareTurn", () => {
 	});
 
 	it("translates full-request targets into attainable message budgets", async () => {
+		createHandlerMock.mockReturnValue({
+			createMessage: () =>
+				streamChunks([
+					{ type: "text", text: "budget translation summary" },
+					{ type: "done", success: true },
+				]),
+		});
 		const messages: MessageWithMetadata[] = [
 			{ role: "user", content: `old request ${"u".repeat(800)}` },
 			{ role: "assistant", content: `old answer ${"a".repeat(800)}` },
@@ -3454,7 +2060,7 @@ describe("createContextCompactionPrepareTurn", () => {
 				providerId: "anthropic",
 				modelId: "mock-model",
 			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "basic" },
+			compaction: { enabled: true },
 			logger: undefined,
 		});
 
@@ -3592,7 +2198,7 @@ describe("createContextCompactionPrepareTurn", () => {
 				providerId: "openai-codex",
 				modelId: "gpt-5.5",
 			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "basic", compact },
+			compaction: { enabled: true, compact },
 			logger: undefined,
 		});
 		const messages: MessageWithMetadata[] = [
@@ -3655,7 +2261,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			} as LlmsProviders.ProviderConfig,
 			compaction: {
 				enabled: true,
-				strategy: "basic",
 				compact,
 			},
 			logger: undefined,
@@ -3869,7 +2474,7 @@ describe("createContextCompactionPrepareTurn", () => {
 				providerId: "openrouter",
 				modelId: "minimax/minimax-m3",
 			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "basic", compact },
+			compaction: { enabled: true, compact },
 			logger: undefined,
 		});
 		const messages: MessageWithMetadata[] = [
@@ -4074,329 +2679,8 @@ describe("createContextCompactionPrepareTurn", () => {
 		]);
 	});
 
-	it("manual mode lowers the agentic preserve budget below the default floor", async () => {
-		createHandlerMock.mockReturnValue({
-			createMessage: vi.fn(() =>
-				streamChunks([
-					{
-						type: "text",
-						id: "summary-manual",
-						text: "## Goal\nManual compact\n\n## Next\nContinue",
-					},
-					{ type: "done", id: "summary-manual", success: true },
-				]),
-			),
-		});
-		const repeatedText = "manual compact content ".repeat(100);
-		const prepareTurn = createContextCompactionPrepareTurn(
-			{
-				providerId: "anthropic",
-				modelId: "mock-model",
-				providerConfig: {
-					providerId: "anthropic",
-					modelId: "mock-model",
-				} as LlmsProviders.ProviderConfig,
-				compaction: {
-					enabled: true,
-					strategy: "agentic",
-				},
-				logger: undefined,
-			},
-			{ mode: "manual" },
-		);
 
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: [
-				{ role: "user", content: `Old request ${repeatedText}` },
-				{ role: "assistant", content: `Old reply ${repeatedText}` },
-				{ role: "user", content: `Latest request ${repeatedText}` },
-				{ role: "assistant", content: `Latest reply ${repeatedText}` },
-			],
-			apiMessages: [
-				{ role: "user", content: `Old request ${repeatedText}` },
-				{ role: "assistant", content: `Old reply ${repeatedText}` },
-				{ role: "user", content: `Latest request ${repeatedText}` },
-				{ role: "assistant", content: `Latest reply ${repeatedText}` },
-			],
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 10_000 },
-			},
-		});
 
-		expect(createHandlerMock).toHaveBeenCalledTimes(1);
-		expect(result?.messages[0]).toMatchObject({
-			role: "user",
-			metadata: expect.objectContaining({
-				kind: "compaction_summary",
-			}),
-		});
-		expect(result?.messages).toHaveLength(3);
-		expect(result?.messages[1]).toMatchObject({
-			content: `Latest request ${repeatedText}`,
-		});
-		expect(JSON.stringify(result?.messages)).not.toContain(
-			`Old request ${repeatedText}`,
-		);
-		expect(JSON.stringify(result?.messages)).not.toContain(
-			`Old reply ${repeatedText}`,
-		);
-	});
-
-	it("automatic compaction refolds an oversized preserved tail for a small model budget", async () => {
-		createHandlerMock.mockReturnValue({
-			createMessage: vi.fn(() =>
-				streamChunks([
-					{
-						type: "text",
-						id: "summary-auto-small",
-						text: "## Goal\nCompact a small context\n\n## Next\nContinue",
-					},
-					{ type: "done", id: "summary-auto-small", success: true },
-				]),
-			),
-		});
-		const repeatedText = "small model content ".repeat(100);
-		const messages: MessageWithMetadata[] = [
-			{ role: "user", content: `Old request ${repeatedText}` },
-			{ role: "assistant", content: `Old reply ${repeatedText}` },
-			{ role: "user", content: `Latest request ${repeatedText}` },
-			{ role: "assistant", content: `Latest reply ${repeatedText}` },
-		];
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "small-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "small-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "agentic", targetTokens: 1260 },
-			logger: undefined,
-		});
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages,
-			apiMessages: messages,
-			model: {
-				id: "small-model",
-				provider: "anthropic",
-				info: { id: "small-model", maxInputTokens: 2_000 },
-			},
-		});
-
-		expect(createHandlerMock).toHaveBeenCalledTimes(1);
-		expect(result?.messages[0]).toMatchObject({
-			role: "user",
-			metadata: expect.objectContaining({ kind: "compaction" }),
-		});
-		expect(result?.messages.length).toBeLessThan(messages.length);
-		expect(
-			result?.messages.reduce((sum, m) => sum + createTokenEstimator()(m), 0),
-		).toBeLessThan(1800);
-	});
-
-	it("drops old user image blocks during basic compaction sanitization", () => {
-		const messages: LlmsProviders.Message[] = [
-			{
-				role: "user",
-				content: [
-					{ type: "text", text: "  Older user turn  " },
-					{ type: "image", data: "abc", mediaType: "image/png" },
-				],
-			},
-			{ role: "assistant", content: "Older assistant response" },
-			{ role: "user", content: "Latest user turn" },
-		];
-
-		const result = runBasicCompaction({
-			context: {
-				agentId: "agent-1",
-				conversationId: "conv-1",
-				parentAgentId: null,
-				iteration: 1,
-				messages,
-				model: {
-					id: "mock-model",
-					provider: "anthropic",
-					info: { id: "mock-model", maxInputTokens: 100 },
-				},
-				mode: "manual",
-				budget: {
-					request: {
-						inputTokens: 10,
-						maxInputTokens: 100,
-						triggerTokens: 100,
-						targetTokens: 100,
-						overheadTokens: 0,
-						thresholdRatio: 1,
-						utilizationRatio: 0.1,
-					},
-					messages: {
-						inputTokens: 10,
-						triggerTokens: 100,
-						targetTokens: 100,
-					},
-				},
-			},
-			estimateMessageTokens: createTokenEstimator(),
-		});
-
-		// The older turn's image is dropped, but its concluding assistant
-		// answer is preserved as a real message.
-		expect(result?.messages).toHaveLength(3);
-		expect(result?.messages[0]?.content).toEqual([
-			{ type: "text", text: "Older user turn" },
-		]);
-		expect(result?.messages[1]).toMatchObject({
-			role: "assistant",
-			content: "Older assistant response",
-		});
-		expect(result?.messages[2]?.content).toBe("Latest user turn");
-	});
-
-	it("does not compact when only pre-truncation messages exceed the threshold", async () => {
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "anthropic",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: {
-				enabled: true,
-			},
-			logger: undefined,
-		});
-		expect(prepareTurn).toBeDefined();
-
-		const result = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: [
-				{ role: "user", content: "Initial request" },
-				{
-					role: "user",
-					content: [
-						{
-							type: "tool_result",
-							tool_use_id: "tool-1",
-							name: "tool",
-							content: "x".repeat(1000),
-						},
-					],
-				},
-			],
-			apiMessages: [
-				{ role: "user", content: "Initial request" },
-				{
-					role: "user",
-					content: [
-						{
-							type: "tool_result",
-							tool_use_id: "tool-1",
-							name: "tool",
-							content: "x".repeat(100),
-						},
-					],
-				},
-			],
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 200 },
-			},
-		});
-
-		expect(createHandlerMock).not.toHaveBeenCalled();
-		expect(result).toBeUndefined();
-	});
-	// ------------------------------------------------------------------
-	// Telemetry coverage — task.compaction_executed / task.compaction_skipped
-	// ------------------------------------------------------------------
-
-	it("does not immediately re-trigger basic compaction on the next turn after accounting for the protected tail", async () => {
-		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "openai-codex",
-			modelId: "mock-model",
-			providerConfig: {
-				providerId: "openai-codex",
-				modelId: "mock-model",
-			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "basic" },
-			logger: undefined,
-		});
-		const estimateMessageTokens = createTokenEstimator();
-		const model = {
-			id: "mock-model",
-			provider: "openai-codex",
-			info: { id: "mock-model", maxInputTokens: 300 },
-		};
-		const messages: LlmsProviders.Message[] = [
-			{ role: "user", content: "old user context ".repeat(80) },
-			{ role: "assistant", content: "old assistant context ".repeat(80) },
-			{ role: "user", content: "current request" },
-		];
-		const triggerTokens = 270;
-		const firstResult = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages,
-			apiMessages: messages,
-			model,
-		});
-
-		expect(firstResult?.messages).toBeDefined();
-		const firstAfterTokens = firstResult?.messages.reduce(
-			(total, message) => total + estimateMessageTokens(message),
-			0,
-		);
-		expect(firstAfterTokens).toBeLessThanOrEqual(triggerTokens);
-
-		const nextTurnMessages: LlmsProviders.Message[] = [
-			...(firstResult?.messages ?? []),
-			{ role: "assistant", content: "short answer" },
-			{ role: "user", content: "next request" },
-		];
-		const secondResult = await prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 2,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: nextTurnMessages,
-			apiMessages: nextTurnMessages,
-			model,
-		});
-
-		expect(secondResult).toBeUndefined();
-	});
 
 	it("projects existing sidecar state without a compact fn (manual /compact with auto-compaction disabled)", async () => {
 		const originalMessages: LlmsProviders.Message[] = [
@@ -4682,7 +2966,7 @@ describe("automatic compaction no-result recovery", () => {
 		const handler = createContextCompactionPrepareTurn({
 			providerId: "openai",
 			modelId: "local",
-			compaction: { enabled: true, strategy: "agentic" },
+			compaction: { enabled: true },
 		});
 		return handler?.({
 			agentId: "test",
@@ -4701,47 +2985,10 @@ describe("automatic compaction no-result recovery", () => {
 			},
 		});
 	}
-	it("folds an oversized latest turn when no safe summary cut exists", async () => {
-		const messages: MessageWithMetadata[] = [
-			{ role: "user", content: "Keep my latest request" },
-			{ role: "assistant", content: "x".repeat(30000) },
-		];
-		const result = await prepare(messages);
-		expect(result?.messages).toBeDefined();
-		expect(
-			result?.messages.reduce((sum, m) => sum + createTokenEstimator()(m), 0),
-		).toBeLessThan(1800);
-		expect(JSON.stringify(result?.messages)).toContain(
-			"Keep my latest request",
-		);
-	});
-	it("can re-fold previously frozen messages to fit the current budget", async () => {
-		const messages: MessageWithMetadata[] = [
-			{ role: "user", content: "Keep my latest request" },
-			{
-				role: "assistant",
-				content: "x".repeat(15000),
-				metadata: { compaction: "preserved" },
-			},
-			{
-				role: "assistant",
-				content: "y".repeat(15000),
-				metadata: { compaction: "preserved" },
-			},
-		];
-		const result = await prepare(messages);
-		expect(result?.messages).toBeDefined();
-		expect(
-			result?.messages.reduce((sum, m) => sum + createTokenEstimator()(m), 0),
-		).toBeLessThan(1800);
-		expect(JSON.stringify(result?.messages)).toContain(
-			"Keep my latest request",
-		);
-	});
 	it("stops before sending when the only protected prompt cannot fit", async () => {
 		await expect(
 			prepare([{ role: "user", content: "x".repeat(30000) }]),
-		).rejects.toThrow("Compaction cannot fit");
+		).rejects.toThrow("nothing reducible but the request exceeds the trigger");
 	});
 });
 
@@ -4811,7 +3058,7 @@ describe("independent local summary allocation", () => {
 				maxOutputTokens: 8000,
 				localInference: { contextWindow: 150000, maxOutputTokens: 8000 },
 			},
-			compaction: { enabled: true, compact, strategy: "agentic" },
+			compaction: { enabled: true, compact },
 		});
 		let calls = 0;
 		const run = prepare!({
@@ -4858,7 +3105,7 @@ describe("createContextCompactionPrepareTurn local context validation", () => {
 				baseUrl: "http://localhost:8000/v1",
 				localInference: { inputTokenCounting: false },
 			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "agentic" },
+			compaction: { enabled: true },
 		});
 		expect(prepare).toBeTypeOf("function");
 		const context = {
@@ -4897,7 +3144,7 @@ describe("auto compaction pressure guard (owner tiny-prompt case)", () => {
 					"local-208k": { id: "local-208k", maxInputTokens: 208_000 },
 				},
 			} as LlmsProviders.ProviderConfig,
-			compaction: { enabled: true, strategy: "agentic", compact },
+			compaction: { enabled: true, compact },
 			logger,
 		})!;
 		const result = await prepare({

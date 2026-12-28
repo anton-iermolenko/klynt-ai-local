@@ -93,13 +93,9 @@ describe("splitCoreSessionConfig compaction budgets", () => {
 		enableAgentTeams: false,
 	};
 
-	it.each([
-		"basic",
-		"agentic",
-	] as const)("preserves configured targets across JSON transport for %s compaction", (strategy) => {
+	it("preserves configured targets across JSON transport", () => {
 		const compaction = {
 			enabled: true,
-			strategy,
 			preserveRecentTokens: 20_000,
 			targetTokens: 35_000,
 			maxTargetTokens: 62_000,
