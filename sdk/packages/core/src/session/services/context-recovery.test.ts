@@ -21,6 +21,7 @@ import {
 	MAX_CONTINUITY_BYTES,
 	USER_HISTORY_URI,
 } from "./context-recovery";
+import { extractFileAccess } from "../../extensions/context/compaction-shared";
 import { MessageBuilder } from "./message-builder";
 
 const human = (id: string, text: string, ts = 1): MessageWithMetadata => ({
@@ -156,6 +157,7 @@ describe("fresh evidence recovery", () => {
 		const inventory = formatFileInventory(canonical);
 		expect(inventory).toContain("/input-0.md");
 		expect(inventory).toContain("/input-29.md");
+		expect(inventory).toContain('lastOp="read"');
 		const output = new MessageBuilder().buildForApi(
 			attachContextMemory([summary()], canonical),
 		);
@@ -173,6 +175,34 @@ describe("fresh evidence recovery", () => {
 		expect(String(result)).toContain("/input-0.md");
 		expect(String(result)).not.toContain("/input-29.md");
 	});
+	it("records per-file access time and operation kinds", () => {
+		const access = extractFileAccess([
+			{
+				role: "assistant",
+				ts: 1000,
+				content: [
+					{ type: "tool_use", id: "r1", name: "read_files", input: { files: [{ path: "/repo/a.ts" }] } },
+				],
+			},
+			{
+				role: "assistant",
+				ts: 2000,
+				content: [{ type: "tool_use", id: "e1", name: "editor", input: { path: "/repo/b.ts" } }],
+			},
+			{
+				role: "assistant",
+				ts: 3000,
+				content: [
+					{ type: "tool_use", id: "c1", name: "create_from_draft", input: { path: "/repo/a.ts" } },
+				],
+			},
+		] as MessageWithMetadata[]);
+		expect(access).toEqual([
+			{ path: "/repo/a.ts", ts: 3000, lastOp: "create", ops: ["create", "read"] },
+			{ path: "/repo/b.ts", ts: 2000, lastOp: "edit", ops: ["edit"] },
+		]);
+	});
+
 	it.each([
 		0, 65536,
 	])("keeps a newer ranged read after an older whole read at threshold %s", (threshold) => {

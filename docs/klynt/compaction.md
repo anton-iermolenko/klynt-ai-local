@@ -198,8 +198,10 @@ ranges:
   answers.
 - `klynt://history/evidence.txt` — previously consulted source references,
   ranges and result hashes.
-- `klynt://history/files.txt` — recognized read and edit inventory from the
-  canonical activity and saved summary metadata.
+- `klynt://history/files.txt` — recognized file inventory from the
+  canonical activity and saved summary metadata. Each entry carries the path,
+  the last access timestamp, the last operation kind (`read`, `edit`, `create`,
+  `attach`) and every observed operation kind.
 
 These resources aid targeted source checks; they are not a complete
 cross-session search service, and a recorded hash describes a past result

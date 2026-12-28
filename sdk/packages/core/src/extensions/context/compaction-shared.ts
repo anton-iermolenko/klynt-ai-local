@@ -52,6 +52,13 @@ export interface FileOperationSummary {
 	modifiedFiles: string[];
 }
 
+export interface FileAccessRecord {
+	path: string;
+	ts?: number;
+	lastOp: string;
+	ops: string[];
+}
+
 export interface CompactionSummaryMetadata {
 	kind: "compaction_summary";
 	displayRole: "system";
@@ -592,6 +599,52 @@ export function extractFileOps(
 	modifiedFiles = mergeUnique(modifiedFiles, activity.editedFiles);
 	readFiles = mergeUnique(readFiles, activity.readFiles);
 	return { readFiles, modifiedFiles };
+}
+
+/** Per-file access metadata: last observation time plus every observed operation kind. */
+export function extractFileAccess(messages: MessageWithMetadata[]): FileAccessRecord[] {
+	const records = new Map<string, { ts?: number; lastOp: string; ops: Set<string> }>();
+	const touch = (path: string, ts: number | undefined, op: string) => {
+		if (!path || path.startsWith("klynt:")) return;
+		const existing = records.get(path);
+		if (!existing) {
+			records.set(path, { ts, lastOp: op, ops: new Set([op]) });
+			return;
+		}
+		existing.ops.add(op);
+		if (typeof ts === "number" && Number.isFinite(ts) && (existing.ts === undefined || ts >= existing.ts)) {
+			existing.ts = ts;
+			existing.lastOp = op;
+		}
+	};
+	for (const message of messages) {
+		const ts = (message as { ts?: number }).ts;
+		if (!Array.isArray(message.content)) continue;
+		for (const block of message.content) {
+			if (block.type === "file") {
+				touch(block.path, ts, "attach");
+				continue;
+			}
+			if (block.type !== "tool_use") continue;
+			const name = block.name.split("__").at(-1) ?? block.name;
+			const paths = collectPaths(block.input as Record<string, unknown>);
+			if (name === "read_files" || name === "read_file") {
+				for (const path of paths) touch(path, ts, "read");
+			} else if (name === "create_from_draft") {
+				for (const path of paths) touch(path, ts, "create");
+			} else if (name === "editor" || name === "apply_draft" || name === "apply_patch") {
+				for (const path of paths) touch(path, ts, "edit");
+			}
+		}
+	}
+	return [...records.entries()]
+		.map(([path, value]) => ({
+			path,
+			ts: value.ts,
+			lastOp: value.lastOp,
+			ops: [...value.ops].sort(),
+		}))
+		.sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /** Commands longer than this are truncated in dropped-work summaries. */

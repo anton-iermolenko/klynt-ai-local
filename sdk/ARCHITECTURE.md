@@ -1404,8 +1404,10 @@ outside the prompt and summary quota. Notes retain only useful artifact referenc
 
 The existing read_files tool accepts klynt://history/user-inputs.txt,
 klynt://history/evidence.txt and klynt://history/files.txt with ordinary line ranges.
-The last resource exposes the full recognized read/edit inventory independently
-of the bounded source index, without claiming current file state or read coverage.
+The last resource exposes the full recognized file inventory independently
+of the bounded source index; each entry carries its path, last access timestamp
+and operation kinds (read, edit, create, attach), without claiming current file
+state or read coverage.
 Their callback is bound to the
 current runtime conversation, including after restore. Human inputs use reversible JSON
 string chunks; source references include prior read ranges and result hashes without

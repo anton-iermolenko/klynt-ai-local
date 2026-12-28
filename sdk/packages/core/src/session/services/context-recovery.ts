@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import type { ContentBlock, Message } from "@cline/shared";
 import {
+	extractFileAccess,
 	extractFileOps,
+	type FileAccessRecord,
 	upgradeCompactionSummary,
 } from "../../extensions/context/compaction-shared";
 import {
@@ -268,7 +270,7 @@ export function collectContextMemory(
 						typeof item === "string"
 							? { path: item }
 							: (item as Record<string, unknown>);
-					return typeof f?.path === "string" && !f.path.startsWith("cline:")
+					return typeof f?.path === "string" && !f.path.startsWith("klynt:")
 						? [
 								{
 									path: f.path,
@@ -383,17 +385,35 @@ export function formatEvidenceHistory(messages: readonly Message[]): string {
 	].join("\n");
 }
 
-/** Full recognized file activity, retrieved only on explicit demand. */
+/** Full recognized file activity with per-file access metadata, retrieved only on explicit demand. */
 export function formatFileInventory(messages: readonly Message[]): string {
 	const files = extractFileOps([...messages]);
+	const access = new Map<string, FileAccessRecord>();
+	for (const record of extractFileAccess([...messages])) access.set(record.path, record);
+	// Summary metadata carries paths without access metadata; keep it as a floor.
+	for (const path of files.readFiles) {
+		if (!access.has(path)) access.set(path, { path, lastOp: "read", ops: ["read"] });
+	}
+	for (const path of files.modifiedFiles) {
+		const existing = access.get(path);
+		if (existing) {
+			if (!existing.ops.includes("edit")) existing.ops.push("edit");
+			continue;
+		}
+		access.set(path, { path, lastOp: "edit", ops: ["edit"] });
+	}
 	return [
 		"<fileInventory>",
-		"<inventoryNotice>Recognized historical file activity, not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
-		...(["readFiles", "modifiedFiles"] as const).flatMap((kind) => [
-			`<${kind}>`,
-			...files[kind].map((path) => `<file path="${escapeXml(path)}" />`),
-			`</${kind}>`,
-		]),
+		"<inventoryNotice>Recognized historical file activity with last access time and operation kinds (read, edit, create, attach); not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
+		...[...access.values()]
+			.sort((a, b) => a.path.localeCompare(b.path))
+			.map((record) => {
+				const lastAccess =
+					typeof record.ts === "number" && Number.isFinite(record.ts)
+						? ` lastAccess="${new Date(record.ts).toISOString()}"`
+						: "";
+				return `<file path="${escapeXml(record.path)}"${lastAccess} lastOp="${escapeXml(record.lastOp)}" ops="${escapeXml(record.ops.join(","))}" />`;
+			}),
 		"</fileInventory>",
 	].join("\n");
 }
