@@ -1,5 +1,21 @@
 # Changelog
 
+## Klynt 2026.12.33
+
+### Added
+
+- Bootstrap rule auto-deploy: both clients embed the six global rule supplements and deploy them to `~/.klynt/rules` on first run, auto-upgrade unmodified files on later releases through a SHA-256 state manifest, and leave user-modified, deleted or externally managed packs (such as the Homebrew tap rules formula) untouched. `bun run rules:generate` regenerates the embedded pack, and a unit test gates drift against the canonical sources.
+
+### Changed
+
+- The product pitch is the GitHub short description — polished context and compaction control for Local AI — synced as a single copy across the README, the VS Code About panel and the release manifests.
+- Local inference settings: evened-out section spacing for thinking controls, sampling and penalties, and model capabilities, and the compaction chunk tooltip now reads "Applied to each raw history chunk and merged note".
+- README local AI server options list the new tools.
+
+### Fixed
+
+- Re-compaction of a session that already has a history summary no longer fails with `target_not_reached`: the merged summary may replace the folded checkpoint as long as a semantic checkpoint survives, and a dropped checkpoint now reports the distinct `checkpoint_lost` reason.
+
 ## Klynt 2026.12.32
 
 ### Added
