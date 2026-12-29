@@ -16,7 +16,7 @@ describe("AboutSection", () => {
 
 		expect(screen.getByText(/Klynt v2026\.12\.19/)).toBeInTheDocument()
 		const pitch =
-			"Klynt delivers polished context and compaction control for Local AI. It pairs lossy history compaction, selective reads, and chunked editing with goal-oriented, self-coordinated multi-role workflows on Epic/Feature requirements. Executes on 80K to 1M configured context, from RTX 3090 GPU + Qwen, to larger models via platforms like OpenRouter."
+			"Klynt delivers polished context and compaction control for Local AI. It pairs lossy hierarchical compaction, selective reads, and chunked editing with goal-oriented, self-coordinated multi-role workflows on Epic/Feature requirements. Executes on 32K to 1M configured context, from RTX 3090 GPU + Qwen, to larger models via platforms like OpenRouter."
 		expect(screen.getByText(pitch)).toBeInTheDocument()
 		expect(screen.queryByText(/Built for Local AI/)).not.toBeInTheDocument()
 		expect(screen.queryByText(/A workflow for sustained coding and investigation/)).not.toBeInTheDocument()
