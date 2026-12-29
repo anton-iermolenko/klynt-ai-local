@@ -14,7 +14,10 @@
 // per-turn values), turn 2's metrics will equal 2500/65/80/1100 instead of
 // 1500/40/30/900, and the assertions will catch it.
 //
-// The run passes --act because the cassette was recorded in act mode.
+// The run passes --act because the cassette was recorded in act mode, and
+// --auto-approve true so the recorded tool call executes headlessly: the
+// default policy prompts for approval on a TTY, which a harness PTY never
+// answers and the run would hang instead of exiting.
 // ---------------------------------------------------------------------------
 
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
@@ -55,7 +58,13 @@ test.describe("per-turn metrics in messages.json — multi-iteration @live", () 
 	test.use({
 		program: {
 			file: KLYNT_BIN,
-			args: ["--act", "--json", "run echo hello then summarize"],
+			args: [
+				"--act",
+				"--json",
+				"--auto-approve",
+				"true",
+				"run echo hello then summarize",
+			],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
