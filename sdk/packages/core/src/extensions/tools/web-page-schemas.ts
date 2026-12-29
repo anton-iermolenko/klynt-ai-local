@@ -6,7 +6,9 @@ export const LoadWebPageSchema = z
 export const SearchWebPageSchema = z
 	.object({
 		document_id: z.string().regex(/^[a-f0-9]{32}$/),
-		query: z.string().trim().min(1).max(256),
+		// Aligned with the web_search provider query cap; models cannot count
+		// characters reliably, so keep the bound generous.
+		query: z.string().trim().min(1).max(500),
 		regex: z.boolean().default(false),
 		offset: z.number().int().nonnegative().default(0),
 	})
