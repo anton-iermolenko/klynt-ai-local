@@ -189,10 +189,10 @@ jobs:
           VERSION: ${{ steps.source.outputs.version }}
         run: |
           # The Linux release job publishes in parallel. Wait (bounded) until
-          # the release and its checksums exist — gh release create makes the
-          # release visible before its assets finish uploading — then attach
-          # the darwin archive and refresh the checksums. Idempotent, so a job
-          # retry cannot duplicate lines.
+          # the release and its checksums exist — a release can briefly lack
+          # its assets while they upload — then attach the darwin archive and
+          # refresh the checksums. Idempotent, so a job retry cannot duplicate
+          # lines.
           archive="klynt-ai-local-$VERSION-darwin-arm64.tar.gz"
           cd "dist/klynt-release/$VERSION"
           deadline=$((SECONDS + 7200))
