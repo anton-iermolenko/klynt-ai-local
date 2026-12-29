@@ -1,5 +1,58 @@
 # Changelog
 
+## Klynt 2027.1.1
+
+### Added
+
+- Shared provider connection settings across providers and a simplified provider list: Azure parameters are removed and the LiteLLM and VS Code LM providers are dropped.
+- Reasoning transport controls for generic and known engines, custom retry-prompt deletion, raw 30% and summarized 7.5% history budgets with legacy target conversion, sampling and penalty gating by descriptor matrix, and thinking-off selection for generic OpenAI/Anthropic-compatible compaction.
+- Mascot fan animation and twin-SSD logo assets.
+
+### Changed
+
+- Storage roots moved to `.klynt` and legacy migrations were dropped.
+- The product pitch is a single concise copy synced across README, About, release manifests and the extension manifest; bootstrap rules and the goal-team example carry wait-interval guidance.
+
+### Fixed
+
+- Release notes generation no longer emits a duplicate version heading or blank separators.
+- Build and release surfaces are renamed from cline labels to Klynt, the pushNotifications setting namespace is fixed, and a stale runclinecore path was dropped.
+- Masked header focus no longer clears or autosaves empty values, effective per-provider timeout defaults are exposed with clear-to-default, saved removed-provider notices appear in API options, and VS Code unit and e2e fixtures were updated for `.klynt`.
+
+## Klynt 2026.12.31
+
+### Added
+
+- The Compaction tab is rebuilt: editable history-target token field, summarized-history budget, 12-row context breakdown and a collapsed Advanced section for chunk size, max output, notes, token counting, retry-prompt row, thinking-off and sampling; token counting moved off the Model profile.
+- Goal role sessions receive a process-wait executor and `apply_patch` joined the role allowlist.
+- The SearXNG plugin is no longer bundled with Klynt and ships as a separate optional plugin; generated release notes are restored.
+
+### Changed
+
+- Model profile and Compaction sit in a tab strip with draft retention and keyboard navigation; profile fields and Advanced sections are reordered.
+- The Compaction token-counting description condensed to a single sentence.
+
+### Fixed
+
+- Compaction p2 defects fixed: the first p2 save is preserved when a slot is missing, execution maxOutputTokens and userOverrides are no longer inherited into p2, and p2 edits validate against existing context.
+- Anthropic Compatible routing fixed by removing it from custom provider settings ids.
+
+## Klynt 2026.12.30
+
+### Added
+
+- Sample plugins bundle with the CLI and VS Code builds, and the bundled sample-plugin resolver is exported from core.
+
+### Fixed
+
+- Auto-compaction failure UX in the CLI: compaction status is tracked and reported instead of failing silently.
+
+## Cline / AI Local 2026.12.28
+
+### Fixed
+
+- `wait_for_process` is restored in goal-team role sessions. Role sessions override the shell executor with a role-scoped environment but did not supply a matching process-wait executor, so `createBuiltinTools` dropped `wait_for_process` even though the role policy allowlisted it; role sessions now pass a process-wait executor alongside the role-scoped shell executor. Hotfix cut from the 2026.12.19 line.
+
 ## AI Local 2026.12.15
 
 ### Changed
