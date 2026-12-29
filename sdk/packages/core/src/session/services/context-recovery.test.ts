@@ -4,6 +4,7 @@ import type {
 	ToolResultContent,
 } from "@cline/shared";
 import { describe, expect, it } from "vitest";
+import { extractFileAccess } from "../../extensions/context/compaction-shared";
 import { FILE_INVENTORY_URI } from "../../extensions/context/summary-format";
 import { createFileReadExecutor } from "../../extensions/tools/executors/file-read";
 import {
@@ -22,7 +23,6 @@ import {
 	USER_HISTORY_URI,
 	withContextRecovery,
 } from "./context-recovery";
-import { extractFileAccess } from "../../extensions/context/compaction-shared";
 import { MessageBuilder } from "./message-builder";
 
 const human = (id: string, text: string, ts = 1): MessageWithMetadata => ({
@@ -235,24 +235,46 @@ describe("fresh evidence recovery", () => {
 				role: "assistant",
 				ts: 1000,
 				content: [
-					{ type: "tool_use", id: "r1", name: "read_files", input: { files: [{ path: "/repo/a.ts" }] } },
+					{
+						type: "tool_use",
+						id: "r1",
+						name: "read_files",
+						input: { files: [{ path: "/repo/a.ts" }] },
+					},
 				],
 			},
 			{
 				role: "assistant",
 				ts: 2000,
-				content: [{ type: "tool_use", id: "e1", name: "editor", input: { path: "/repo/b.ts" } }],
+				content: [
+					{
+						type: "tool_use",
+						id: "e1",
+						name: "editor",
+						input: { path: "/repo/b.ts" },
+					},
+				],
 			},
 			{
 				role: "assistant",
 				ts: 3000,
 				content: [
-					{ type: "tool_use", id: "c1", name: "create_from_draft", input: { path: "/repo/a.ts" } },
+					{
+						type: "tool_use",
+						id: "c1",
+						name: "create_from_draft",
+						input: { path: "/repo/a.ts" },
+					},
 				],
 			},
 		] as MessageWithMetadata[]);
 		expect(access).toEqual([
-			{ path: "/repo/a.ts", ts: 3000, lastOp: "create", ops: ["create", "read"] },
+			{
+				path: "/repo/a.ts",
+				ts: 3000,
+				lastOp: "create",
+				ops: ["create", "read"],
+			},
 			{ path: "/repo/b.ts", ts: 2000, lastOp: "edit", ops: ["edit"] },
 		]);
 	});

@@ -144,8 +144,7 @@ async function executeShellCommands(
 		timeoutMs: number;
 	},
 ): Promise<ToolOperationResult[]> {
-	const { executor, cwd, context, timeoutMs } =
-		options;
+	const { executor, cwd, context, timeoutMs } = options;
 
 	return Promise.all(
 		commands.map(

@@ -94,6 +94,4 @@ describe("builtin tool catalog", () => {
 		expect(selected.has("spawn_agent")).toBe(true);
 		expect(getCoreDefaultEnabledToolIds({ mode: "act" })).toContain("teams");
 	});
-
-;
 });

@@ -1,7 +1,4 @@
-import type {
-	AutomationEventEnvelope,
-	BasicLogger,
-} from "@cline/shared";
+import type { AutomationEventEnvelope, BasicLogger } from "@cline/shared";
 import type { ResolveCronSpecsDirOptions } from "@cline/shared/storage";
 import {
 	CronEventIngress,

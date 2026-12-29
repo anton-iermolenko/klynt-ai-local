@@ -142,7 +142,11 @@ describe("models-dev-catalog", () => {
 			apiKeyEnv: ["OLLAMA_API_KEY"],
 			docsUrl: "https://docs.ollama.com",
 			defaults: { baseUrl: "http://localhost:11434/v1" },
-			capabilities: expect.arrayContaining(["tools", "reasoning", "prompt-cache"]),
+			capabilities: expect.arrayContaining([
+				"tools",
+				"reasoning",
+				"prompt-cache",
+			]),
 		});
 		expect(specs.lmstudio).toMatchObject({
 			id: "lmstudio",
@@ -153,8 +157,8 @@ describe("models-dev-catalog", () => {
 	});
 
 	it("fetches and normalizes a models.dev payload", async () => {
-		const fetcher = vi.fn<typeof fetch>(async () =>
-			new Response(JSON.stringify(localPayload()), { status: 200 }),
+		const fetcher = vi.fn<typeof fetch>(
+			async () => new Response(JSON.stringify(localPayload()), { status: 200 }),
 		);
 		const models = await fetchModelsDevProviderModels(
 			"https://models.dev/api.json",
@@ -166,8 +170,8 @@ describe("models-dev-catalog", () => {
 	});
 
 	it("fetches catalog models and provider specs together", async () => {
-		const fetcher = vi.fn<typeof fetch>(async () =>
-			new Response(JSON.stringify(localPayload()), { status: 200 }),
+		const fetcher = vi.fn<typeof fetch>(
+			async () => new Response(JSON.stringify(localPayload()), { status: 200 }),
 		);
 		const catalog = await fetchModelsDevCatalog(
 			"https://models.dev/api.json",
@@ -184,8 +188,8 @@ describe("models-dev-catalog", () => {
 	});
 
 	it("keeps only local-hosting providers in the live model refresh", async () => {
-		const fetcher = vi.fn<typeof fetch>(async () =>
-			new Response(JSON.stringify(localPayload()), { status: 200 }),
+		const fetcher = vi.fn<typeof fetch>(
+			async () => new Response(JSON.stringify(localPayload()), { status: 200 }),
 		);
 		const live = await fetchLiveProviderModels(
 			"https://models.dev/api.json",

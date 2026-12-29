@@ -73,9 +73,7 @@ export function resolveTokenEstimateCharsPerToken(
 export function usesNativeTokenBudget(
 	settings?: Pick<
 		LocalInferenceSettings,
-		| "tokenCountMode"
-		| "inputTokenCounting"
-		| "useServerTokenCounter"
+		"tokenCountMode" | "inputTokenCounting" | "useServerTokenCounter"
 	>,
 ): boolean {
 	const mode = resolveTokenCountMode(settings);
@@ -144,8 +142,7 @@ export function shouldUseNativeCountingFromProbe(
 	status: TokenCountProbeStatus | undefined,
 ): boolean {
 	if (!status) return true;
-	if (status === "not_supported" || status === "invalid_response")
-		return false;
+	if (status === "not_supported" || status === "invalid_response") return false;
 	// auth_error and unreachable keep the configured mode instead of
 	// silently switching to estimates.
 	return true;

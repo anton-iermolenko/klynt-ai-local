@@ -241,9 +241,7 @@ export function readImmediateImagePasteAttachment(
 		};
 	}
 
-	const text = normalizePasteText(
-		stripAnsi(decodePasteBytes(event.bytes)),
-	);
+	const text = normalizePasteText(stripAnsi(decodePasteBytes(event.bytes)));
 	return readImageDataUrlFromPastedText(text);
 }
 
@@ -255,9 +253,7 @@ export async function readImagePasteAttachment(
 		return immediate;
 	}
 
-	const text = normalizePasteText(
-		stripAnsi(decodePasteBytes(event.bytes)),
-	);
+	const text = normalizePasteText(stripAnsi(decodePasteBytes(event.bytes)));
 
 	if (text.trim()) {
 		return undefined;

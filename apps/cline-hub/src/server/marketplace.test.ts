@@ -802,8 +802,7 @@ describe("marketplace installer", () => {
 	it("reports official plugin marketplace entries installed from Cline home", () => {
 		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
 		process.env.KLYNT_DIR = klyntDir;
-		const sourceKey =
-			"official:#plugins/goal";
+		const sourceKey = "official:#plugins/goal";
 		const hash = createHash("sha256")
 			.update(sourceKey)
 			.digest("hex")
@@ -861,8 +860,7 @@ describe("marketplace installer", () => {
 	it("skips invalid marketplace entries during installed-status checks", () => {
 		const klyntDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
 		process.env.KLYNT_DIR = klyntDir;
-		const sourceKey =
-			"official:#plugins/goal";
+		const sourceKey = "official:#plugins/goal";
 		const hash = createHash("sha256")
 			.update(sourceKey)
 			.digest("hex")

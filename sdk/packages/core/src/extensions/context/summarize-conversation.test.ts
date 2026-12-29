@@ -302,7 +302,6 @@ describe("summarizeConversation", () => {
 		);
 	});
 
-
 	it("rejects empty and unbudgetable context before requesting a summary", async () => {
 		await expect(
 			summarizeConversation({ messages: [], config }),

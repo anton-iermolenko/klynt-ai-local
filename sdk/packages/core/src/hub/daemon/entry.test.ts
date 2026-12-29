@@ -90,7 +90,6 @@ vi.mock("../../services/connectors/daemon-connector-reconnect", () => ({
 	reconnectDaemonConnectors: mockReconnectDaemonConnectors,
 }));
 
-
 const mockDescribeAddressInUse = vi.hoisted(() =>
 	vi.fn(async () => ({ port_owners: "4242\tcline", occupant_is_hub: false })),
 );
@@ -184,9 +183,7 @@ describe("hub daemon entry", () => {
 			}),
 		);
 		expect(mockCreateLocalHubScheduleRuntimeHandlers).toHaveBeenCalledOnce();
-		expect(mockCreateLocalHubScheduleRuntimeHandlers).toHaveBeenCalledWith({
-
-		});
+		expect(mockCreateLocalHubScheduleRuntimeHandlers).toHaveBeenCalledWith({});
 		expect(mockReconnectDaemonConnectors).toHaveBeenCalledOnce();
 	});
 
@@ -463,8 +460,6 @@ describe("hub daemon entry", () => {
 		expect(exitSpy).toHaveBeenCalledOnce();
 	});
 
-;
-
 	it("forces process exit when daemon cleanup stalls", async () => {
 		vi.useFakeTimers();
 		try {
@@ -498,8 +493,6 @@ describe("hub daemon entry", () => {
 			vi.useRealTimers();
 		}
 	});
-
-;
 
 	it("attaches port-owner diagnostics when the bind fails with EADDRINUSE", async () => {
 		const cwd = mkdtempSync(join(tmpdir(), "cline-hub-entry-test-"));

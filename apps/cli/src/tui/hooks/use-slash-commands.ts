@@ -53,12 +53,8 @@ export function useSlashCommands(input: {
 			workflowSlashCommands,
 			additionalSlashCommands,
 			canFork,
-			});
-	}, [
-		workflowSlashCommands,
-		additionalSlashCommands,
-		canFork,
-	]);
+		});
+	}, [workflowSlashCommands, additionalSlashCommands, canFork]);
 
 	const systemCommands = useMemo(
 		() => getVisibleSystemSlashCommands(registry),

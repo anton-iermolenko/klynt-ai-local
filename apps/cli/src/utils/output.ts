@@ -1,9 +1,5 @@
 import { registerDisposable } from "@cline/shared";
-import {
-	isAnsiSupported,
-	stripAnsi,
-	supportsTerminalControl,
-} from "./ansi";
+import { isAnsiSupported, stripAnsi, supportsTerminalControl } from "./ansi";
 import { nowIso } from "./helpers";
 import type { ActiveCliSession, CliOutputMode } from "./types";
 
@@ -216,7 +212,10 @@ export function writeDiagnostic(text: string): void {
 }
 
 export function prepareTerminalForPostTuiOutput(): void {
-	if (currentOutputMode === "json" || !supportsTerminalControl(process.stdout)) {
+	if (
+		currentOutputMode === "json" ||
+		!supportsTerminalControl(process.stdout)
+	) {
 		return;
 	}
 	write("\r\x1b[J");

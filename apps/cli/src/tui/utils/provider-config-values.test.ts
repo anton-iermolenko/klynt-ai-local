@@ -96,5 +96,4 @@ describe("provider config values", () => {
 			deploymentId: "deployment",
 		});
 	});
-
 });

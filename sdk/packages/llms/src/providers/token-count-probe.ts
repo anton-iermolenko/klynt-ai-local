@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
 import {
 	type BasicLogger,
-	localInferenceUrl,
 	type LocalInferenceEngine,
 	type LocalInferenceSettings,
+	localInferenceUrl,
 	recordTokenCountProbe,
 	resolveEngineDescriptor,
 	resolveLocalInferenceSettings,
-	type TokenCountProbeResult,
 	TOKEN_COUNT_PROBE_RETRY_LIMIT,
 	TOKEN_COUNT_PROBE_TIMEOUT_MS,
+	type TokenCountProbeResult,
 } from "@cline/shared";
 import {
 	countLocalInferenceRequest,
@@ -32,7 +32,11 @@ export interface ProbeLocalInferenceTokenCountingOptions {
 function classifyFailure(
 	error: unknown,
 	signal: AbortSignal | undefined,
-): { status: TokenCountProbeResult["status"]; httpStatus?: number; message: string } {
+): {
+	status: TokenCountProbeResult["status"];
+	httpStatus?: number;
+	message: string;
+} {
 	const message = error instanceof Error ? error.message : String(error);
 	const http = /HTTP (\d{3})/.exec(message);
 	if (http) {
@@ -45,14 +49,21 @@ function classifyFailure(
 			status === 405 ||
 			status === 501 ||
 			(status === 400 &&
-				/(route|endpoint|unsupported|not supported|not found|unknown path|invalid path)/.test(lower))
+				/(route|endpoint|unsupported|not supported|not found|unknown path|invalid path)/.test(
+					lower,
+				))
 		)
 			return { status: "not_supported", httpStatus: status, message };
 		if (status >= 500)
 			return { status: "unreachable", httpStatus: status, message };
 		return { status: "not_supported", httpStatus: status, message };
 	}
-	if (/Native counter returned|Native counter response|Invalid|JSON/.test(message) && !signal?.aborted)
+	if (
+		/Native counter returned|Native counter response|Invalid|JSON/.test(
+			message,
+		) &&
+		!signal?.aborted
+	)
 		return { status: "invalid_response", message };
 	return { status: "unreachable", message };
 }
@@ -153,7 +164,11 @@ export async function probeLocalInferenceTokenCounting(
 		.slice(0, 16);
 	const deadline = startedAt + timeoutMs;
 	let attempt = 0;
-	let last: { status: TokenCountProbeResult["status"]; httpStatus?: number; message: string } = {
+	let last: {
+		status: TokenCountProbeResult["status"];
+		httpStatus?: number;
+		message: string;
+	} = {
 		status: "unreachable",
 		message: "Probe did not run",
 	};
@@ -174,7 +189,8 @@ export async function probeLocalInferenceTokenCounting(
 			const result: TokenCountProbeResult = {
 				...base,
 				status: "present",
-				source: descriptor.tokenCount.kind === "bounded" ? "bounded" : "tokenized",
+				source:
+					descriptor.tokenCount.kind === "bounded" ? "bounded" : "tokenized",
 				route: descriptor.tokenCount.route,
 				httpStatus: 200,
 				elapsedMs: Date.now() - startedAt,

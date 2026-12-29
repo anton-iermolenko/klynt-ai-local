@@ -10,13 +10,18 @@ import {
 import { inferProviderOptionsTarget } from "./provider-options-types";
 import { toProviderOptionsKey } from "./utils";
 
-function makeContext(providerId: string, modelId = "local-model"): GatewayProviderContext {
+function makeContext(
+	providerId: string,
+	modelId = "local-model",
+): GatewayProviderContext {
 	return {
 		provider: {
 			id: providerId,
 			name: providerId,
 			defaultModelId: modelId,
-			models: [{ id: modelId, name: modelId, providerId, capabilities: ["text"] }],
+			models: [
+				{ id: modelId, name: modelId, providerId, capabilities: ["text"] },
+			],
 		},
 		model: {
 			id: modelId,
@@ -51,7 +56,9 @@ function makeRequest(
 describe("provider option helpers", () => {
 	it("maps known provider ids to their AI SDK options target", () => {
 		expect(inferProviderOptionsTarget("openai")).toBe("openai");
-		expect(inferProviderOptionsTarget("anthropic-compatible")).toBe("anthropic");
+		expect(inferProviderOptionsTarget("anthropic-compatible")).toBe(
+			"anthropic",
+		);
 		expect(inferProviderOptionsTarget("ollama")).toBe("ollama");
 		expect(inferProviderOptionsTarget("openai-compatible")).toBe(
 			"openai-compatible",

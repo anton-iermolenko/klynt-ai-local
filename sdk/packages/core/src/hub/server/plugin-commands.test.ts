@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HubCommandEnvelope } from "@cline/shared";
-import { setKlyntDir, setHomeDir } from "@cline/shared/storage";
+import { setHomeDir, setKlyntDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalRuntimeHost } from "../../runtime/host/local-runtime-host";
 import { splitCoreSessionConfig } from "../../runtime/host/runtime-host";
@@ -67,9 +67,6 @@ function command(
 	});
 }
 describe("hub-owned plugin commands", () => {
-;
-
-;
 	it("protects active commands from drain, replacement, and shutdown without a chat participant", async () => {
 		let release!: () => void;
 		const gate = new Promise<void>((resolve) => {

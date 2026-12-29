@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { HubUINotifyPayload } from "@cline/shared";
 import {
-	resolveKlyntDir,
 	resolveDocumentsKlyntDirectoryPath,
-	setKlyntDir,
+	resolveKlyntDir,
 	setHomeDir,
+	setKlyntDir,
 } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import corePackage from "../../../package.json";

@@ -405,10 +405,12 @@ function fileAccessRecords(messages: readonly Message[]): FileAccessRecord[] {
 	const scoped = compactedScope(messages);
 	const files = extractFileOps(scoped);
 	const access = new Map<string, FileAccessRecord>();
-	for (const record of extractFileAccess(scoped)) access.set(record.path, record);
+	for (const record of extractFileAccess(scoped))
+		access.set(record.path, record);
 	// Summary metadata carries paths without access metadata; keep it as a floor.
 	for (const path of files.readFiles) {
-		if (!access.has(path)) access.set(path, { path, lastOp: "read", ops: ["read"] });
+		if (!access.has(path))
+			access.set(path, { path, lastOp: "read", ops: ["read"] });
 	}
 	for (const path of files.modifiedFiles) {
 		const existing = access.get(path);
@@ -425,7 +427,9 @@ const FILE_ACTIVITY_RECORD_LIMIT = 5;
 
 function newestFirst(records: FileAccessRecord[]): FileAccessRecord[] {
 	return records
-		.filter((record) => typeof record.ts === "number" && Number.isFinite(record.ts))
+		.filter(
+			(record) => typeof record.ts === "number" && Number.isFinite(record.ts),
+		)
 		.sort((a, b) => (b.ts as number) - (a.ts as number));
 }
 

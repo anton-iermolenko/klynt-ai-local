@@ -178,9 +178,9 @@ describe("kept builtin provider metadata", () => {
 		expect(getGeneratedModelsForRuntimeProvider("openai-compatible")).toEqual(
 			{},
 		);
-		expect(getGeneratedModelsForRuntimeProvider("anthropic-compatible")).toEqual(
-			{},
-		);
+		expect(
+			getGeneratedModelsForRuntimeProvider("anthropic-compatible"),
+		).toEqual({});
 	});
 });
 

@@ -43,9 +43,7 @@ const CompactionRetryPromptEngineSchema = z
 
 const CompactionRetryPromptSettingsSchema = z
 	.object({
-		engines: z
-			.record(z.string(), CompactionRetryPromptEngineSchema)
-			.optional(),
+		engines: z.record(z.string(), CompactionRetryPromptEngineSchema).optional(),
 	})
 	.strip()
 	.optional()
@@ -133,10 +131,7 @@ export const GlobalSettingsSchema = z
 				notesToMerge?: number;
 			};
 			compactionRetryPrompt?: {
-				engines?: Record<
-					string,
-					{ enabled?: boolean; path?: string | null }
-				>;
+				engines?: Record<string, { enabled?: boolean; path?: string | null }>;
 			};
 			planActMode?: GlobalPlanActMode;
 			toolAutoApprove?: boolean;

@@ -1,9 +1,5 @@
 import { Agent } from "@cline/agents";
-import type {
-	AgentMessage,
-	AgentModel,
-	AgentToolContext,
-} from "@cline/shared";
+import type { AgentMessage, AgentModel, AgentToolContext } from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
 	buildRunCommandsDescription,
@@ -1274,14 +1270,6 @@ describe("default run_commands tool", () => {
 		);
 		expect(result[0].query).toContain("command truncated");
 	});
-
-;
-
-;
-
-;
-
-;
 });
 
 describe("default read_files tool", () => {

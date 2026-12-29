@@ -76,8 +76,6 @@ function todoOperations(options: TodoTaskOperationOptions) {
 }
 
 describe("Todo task operations", () => {
-;
-
 	it("pins list and create operations to the current session workspace", async () => {
 		const manager = managerMock();
 		const tool = todoOperations({

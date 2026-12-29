@@ -374,7 +374,9 @@ function describeCandidate(candidate: PluginUninstallCandidate): string {
  * Whether a plugin was installed by Klynt (under `_installed`) and can be
  * removed safely. Manually placed source files are never uninstallable.
  */
-export function isPluginUninstallable(options: PluginUninstallOptions): boolean {
+export function isPluginUninstallable(
+	options: PluginUninstallOptions,
+): boolean {
 	const pluginRoots = getPluginRoots(options);
 	const candidates = collectCandidates(pluginRoots);
 	const explicitPath = options.path?.trim();

@@ -391,7 +391,7 @@ export function usePromptInputController(input: {
 				if (!turnErrorReportedRef.current) {
 					session.appendEntry({
 						kind: "error",
-						text: String((error) instanceof Error ? (error).message : (error)),
+						text: String(error instanceof Error ? error.message : error),
 					});
 				}
 			} finally {

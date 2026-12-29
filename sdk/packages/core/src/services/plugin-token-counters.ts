@@ -5,8 +5,8 @@ import {
 	resolveLocalInferenceInputTokens,
 	TOKEN_COUNT_PLUGIN_TIMEOUT_MS,
 } from "@cline/shared";
-import { collectPluginContributions } from "../extensions/plugin/plugin-contributions";
 import { resolveAgentPluginPathsWithDiagnostics } from "../extensions/plugin/plugin-config-loader";
+import { collectPluginContributions } from "../extensions/plugin/plugin-contributions";
 
 export interface PluginTokenCounterSummary {
 	id: string;
@@ -99,58 +99,58 @@ export async function countWithPluginTokenCounter(
 		keepAlive: true,
 	});
 	try {
-	const plugins = collected.plugins.filter((plugin) =>
-		plugin.tokenCounters.some((counter) => counter.id === input.pluginId),
-	);
-	if (plugins.length === 0) {
-		throw new Error(
-			`Token counting plugin "${input.pluginId}" is not installed or not enabled. Install the plugin or choose Fixed estimate.`,
+		const plugins = collected.plugins.filter((plugin) =>
+			plugin.tokenCounters.some((counter) => counter.id === input.pluginId),
 		);
-	}
-	const plugin = plugins[0]!;
-	const counter = plugin.tokenCounters.find(
-		(candidate) => candidate.id === input.pluginId,
-	)!;
-	if (counter.engines && !counter.engines.includes(input.engine))
-		throw new Error(
-			`Token counting plugin "${counter.displayName}" does not support the ${input.engine} engine.`,
-		);
-	const result = await boundedTimeout(
-		Promise.resolve(
-			counter.count(
-				{
-					model: input.model,
-					messages: input.messages,
-					...(input.system !== undefined ? { system: input.system } : {}),
-					...(input.tools !== undefined ? { tools: input.tools } : {}),
-					engine: input.engine,
-					...(input.baseUrl ? { baseUrl: input.baseUrl } : {}),
-				},
-				{
-					cwd: input.cwd ?? input.workspacePath,
-					...(input.workspacePath
-						? { workspaceInfo: { rootPath: input.workspacePath } }
-						: {}),
-				},
+		if (plugins.length === 0) {
+			throw new Error(
+				`Token counting plugin "${input.pluginId}" is not installed or not enabled. Install the plugin or choose Fixed estimate.`,
+			);
+		}
+		const plugin = plugins[0]!;
+		const counter = plugin.tokenCounters.find(
+			(candidate) => candidate.id === input.pluginId,
+		)!;
+		if (counter.engines && !counter.engines.includes(input.engine))
+			throw new Error(
+				`Token counting plugin "${counter.displayName}" does not support the ${input.engine} engine.`,
+			);
+		const result = await boundedTimeout(
+			Promise.resolve(
+				counter.count(
+					{
+						model: input.model,
+						messages: input.messages,
+						...(input.system !== undefined ? { system: input.system } : {}),
+						...(input.tools !== undefined ? { tools: input.tools } : {}),
+						engine: input.engine,
+						...(input.baseUrl ? { baseUrl: input.baseUrl } : {}),
+					},
+					{
+						cwd: input.cwd ?? input.workspacePath,
+						...(input.workspacePath
+							? { workspaceInfo: { rootPath: input.workspacePath } }
+							: {}),
+					},
+				),
 			),
-		),
-		TOKEN_COUNT_PLUGIN_TIMEOUT_MS,
-	);
-	if (
-		!result ||
-		!Number.isSafeInteger(result.inputTokens) ||
-		result.inputTokens < 0
-	)
-		throw new Error(
-			`Token counting plugin "${counter.displayName}" returned an invalid token count.`,
+			TOKEN_COUNT_PLUGIN_TIMEOUT_MS,
 		);
-	return {
-		inputTokens: result.inputTokens,
-		exact: result.exact !== false,
-		...(result.fingerprint ? { fingerprint: result.fingerprint } : {}),
-		pluginId: counter.id,
-		pluginName: plugin.pluginName,
-	};
+		if (
+			!result ||
+			!Number.isSafeInteger(result.inputTokens) ||
+			result.inputTokens < 0
+		)
+			throw new Error(
+				`Token counting plugin "${counter.displayName}" returned an invalid token count.`,
+			);
+		return {
+			inputTokens: result.inputTokens,
+			exact: result.exact !== false,
+			...(result.fingerprint ? { fingerprint: result.fingerprint } : {}),
+			pluginId: counter.id,
+			pluginName: plugin.pluginName,
+		};
 	} finally {
 		await collected.release?.();
 	}

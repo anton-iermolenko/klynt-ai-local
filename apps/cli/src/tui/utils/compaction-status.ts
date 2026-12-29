@@ -1,6 +1,6 @@
 import {
-	classifyCompactionError,
 	type CompactionFailureClass,
+	classifyCompactionError,
 } from "@cline/core";
 import {
 	createCliLoggerAdapter,

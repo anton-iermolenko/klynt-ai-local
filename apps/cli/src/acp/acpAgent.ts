@@ -485,7 +485,6 @@ export class AcpAgent implements Agent {
 				break;
 			}
 
-
 			case "model": {
 				session.currentModelId = value;
 				if (session.sessionManager && session.activeSessionId) {
@@ -568,9 +567,6 @@ export class AcpAgent implements Agent {
 		}
 		this.sessions.clear();
 	}
-
-
-
 
 	/**
 	 * Attempt to restore authentication from persisted provider settings.

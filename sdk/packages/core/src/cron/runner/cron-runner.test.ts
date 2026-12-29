@@ -8,10 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type {
-	ChatStartSessionRequest,
-	CronOneOffSpec,
-} from "@cline/shared";
+import type { ChatStartSessionRequest, CronOneOffSpec } from "@cline/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DefaultToolNames } from "../../extensions/tools/constants";
 import type {

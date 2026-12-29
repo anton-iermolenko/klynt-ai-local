@@ -907,7 +907,7 @@ export function createContextCompactionPrepareTurn(
 			estimateMessageTokens,
 			logger: config.logger,
 		};
-		let executedStrategy = strategyLabel;
+		const executedStrategy = strategyLabel;
 		let result: CoreCompactionResult | undefined;
 		if (effectiveMode === "overflow_recovery") {
 			// The provider already rejected the request, so recovery must end
@@ -1182,9 +1182,7 @@ export function createContextCompactionPrepareTurn(
 				!!result?.messages?.length &&
 				protectsCurrentPrompt(result) &&
 				context.messages
-					.filter(
-						(message) => message.metadata?.kind === "compaction_summary",
-					)
+					.filter((message) => message.metadata?.kind === "compaction_summary")
 					.every((checkpoint) =>
 						result?.messages.some(
 							(message) =>

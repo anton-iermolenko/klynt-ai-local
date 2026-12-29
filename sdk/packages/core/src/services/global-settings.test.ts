@@ -22,7 +22,6 @@ import {
 } from "./global-settings";
 
 describe("global-settings", () => {
-;
 	it("preserves the independent draft chunk limit across unrelated settings updates", async () => {
 		const root = await mkdtemp(join(tmpdir(), "core-editor-settings-"));
 		try {

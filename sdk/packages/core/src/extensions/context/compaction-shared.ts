@@ -602,8 +602,13 @@ export function extractFileOps(
 }
 
 /** Per-file access metadata: last observation time plus every observed operation kind. */
-export function extractFileAccess(messages: MessageWithMetadata[]): FileAccessRecord[] {
-	const records = new Map<string, { ts?: number; lastOp: string; ops: Set<string> }>();
+export function extractFileAccess(
+	messages: MessageWithMetadata[],
+): FileAccessRecord[] {
+	const records = new Map<
+		string,
+		{ ts?: number; lastOp: string; ops: Set<string> }
+	>();
 	const touch = (path: string, ts: number | undefined, op: string) => {
 		if (!path || path.startsWith("klynt:")) return;
 		const existing = records.get(path);
@@ -612,7 +617,11 @@ export function extractFileAccess(messages: MessageWithMetadata[]): FileAccessRe
 			return;
 		}
 		existing.ops.add(op);
-		if (typeof ts === "number" && Number.isFinite(ts) && (existing.ts === undefined || ts >= existing.ts)) {
+		if (
+			typeof ts === "number" &&
+			Number.isFinite(ts) &&
+			(existing.ts === undefined || ts >= existing.ts)
+		) {
 			existing.ts = ts;
 			existing.lastOp = op;
 		}
@@ -806,13 +815,7 @@ export function summarizeToolActivity(
 					}
 					continue;
 				}
-				if (
-					[
-						"editor",
-						"apply_draft",
-						"create_from_draft",
-					].includes(name)
-				) {
+				if (["editor", "apply_draft", "create_from_draft"].includes(name)) {
 					const path = collectPaths(input)[0];
 					if (path) {
 						editorPathsByToolUseId.set(block.id, path);

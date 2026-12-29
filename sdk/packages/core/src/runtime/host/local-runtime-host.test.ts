@@ -22,8 +22,8 @@ import {
 } from "@cline/shared";
 import {
 	resolveChatWorkspacePath,
-	setKlyntDir,
 	setHomeDir,
+	setKlyntDir,
 } from "@cline/shared/storage";
 import { simpleGit } from "simple-git";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -295,7 +295,6 @@ describe("LocalRuntimeHost", () => {
 			sessionService: new FileSessionService(
 				join(isolatedHomeDir, "sessions-identity"),
 			),
-
 		});
 
 		expect(setDistinctId).not.toHaveBeenCalled();
@@ -602,10 +601,6 @@ describe("LocalRuntimeHost", () => {
 		});
 	});
 
-;
-
-;
-
 	it("resolves OAuth credentials before creating the agent", async () => {
 		const sessionId = "sess-oauth-bootstrap";
 		const manifest = createManifest(sessionId);
@@ -859,8 +854,6 @@ describe("LocalRuntimeHost", () => {
 		expect(session.config.reasoningEffort).toBeUndefined();
 		expect(session.config.thinkingBudgetTokens).toBeUndefined();
 	});
-
-;
 
 	it("passes app runtime capabilities into the local execution path", async () => {
 		const sessionId = "sess-local-capabilities";
@@ -7593,7 +7586,7 @@ describe("LocalRuntimeHost", () => {
 		);
 	});
 
-describe("LocalRuntimeHost releasing a session mid-run", () => {
+	describe("LocalRuntimeHost releasing a session mid-run", () => {
 		it("aborts and drains the run before shutting the sandbox down", async () => {
 			// A hub restart disposes its sessions. Tearing one down while a run is in
 			// flight used to reject shutdown ("a run is in progress") and SIGTERM the

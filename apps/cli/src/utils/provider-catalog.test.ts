@@ -8,9 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@cline/core", () => {
-
 	return {
-
 		listLocalProviders: mocks.listLocalProviders,
 	};
 });

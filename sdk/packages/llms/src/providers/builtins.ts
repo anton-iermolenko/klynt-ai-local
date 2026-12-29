@@ -17,10 +17,7 @@ import type {
 	ProviderInfo,
 	ProviderProtocol,
 } from "../catalog/types";
-import type {
-	BuiltinSpec,
-	ProviderApiLine,
-} from "./builtin-types";
+import type { BuiltinSpec, ProviderApiLine } from "./builtin-types";
 import { BUILT_IN_PROVIDER, normalizeProviderId } from "./ids";
 import { toGatewayModelCapabilities } from "./model-capabilities";
 import {
@@ -304,7 +301,10 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 			"https://github.com/iamwavecut/ninfer-all/blob/master/docs/serving.md",
 		modelsSourceUrl: "/v1/models",
 		apiKeyEnv: [],
-		defaults: { baseUrl: "http://localhost:8080/v1", timeoutMs: resolveProviderDefaultTimeoutMs(BUILT_IN_PROVIDER.NINFER_ALL) },
+		defaults: {
+			baseUrl: "http://localhost:8080/v1",
+			timeoutMs: resolveProviderDefaultTimeoutMs(BUILT_IN_PROVIDER.NINFER_ALL),
+		},
 		metadata: { apiKeyOptional: true, localInferenceEngine: "ninfer" },
 	},
 	{
@@ -317,7 +317,10 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 		docsUrl: "https://github.com/bpx03/QEngine/blob/main/docs/api.md",
 		modelsSourceUrl: "/v1/models",
 		apiKeyEnv: [],
-		defaults: { baseUrl: "http://localhost:8080/v1", timeoutMs: resolveProviderDefaultTimeoutMs(BUILT_IN_PROVIDER.QENGINE) },
+		defaults: {
+			baseUrl: "http://localhost:8080/v1",
+			timeoutMs: resolveProviderDefaultTimeoutMs(BUILT_IN_PROVIDER.QENGINE),
+		},
 		metadata: { apiKeyOptional: true, localInferenceEngine: "qengine" },
 	},
 	{
@@ -330,7 +333,12 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 		capabilities: ["tools"],
 		defaultModelId: "local-model",
 		apiKeyEnv: [],
-		defaults: { baseUrl: "http://localhost:8000/v1", timeoutMs: resolveProviderDefaultTimeoutMs(BUILT_IN_PROVIDER.OPENAI_COMPATIBLE) },
+		defaults: {
+			baseUrl: "http://localhost:8000/v1",
+			timeoutMs: resolveProviderDefaultTimeoutMs(
+				BUILT_IN_PROVIDER.OPENAI_COMPATIBLE,
+			),
+		},
 		metadata: {
 			apiKeyOptional: true,
 			localInferenceEngine: "openai-compatible",
@@ -347,7 +355,12 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 		modelsSourceUrl: "/v1/models",
 		capabilities: ["tools"],
 		apiKeyEnv: [],
-		defaults: { baseUrl: "http://localhost:8080/v1", timeoutMs: resolveProviderDefaultTimeoutMs(BUILT_IN_PROVIDER.ANTHROPIC_COMPATIBLE) },
+		defaults: {
+			baseUrl: "http://localhost:8080/v1",
+			timeoutMs: resolveProviderDefaultTimeoutMs(
+				BUILT_IN_PROVIDER.ANTHROPIC_COMPATIBLE,
+			),
+		},
 		metadata: {
 			apiKeyOptional: true,
 			localInferenceEngine: "anthropic-compatible",

@@ -21,9 +21,9 @@ export type {
 	ResolveAgentPluginPathsOptions,
 } from "./plugin/plugin-config-loader";
 export {
-	KLYNT_PLUGIN_MODE_ENV,
 	discoverPluginModulePaths,
 	getPluginDisplayName,
+	KLYNT_PLUGIN_MODE_ENV,
 	resolveAgentPluginPaths,
 	resolveAgentPluginPathsWithDiagnostics,
 	resolveAndLoadAgentPlugins,

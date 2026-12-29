@@ -229,7 +229,9 @@ export function handleEvent(event: AgentEvent, config: Config): void {
 			closeInlineStreamIfNeeded();
 			if (!event.recoverable || config.verbose) {
 				writeErr(
-					event.error instanceof Error ? event.error.message : String(event.error),
+					event.error instanceof Error
+						? event.error.message
+						: String(event.error),
 				);
 			}
 			break;

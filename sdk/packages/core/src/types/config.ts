@@ -167,7 +167,6 @@ export interface CoreCompactionSummarizerConfig {
 	maxOutputTokens?: number;
 }
 
-
 export interface CoreCompactionConfig {
 	/** Preferred full-request size after automatic or overflow compaction (legacy subtotal override). */
 	targetTokens?: number;

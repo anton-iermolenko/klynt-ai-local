@@ -424,12 +424,6 @@ describe("SessionRuntime.getExtensionRegistry", () => {
 		expect(disabledCapture.configs[0]?.tools).toEqual([]);
 	});
 
-;
-
-;
-
-;
-
 	it("merges extension-registered tools into the AgentRuntime tools for the turn", async () => {
 		const extTool: AgentTool = {
 			name: "ext-tool-a",
@@ -1308,14 +1302,9 @@ describe("SessionRuntime.run", () => {
 		} as unknown as AgentRuntime;
 
 		const capture = vi.fn();
-		const session = new SessionRuntime(
-			makeAgentConfig({
-
-			}),
-			{
-				createAgentRuntimeImpl: () => slowRuntime,
-			},
-		);
+		const session = new SessionRuntime(makeAgentConfig({}), {
+			createAgentRuntimeImpl: () => slowRuntime,
+		});
 		const first = session.run("one");
 		await Promise.resolve();
 		expect(session.canStartRun()).toBe(false);
@@ -2040,9 +2029,7 @@ describe("SessionRuntime.shutdown", () => {
 	it("rejects new runs without changing a stopped transcript", async () => {
 		const capture = vi.fn();
 		const session = new SessionRuntime(
-			makeAgentConfig({
-
-			}),
+			makeAgentConfig({}),
 			withFakeRuntime().deps,
 		);
 		await session.run("done");
@@ -2689,8 +2676,6 @@ describe("SessionRuntime.run — tracker wiring (P1 #3)", () => {
 		expect(abortCalls).toHaveLength(0);
 	});
 
-;
-
 	it("aborts on hard-threshold loop detection of identical tool calls", async () => {
 		const identical = (i: number): AgentRuntimeEvent => ({
 			type: "tool-started",
@@ -3000,10 +2985,6 @@ describe("SessionRuntime auth retry", () => {
 		};
 		return { deps, createdCount: () => created };
 	}
-
-;
-
-;
 
 	it("returns the failed result when the host cannot refresh credentials", async () => {
 		const onAuthError = vi.fn(async () => false);

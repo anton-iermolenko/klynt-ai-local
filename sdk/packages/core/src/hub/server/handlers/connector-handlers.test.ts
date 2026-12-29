@@ -296,8 +296,6 @@ describe("connector hub handlers", () => {
 			"--signing-secret": "signing-secret",
 		});
 	});
-
-;
 });
 
 describe("supervised connector hub commands", () => {

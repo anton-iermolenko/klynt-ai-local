@@ -1,3 +1,4 @@
+import { TLSSocket } from "node:tls";
 import {
 	createSessionId,
 	ensureLoopbackProxyBypass,
@@ -10,7 +11,6 @@ import {
 	resolveClineBuildEnv,
 	resolveHubCommandTimeoutMs,
 } from "@cline/shared";
-import { TLSSocket } from "node:tls";
 import { HttpProxyAgent } from "http-proxy-agent";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { getProxyForUrl } from "proxy-from-env";
@@ -132,9 +132,7 @@ function deferTlsHandoffUntilSecure(
 			function onRequestClose(): void {
 				cleanup();
 				socket.destroy();
-				reject(
-					new Error("Hub request closed before TLS handshake completed"),
-				);
+				reject(new Error("Hub request closed before TLS handshake completed"));
 			}
 			socket.once("secureConnect", onSecureConnect);
 			socket.once("error", onError);

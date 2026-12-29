@@ -229,7 +229,6 @@ export type DefaultToolName =
  * Configuration for enabling/disabling default tools
  */
 export interface DefaultToolsConfig {
-
 	/**
 	 * Enable the read_files tool
 	 * @default true

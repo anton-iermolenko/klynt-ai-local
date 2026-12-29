@@ -191,8 +191,6 @@ describe("createAgentRuntimeConfig", () => {
 		);
 	});
 
-;
-
 	it("falls back to AgentConfig.sessionId when the input has none", () => {
 		const runtimeConfig = createAgentRuntimeConfig({
 			agentConfig: makeAgentConfig({ sessionId: "sess-parent" }),
@@ -243,6 +241,4 @@ describe("createAgentRuntimeConfig", () => {
 		});
 		expect(runtimeConfig.hooks).toBeUndefined();
 	});
-
-;
 });

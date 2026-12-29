@@ -49,13 +49,18 @@ describe("model tool routing", () => {
 	});
 
 	it("returns empty config when no rules match", () => {
-		const config = resolveToolRoutingConfig("anthropic", "claude-sonnet-4-6", "act", [
-			{
-				mode: "act",
-				modelIdIncludes: ["gpt"],
-				enableTools: ["skills"],
-			},
-		]);
+		const config = resolveToolRoutingConfig(
+			"anthropic",
+			"claude-sonnet-4-6",
+			"act",
+			[
+				{
+					mode: "act",
+					modelIdIncludes: ["gpt"],
+					enableTools: ["skills"],
+				},
+			],
+		);
 
 		expect(config).toEqual({});
 	});

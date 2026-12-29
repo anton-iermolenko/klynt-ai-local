@@ -37,7 +37,6 @@ export interface ProviderAuthHandler {
 	normalizeStoredAccessToken?(accessToken: string): string;
 }
 
-
 function readExpiryFromToken(accessToken: string): number | null {
 	const payload = decodeJwtPayload(accessToken);
 	const exp = payload?.exp;
@@ -142,7 +141,6 @@ export async function loginAndSaveProviderOAuthCredentials(
 	const credentials = await handler.login({
 		settings: existing,
 		callbacks: input.callbacks,
-
 	});
 	return handler.saveCredentials({ manager, settings: existing, credentials });
 }

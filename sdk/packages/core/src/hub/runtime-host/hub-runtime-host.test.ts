@@ -1669,10 +1669,6 @@ describe("HubRuntimeHost", () => {
 		);
 	});
 
-;
-
-;
-
 	it("treats stale compaction state updates as non-error no-ops", async () => {
 		const telemetry = { capture: vi.fn() };
 		const state = createSessionCompactionState({
@@ -1688,7 +1684,6 @@ describe("HubRuntimeHost", () => {
 		const { HubRuntimeHost } = await import("./hub-runtime-host");
 		const host = new HubRuntimeHost({
 			url: "ws://127.0.0.1:25463/hub",
-
 		});
 
 		await expect(

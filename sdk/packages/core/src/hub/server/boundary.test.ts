@@ -269,10 +269,6 @@ describe("HubServerTransport boundaries", () => {
 		}
 	});
 
-;
-
-;
-
 	it("continues publishing when one listener throws", () => {
 		const transport = createTransport();
 		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -842,8 +838,6 @@ describe("HubServerTransport boundaries", () => {
 			},
 		});
 	});
-
-;
 
 	it("keeps session list and get lightweight unless snapshots are requested", async () => {
 		const readSessionMessages = vi
@@ -2016,8 +2010,6 @@ describe("HubServerTransport boundaries", () => {
 			vi.useRealTimers();
 		}
 	});
-
-;
 
 	it("cancels pending capability requests when a run is aborted", async () => {
 		const abort = vi.fn().mockResolvedValue(undefined);

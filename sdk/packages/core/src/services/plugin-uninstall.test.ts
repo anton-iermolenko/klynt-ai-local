@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setKlyntDir, setHomeDir } from "@cline/shared/storage";
+import { setHomeDir, setKlyntDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readGlobalSettings, writeGlobalSettings } from "./global-settings";
 import { uninstallPlugin } from "./plugin-uninstall";
@@ -203,7 +203,7 @@ describe("plugin uninstall service", () => {
 				expect(readGlobalSettings()).toEqual({
 					autoUpdateEnabled: true,
 					disabledPlugins: [pluginPath],
-						});
+				});
 			} finally {
 				chmodSync(pluginRoot, 0o755);
 			}

@@ -1,12 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type {
-	AgentExtensionApi,
-	AgentTool,
-	Message,
-} from "@cline/shared";
-import { setKlyntDir, setHomeDir } from "@cline/shared/storage";
+import type { AgentExtensionApi, AgentTool, Message } from "@cline/shared";
+import { setHomeDir, setKlyntDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getProcessPluginRegistry } from "../extensions/plugin/plugin-registry";
 import { writeGlobalSettings } from "./global-settings";
@@ -320,8 +316,4 @@ export default {name:'logging',manifest:{capabilities:['commands']},setup(api){a
 		});
 		expect(parsePluginCommand("ordinary text")).toBeUndefined();
 	});
-
-;
-
-;
 });

@@ -118,7 +118,13 @@ describe("ANSI degradation on dumb or unsupported terminals", () => {
 	const originalStderrIsTTY = process.stderr.isTTY;
 
 	afterEach(() => {
-		for (const key of ["TERM", "NO_COLOR", "FORCE_COLOR", "TERM_PROGRAM", "WT_SESSION"]) {
+		for (const key of [
+			"TERM",
+			"NO_COLOR",
+			"FORCE_COLOR",
+			"TERM_PROGRAM",
+			"WT_SESSION",
+		]) {
 			if (originalEnv[key] === undefined) delete process.env[key];
 			else process.env[key] = originalEnv[key];
 		}
@@ -142,7 +148,9 @@ describe("ANSI degradation on dumb or unsupported terminals", () => {
 
 	it("strips escapes from stdout when FORCE_COLOR=0", () => {
 		process.env.FORCE_COLOR = "0";
-		const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+		const writeSpy = vi
+			.spyOn(process.stdout, "write")
+			.mockImplementation(() => true);
 		writeln("\x1b[7mdeploy\x1b[0m");
 		expect(writeSpy).toHaveBeenCalledWith("deploy\n");
 	});

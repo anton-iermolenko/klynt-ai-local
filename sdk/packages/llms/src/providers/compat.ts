@@ -82,7 +82,10 @@ function resolveFactory(
 		protocol?: ProviderProtocol;
 	},
 ): GatewayProviderFactory {
-	if (transport?.client === "anthropic" || transport?.protocol === "anthropic") {
+	if (
+		transport?.client === "anthropic" ||
+		transport?.protocol === "anthropic"
+	) {
 		return createAnthropicProvider;
 	}
 	const normalized = normalizeProviderId(providerId);
@@ -597,7 +600,6 @@ class GatewayApiHandler implements ApiHandler {
 			providerConfigs: [buildGatewayConfig(this.config)],
 			fetch: this.config.fetch,
 			logger: this.config.logger ?? this.config.extensionContext?.logger,
-
 		});
 		const registration = resolveGatewayProviderRegistrationSync(this.config);
 		if (registration) {
@@ -651,7 +653,6 @@ export async function createGatewayApiHandlerAsync(
 		providerConfigs: [buildGatewayConfig(config)],
 		fetch: config.fetch,
 		logger: config.logger ?? config.extensionContext?.logger,
-
 	});
 	const registration = await resolveGatewayProviderRegistration(config);
 	if (registration) {

@@ -1,4 +1,7 @@
-import { DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS, type GatewayProviderSettings } from "@cline/shared";
+import {
+	DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
+	type GatewayProviderSettings,
+} from "@cline/shared";
 
 export { DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS };
 

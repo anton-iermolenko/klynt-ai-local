@@ -126,8 +126,4 @@ describe("plan-mode command-guard extension", () => {
 
 		expect(result).toBeUndefined();
 	});
-
-;
-
-;
 });

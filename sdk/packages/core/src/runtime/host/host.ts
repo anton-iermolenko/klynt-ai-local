@@ -1,4 +1,3 @@
-
 import type { ClineCoreOptions } from "../../cline-core/types";
 import {
 	ensureCompatibleLocalHubUrl,
@@ -179,7 +178,6 @@ export async function createRuntimeHost(
 				clientType: options.hub?.clientType,
 				displayName: options.hub?.displayName,
 				capabilities: options.capabilities,
-
 			},
 			{
 				workspaceRoot: options.hub?.workspaceRoot,
@@ -205,7 +203,6 @@ export async function createRuntimeHost(
 					clientType: options.hub?.clientType,
 					displayName: options.hub?.displayName,
 					capabilities: options.capabilities,
-
 				},
 				{
 					workspaceRoot: options.hub?.workspaceRoot,

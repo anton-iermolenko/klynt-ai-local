@@ -281,8 +281,6 @@ describe("ProviderSettingsManager", () => {
 		]);
 	});
 
-;
-
 	it("refreshes provider registrations when providers.json changes on disk", async () => {
 		const tempDir = mkdtempSync(
 			path.join(os.tmpdir(), "core-provider-settings-"),
@@ -539,7 +537,9 @@ describe("ProviderSettingsManager", () => {
 				},
 			});
 
-			expect(readStoredSettings(filePath, "openai-compatible")?.headers).toEqual({
+			expect(
+				readStoredSettings(filePath, "openai-compatible")?.headers,
+			).toEqual({
 				Authorization: "Bearer token-value",
 				"X-Custom": "plain-value",
 			});

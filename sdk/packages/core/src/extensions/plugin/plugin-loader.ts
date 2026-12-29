@@ -135,7 +135,6 @@ export async function loadAgentPluginFromPath(
 					workspaceInfo: options.workspaceInfo ?? _ctx.workspaceInfo,
 					automation: options.automation ?? _ctx.automation,
 					logger: options.logger ?? _ctx.logger,
-
 				};
 				return originalSetup.call(pluginTyped, api, ctx);
 			}

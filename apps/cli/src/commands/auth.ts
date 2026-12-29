@@ -8,6 +8,7 @@ import {
 import { Command } from "commander";
 import React from "react";
 import { disableOpenTuiGraphicsProbe } from "../tui/opentui-env";
+import { isAnsiSupported } from "../utils/ansi";
 import {
 	getPersistedProviderApiKey,
 	isOAuthProvider,
@@ -16,7 +17,6 @@ import {
 	type OAuthCredentials,
 	toProviderApiKey,
 } from "../utils/provider-auth";
-import { isAnsiSupported } from "../utils/ansi";
 import { listLocalProviders } from "../utils/provider-catalog";
 
 export {
@@ -170,7 +170,6 @@ function saveQuickAuthProviderSettings(input: {
 	}
 	input.providerSettingsManager.saveProviderSettings(nextSettings);
 }
-
 
 export function saveOAuthProviderSettings(
 	providerSettingsManager: ProviderSettingsManager,

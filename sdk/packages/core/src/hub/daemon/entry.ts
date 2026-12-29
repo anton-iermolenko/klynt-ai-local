@@ -278,9 +278,7 @@ async function main(): Promise<void> {
 					? resolveProductionHubOwnerContext()
 					: resolveSharedHubOwnerContext(),
 
-			runtimeHandlers: createLocalHubScheduleRuntimeHandlers({
-
-			}),
+			runtimeHandlers: createLocalHubScheduleRuntimeHandlers({}),
 			cronOptions: { workspaceRoot: options.cwd },
 		});
 	} catch (error) {

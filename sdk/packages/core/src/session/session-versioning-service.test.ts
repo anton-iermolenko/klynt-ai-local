@@ -8,9 +8,7 @@ import {
 	type SessionCompactionState,
 } from "./models/session-compaction";
 import { createCoreSessionSnapshot } from "./session-snapshot";
-import {
-	SessionVersioningService,
-} from "./session-versioning-service";
+import { SessionVersioningService } from "./session-versioning-service";
 
 function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
 	return {
@@ -410,10 +408,6 @@ describe("SessionVersioningService", () => {
 		expect(rollback).toHaveBeenCalledOnce();
 		expect(commit).not.toHaveBeenCalled();
 	});
-
-;
-
-;
 });
 
 describe("checkpoint restore compaction inheritance", () => {

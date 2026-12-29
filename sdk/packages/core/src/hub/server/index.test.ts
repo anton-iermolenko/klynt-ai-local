@@ -8,10 +8,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-	resolveKlyntDir,
 	resolveDocumentsKlyntDirectoryPath,
-	setKlyntDir,
+	resolveKlyntDir,
 	setHomeDir,
+	setKlyntDir,
 } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";

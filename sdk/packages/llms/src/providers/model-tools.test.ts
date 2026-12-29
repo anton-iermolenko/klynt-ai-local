@@ -38,9 +38,9 @@ describe("supportsModelTool", () => {
 				false,
 			);
 		}
-		expect(
-			supportsModelTool({ providerId: "anthropic" }, "web_search"),
-		).toBe(false);
+		expect(supportsModelTool({ providerId: "anthropic" }, "web_search")).toBe(
+			false,
+		);
 	});
 
 	it("resolves custom provider support from manifest metadata", () => {

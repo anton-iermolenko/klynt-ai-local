@@ -68,17 +68,17 @@ describe("isProviderConfigured", () => {
 	});
 });
 
-
 describe("resolveCliProvider", () => {
-	it.each(["litellm", "github-copilot", "vscode-lm"])(
-		"ignores saved config for removed provider %s",
-		(raw) => {
-			expect(resolveCliProvider(raw)).toEqual({
-				provider: "openai-compatible",
-				removedProvider: raw,
-			});
-		},
-	);
+	it.each([
+		"litellm",
+		"github-copilot",
+		"vscode-lm",
+	])("ignores saved config for removed provider %s", (raw) => {
+		expect(resolveCliProvider(raw)).toEqual({
+			provider: "openai-compatible",
+			removedProvider: raw,
+		});
+	});
 
 	it("normalizes kept aliases without a removal notice", () => {
 		expect(resolveCliProvider("openai")).toEqual({

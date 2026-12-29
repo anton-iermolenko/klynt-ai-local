@@ -13,11 +13,11 @@ import {
 	getPersistedProviderApiKey,
 	isOAuthProvider,
 } from "../commands/auth";
-import { resolveCliProvider } from "../utils/provider-auth";
-import { writeWarn } from "../utils/output";
 import type { CliLoggerAdapter } from "../logging/adapter";
 import { resolveSystemPrompt } from "../runtime/prompt";
 import { resolveWorkspaceRoot } from "../utils/helpers";
+import { writeWarn } from "../utils/output";
+import { resolveCliProvider } from "../utils/provider-auth";
 import {
 	parseLocalRowMetadata,
 	parseRowMetadata,

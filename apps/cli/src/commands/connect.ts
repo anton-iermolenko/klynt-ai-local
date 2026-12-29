@@ -10,8 +10,8 @@ import {
 	setStartingConnectorInstance,
 } from "@cline/shared";
 import {
-	KLYNT_CONNECTOR_DETACHED_CHILD_ENV,
 	CONNECT_ALREADY_RUNNING_EXIT_CODE,
+	KLYNT_CONNECTOR_DETACHED_CHILD_ENV,
 } from "../connectors/common";
 import { getConnector, listConnectors } from "../connectors/registry";
 import type {

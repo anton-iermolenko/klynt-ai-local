@@ -213,7 +213,9 @@ describe("Compaction (Non-Thinking) profile", () => {
 		expect(compact).toHaveBeenCalledTimes(1);
 		const requestBudget = compact.mock.calls[0][0].budget.request;
 		expect(requestBudget.summaryTokens).toBe(7_500);
-		expect(requestBudget.targetTokens - requestBudget.overheadTokens).toBe(37_500);
+		expect(requestBudget.targetTokens - requestBudget.overheadTokens).toBe(
+			37_500,
+		);
 		expect(compact.mock.calls[0][0].budget.messages.targetTokens).toBe(37_500);
 		expect(active.localInference?.compaction).toBeUndefined();
 	});

@@ -63,6 +63,4 @@ export type {
 	ProviderCapability,
 	ProviderId,
 } from "./providers.browser";
-export {
-	normalizeProviderId,
-} from "./providers.browser";
+export { normalizeProviderId } from "./providers.browser";

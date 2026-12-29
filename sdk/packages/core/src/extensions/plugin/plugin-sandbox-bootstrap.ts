@@ -125,7 +125,6 @@ interface PluginSetupCtx {
 	};
 }
 
-
 interface PluginModule {
 	name: string;
 	manifest: PluginManifest;
@@ -517,7 +516,6 @@ function createPluginLogger(
 	};
 }
 
-
 function makeId(pluginId: string, prefix: string): string {
 	const key = `${pluginId}:${prefix}`;
 	const next = (contributionCounters.get(key) ?? 0) + 1;
@@ -693,11 +691,14 @@ async function loadPluginDescriptor(args: {
 					id,
 					name: plugin?.name ?? args.pluginId,
 					displayName:
-						typeof counter.displayName === "string" && counter.displayName.trim()
+						typeof counter.displayName === "string" &&
+						counter.displayName.trim()
 							? counter.displayName.trim()
 							: counter.id,
 					engines: Array.isArray(counter.engines)
-						? counter.engines.filter((engine): engine is string => typeof engine === "string")
+						? counter.engines.filter(
+								(engine): engine is string => typeof engine === "string",
+							)
 						: undefined,
 				});
 			},

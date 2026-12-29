@@ -352,8 +352,6 @@ describe("ClineCore", () => {
 		expect(dispose).toHaveBeenCalledTimes(1);
 	});
 
-;
-
 	it("merges instance and per-start runtime capabilities", async () => {
 		const host = {
 			runtimeAddress: undefined,
@@ -459,10 +457,6 @@ describe("ClineCore", () => {
 		);
 		expect(startInput.localRuntime?.onTeamRestored).toBe(onTeamRestored);
 	});
-
-;
-
-;
 
 	it("hydrates list rows through the core API", async () => {
 		const host = {

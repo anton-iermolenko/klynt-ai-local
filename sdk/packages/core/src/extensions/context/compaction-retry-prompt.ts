@@ -162,7 +162,11 @@ export function parseCompactionRetryPromptSections(text: string): {
 
 function readPromptFile(path: string):
 	| { ok: true; text: string; bytes: number; modifiedMs: number }
-	| { ok: false; reason: CompactionRetryPromptFallbackReason; modifiedMs?: number } {
+	| {
+			ok: false;
+			reason: CompactionRetryPromptFallbackReason;
+			modifiedMs?: number;
+	  } {
 	let stat: ReturnType<typeof statSync>;
 	try {
 		stat = statSync(path);
@@ -211,9 +215,7 @@ export function getCompactionRetryPromptState(
 			enabled,
 			path,
 			exists: file.reason !== "missing",
-			...(file.modifiedMs !== undefined
-				? { modifiedMs: file.modifiedMs }
-				: {}),
+			...(file.modifiedMs !== undefined ? { modifiedMs: file.modifiedMs } : {}),
 			source: "builtin",
 			fallbackReason: file.reason,
 			usingBuiltin: true,
@@ -267,12 +269,15 @@ export function resolveCompactionRetryPrompt(
 	}
 	const file = readPromptFile(state.path);
 	if (!file.ok) {
-		options.logger?.log("Compaction retry prompt file unavailable; using built-in prompt", {
-			severity: "warn",
-			engine: state.engine,
-			reason: file.reason,
-			path: redactHomePath(state.path),
-		});
+		options.logger?.log(
+			"Compaction retry prompt file unavailable; using built-in prompt",
+			{
+				severity: "warn",
+				engine: state.engine,
+				reason: file.reason,
+				path: redactHomePath(state.path),
+			},
+		);
 		return {
 			engine: state.engine,
 			enabled: true,
@@ -393,9 +398,11 @@ export function seedCompactionRetryPromptIfMissing(
 	return { path, created: true };
 }
 
-export function resetCompactionRetryPrompt(
-	engineOrProviderId: string,
-): { path: string; bytes: number; hashPrefix: string } {
+export function resetCompactionRetryPrompt(engineOrProviderId: string): {
+	path: string;
+	bytes: number;
+	hashPrefix: string;
+} {
 	const { path } = resolveCompactionRetryPromptPath(engineOrProviderId);
 	writePromptFileAtomic(path, COMPACTION_RETRY_PROMPT_SEED);
 	return {
@@ -450,9 +457,7 @@ export function deleteCompactionRetryPrompt(
 export function prepareCompactionRetryPromptForEdit(
 	engineOrProviderId: string,
 ): { path: string; created: boolean; engine: string } {
-	const { engine, path } = resolveCompactionRetryPromptPath(
-		engineOrProviderId,
-	);
+	const { engine, path } = resolveCompactionRetryPromptPath(engineOrProviderId);
 	const { created } = seedCompactionRetryPromptIfMissing(engine);
 	return { path, created, engine };
 }

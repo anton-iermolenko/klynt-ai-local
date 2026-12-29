@@ -156,7 +156,6 @@ async function* streamChunks(chunks: FakeChunk[]): AsyncGenerator<FakeChunk> {
 const estimateJsonTokens = (message: LlmsProviders.Message): number =>
 	JSON.stringify(message).length;
 
-
 /** Multi-turn transcript with prunable tool output for basic-compaction tests. */
 function overflowRecoveryTranscript(): MessageWithMetadata[] {
 	return [
@@ -348,12 +347,6 @@ describe("resolveEffectiveMaxInputTokens", () => {
 	});
 });
 
-
-
-
-
-
-
 describe("createContextCompactionPrepareTurn", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -500,18 +493,6 @@ describe("createContextCompactionPrepareTurn", () => {
 		);
 	});
 
-
-
-
-
-
-
-
-
-
-
-
-
 	it("keeps the protected latest prompt verbatim when compacting a shallow task", async () => {
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "openrouter",
@@ -535,26 +516,28 @@ describe("createContextCompactionPrepareTurn", () => {
 			{ role: "user", content: "Continue" },
 		];
 
-		await expect(prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages,
-			apiMessages: messages,
-			model: {
-				id: "minimax/minimax-m3",
-				provider: "openrouter",
-				info: {
+		await expect(
+			prepareTurn?.({
+				agentId: "agent-1",
+				conversationId: "conv-1",
+				parentAgentId: null,
+				iteration: 1,
+				abortSignal: new AbortController().signal,
+				systemPrompt: "You are helpful.",
+				tools: [],
+				messages,
+				apiMessages: messages,
+				model: {
 					id: "minimax/minimax-m3",
-					maxInputTokens: 1_000,
-					maxTokens: 950,
+					provider: "openrouter",
+					info: {
+						id: "minimax/minimax-m3",
+						maxInputTokens: 1_000,
+						maxTokens: 950,
+					},
 				},
-			},
-		})).rejects.toThrow("nothing reducible but the request exceeds the trigger");
+			}),
+		).rejects.toThrow("nothing reducible but the request exceeds the trigger");
 	});
 
 	describe("provider-reported input tokens", () => {
@@ -671,7 +654,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			).resolves.toBeUndefined();
 		});
 	});
-
 
 	it("resolves the summarizer output budget from explicit config, else the default clamped by model metadata", () => {
 		// An explicit value is user/product intent and wins as-is (the gateway
@@ -800,33 +782,35 @@ describe("createContextCompactionPrepareTurn", () => {
 			logger,
 		});
 
-		await expect(prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: [
-				{ role: "user", content: "Old turn" },
-				{ role: "assistant", content: "Old answer".repeat(200) },
-				{ role: "user", content: "Latest turn" },
-				{ role: "assistant", content: "Latest answer" },
-			],
-			apiMessages: [
-				{ role: "user", content: "Old turn" },
-				{ role: "assistant", content: "Old answer".repeat(200) },
-				{ role: "user", content: "Latest turn" },
-				{ role: "assistant", content: "Latest answer" },
-			],
-			model: {
-				id: "local-reasoner",
-				provider: "openai",
-				info: { id: "local-reasoner", maxInputTokens: 200 },
-			},
-			emitStatusNotice,
-		})).rejects.toThrow("Original context was preserved");
+		await expect(
+			prepareTurn?.({
+				agentId: "agent-1",
+				conversationId: "conv-1",
+				parentAgentId: null,
+				iteration: 1,
+				abortSignal: new AbortController().signal,
+				systemPrompt: "You are helpful.",
+				tools: [],
+				messages: [
+					{ role: "user", content: "Old turn" },
+					{ role: "assistant", content: "Old answer".repeat(200) },
+					{ role: "user", content: "Latest turn" },
+					{ role: "assistant", content: "Latest answer" },
+				],
+				apiMessages: [
+					{ role: "user", content: "Old turn" },
+					{ role: "assistant", content: "Old answer".repeat(200) },
+					{ role: "user", content: "Latest turn" },
+					{ role: "assistant", content: "Latest answer" },
+				],
+				model: {
+					id: "local-reasoner",
+					provider: "openai",
+					info: { id: "local-reasoner", maxInputTokens: 200 },
+				},
+				emitStatusNotice,
+			}),
+		).rejects.toThrow("Original context was preserved");
 
 		expect(logger.log).toHaveBeenCalledWith(
 			"Skipped agentic compaction: summarizer returned no summary text",
@@ -1137,22 +1121,24 @@ describe("createContextCompactionPrepareTurn", () => {
 			logger: { debug: vi.fn(), log },
 		});
 
-		await expect(prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages,
-			apiMessages: messages,
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				info: { id: "mock-model", maxInputTokens: 2000 },
-			},
-		})).rejects.toThrow("summary compaction failed");
+		await expect(
+			prepareTurn?.({
+				agentId: "agent-1",
+				conversationId: "conv-1",
+				parentAgentId: null,
+				iteration: 1,
+				abortSignal: new AbortController().signal,
+				systemPrompt: "You are helpful.",
+				tools: [],
+				messages,
+				apiMessages: messages,
+				model: {
+					id: "mock-model",
+					provider: "anthropic",
+					info: { id: "mock-model", maxInputTokens: 2000 },
+				},
+			}),
+		).rejects.toThrow("summary compaction failed");
 	});
 
 	it("does not run the summarizer or basic compaction when already cancelled", async () => {
@@ -1747,8 +1733,6 @@ describe("createContextCompactionPrepareTurn", () => {
 		);
 	});
 
-
-
 	it("hands an overflow retry to the agentic method when the custom compactor declines", async () => {
 		createHandlerMock.mockReturnValue({
 			createMessage: () =>
@@ -1813,34 +1797,35 @@ describe("createContextCompactionPrepareTurn", () => {
 			logger: undefined,
 		});
 
-		await expect(prepareTurn?.({
-			agentId: "agent-1",
-			conversationId: "conv-1",
-			parentAgentId: null,
-			iteration: 1,
-			abortSignal: new AbortController().signal,
-			emitStatusNotice,
-			overflowRecovery: true,
-			systemPrompt: "You are helpful.",
-			tools: [],
-			messages: overflowRecoveryTranscript(),
-			apiMessages: overflowRecoveryTranscript(),
-			model: {
-				id: "mock-model",
-				provider: "anthropic",
-				// Large window: the estimate-based trigger would not fire, yet
-				// the provider said otherwise — recovery compacts anyway.
-				info: { id: "mock-model", maxInputTokens: 1_000_000 },
-			},
-		})).rejects.toThrow("no usable summary within the request budget");
+		await expect(
+			prepareTurn?.({
+				agentId: "agent-1",
+				conversationId: "conv-1",
+				parentAgentId: null,
+				iteration: 1,
+				abortSignal: new AbortController().signal,
+				emitStatusNotice,
+				overflowRecovery: true,
+				systemPrompt: "You are helpful.",
+				tools: [],
+				messages: overflowRecoveryTranscript(),
+				apiMessages: overflowRecoveryTranscript(),
+				model: {
+					id: "mock-model",
+					provider: "anthropic",
+					// Large window: the estimate-based trigger would not fire, yet
+					// the provider said otherwise — recovery compacts anyway.
+					info: { id: "mock-model", maxInputTokens: 1_000_000 },
+				},
+			}),
+		).rejects.toThrow("no usable summary within the request budget");
 
 		expect(createHandlerMock).toHaveBeenCalledTimes(1);
 	});
 
 	it("fails overflow recovery when there is nothing reducible", async () => {
 		createHandlerMock.mockReturnValue({
-			createMessage: () =>
-				streamChunks([{ type: "done", success: true }]),
+			createMessage: () => streamChunks([{ type: "done", success: true }]),
 		});
 		const prepareTurn = createContextCompactionPrepareTurn({
 			providerId: "anthropic",
@@ -2678,9 +2663,6 @@ describe("createContextCompactionPrepareTurn", () => {
 			{ role: "user", content: "Compacted manually" },
 		]);
 	});
-
-
-
 
 	it("projects existing sidecar state without a compact fn (manual /compact with auto-compaction disabled)", async () => {
 		const originalMessages: LlmsProviders.Message[] = [

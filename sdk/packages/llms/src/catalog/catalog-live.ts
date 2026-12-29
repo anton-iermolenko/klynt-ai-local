@@ -1,3 +1,4 @@
+import { isLocalHostingProvider } from "@cline/shared";
 import {
 	builtinProviderSupportsModelOperation,
 	normalizeBuiltinModelOperationModalities,
@@ -8,7 +9,6 @@ import {
 	MODELS_DEV_CURRENT_BUILTIN_PROVIDER_KEYS,
 	resolveGeneratedProviderIdForModelsDevKey,
 } from "../providers/provider-keys";
-import { isLocalHostingProvider } from "@cline/shared";
 import {
 	resolveCatalogModelOperation,
 	resolveCatalogModelOperationModes,

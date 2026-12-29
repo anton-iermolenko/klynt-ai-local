@@ -540,7 +540,10 @@ describe("createGatewayApiHandler.createMessage", () => {
 
 		expect(providerFetch).toHaveBeenCalledWith(
 			"https://example.openai.azure.com/openai/deployments/gpt-4.1/chat/completions",
-			expect.objectContaining({ method: "POST", signal: expect.any(AbortSignal) }),
+			expect.objectContaining({
+				method: "POST",
+				signal: expect.any(AbortSignal),
+			}),
 		);
 	});
 });

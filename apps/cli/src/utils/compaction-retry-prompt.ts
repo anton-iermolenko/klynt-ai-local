@@ -14,7 +14,9 @@ export function editCompactionRetryPromptInCli(engine: string): string {
 	}
 	const result = spawnSync(editor, [path], { stdio: "inherit", shell: false });
 	if (result.error) {
-		throw new Error(`Could not open editor for ${path}: ${result.error.message}`);
+		throw new Error(
+			`Could not open editor for ${path}: ${result.error.message}`,
+		);
 	}
 	if (typeof result.status === "number" && result.status !== 0) {
 		throw new Error(`Editor exited with status ${result.status} for ${path}`);

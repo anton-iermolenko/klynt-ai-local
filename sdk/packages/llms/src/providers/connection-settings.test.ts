@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createGateway } from "./gateway";
 import { resolveProviderRequestTimeoutMs, withResponseTimeout } from "./http";
 
-async function captureRequestHeaders(providerId: "openai-compatible" | "anthropic-compatible"): Promise<Headers> {
+async function captureRequestHeaders(
+	providerId: "openai-compatible" | "anthropic-compatible",
+): Promise<Headers> {
 	let captured: Headers | undefined;
 	const fetchStub = (async (_input: RequestInfo | URL, init?: RequestInit) => {
 		captured = new Headers(init?.headers);
@@ -61,10 +63,14 @@ describe("provider connection settings", () => {
 	it("aborts a request when response headers do not arrive before the timeout", async () => {
 		const baseFetch = ((_input: RequestInfo | URL, init?: RequestInit) =>
 			new Promise<Response>((_resolve, reject) => {
-				init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+				init?.signal?.addEventListener("abort", () =>
+					reject(init.signal?.reason),
+				);
 			})) as typeof fetch;
 		const wrapped = withResponseTimeout(baseFetch, 15);
-		await expect(wrapped("http://fixture.local/v1/chat/completions")).rejects.toThrow("timed out");
+		await expect(
+			wrapped("http://fixture.local/v1/chat/completions"),
+		).rejects.toThrow("timed out");
 	});
 
 	it("clears the timer once response headers arrive", async () => {

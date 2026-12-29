@@ -22,8 +22,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "@microsoft/tui-test";
 import {
-	KLYNT_BIN,
 	EXIT_CODE_SUCCESS,
+	KLYNT_BIN,
 	TERMINAL_WIDE,
 } from "../helpers/constants.js";
 import { clineEnv } from "../helpers/env.js";

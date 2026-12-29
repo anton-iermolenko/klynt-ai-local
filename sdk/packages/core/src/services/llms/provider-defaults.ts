@@ -365,9 +365,7 @@ async function fetchLiveModelsCatalog(
 	const fetchWithTimeout = Object.assign(
 		(...args: Parameters<typeof fetch>) => {
 			const [input, init] = args;
-			const timeout = AbortSignal.timeout(
-				MODELS_CATALOG_REQUEST_TIMEOUT_MS,
-			);
+			const timeout = AbortSignal.timeout(MODELS_CATALOG_REQUEST_TIMEOUT_MS);
 			const signal = init?.signal
 				? AbortSignal.any([init.signal, timeout])
 				: timeout;

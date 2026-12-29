@@ -64,4 +64,3 @@ export function resolveOAuthWaitKeyAction(
 	if (!isAnyKeyDismiss(key)) return "ignore";
 	return allowApiKeyFallback && key.name === "k" ? "use_api_key" : "cancel";
 }
-

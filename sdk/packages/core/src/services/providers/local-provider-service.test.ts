@@ -10,9 +10,7 @@ import {
 	idSlug,
 	resetClineRecommendedModelsCacheForTests,
 } from "../llms/cline-recommended-models";
-import {
-	clearLiveModelsCatalogCache,
-} from "../llms/provider-defaults";
+import { clearLiveModelsCatalogCache } from "../llms/provider-defaults";
 import { ProviderSettingsManager } from "../storage/provider-settings-manager";
 import * as LocalProviderRegistry from "./local-provider-registry";
 import {
@@ -74,7 +72,9 @@ afterEach(() => {
 });
 
 describe("live provider model loading", () => {
-	it.each([])("uses only endpoint discovery for %s", async (providerId, endpoint) => {
+	it.each(
+		[],
+	)("uses only endpoint discovery for %s", async (providerId, endpoint) => {
 		const fetchMock = vi.fn(async () =>
 			Response.json({ data: [{ id: "deployment-model" }] }),
 		);
@@ -91,8 +91,6 @@ describe("live provider model loading", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.any(Object));
 	});
-
-
 
 	it("keeps explicit model overrides above live metadata", async () => {
 		LlmsModels.registerModel("opencode", "live-model", {
@@ -304,7 +302,6 @@ describe("models registry parsing", () => {
 		);
 		expect(models["image-gen"]?.capabilities).not.toContain("tools");
 	});
-
 
 	it("skips malformed provider entries while preserving valid providers", () => {
 		expect(
@@ -778,10 +775,6 @@ describe("addLocalProvider – model ID parsing via modelsSourceUrl", () => {
 		expect(models.map((m) => m.id).sort()).toEqual(["llama3.1", "qwen3:8b"]);
 	});
 
-
-
-
-
 	it("parses a { models: { id1: {}, id2: {} } } object-keyed payload", async () => {
 		vi.stubGlobal(
 			"fetch",
@@ -1215,7 +1208,6 @@ describe("addLocalProvider – capabilities", () => {
 		expect(models[0].supportsVision).toBeFalsy();
 		expect(models[0].supportsReasoning).toBeFalsy();
 	});
-
 });
 
 describe("audio transcription", () => {
@@ -1278,8 +1270,9 @@ describe("audio transcription", () => {
 		).toBe(false);
 	});
 
-
-	it.each([])("offers and saves streaming transcription for %s", async (providerId, modelId) => {
+	it.each(
+		[],
+	)("offers and saves streaming transcription for %s", async (providerId, modelId) => {
 		manager.saveProviderSettings(
 			{ provider: providerId, apiKey: "audio-key" },
 			{ setLastUsed: false },
@@ -1296,7 +1289,6 @@ describe("audio transcription", () => {
 			modelId,
 		});
 	});
-
 
 	it.each([
 		["groq", "realtime-whisper"],
@@ -1334,7 +1326,6 @@ describe("audio transcription", () => {
 		);
 		expect(manager.getVoiceInputSettings()).toBeUndefined();
 	});
-
 });
 
 // ===========================================================================
@@ -1387,7 +1378,6 @@ describe("authoritative voice model validation", () => {
 	});
 	afterEach(() => cleanup());
 
-
 	it.each([
 		"transcribe-chat",
 		"multimodal-live",
@@ -1414,9 +1404,6 @@ describe("authoritative voice model validation", () => {
 		expect(transcribe).not.toHaveBeenCalled();
 		expect(stream).not.toHaveBeenCalled();
 	});
-
-
-
 
 	it("does not advertise voice models for providers without a transcription transport", async () => {
 		LlmsModels.registerModel("anthropic", "transcribe", {
@@ -1750,7 +1737,6 @@ describe("saveLocalProviderSettings", () => {
 	});
 
 	afterEach(() => cleanup());
-
 
 	it("disabling a provider removes it from settings", async () => {
 		manager.setVoiceInputSettings({
@@ -2120,7 +2106,6 @@ describe("listLocalProviders", () => {
 
 	afterEach(() => cleanup());
 
-
 	it("declares user-added endpoints keyless-capable", async () => {
 		await addLocalProvider(manager, {
 			providerId: "keyless-endpoint",
@@ -2158,10 +2143,6 @@ describe("listLocalProviders", () => {
 		expect(ids).toContain("list-provider-b");
 	});
 
-
-
-
-
 	it("marks enabled providers correctly", async () => {
 		await addLocalProvider(manager, {
 			providerId: "enabled-check-provider",
@@ -2174,7 +2155,6 @@ describe("listLocalProviders", () => {
 		const p = providers.find((x) => x.id === "enabled-check-provider");
 		expect(p?.enabled).toBe(true);
 	});
-
 
 	it("marks alias providers enabled without copying shared OAuth credentials", async () => {
 		manager.saveProviderSettings(
@@ -2196,9 +2176,6 @@ describe("listLocalProviders", () => {
 		});
 		expect(state.providers["cline-pass"]?.tokenSource).toBe("oauth");
 	});
-
-
-
 
 	it("exposes model count", async () => {
 		await addLocalProvider(manager, {
@@ -2248,9 +2225,6 @@ describe("listLocalProviders", () => {
 			openai?.modelList?.some((model) => model.id === "gpt-5.3-codex"),
 		).toBe(true);
 	});
-
-
-
 });
 
 // ===========================================================================
@@ -2258,9 +2232,6 @@ describe("listLocalProviders", () => {
 // ===========================================================================
 
 describe("normalizeOAuthProvider", () => {
-
-
-
 	it("throws for unsupported providers", () => {
 		expect(() => normalizeOAuthProvider("anthropic")).toThrow(
 			"does not support OAuth login",

@@ -152,10 +152,7 @@ interface TeamProgressThrottle {
 	timer?: ReturnType<typeof setTimeout>;
 	pending?: () => void;
 }
-const teamProgressThrottle = new WeakMap<
-	object,
-	TeamProgressThrottle
->();
+const teamProgressThrottle = new WeakMap<object, TeamProgressThrottle>();
 
 export function emitTeamProgress(
 	session: ActiveSession,

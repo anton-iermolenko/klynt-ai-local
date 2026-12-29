@@ -7,7 +7,6 @@ import {
 	relative,
 	resolve,
 } from "node:path";
-import { ENGINE_DESCRIPTORS } from "@cline/shared";
 import {
 	type BuiltinToolAvailabilityContext,
 	type CoreSettingsItem,
@@ -33,6 +32,7 @@ import {
 	type WorkflowConfig,
 } from "@cline/core";
 import {
+	ENGINE_DESCRIPTORS,
 	isMcpTimeoutConfigured,
 	resolveMcpTimeoutSeconds,
 } from "@cline/shared";
@@ -587,24 +587,26 @@ export async function loadInteractiveConfigData(input: {
 	const existsLocallyOrComesFromHub = (item: InteractiveConfigItem) =>
 		item.agentPlugin === true || existsSync(item.path);
 
-	const engine: InteractiveConfigItem[] = ENGINE_DESCRIPTORS.map((descriptor) => {
-		const state = getCompactionRetryPromptState(descriptor.engine);
-		const stateLabel = !state.enabled
-			? "override off"
-			: state.usingBuiltin
-				? `using built-in (${state.fallbackReason ?? "fallback"})`
-				: `custom override (${state.bytes ?? 0} bytes)`;
-		return {
-			id: `retryPrompt:${state.engine}`,
-			name: `Compaction retry prompt · ${descriptor.engine}`,
-			path: state.path,
-			enabled: state.enabled,
-			kind: "retryPrompt" as const,
-			source: "global" as const,
-			toggleable: true,
-			description: `${stateLabel} · Space toggle · e Edit · r Reset`,
-		};
-	});
+	const engine: InteractiveConfigItem[] = ENGINE_DESCRIPTORS.map(
+		(descriptor) => {
+			const state = getCompactionRetryPromptState(descriptor.engine);
+			const stateLabel = !state.enabled
+				? "override off"
+				: state.usingBuiltin
+					? `using built-in (${state.fallbackReason ?? "fallback"})`
+					: `custom override (${state.bytes ?? 0} bytes)`;
+			return {
+				id: `retryPrompt:${state.engine}`,
+				name: `Compaction retry prompt · ${descriptor.engine}`,
+				path: state.path,
+				enabled: state.enabled,
+				kind: "retryPrompt" as const,
+				source: "global" as const,
+				toggleable: true,
+				description: `${stateLabel} · Space toggle · e Edit · r Reset`,
+			};
+		},
+	);
 
 	return {
 		workflows: toSorted(workflows.filter(existsLocallyOrComesFromHub)),

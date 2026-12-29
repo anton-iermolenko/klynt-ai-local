@@ -4,6 +4,7 @@
  * Core contracts, shared state utilities, and Node runtime services.
  */
 
+export { Agent, createAgentRuntime } from "@cline/agents";
 export * as Llms from "@cline/llms";
 // Shared contracts and path helpers re-exported for app consumers.
 export type {
@@ -79,8 +80,6 @@ export {
 	createOAuthClientCallbacks,
 	type OAuthClientCallbacksOptions,
 } from "./auth/client";
-
-
 export {
 	formatProviderOAuthApiKey,
 	getPersistedProviderApiKey,
@@ -163,11 +162,11 @@ export type {
 export {
 	AGENT_PLUGINS_V1_MANIFEST_SCHEMA,
 	AGENT_PLUGINS_V1_MCP_SCHEMA,
-	KLYNT_PLUGIN_BOOTSTRAP_PATH_ENV,
 	discoverPluginModulePaths,
 	formatSessionPluginIssue,
 	getPluginDisplayName,
 	getProcessPluginRegistry,
+	KLYNT_PLUGIN_BOOTSTRAP_PATH_ENV,
 	loadAgentPluginFromPath,
 	loadAgentPluginPackages,
 	loadAgentPluginsFromPaths,
@@ -181,6 +180,8 @@ export {
 	resolvePluginConfigSearchPaths,
 	resolvePluginSkillDirectoriesFromPaths,
 } from "./extensions";
+export type { ConnectorsRequest } from "./extensions/composio/composio-meta-tools";
+export { resolveComposioConnectionStatePath } from "./extensions/composio/composio-tools-extension";
 export type {
 	AvailableRuntimeCommand,
 	CreateInstructionWatcherOptions,
@@ -221,6 +222,50 @@ export {
 	UnifiedConfigFileWatcher,
 	WORKFLOWS_CONFIG_DIRECTORY_NAME,
 } from "./extensions/config";
+export {
+	createCompactionStateAwarePrepareTurn,
+	createContextCompactionPrepareTurn,
+} from "./extensions/context/compaction";
+export {
+	COMPACTION_FAILURE_FALLBACK_MESSAGE,
+	type CompactionFailureClass,
+	type CompactionFailureInfo,
+	type CompactionFailureOptions,
+	classifyCompactionError,
+	hasReducibleCompactionHistory,
+	isTransientCompactionFailure,
+	redactCompactionDetail,
+} from "./extensions/context/compaction-failure";
+export type {
+	CompactionRetryPromptFallbackReason,
+	CompactionRetryPromptState,
+	ResolvedCompactionRetryPrompt,
+} from "./extensions/context/compaction-retry-prompt";
+export {
+	BUILTIN_COMPACTION_EMPTY_SUMMARY_INSTRUCTION,
+	BUILTIN_COMPACTION_HARD_LIMIT_SENTENCE,
+	BUILTIN_COMPACTION_OVER_BUDGET_TEMPLATE,
+	buildCompactionRetryPromptText,
+	COMPACTION_RETRY_PROMPT_EMPTY_SUMMARY_HEADING,
+	COMPACTION_RETRY_PROMPT_MAX_BYTES,
+	COMPACTION_RETRY_PROMPT_OVER_BUDGET_HEADING,
+	COMPACTION_RETRY_PROMPT_SEED,
+	canonicalRetryPromptEngine,
+	defaultCompactionRetryPromptPath,
+	deleteCompactionRetryPrompt,
+	expandCompactionRetryPromptTemplate,
+	getCompactionRetryPromptState,
+	logCompactionRetryPromptUse,
+	parseCompactionRetryPromptSections,
+	prepareCompactionRetryPromptForEdit,
+	redactHomePath,
+	resetCompactionRetryPrompt,
+	resolveCompactionRetryPrompt,
+	resolveCompactionRetryPromptPath,
+	seedCompactionRetryPromptIfMissing,
+	setCompactionRetryPromptEnabled,
+} from "./extensions/context/compaction-retry-prompt";
+export { summarizeConversation } from "./extensions/context/summarize-conversation";
 export {
 	type AuthorizeMcpServerOAuthOptions,
 	type AuthorizeMcpServerOAuthResult,
@@ -304,6 +349,78 @@ export {
 	updateMcpSettingsFileSync,
 } from "./extensions/mcp";
 export {
+	KLYNT_PLUGIN_RUNTIME_DIR_ENV,
+	KLYNT_SAMPLE_PLUGINS_DIR_ENV,
+	resolveBundledSamplePluginsDirectory,
+	resolvePluginRuntimeDirectory,
+	setPluginSandboxLauncher,
+} from "./extensions/plugin/plugin-runtime";
+export {
+	ALL_DEFAULT_TOOL_NAMES,
+	type AskQuestionExecutor,
+	type BuiltinToolAvailabilityContext,
+	CommandExitError,
+	CommandSpawnError,
+	CommandTerminationError,
+	type CreateBuiltinToolsOptions,
+	type CreateDefaultToolsOptions,
+	createBuiltinTools,
+	createDefaultExecutors,
+	createDefaultShellExecutor,
+	createDefaultTools,
+	createDefaultToolsWithPreset,
+	createEditorExecutor,
+	createProcessWaitExecutor,
+	createShellExecutor,
+	createShellTool,
+	createToolPoliciesWithPreset,
+	createWaitForProcessTool,
+	type DefaultExecutorsOptions,
+	type DefaultToolName,
+	DefaultToolNames,
+	type DefaultToolsConfig,
+	type EditFileInput,
+	type EditorExecutor,
+	type EditorExecutorOptions,
+	getCoreAcpToolNames,
+	getCoreBuiltinToolCatalog,
+	getCoreDefaultEnabledToolIds,
+	getCoreHeadlessToolNames,
+	isCoreBuiltinToolAvailable,
+	isSkillsToolAvailable,
+	MAX_COMMAND_OUTPUT_CHARS,
+	type ProcessWaitExecutor,
+	ProcessWaiter,
+	type ProcessWaitInput,
+	type ProcessWaitOptions,
+	type ProcessWaitResult,
+	resolveCoreSelectedToolIds,
+	resolveToolClientType,
+	type ShellExecutor,
+	type ShellExecutorOptions,
+	type StructuredCommandInput,
+	StructuredCommandInputSchema,
+	TEAM_TOOL_NAMES,
+	type ToolCatalogEntry,
+	type ToolClientType,
+	type ToolExecutors,
+	type ToolPolicyPresetName,
+	type ToolPresetName,
+	ToolPresets,
+	truncateCommandOutput,
+} from "./extensions/tools";
+export {
+	createFileEditorExecutor,
+	createFileEditorTools,
+	FILE_EDITOR_TOOL_NAMES,
+	FILE_EDITOR_WRITE_TOOLS,
+	type FileEditorExecutor,
+	type FileEditorOptions,
+	type FileEditorPreview,
+	type FileEditorToolName,
+	resolveFileEditorPath,
+} from "./extensions/tools/file-editor";
+export {
 	type AgentTask,
 	AgentTeam,
 	AgentTeamsRuntime,
@@ -343,6 +460,28 @@ export {
 	type TeamTeammateRuntimeConfig,
 	toTeamProgressLifecycleEvent,
 } from "./extensions/tools/team";
+export type {
+	WebPageAcquirer,
+	WebPageSource,
+} from "./extensions/tools/web-pages";
+export {
+	createWebPageExecutor,
+	createWebPageTools,
+	LoadWebPageSchema,
+	ReadWebPageSchema,
+	SearchWebPageSchema,
+	type WebPageExecutor,
+	type WebPageOptions,
+} from "./extensions/tools/web-pages";
+export {
+	createWebProviderPlugin,
+	readWebPageProvider,
+	readWebSearchProvider,
+	type WebProviderOptions,
+	type WebSearchInput,
+	WebSearchInputSchema,
+	type WebSearchResponse,
+} from "./extensions/tools/web-provider";
 export {
 	createAgentHooksExtension,
 	createHookAuditHooks,
@@ -376,6 +515,7 @@ export type {
 	CheckpointMetadata,
 } from "./hooks/checkpoint-hooks";
 export * from "./hub";
+export { createHubPluginCommandsApi } from "./hub/client/plugin-commands";
 export { HubRuntimeHost } from "./hub/runtime-host/hub-runtime-host";
 export { RemoteRuntimeHost } from "./hub/runtime-host/remote-runtime-host";
 export {
@@ -383,6 +523,8 @@ export {
 	sdkDebug,
 	setSdkLogger,
 } from "./logging/early-logger";
+export * from "./remote/remote-environments";
+export { ensureLoginShellPath } from "./remote/shell-path";
 export type { RuntimeCapabilities } from "./runtime/capabilities";
 export { normalizeRuntimeCapabilities } from "./runtime/capabilities";
 export type {
@@ -448,6 +590,14 @@ export {
 	probeProcessStartToken,
 	probeProcessStartTokenAsync,
 } from "./runtime/process-start-token";
+export type {
+	JobWaitObservation,
+	JobWaitRequest,
+} from "./runtime/safety/job-wait";
+export {
+	createJobWaitCapability,
+	waitForJobStatus,
+} from "./runtime/safety/job-wait";
 export {
 	formatRulesForSystemPrompt,
 	isRuleEnabled,
@@ -526,427 +676,6 @@ export {
 	toggleDisabledTool,
 	writeGlobalSettings,
 } from "./services/global-settings";
-export type {
-	MarketplaceActionResult,
-	MarketplaceEntryInput,
-	MarketplacePrimitiveType,
-	MarketplaceSpawnCommand,
-	MarketplaceSpawnResult,
-	UninstallMarketplaceEntryOptions,
-} from "./services/marketplace";
-export {
-	findInstalledGlobalMarketplaceSkillName,
-	getGlobalMarketplaceSkillPaths,
-	getMarketplaceSkillCandidates,
-	isMarketplaceSkillInstalled,
-	marketplaceEntryKey,
-	resolveMarketplaceMcpServerName,
-	uninstallMarketplaceEntry,
-	uninstallMarketplaceMcpServerFromSettings,
-	uninstallMarketplacePlugin,
-	uninstallMarketplaceSkill,
-} from "./services/marketplace";
-export type {
-	McpInstallOptions,
-	McpInstallResult,
-	McpUninstallOptions,
-	McpUninstallResult,
-} from "./services/mcp-install";
-export {
-	buildMcpInstallTransport,
-	installMcpServer,
-	parseMcpHeaders,
-	parseMcpInstallArgs,
-	uninstallMcpServer,
-} from "./services/mcp-install";
-export type {
-	PluginCommandCatalog,
-	PluginCommandResult,
-	PluginCommandsApi,
-	PluginCommandTarget,
-	PluginSlashCommand,
-} from "./services/plugin-command-api";
-export {
-	normalizePluginCommandName,
-	parsePluginCommand,
-} from "./services/plugin-command-api";
-export type {
-	ParsedPluginSource,
-	PluginInstallOptions,
-	PluginInstallResult,
-	PluginInstallSourceType,
-	PluginMcpOAuthCandidate,
-} from "./services/plugin-install";
-export {
-	collectPluginMcpOAuthCandidates,
-	installPlugin,
-	isOfficialPluginSlug,
-	parsePluginSource,
-} from "./services/plugin-install";
-export type {
-	PluginMcpSettingsMutation,
-	PluginMcpSettingsSyncResult,
-	RemovePluginMcpServersFromSettingsOptions,
-	SyncPluginMcpServersToSettingsOptions,
-} from "./services/plugin-mcp-settings";
-export {
-	disablePluginMcpServersInSettings,
-	removePluginMcpServersFromSettings,
-	syncPluginMcpServersToSettings,
-} from "./services/plugin-mcp-settings";
-export type {
-	ListPluginToolsResult,
-	PluginContributionSummary,
-	PluginToolSummary,
-} from "./services/plugin-tools";
-export {
-	listPluginTools,
-	listPluginToolsWithDiagnostics,
-} from "./services/plugin-tools";
-export type {
-	PluginTokenCounterSummary,
-	PluginTokenCountInput,
-	PluginTokenCountResult,
-} from "./services/plugin-token-counters";
-export {
-	countWithPluginTokenCounter,
-	DEFAULT_PLUGIN_ESTIMATE_CHARS_PER_TOKEN,
-	listPluginTokenCounters,
-	pluginTokenCountToMeasurement,
-} from "./services/plugin-token-counters";
-export type {
-	PluginUninstallOptions,
-	PluginUninstallResult,
-} from "./services/plugin-uninstall";
-export { isPluginUninstallable, uninstallPlugin } from "./services/plugin-uninstall";
-export {
-	applyLocalModelLimits,
-	ensureCustomProvidersLoadedSync,
-	readModelsFileSync,
-	resolveModelsRegistryPath,
-	type StoredModelEntry,
-	type StoredProviderEntry,
-	syncStoredProviderRegistration,
-	writeModelsFileSync,
-} from "./services/providers/local-provider-registry";
-export {
-	addLocalProvider,
-	type CreateConfiguredStreamingTranscriptionSessionRequest,
-	createConfiguredStreamingTranscriptionSession,
-	type DeleteLocalProviderRequest,
-	deleteLocalProvider,
-	ensureCustomProvidersLoaded,
-	getLocalProviderModels,
-	getLocalTranscriptionModels,
-	isDedicatedTranscriptionModel,
-	listLocalProviders,
-	loginAndSaveLocalProviderOAuthCredentials,
-	loginLocalProvider,
-	markLocalProviderEnabled,
-	normalizeOAuthProvider,
-	refreshProviderModelsFromSource,
-	resolveLocalClineAuthToken,
-	saveLocalProviderOAuthCredentials,
-	saveLocalProviderSettings,
-	saveVoiceInputSettings,
-	type TranscribeConfiguredVoiceInputRequest,
-	type TranscribeLocalAudioRequest,
-	transcribeConfiguredVoiceInput,
-	transcribeLocalAudio,
-	type UpdateLocalProviderRequest,
-	updateLocalProvider,
-} from "./services/providers/local-provider-service";
-export {
-	getProviderConfigFields,
-	isLocalAuthProvider,
-	type ProviderConfigFieldKey,
-	type ProviderConfigFieldRequirement,
-	type ProviderConfigFields,
-} from "./services/providers/provider-config-fields";
-export { isProviderSettingsUsable } from "./services/providers/provider-readiness";
-export * from "./services/session-import";
-export { ProviderSettingsManager } from "./services/storage/provider-settings-manager";
-export { SqliteSessionStore } from "./services/storage/sqlite-session-store";
-export {
-	SqliteTeamStore,
-	type SqliteTeamStoreOptions,
-} from "./services/storage/team-store";
-export {
-	accumulateUsageTotals,
-	createInitialAccumulatedUsage,
-	getCurrentContextSize,
-	summarizeUsageFromMessages,
-} from "./services/usage";
-export type {
-	FastFileIndexOptions,
-	MentionEnricherOptions,
-	MentionEnrichmentResult,
-} from "./services/workspace";
-export {
-	enrichPromptWithMentions,
-	ensureChatWorkspace,
-	getFileIndex,
-	prewarmFileIndex,
-} from "./services/workspace";
-export type {
-	WorkspaceManager,
-	WorkspaceManagerEvent,
-} from "./services/workspace/workspace-manager";
-export { InMemoryWorkspaceManager } from "./services/workspace/workspace-manager";
-export {
-	buildWorkspaceMetadata,
-	generateWorkspaceInfo,
-	generateWorkspaceInfoWithDiagnostics,
-	normalizeWorkspacePath,
-} from "./services/workspace/workspace-manifest";
-export {
-	buildCheckpointWorkspaceDiff,
-	type CheckpointComparePlan,
-	type CheckpointContentDiff,
-	type CheckpointWorkspaceCompareResult,
-	compareCheckpointToWorkspace,
-	createCheckpointComparePlan,
-} from "./session/checkpoint-diff";
-export {
-	createRestoredCheckpointMetadata,
-	findCheckpointForRun,
-	readSessionCheckpointHistory,
-	trimMessagesBeforeUserRun,
-} from "./session/checkpoint-restore";
-export {
-	projectSessionMessagesForDisplay,
-	type SessionDisplayMessage,
-} from "./session/display-messages";
-export { createForkSessionMetadata } from "./session/fork-metadata";
-export {
-	deriveSubsessionStatus,
-	makeSubSessionId,
-	makeTeamTaskSubSessionId,
-	sanitizeSessionToken,
-} from "./session/models/session-graph";
-export type { SessionManifest } from "./session/models/session-manifest";
-export type { SessionRow } from "./session/models/session-row";
-export * from "./session/search";
-export type {
-	CreateRootSessionWithArtifactsInput,
-	RootSessionArtifacts,
-} from "./session/services/session-service";
-export { CoreSessionService } from "./session/services/session-service";
-export type {
-	CoreSessionCheckpointSnapshot,
-	CoreSessionSnapshot,
-} from "./session/session-snapshot";
-export { createCoreSessionSnapshot } from "./session/session-snapshot";
-export type {
-	SessionCheckpointRestoreContext,
-	SessionCheckpointRestoreResult,
-	SessionVersioningErrorCode,
-} from "./session/session-versioning-service";
-export {
-	SessionVersioningError,
-	SessionVersioningService,
-} from "./session/session-versioning-service";
-export {
-	FileTeamPersistenceStore,
-	type FileTeamPersistenceStoreOptions,
-} from "./session/stores/team-persistence-store";
-export {
-	countUserRunMessages,
-	getUserRunSpan,
-	isUserRunMessage,
-	type MessageDisplayRole,
-	resolveMessageDisplayRole,
-} from "./session/user-run-messages";
-export type {
-	CorePluginContributions,
-	CorePluginSettingsSnapshot,
-	CorePluginSettingsSource,
-	CoreSettingsItem,
-	CoreSettingsItemKind,
-	CoreSettingsItemSource,
-	CoreSettingsListInput,
-	CoreSettingsMutationResult,
-	CoreSettingsServiceOptions,
-	CoreSettingsSnapshot,
-	CoreSettingsToggleInput,
-	CoreSettingsType,
-} from "./settings";
-export {
-	CoreSettingsService,
-	createCoreSettingsService,
-} from "./settings";
-export * from "./tasks";
-export type {
-	ChatMessage,
-	ChatMessageImage,
-	ChatSessionConfig,
-	ChatSessionStatus,
-	ChatSummary,
-	ChatViewState,
-} from "./types/chat-schema";
-export {
-	ChatMessageImageSchema,
-	ChatMessageRoleSchema,
-	ChatMessageSchema,
-	ChatSessionConfigSchema,
-	ChatSessionStatusSchema,
-	ChatSummarySchema,
-	ChatViewStateSchema,
-} from "./types/chat-schema";
-export type { SessionMessagesArtifactUploader } from "./types/session";
-export { CORE_BUILD_VERSION } from "./version";
-export { Agent, createAgentRuntime } from "@cline/agents";
-export type { ConnectorsRequest } from "./extensions/composio/composio-meta-tools";
-export { resolveComposioConnectionStatePath } from "./extensions/composio/composio-tools-extension";
-export {
-	createCompactionStateAwarePrepareTurn,
-	createContextCompactionPrepareTurn,
-} from "./extensions/context/compaction";
-export type {
-	CompactionRetryPromptFallbackReason,
-	CompactionRetryPromptState,
-	ResolvedCompactionRetryPrompt,
-} from "./extensions/context/compaction-retry-prompt";
-export {
-	BUILTIN_COMPACTION_EMPTY_SUMMARY_INSTRUCTION,
-	BUILTIN_COMPACTION_HARD_LIMIT_SENTENCE,
-	BUILTIN_COMPACTION_OVER_BUDGET_TEMPLATE,
-	buildCompactionRetryPromptText,
-	canonicalRetryPromptEngine,
-	COMPACTION_RETRY_PROMPT_EMPTY_SUMMARY_HEADING,
-	COMPACTION_RETRY_PROMPT_MAX_BYTES,
-	COMPACTION_RETRY_PROMPT_OVER_BUDGET_HEADING,
-	COMPACTION_RETRY_PROMPT_SEED,
-	defaultCompactionRetryPromptPath,
-	expandCompactionRetryPromptTemplate,
-	getCompactionRetryPromptState,
-	logCompactionRetryPromptUse,
-	parseCompactionRetryPromptSections,
-	prepareCompactionRetryPromptForEdit,
-	deleteCompactionRetryPrompt,
-	redactHomePath,
-	resetCompactionRetryPrompt,
-	resolveCompactionRetryPrompt,
-	resolveCompactionRetryPromptPath,
-	seedCompactionRetryPromptIfMissing,
-	setCompactionRetryPromptEnabled,
-} from "./extensions/context/compaction-retry-prompt";
-export { summarizeConversation } from "./extensions/context/summarize-conversation";
-export {
-	COMPACTION_FAILURE_FALLBACK_MESSAGE,
-	type CompactionFailureClass,
-	type CompactionFailureInfo,
-	type CompactionFailureOptions,
-	classifyCompactionError,
-	hasReducibleCompactionHistory,
-	isTransientCompactionFailure,
-	redactCompactionDetail,
-} from "./extensions/context/compaction-failure";
-export {
-	KLYNT_PLUGIN_RUNTIME_DIR_ENV,
-	KLYNT_SAMPLE_PLUGINS_DIR_ENV,
-	resolveBundledSamplePluginsDirectory,
-	resolvePluginRuntimeDirectory,
-	setPluginSandboxLauncher,
-} from "./extensions/plugin/plugin-runtime";
-export {
-	ALL_DEFAULT_TOOL_NAMES,
-	type AskQuestionExecutor,
-	type BuiltinToolAvailabilityContext,
-	CommandExitError,
-	CommandSpawnError,
-	CommandTerminationError,
-	type CreateBuiltinToolsOptions,
-	type CreateDefaultToolsOptions,
-	createBuiltinTools,
-	createDefaultExecutors,
-	createDefaultShellExecutor,
-	createDefaultTools,
-	createDefaultToolsWithPreset,
-	createEditorExecutor,
-	createProcessWaitExecutor,
-	createShellExecutor,
-	createShellTool,
-	createToolPoliciesWithPreset,
-	createWaitForProcessTool,
-	type DefaultExecutorsOptions,
-	type DefaultToolName,
-	DefaultToolNames,
-	type DefaultToolsConfig,
-	type EditFileInput,
-	type EditorExecutor,
-	type EditorExecutorOptions,
-	getCoreAcpToolNames,
-	getCoreBuiltinToolCatalog,
-	getCoreDefaultEnabledToolIds,
-	getCoreHeadlessToolNames,
-	isCoreBuiltinToolAvailable,
-	isSkillsToolAvailable,
-	MAX_COMMAND_OUTPUT_CHARS,
-	type ProcessWaitExecutor,
-	ProcessWaiter,
-	type ProcessWaitInput,
-	type ProcessWaitOptions,
-	type ProcessWaitResult,
-	resolveCoreSelectedToolIds,
-	resolveToolClientType,
-	type ShellExecutor,
-	type ShellExecutorOptions,
-	type StructuredCommandInput,
-	StructuredCommandInputSchema,
-	TEAM_TOOL_NAMES,
-	type ToolCatalogEntry,
-	type ToolClientType,
-	type ToolExecutors,
-	type ToolPolicyPresetName,
-	type ToolPresetName,
-	ToolPresets,
-	truncateCommandOutput,
-} from "./extensions/tools";
-export {
-	createFileEditorExecutor,
-	createFileEditorTools,
-	FILE_EDITOR_TOOL_NAMES,
-	FILE_EDITOR_WRITE_TOOLS,
-	type FileEditorExecutor,
-	type FileEditorOptions,
-	type FileEditorPreview,
-	type FileEditorToolName,
-	resolveFileEditorPath,
-} from "./extensions/tools/file-editor";
-export type {
-	WebPageAcquirer,
-	WebPageSource,
-} from "./extensions/tools/web-pages";
-export {
-	createWebPageExecutor,
-	createWebPageTools,
-	LoadWebPageSchema,
-	ReadWebPageSchema,
-	SearchWebPageSchema,
-	type WebPageExecutor,
-	type WebPageOptions,
-} from "./extensions/tools/web-pages";
-export {
-	createWebProviderPlugin,
-	readWebPageProvider,
-	readWebSearchProvider,
-	type WebProviderOptions,
-	type WebSearchInput,
-	WebSearchInputSchema,
-	type WebSearchResponse,
-} from "./extensions/tools/web-provider";
-export { createHubPluginCommandsApi } from "./hub/client/plugin-commands";
-export * from "./remote/remote-environments";
-export { ensureLoginShellPath } from "./remote/shell-path";
-export type {
-	JobWaitObservation,
-	JobWaitRequest,
-} from "./runtime/safety/job-wait";
-export {
-	createJobWaitCapability,
-	waitForJobStatus,
-} from "./runtime/safety/job-wait";
 export {
 	applyClineFeaturedModels,
 	type ClineRecommendedModel,
@@ -1028,13 +757,208 @@ export type {
 	RegisterModelInput,
 	RegisterProviderInput,
 } from "./services/llms/runtime-types";
+export type {
+	MarketplaceActionResult,
+	MarketplaceEntryInput,
+	MarketplacePrimitiveType,
+	MarketplaceSpawnCommand,
+	MarketplaceSpawnResult,
+	UninstallMarketplaceEntryOptions,
+} from "./services/marketplace";
+export {
+	findInstalledGlobalMarketplaceSkillName,
+	getGlobalMarketplaceSkillPaths,
+	getMarketplaceSkillCandidates,
+	isMarketplaceSkillInstalled,
+	marketplaceEntryKey,
+	resolveMarketplaceMcpServerName,
+	uninstallMarketplaceEntry,
+	uninstallMarketplaceMcpServerFromSettings,
+	uninstallMarketplacePlugin,
+	uninstallMarketplaceSkill,
+} from "./services/marketplace";
+export type {
+	McpInstallOptions,
+	McpInstallResult,
+	McpUninstallOptions,
+	McpUninstallResult,
+} from "./services/mcp-install";
+export {
+	buildMcpInstallTransport,
+	installMcpServer,
+	parseMcpHeaders,
+	parseMcpInstallArgs,
+	uninstallMcpServer,
+} from "./services/mcp-install";
+export type {
+	PluginCommandCatalog,
+	PluginCommandResult,
+	PluginCommandsApi,
+	PluginCommandTarget,
+	PluginSlashCommand,
+} from "./services/plugin-command-api";
+export {
+	normalizePluginCommandName,
+	parsePluginCommand,
+} from "./services/plugin-command-api";
+export type {
+	ParsedPluginSource,
+	PluginInstallOptions,
+	PluginInstallResult,
+	PluginInstallSourceType,
+	PluginMcpOAuthCandidate,
+} from "./services/plugin-install";
+export {
+	collectPluginMcpOAuthCandidates,
+	installPlugin,
+	isOfficialPluginSlug,
+	parsePluginSource,
+} from "./services/plugin-install";
+export type {
+	PluginMcpSettingsMutation,
+	PluginMcpSettingsSyncResult,
+	RemovePluginMcpServersFromSettingsOptions,
+	SyncPluginMcpServersToSettingsOptions,
+} from "./services/plugin-mcp-settings";
+export {
+	disablePluginMcpServersInSettings,
+	removePluginMcpServersFromSettings,
+	syncPluginMcpServersToSettings,
+} from "./services/plugin-mcp-settings";
+export type {
+	PluginTokenCounterSummary,
+	PluginTokenCountInput,
+	PluginTokenCountResult,
+} from "./services/plugin-token-counters";
+export {
+	countWithPluginTokenCounter,
+	DEFAULT_PLUGIN_ESTIMATE_CHARS_PER_TOKEN,
+	listPluginTokenCounters,
+	pluginTokenCountToMeasurement,
+} from "./services/plugin-token-counters";
+export type {
+	ListPluginToolsResult,
+	PluginContributionSummary,
+	PluginToolSummary,
+} from "./services/plugin-tools";
+export {
+	listPluginTools,
+	listPluginToolsWithDiagnostics,
+} from "./services/plugin-tools";
+export type {
+	PluginUninstallOptions,
+	PluginUninstallResult,
+} from "./services/plugin-uninstall";
+export {
+	isPluginUninstallable,
+	uninstallPlugin,
+} from "./services/plugin-uninstall";
 export {
 	discoverLocalInferenceModels,
 	getLocalModelDefaults,
 	localModelProfileKey,
 	refreshLocalModelDefaults,
 } from "./services/providers/local-inference-discovery";
+export {
+	applyLocalModelLimits,
+	ensureCustomProvidersLoadedSync,
+	readModelsFileSync,
+	resolveModelsRegistryPath,
+	type StoredModelEntry,
+	type StoredProviderEntry,
+	syncStoredProviderRegistration,
+	writeModelsFileSync,
+} from "./services/providers/local-provider-registry";
+export {
+	addLocalProvider,
+	type CreateConfiguredStreamingTranscriptionSessionRequest,
+	createConfiguredStreamingTranscriptionSession,
+	type DeleteLocalProviderRequest,
+	deleteLocalProvider,
+	ensureCustomProvidersLoaded,
+	getLocalProviderModels,
+	getLocalTranscriptionModels,
+	isDedicatedTranscriptionModel,
+	listLocalProviders,
+	loginAndSaveLocalProviderOAuthCredentials,
+	loginLocalProvider,
+	markLocalProviderEnabled,
+	normalizeOAuthProvider,
+	refreshProviderModelsFromSource,
+	resolveLocalClineAuthToken,
+	saveLocalProviderOAuthCredentials,
+	saveLocalProviderSettings,
+	saveVoiceInputSettings,
+	type TranscribeConfiguredVoiceInputRequest,
+	type TranscribeLocalAudioRequest,
+	transcribeConfiguredVoiceInput,
+	transcribeLocalAudio,
+	type UpdateLocalProviderRequest,
+	updateLocalProvider,
+} from "./services/providers/local-provider-service";
+export {
+	getProviderConfigFields,
+	isLocalAuthProvider,
+	type ProviderConfigFieldKey,
+	type ProviderConfigFieldRequirement,
+	type ProviderConfigFields,
+} from "./services/providers/provider-config-fields";
+export { isProviderSettingsUsable } from "./services/providers/provider-readiness";
+export * from "./services/session-import";
 export { SKILLS_CLI_PACKAGE, SKILLS_CLI_VERSION } from "./services/skills-cli";
+export { ProviderSettingsManager } from "./services/storage/provider-settings-manager";
+export { SqliteSessionStore } from "./services/storage/sqlite-session-store";
+export {
+	SqliteTeamStore,
+	type SqliteTeamStoreOptions,
+} from "./services/storage/team-store";
+export {
+	accumulateUsageTotals,
+	createInitialAccumulatedUsage,
+	getCurrentContextSize,
+	summarizeUsageFromMessages,
+} from "./services/usage";
+export type {
+	FastFileIndexOptions,
+	MentionEnricherOptions,
+	MentionEnrichmentResult,
+} from "./services/workspace";
+export {
+	enrichPromptWithMentions,
+	ensureChatWorkspace,
+	getFileIndex,
+	prewarmFileIndex,
+} from "./services/workspace";
+export type {
+	WorkspaceManager,
+	WorkspaceManagerEvent,
+} from "./services/workspace/workspace-manager";
+export { InMemoryWorkspaceManager } from "./services/workspace/workspace-manager";
+export {
+	buildWorkspaceMetadata,
+	generateWorkspaceInfo,
+	generateWorkspaceInfoWithDiagnostics,
+	normalizeWorkspacePath,
+} from "./services/workspace/workspace-manifest";
+export {
+	buildCheckpointWorkspaceDiff,
+	type CheckpointComparePlan,
+	type CheckpointContentDiff,
+	type CheckpointWorkspaceCompareResult,
+	compareCheckpointToWorkspace,
+	createCheckpointComparePlan,
+} from "./session/checkpoint-diff";
+export {
+	createRestoredCheckpointMetadata,
+	findCheckpointForRun,
+	readSessionCheckpointHistory,
+	trimMessagesBeforeUserRun,
+} from "./session/checkpoint-restore";
+export {
+	projectSessionMessagesForDisplay,
+	type SessionDisplayMessage,
+} from "./session/display-messages";
+export { createForkSessionMetadata } from "./session/fork-metadata";
 export {
 	createSessionCompactionState,
 	deriveSessionCompactionState,
@@ -1042,8 +966,83 @@ export {
 	projectSessionCompactionState,
 	type SessionCompactionState,
 } from "./session/models/session-compaction";
+export {
+	deriveSubsessionStatus,
+	makeSubSessionId,
+	makeTeamTaskSubSessionId,
+	sanitizeSessionToken,
+} from "./session/models/session-graph";
+export type { SessionManifest } from "./session/models/session-manifest";
+export type { SessionRow } from "./session/models/session-row";
+export * from "./session/search";
+export type {
+	CreateRootSessionWithArtifactsInput,
+	RootSessionArtifacts,
+} from "./session/services/session-service";
+export { CoreSessionService } from "./session/services/session-service";
+export type {
+	CoreSessionCheckpointSnapshot,
+	CoreSessionSnapshot,
+} from "./session/session-snapshot";
+export { createCoreSessionSnapshot } from "./session/session-snapshot";
+export type {
+	SessionCheckpointRestoreContext,
+	SessionCheckpointRestoreResult,
+	SessionVersioningErrorCode,
+} from "./session/session-versioning-service";
+export {
+	SessionVersioningError,
+	SessionVersioningService,
+} from "./session/session-versioning-service";
+export {
+	FileTeamPersistenceStore,
+	type FileTeamPersistenceStoreOptions,
+} from "./session/stores/team-persistence-store";
+export {
+	countUserRunMessages,
+	getUserRunSpan,
+	isUserRunMessage,
+	type MessageDisplayRole,
+	resolveMessageDisplayRole,
+} from "./session/user-run-messages";
+export type {
+	CorePluginContributions,
+	CorePluginSettingsSnapshot,
+	CorePluginSettingsSource,
+	CoreSettingsItem,
+	CoreSettingsItemKind,
+	CoreSettingsItemSource,
+	CoreSettingsListInput,
+	CoreSettingsMutationResult,
+	CoreSettingsServiceOptions,
+	CoreSettingsSnapshot,
+	CoreSettingsToggleInput,
+	CoreSettingsType,
+} from "./settings";
+export {
+	CoreSettingsService,
+	createCoreSettingsService,
+} from "./settings";
+export * from "./tasks";
 // Compatibility barrel (legacy imports).
 export type { RuntimeEnvironment } from "./types";
+export type {
+	ChatMessage,
+	ChatMessageImage,
+	ChatSessionConfig,
+	ChatSessionStatus,
+	ChatSummary,
+	ChatViewState,
+} from "./types/chat-schema";
+export {
+	ChatMessageImageSchema,
+	ChatMessageRoleSchema,
+	ChatMessageSchema,
+	ChatSessionConfigSchema,
+	ChatSessionStatusSchema,
+	ChatSummarySchema,
+	ChatViewStateSchema,
+} from "./types/chat-schema";
 export type { SessionStatus } from "./types/common";
 export { SESSION_STATUSES, SessionSource } from "./types/common";
 export type {
@@ -1081,6 +1080,7 @@ export {
 	StoredProviderSettingsEntrySchema,
 	StoredProviderSettingsSchema,
 } from "./types/provider-settings";
+export type { SessionMessagesArtifactUploader } from "./types/session";
 export type {
 	SessionHistoryMetadata,
 	SessionHistoryRecord,
@@ -1088,3 +1088,4 @@ export type {
 	SessionRef,
 } from "./types/sessions";
 export type { ArtifactStore, SessionStore, TeamStore } from "./types/storage";
+export { CORE_BUILD_VERSION } from "./version";

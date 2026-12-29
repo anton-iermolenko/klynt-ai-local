@@ -84,7 +84,6 @@ export function createLocalHubScheduleRuntimeHandlers(
 		},
 		fetch: options.fetch,
 		connectorsRequest: options.connectorsRequest,
-
 	});
 
 	return {

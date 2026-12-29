@@ -39,21 +39,9 @@ describe("live catalog request bounds", () => {
 		for (const controller of controllers) controller.abort();
 		await expect(pending).resolves.toEqual({});
 	});
-
 });
 
 describe("resolveProviderConfig", () => {
-
-
-
-
-
-
-
-
-
-
-
 	it("authenticates live model sources and isolates cached catalogs by credentials", async () => {
 		const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
 			const headers = new Headers(init.headers);
@@ -159,6 +147,4 @@ describe("resolveProviderConfig", () => {
 		);
 		expect(Object.keys(resolved?.knownModels ?? {})).toEqual(["local-llama"]);
 	});
-
-
 });

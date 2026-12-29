@@ -31,7 +31,6 @@ describe("provider-ids", () => {
 		}
 	});
 
-
 	it("uses openai-compatible as the OpenAI Compatible built-in provider", async () => {
 		expect(normalizeProviderId("openai")).toBe("openai-compatible");
 		expect(BUILT_IN_PROVIDER_IDS).not.toContain("openai");
@@ -78,9 +77,4 @@ describe("provider-ids", () => {
 			}),
 		);
 	});
-
-
-
-
-
 });

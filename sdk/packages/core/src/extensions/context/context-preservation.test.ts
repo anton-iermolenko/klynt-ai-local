@@ -181,35 +181,35 @@ describe("task execution context survives compaction", () => {
 				new MessageBuilder().buildForApi(messages),
 		});
 		const run = () =>
-		prepare({
-			agentId: "coordinator",
-			conversationId: "repair-test",
-			parentAgentId: null,
-			iteration: 1,
-			messages: canonical,
-			apiMessages: new MessageBuilder().buildForApi(canonical),
-			systemPrompt: "Coordinate this work.",
-			tools: [],
-			abortSignal: new AbortController().signal,
-			model: {
-				id: "local",
-				provider: "openai-compatible",
-				info: providerConfig.knownModels.local,
-			},
-			countRequestInputTokens: async (messages) => ({
-				inputTokens: JSON.stringify(messages).includes("UNCOMPACTED_HISTORY")
-					? 72000
-					: 2000,
-				maxInputTokens: 73727,
-				maxOutputTokens: 8192,
-				contextWindow: 81920,
-				source: "tokenized",
-				fingerprint: "repair",
-				budgetRevision: "repair",
-				compactionBufferTokens: 2048,
-				serverBoundaryTokens: 1,
-			}),
-		});
+			prepare({
+				agentId: "coordinator",
+				conversationId: "repair-test",
+				parentAgentId: null,
+				iteration: 1,
+				messages: canonical,
+				apiMessages: new MessageBuilder().buildForApi(canonical),
+				systemPrompt: "Coordinate this work.",
+				tools: [],
+				abortSignal: new AbortController().signal,
+				model: {
+					id: "local",
+					provider: "openai-compatible",
+					info: providerConfig.knownModels.local,
+				},
+				countRequestInputTokens: async (messages) => ({
+					inputTokens: JSON.stringify(messages).includes("UNCOMPACTED_HISTORY")
+						? 72000
+						: 2000,
+					maxInputTokens: 73727,
+					maxOutputTokens: 8192,
+					contextWindow: 81920,
+					source: "tokenized",
+					fingerprint: "repair",
+					budgetRevision: "repair",
+					compactionBufferTokens: 2048,
+					serverBoundaryTokens: 1,
+				}),
+			});
 		if (savedCheckpoint) {
 			await expect(run()).rejects.toThrow(/Original context was preserved/);
 			expect(JSON.stringify(canonical)).toBe(before);

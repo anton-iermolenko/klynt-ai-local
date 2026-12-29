@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-	resolveKlyntDir,
 	resolveDbDataDir,
 	resolveGlobalTaskSpecsDir,
+	resolveKlyntDir,
 	resolveTaskSpecsDir,
 	resolveTasksDbPath,
 	resolveWorkspaceTaskSpecsDir,

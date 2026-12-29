@@ -39,22 +39,39 @@ describe("createComposioToolsExtension", () => {
 		const request = vi.fn(async () => new Response("{}"));
 		const extension = await createComposioToolsExtension({ request });
 		expect(extension?.name).toBe("composio-tools");
-		const tools: Array<{ name: string; execute: (input: unknown) => Promise<unknown> }> = [];
+		const tools: Array<{
+			name: string;
+			execute: (input: unknown) => Promise<unknown>;
+		}> = [];
 		const api = {
-			registerTool: (tool: { name: string; execute: (input: unknown) => Promise<unknown> }) =>
-				tools.push(tool),
+			registerTool: (tool: {
+				name: string;
+				execute: (input: unknown) => Promise<unknown>;
+			}) => tools.push(tool),
 		};
 		extension?.setup?.(api as never, {} as never);
-		expect(mocks.createSession).toHaveBeenCalledWith(request, expect.any(Object));
+		expect(mocks.createSession).toHaveBeenCalledWith(
+			request,
+			expect.any(Object),
+		);
 		expect(tools.map((tool) => tool.name)).toEqual(["composio_search_tools"]);
-		await expect(tools[0]?.execute({ query: "mail" })).resolves.toEqual({ successful: true });
-		expect(mocks.execute).toHaveBeenCalledWith(request, "session-1", "COMPOSIO_SEARCH_TOOLS", { query: "mail" });
+		await expect(tools[0]?.execute({ query: "mail" })).resolves.toEqual({
+			successful: true,
+		});
+		expect(mocks.execute).toHaveBeenCalledWith(
+			request,
+			"session-1",
+			"COMPOSIO_SEARCH_TOOLS",
+			{ query: "mail" },
+		);
 	});
 
 	it("does not register tools when meta-session creation fails", async () => {
 		mocks.createSession.mockResolvedValue(undefined);
 		await expect(
-			createComposioToolsExtension({ request: vi.fn(async () => new Response("{}")) }),
+			createComposioToolsExtension({
+				request: vi.fn(async () => new Response("{}")),
+			}),
 		).resolves.toBeUndefined();
 	});
 });

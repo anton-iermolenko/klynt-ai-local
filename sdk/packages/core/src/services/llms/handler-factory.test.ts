@@ -49,10 +49,6 @@ describe("createAgentModelFromConfig", () => {
 		gatewayMock.createHandlerAsync.mockReset();
 	});
 
-;
-
-;
-
 	it("forwards a host-provided fetch into the gateway (top-level and per-provider)", async () => {
 		const { createAgentModelFromConfig } = await import("./handler-factory");
 		const hostFetch = vi.fn() as unknown as typeof fetch;
@@ -531,8 +527,6 @@ describe("createAgentModelFromConfig", () => {
 			}),
 		);
 	});
-
-;
 
 	it("ignores legacy Azure settings as gateway provider options", async () => {
 		const { createAgentModelFromConfig } = await import("./handler-factory");

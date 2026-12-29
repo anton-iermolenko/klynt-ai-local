@@ -97,7 +97,10 @@ export function parseSearxngSettings(value: unknown): SearxngSettings {
 export async function readSearxngSettings(): Promise<SearxngSettings> {
 	const path =
 		process.env.KLYNT_SEARXNG_CONFIG?.trim() ||
-		join(process.env.KLYNT_DIR?.trim() || join(homedir(), ".klynt"), "searxng.json");
+		join(
+			process.env.KLYNT_DIR?.trim() || join(homedir(), ".klynt"),
+			"searxng.json",
+		);
 	try {
 		return parseSearxngSettings(JSON.parse(await readFile(path, "utf8")));
 	} catch {

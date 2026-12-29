@@ -7,9 +7,7 @@ import type {
 	AgentRuntimePlugin,
 	AgentTool,
 } from "@cline/shared";
-import {
-	TOOL_REJECTION_SUFFIX,
-} from "@cline/shared";
+import { TOOL_REJECTION_SUFFIX } from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
 import { AgentRuntime } from "./index";
 
@@ -4206,7 +4204,6 @@ describe("AgentRuntime", () => {
 });
 
 describe("AgentRuntime sdk.error reporting", () => {
-
 	it("tells the user a filtered turn will not succeed on retry", async () => {
 		const model = new ScriptedModel([
 			() => [{ type: "finish", reason: "content-filter" }],
@@ -4219,6 +4216,4 @@ describe("AgentRuntime sdk.error reporting", () => {
 		expect(result.error?.message).toContain("blocked by a content filter");
 		expect(result.error?.message).not.toBe("Model returned empty response");
 	});
-
 });
-

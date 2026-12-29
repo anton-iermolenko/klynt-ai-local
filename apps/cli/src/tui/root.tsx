@@ -302,7 +302,6 @@ function App(props: TuiProps) {
 		refocusTextarea: () => refocusTextareaRef.current(),
 	});
 
-
 	const clearConversation = useCallback(async () => {
 		const shouldRestartSession = session.hasSubmitted;
 		session.clearEntries();
@@ -536,7 +535,6 @@ function App(props: TuiProps) {
 		},
 		[props, showToast],
 	);
-
 
 	const [hubBuildMismatch, setHubBuildMismatch] =
 		useState<ManagedHubBuildMismatchEvent | null>(null);

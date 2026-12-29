@@ -278,7 +278,7 @@ export function toProviderConfig(
 					region: settings.gcp.region,
 				}
 			: undefined,
-			sap: settings.sap,
+		sap: settings.sap,
 		oca: settings.oca,
 		capabilities: (settings.capabilities ?? providerDefaults?.capabilities) as
 			| ProviderCapability[]

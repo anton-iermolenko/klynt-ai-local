@@ -155,7 +155,6 @@ export class ClineCore {
 								automation: this.automation,
 								clientName: this.clientName,
 								logger: this.logger,
-
 							}),
 					}),
 					dbPath: automationOptions.dbPath,
@@ -274,7 +273,6 @@ export class ClineCore {
 							context,
 							clientName: this.clientName,
 							logger: this.logger,
-
 						}),
 				}),
 			);
@@ -534,7 +532,6 @@ export class ClineCore {
 							context,
 							clientName: this.clientName,
 							logger: this.logger,
-
 						}),
 				})
 			: undefined;

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	KLYNT_CONNECTOR_CLI_LAUNCH_ENV,
-	KLYNT_CONNECTOR_STARTING_INSTANCE_ENV,
-	KLYNT_CONNECTOR_SUPERVISED_ENV,
-	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 	claimHubDaemonProcess,
 	claimHubLauncherIdentity,
 	claimSupervisedConnectorProcess,
 	isHubDaemonProcess,
 	isSupervisedConnectorProcess,
+	KLYNT_CONNECTOR_CLI_LAUNCH_ENV,
+	KLYNT_CONNECTOR_STARTING_INSTANCE_ENV,
+	KLYNT_CONNECTOR_SUPERVISED_ENV,
+	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 	readConnectorCliLaunchSpec,
 	readHubLauncherIdentity,
 	readStartingConnectorInstance,

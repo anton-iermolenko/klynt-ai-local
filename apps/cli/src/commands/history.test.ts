@@ -144,7 +144,6 @@ describe("formatHistoryListLine", () => {
 		expect(line).not.toContain("checkpoints:");
 	});
 
-
 	it("merges refreshed session status without dropping hydrated display metadata", () => {
 		const current = createHistoryRow({
 			metadata: { title: "hydrated title", totalCost: 0.25 },

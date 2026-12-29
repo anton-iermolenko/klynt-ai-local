@@ -101,5 +101,4 @@ describe("interactive exit summary", () => {
 		expect(output).toContain("  Duration  0s");
 		expect(output).not.toContain("NaN");
 	});
-
 });

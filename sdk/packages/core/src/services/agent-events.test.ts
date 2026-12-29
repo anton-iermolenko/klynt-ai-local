@@ -1,8 +1,6 @@
 import type { AgentEvent } from "@cline/shared";
 import { describe, expect, it } from "vitest";
-import {
-	legacyTokenUsageFromUsageEvent,
-} from "./agent-events";
+import { legacyTokenUsageFromUsageEvent } from "./agent-events";
 
 type UsageEvent = Extract<AgentEvent, { type: "usage" }>;
 

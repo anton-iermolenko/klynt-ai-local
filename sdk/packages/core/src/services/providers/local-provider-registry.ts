@@ -10,8 +10,8 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import * as LlmsModels from "@cline/llms";
 import {
-	isRemovedProviderId,
 	ApiFormatSchema,
+	isRemovedProviderId,
 	type ModelCapability,
 	ModelCapabilitySchema,
 	type ModelInfo,
@@ -548,7 +548,11 @@ export function registerProviderSettingsProvider(
 	settings: ProviderSettings,
 ): void {
 	const providerId = settings.provider.trim();
-	if (!providerId || LlmsModels.isBuiltInProviderId(providerId) || isRemovedProviderId(providerId)) {
+	if (
+		!providerId ||
+		LlmsModels.isBuiltInProviderId(providerId) ||
+		isRemovedProviderId(providerId)
+	) {
 		return;
 	}
 

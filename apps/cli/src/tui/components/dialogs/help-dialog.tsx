@@ -3,7 +3,11 @@ import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialogKeyboard } from "@opentui-ui/dialog/react";
 import { version } from "../../../../package.json";
 import { useDialogPalette } from "../../hooks/use-theme";
-import { KLYNT_CREDIT, KLYNT_REPOSITORY_URL, KLYNT_TAGLINE } from "../klynt-splash-static";
+import {
+	KLYNT_CREDIT,
+	KLYNT_REPOSITORY_URL,
+	KLYNT_TAGLINE,
+} from "../klynt-splash-static";
 
 type HelpRow =
 	| { kind: "heading"; id: string; text: string }
@@ -12,8 +16,18 @@ type HelpRow =
 
 const HELP_ROWS: HelpRow[] = [
 	{ kind: "heading", id: "h-brand", text: KLYNT_TAGLINE },
-	{ kind: "entry", id: "about-version", key: "Version", desc: `Klynt v${version}` },
-	{ kind: "entry", id: "about-repo", key: "GitHub", desc: KLYNT_REPOSITORY_URL },
+	{
+		kind: "entry",
+		id: "about-version",
+		key: "Version",
+		desc: `Klynt v${version}`,
+	},
+	{
+		kind: "entry",
+		id: "about-repo",
+		key: "GitHub",
+		desc: KLYNT_REPOSITORY_URL,
+	},
 	{ kind: "entry", id: "about-credit", key: "Credit", desc: KLYNT_CREDIT },
 	{ kind: "spacer", id: "s0" },
 	{ kind: "heading", id: "h-keys", text: "Keyboard Shortcuts" },

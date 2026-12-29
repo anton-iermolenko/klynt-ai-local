@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import {
-	KLYNT_CONNECTOR_SUPERVISED_ENV,
 	type ConnectorCliLaunchSpec,
 	type ConnectorStartRequest,
 	type ConnectorStartResult,
+	KLYNT_CONNECTOR_SUPERVISED_ENV,
 	readConnectorCliLaunchSpec,
 	type SupervisedConnectorOrigin,
 	type SupervisedConnectorRecord,

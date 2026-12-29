@@ -9,82 +9,68 @@ import type { ModelInfo } from "@cline/shared";
 /**
  * Model list auto-generated for built-in providers
  * listed in @cline/llms/src/providers/provider-keys.ts
-*/
+ */
 export const GENERATED_PROVIDER_MODELS: {
-  version: number
-  providers: Record<string, Record<string, ModelInfo>>
+	version: number;
+	providers: Record<string, Record<string, ModelInfo>>;
 } = {
-  version: 1798240705550,
-  providers: {
-  "lmstudio": {
-    "openai/gpt-oss-20b": {
-      "id": "openai/gpt-oss-20b",
-      "name": "GPT OSS 20B",
-      "contextWindow": 131072,
-      "maxInputTokens": 131072,
-      "maxTokens": 131072,
-      "capabilities": [
-        "tools",
-        "reasoning",
-        "temperature"
-      ],
-      "reasoningOptions": [
-        {
-          "type": "effort",
-          "values": [
-            "low",
-            "medium",
-            "high"
-          ]
-        }
-      ],
-      "pricing": {
-        "input": 0,
-        "output": 0,
-        "cacheRead": 0,
-        "cacheWrite": 0
-      },
-      "releaseDate": "2025-08-05",
-      "family": "gpt-oss"
-    },
-    "qwen/qwen3-coder-30b": {
-      "id": "qwen/qwen3-coder-30b",
-      "name": "Qwen3 Coder 30B",
-      "contextWindow": 262144,
-      "maxInputTokens": 262144,
-      "maxTokens": 65536,
-      "capabilities": [
-        "tools",
-        "temperature"
-      ],
-      "pricing": {
-        "input": 0,
-        "output": 0,
-        "cacheRead": 0,
-        "cacheWrite": 0
-      },
-      "releaseDate": "2025-07-31",
-      "family": "qwen-coder"
-    },
-    "qwen/qwen3-30b-a3b-2507": {
-      "id": "qwen/qwen3-30b-a3b-2507",
-      "name": "Qwen3 30B A3B 2507",
-      "contextWindow": 262144,
-      "maxInputTokens": 262144,
-      "maxTokens": 16384,
-      "capabilities": [
-        "tools",
-        "temperature"
-      ],
-      "pricing": {
-        "input": 0,
-        "output": 0,
-        "cacheRead": 0,
-        "cacheWrite": 0
-      },
-      "releaseDate": "2025-07-28",
-      "family": "qwen"
-    }
-  }
-}
-}
+	version: 1798240705550,
+	providers: {
+		lmstudio: {
+			"openai/gpt-oss-20b": {
+				id: "openai/gpt-oss-20b",
+				name: "GPT OSS 20B",
+				contextWindow: 131072,
+				maxInputTokens: 131072,
+				maxTokens: 131072,
+				capabilities: ["tools", "reasoning", "temperature"],
+				reasoningOptions: [
+					{
+						type: "effort",
+						values: ["low", "medium", "high"],
+					},
+				],
+				pricing: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+				},
+				releaseDate: "2025-08-05",
+				family: "gpt-oss",
+			},
+			"qwen/qwen3-coder-30b": {
+				id: "qwen/qwen3-coder-30b",
+				name: "Qwen3 Coder 30B",
+				contextWindow: 262144,
+				maxInputTokens: 262144,
+				maxTokens: 65536,
+				capabilities: ["tools", "temperature"],
+				pricing: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+				},
+				releaseDate: "2025-07-31",
+				family: "qwen-coder",
+			},
+			"qwen/qwen3-30b-a3b-2507": {
+				id: "qwen/qwen3-30b-a3b-2507",
+				name: "Qwen3 30B A3B 2507",
+				contextWindow: 262144,
+				maxInputTokens: 262144,
+				maxTokens: 16384,
+				capabilities: ["tools", "temperature"],
+				pricing: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+				},
+				releaseDate: "2025-07-28",
+				family: "qwen",
+			},
+		},
+	},
+};

@@ -153,6 +153,8 @@ export {
 } from "./llms/ai-sdk-format";
 export {
 	assertEngineDescriptorInvariants,
+	DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
+	DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
 	describeEngineThinkingArguments,
 	describeThinkingOffArguments,
 	ENGINE_DESCRIPTOR_BY_PROVIDER_ID,
@@ -162,8 +164,6 @@ export {
 	type EngineDescriptorCapabilities,
 	type EngineDescriptorProviderId,
 	type EngineDiscoveryDescriptor,
-	DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
-	DEFAULT_PROVIDER_REQUEST_TIMEOUT_MS,
 	type EngineReasoningFormat,
 	type EngineSamplingDescriptor,
 	type EngineSamplingField,
@@ -556,11 +556,11 @@ export type {
 	ResolveClineEnvironmentOptions,
 } from "./runtime/cline-environment";
 export {
-	KLYNT_ENVIRONMENT_ENV,
-	KLYNT_ENVIRONMENT_OVERRIDE_ENV,
 	CLINE_ENVIRONMENTS,
 	DEFAULT_CLINE_ENVIRONMENT,
 	getClineEnvironmentConfig,
+	KLYNT_ENVIRONMENT_ENV,
+	KLYNT_ENVIRONMENT_OVERRIDE_ENV,
 	resolveClineEnvironment,
 } from "./runtime/cline-environment";
 export type {
@@ -569,6 +569,11 @@ export type {
 	HubLauncherIdentity,
 } from "./runtime/hub-daemon-env";
 export {
+	claimHubDaemonProcess,
+	claimHubLauncherIdentity,
+	claimSupervisedConnectorProcess,
+	isHubDaemonProcess,
+	isSupervisedConnectorProcess,
 	KLYNT_CONNECTOR_CLI_LAUNCH_ENV,
 	KLYNT_CONNECTOR_STARTING_INSTANCE_ENV,
 	KLYNT_CONNECTOR_SUPERVISED_ENV,
@@ -576,11 +581,6 @@ export {
 	KLYNT_HUB_LAUNCHER_TRANSPORT_ENV,
 	KLYNT_HUB_LAUNCHER_VERSION_ENV,
 	KLYNT_RUN_AS_HUB_DAEMON_ENV,
-	claimHubDaemonProcess,
-	claimHubLauncherIdentity,
-	claimSupervisedConnectorProcess,
-	isHubDaemonProcess,
-	isSupervisedConnectorProcess,
 	readConnectorCliLaunchSpec,
 	readHubLauncherIdentity,
 	readStartingConnectorInstance,
@@ -629,9 +629,9 @@ export {
 export type { RuntimeEnv } from "./session/runtime-env";
 export * from "./session/workspace";
 export {
+	isChatWorkspacePath,
 	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
 	KLYNT_WORKSPACES_DIRECTORY_NAME,
-	isChatWorkspacePath,
 } from "./storage/chat-workspace-paths";
 export * from "./tasks";
 export * from "./team";

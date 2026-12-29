@@ -103,8 +103,7 @@ describe.skipIf(process.platform === "win32")(
 				if (job) await removeRecursively(dirname(job.log_path));
 				await rm(directory, { recursive: true, force: true });
 			}
-		}, // Window (2s) + child lifetime (6s) + wait/poll headroom under load.
-		30_000);
+		}, 30_000); // Window (2s) + child lifetime (6s) + wait/poll headroom under load.
 
 		it("cancels foreground work before handoff", async () => {
 			const abort = new AbortController();

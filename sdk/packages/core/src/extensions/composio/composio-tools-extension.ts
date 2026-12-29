@@ -24,7 +24,6 @@ export function resolveComposioConnectionStatePath(accountId: string): string {
 	return join(resolveKlyntDataDir(), "settings", "composio", `${key}.json`);
 }
 
-
 /** Builds the meta-tool extension independently of saved connections. */
 export async function createComposioToolsExtension(options?: {
 	request?: ConnectorsRequest;

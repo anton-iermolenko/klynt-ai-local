@@ -25,7 +25,6 @@ vi.mock("@cline/core", async () => {
 	};
 });
 
-
 describe("createCliCore", () => {
 	let sessionModule: typeof import("./session");
 	const envSnapshot = {
@@ -106,10 +105,6 @@ describe("createCliCore", () => {
 			}),
 		);
 	});
-
-;
-
-;
 
 	it("forces the local backend when requested by the caller", async () => {
 		await sessionModule.createCliCore({ forceLocalBackend: true });
@@ -233,9 +228,7 @@ describe("createCliCore", () => {
 			workspaceRoot: "/tmp/workspace",
 		});
 
-		expect(resolveSessionBackend).toHaveBeenCalledWith({
-
-		});
+		expect(resolveSessionBackend).toHaveBeenCalledWith({});
 		expect(listSessionHistoryFromBackend).toHaveBeenCalledWith(
 			{ kind: "backend" },
 			{

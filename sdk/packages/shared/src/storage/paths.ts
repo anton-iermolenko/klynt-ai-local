@@ -26,9 +26,9 @@ import {
 // Keep the structural pieces browser-safe while exposing them through the
 // canonical Node storage-path module alongside the data-dir resolver.
 export {
+	isChatWorkspacePath,
 	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
 	KLYNT_WORKSPACES_DIRECTORY_NAME,
-	isChatWorkspacePath,
 } from "./chat-workspace-paths";
 
 const KLYNT_CONFIG_DIR = ".klynt";
@@ -498,7 +498,9 @@ export function resolveHooksConfigSearchPaths(
 		join(resolveKlyntDir(), HOOKS_CONFIG_DIRECTORY_NAME),
 	];
 	if (workspacePath) {
-		hooks.push(join(workspacePath, KLYNT_CONFIG_DIR, HOOKS_CONFIG_DIRECTORY_NAME));
+		hooks.push(
+			join(workspacePath, KLYNT_CONFIG_DIR, HOOKS_CONFIG_DIRECTORY_NAME),
+		);
 	}
 	return dedupePaths(hooks);
 }
@@ -605,7 +607,9 @@ export function resolvePluginConfigSearchPaths(
 	workspacePath?: string,
 ): string[] {
 	return dedupePaths([
-		workspacePath ? join(workspacePath, KLYNT_CONFIG_DIR, PLUGINS_DIRECTORY_NAME) : "",
+		workspacePath
+			? join(workspacePath, KLYNT_CONFIG_DIR, PLUGINS_DIRECTORY_NAME)
+			: "",
 		join(resolveKlyntDir(), PLUGINS_DIRECTORY_NAME),
 		resolveDocumentsExtensionPath("Plugins"),
 	]);

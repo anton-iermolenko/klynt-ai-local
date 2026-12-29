@@ -9,8 +9,11 @@ import type {
 	InteractiveConfigTab,
 	LoadInteractiveConfigDataOptions,
 } from "../../tui/interactive-config";
+import {
+	editCompactionRetryPromptInCli,
+	resetCompactionRetryPromptInCli,
+} from "../../utils/compaction-retry-prompt";
 import type { Config } from "../../utils/types";
-import { editCompactionRetryPromptInCli, resetCompactionRetryPromptInCli } from "../../utils/compaction-retry-prompt";
 import { getMcpManagerEntryStatus } from "../components/dialogs/mcp-manager-dialog";
 import { resolveModelDisplayName } from "../components/status-bar";
 import { useDialogPalette, useThemeController } from "../hooks/use-theme";
@@ -712,12 +715,14 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 				void (async () => {
 					try {
 						editCompactionRetryPromptInCli(engine);
-						const refreshed = await loadConfigData?.({ includePluginTools: false });
+						const refreshed = await loadConfigData?.({
+							includePluginTools: false,
+						});
 						if (refreshed) setConfigData(refreshed);
 					} catch (error) {
 						setToggleError(
 							error instanceof Error ? error.message : String(error),
-					);
+						);
 					}
 				})();
 				return;
@@ -730,7 +735,9 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 				void (async () => {
 					try {
 						resetCompactionRetryPromptInCli(engine);
-						const refreshed = await loadConfigData?.({ includePluginTools: false });
+						const refreshed = await loadConfigData?.({
+							includePluginTools: false,
+						});
 						if (refreshed) setConfigData(refreshed);
 					} finally {
 						setPendingResetId(null);
@@ -943,7 +950,10 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 			})}
 
 			{pendingResetId && (
-				<text fg="yellow">Reset {pendingResetId} retry prompt to built-in? Press y to confirm or n to cancel.</text>
+				<text fg="yellow">
+					Reset {pendingResetId} retry prompt to built-in? Press y to confirm or
+					n to cancel.
+				</text>
 			)}
 			{belowCount > 0 && (
 				<text fg="gray">

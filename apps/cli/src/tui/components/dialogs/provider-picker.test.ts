@@ -46,8 +46,6 @@ describe("resolveOAuthWaitKeyAction", () => {
 	});
 });
 
-;
-
 describe("saveManualProviderApiKey", () => {
 	const tempDirs: string[] = [];
 
@@ -88,8 +86,6 @@ describe("saveManualProviderApiKey", () => {
 		);
 		expect(isProviderConfigured("cline", settings)).toBe(true);
 	});
-
-;
 
 	it("clears stale credentials copied into a direct cline-pass entry", async () => {
 		const manager = createManager();

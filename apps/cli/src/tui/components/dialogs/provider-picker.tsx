@@ -693,7 +693,6 @@ export function OAuthLoginContent(
 		return activeAuthAttemptRef.current === attempt && !attempt.cancelled;
 	}, []);
 
-
 	// biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount
 	useEffect(() => {
 		const attempt = startAuthAttempt();
@@ -747,7 +746,6 @@ export function OAuthLoginContent(
 		? "K to enter an API key instead, any other key to cancel"
 		: "Press any key to cancel";
 	const cancelHintColor = allowApiKeyFallback ? "white" : "gray";
-
 
 	return (
 		<box flexDirection="column" paddingX={1} gap={1}>

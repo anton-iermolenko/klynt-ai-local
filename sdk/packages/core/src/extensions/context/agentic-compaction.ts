@@ -5,6 +5,7 @@ import {
 	isLocalHostingProvider,
 	resolveTokenEstimateCharsPerToken,
 } from "@cline/shared";
+import { MAX_CONTINUITY_BYTES } from "../../session/services/context-recovery";
 import { countUserRunMessages } from "../../session/user-run-messages";
 import type {
 	CoreCompactionContext,
@@ -16,6 +17,11 @@ import {
 	type BudgetProjectionResult,
 	buildBudgetProjection,
 } from "./budget-projection";
+import {
+	logCompactionRetryPromptUse,
+	type ResolvedCompactionRetryPrompt,
+	resolveCompactionRetryPrompt,
+} from "./compaction-retry-prompt";
 import {
 	buildSummaryMessage,
 	buildSummaryRequest,
@@ -32,14 +38,8 @@ import {
 	serializeConversation,
 } from "./compaction-shared";
 import { summarizeMeasuredChunks } from "./measured-summary";
-import { MAX_CONTINUITY_BYTES } from "../../session/services/context-recovery";
 import { normalizeSummary } from "./summary-format";
 import { generateSummary as generateSummaryOnce } from "./summary-generation";
-import {
-	logCompactionRetryPromptUse,
-	type ResolvedCompactionRetryPrompt,
-	resolveCompactionRetryPrompt,
-} from "./compaction-retry-prompt";
 
 const MIN_AGENTIC_SUMMARY_INPUT_TOKENS = 1_024;
 
@@ -134,10 +134,7 @@ export async function runAgenticCompaction(options: {
 		}),
 	);
 	const reserveFor = (budget: number) =>
-		Math.min(
-			estimatedNoteReserveTokens,
-			Math.max(1, Math.floor(budget / 2)),
-		);
+		Math.min(estimatedNoteReserveTokens, Math.max(1, Math.floor(budget / 2)));
 	const configuredSummaryTokens = options.context.budget.request.summaryTokens;
 	const cappedSummaryTokens =
 		configuredSummaryTokens === undefined

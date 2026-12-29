@@ -616,7 +616,9 @@ function HomeView({
 											{[
 												client.clientType,
 												client.version ? `v${client.version}` : undefined,
-												client.pid !== undefined ? `pid ${client.pid}` : undefined,
+												client.pid !== undefined
+													? `pid ${client.pid}`
+													: undefined,
 											]
 												.filter(Boolean)
 												.join(" · ")}

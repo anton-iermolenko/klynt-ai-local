@@ -1,4 +1,3 @@
-
 type ProviderConfig = import("../providers").ProviderConfig;
 
 function readObject(input: unknown): Record<string, unknown> {

@@ -5,8 +5,8 @@ import type {
 import { describe, expect, it, vi } from "vitest";
 import type { CoreCompactionContext } from "../../types/config";
 import {
-	createContextCompactionPrepareTurn,
 	type ContextPipelinePrepareTurnInput,
+	createContextCompactionPrepareTurn,
 } from "./compaction";
 
 const prompt: MessageWithMetadata = {

@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { safeParseSettings, toProviderConfig } from "./provider-settings";
 
 describe("provider settings", () => {
-;
-
 	it("accepts the Bedrock apikey authentication alias", () => {
 		const result = safeParseSettings({
 			provider: "bedrock",
@@ -26,8 +24,6 @@ describe("provider settings", () => {
 		);
 	});
 
-;
-
 	it("lets an explicit base URL win over apiLine", () => {
 		expect(
 			toProviderConfig({
@@ -39,8 +35,4 @@ describe("provider settings", () => {
 			baseUrl: "https://proxy.example.com/v4",
 		});
 	});
-
-;
-
-;
 });

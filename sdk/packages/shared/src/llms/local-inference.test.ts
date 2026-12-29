@@ -63,7 +63,14 @@ describe("local-first provider keep list", () => {
 	});
 
 	it("has native token counting for the required local runtimes", () => {
-		for (const id of ["ninfer-all", "qengine", "seppia", "omlx", "vllm", "llamacpp"]) {
+		for (const id of [
+			"ninfer-all",
+			"qengine",
+			"seppia",
+			"omlx",
+			"vllm",
+			"llamacpp",
+		]) {
 			expect(hasLocalInferenceTokenCounter(id)).toBe(true);
 		}
 	});

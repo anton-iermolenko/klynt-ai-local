@@ -113,7 +113,9 @@ export async function countLocalInferenceRequest(
 ): Promise<RequestInputTokenCount> {
 	signal = AbortSignal.any([
 		signal,
-		AbortSignal.timeout(options.timeoutMs ?? DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS),
+		AbortSignal.timeout(
+			options.timeoutMs ?? DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
+		),
 	]);
 	signal.throwIfAborted();
 	const descriptor = resolveEngineDescriptor(options.engine);

@@ -12,7 +12,10 @@ import {
 	resolveTokenCountMode,
 } from "@cline/shared";
 import { createAgentModelFromConfig } from "../../services/llms/handler-factory";
-import { countWithPluginTokenCounter, pluginTokenCountToMeasurement } from "../../services/plugin-token-counters";
+import {
+	countWithPluginTokenCounter,
+	pluginTokenCountToMeasurement,
+} from "../../services/plugin-token-counters";
 import type { ProviderConfig } from "../../types/provider-settings";
 import {
 	type FileOperationSummary,
@@ -141,7 +144,9 @@ export async function summarizeMeasuredChunks(options: {
 		: undefined;
 	const tokenCountMode = resolveTokenCountMode(base.localInference);
 	const pluginCounterId =
-		tokenCountMode === "plugin" ? base.localInference?.tokenCounterPlugin : undefined;
+		tokenCountMode === "plugin"
+			? base.localInference?.tokenCounterPlugin
+			: undefined;
 	const nativeCounting =
 		!pluginCounterId &&
 		(typeof model?.metadata?.inputTokenCountUrl === "string" ||
@@ -427,11 +432,7 @@ export async function summarizeMeasuredChunks(options: {
 			retryMaxChars: maxChars,
 			source: retryPrompt.source,
 		});
-		logCompactionRetryPromptUse(
-			options.logger,
-			retryPrompt,
-			"over_budget",
-		);
+		logCompactionRetryPromptUse(options.logger, retryPrompt, "over_budget");
 		return (
 			await call({
 				response: first,

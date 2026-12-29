@@ -112,7 +112,6 @@ export function createSessionSpawnTool(
 					hooks: config.hooks,
 					extensions: config.extensions,
 					logger: config.logger,
-
 				},
 			getConnectionConfig: () =>
 				deps

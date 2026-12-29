@@ -96,7 +96,12 @@ const SECRET_AUTHORIZATION_VALUE_PATTERN =
 export async function fetchMarketplaceCatalog(
 	_fetchImpl?: CatalogFetch,
 ): Promise<unknown> {
-	return { version: 1, counts: { total: 0, plugins: 0, skills: 0, mcps: 0 }, tags: [], entries: [] };
+	return {
+		version: 1,
+		counts: { total: 0, plugins: 0, skills: 0, mcps: 0 },
+		tags: [],
+		entries: [],
+	};
 }
 
 function isPrimitiveType(value: unknown): value is MarketplacePrimitiveType {

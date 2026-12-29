@@ -16,10 +16,10 @@ import { createConnection, createServer } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
+	getClineClientIdentity,
 	KLYNT_HUB_LAUNCHER_CLIENT_ENV,
 	KLYNT_HUB_LAUNCHER_TRANSPORT_ENV,
 	KLYNT_HUB_LAUNCHER_VERSION_ENV,
-	getClineClientIdentity,
 } from "@cline/shared";
 import { resolveKlyntDataDir } from "@cline/shared/storage";
 import { requestHubShutdown } from "../hub/client";

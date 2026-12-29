@@ -189,7 +189,6 @@ function resolveRuntimeConfig(
 		config;
 	const gateway = createGateway({
 		providerConfigs: [{ providerId, apiKey, baseUrl, headers, options }],
-
 	});
 	const model = gateway.createAgentModel({ providerId, modelId });
 	// The prebuilt-model path preserves a caller-provided messageModelInfo;
@@ -2086,7 +2085,6 @@ export class AgentRuntime {
 			throw error;
 		}
 	}
-
 
 	private async prepareTurnForModelRequest(
 		request: AgentModelRequest,

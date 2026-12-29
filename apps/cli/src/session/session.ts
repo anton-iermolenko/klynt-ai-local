@@ -89,9 +89,7 @@ export async function listSessions(
 		includeMessagePreview?: boolean;
 	},
 ): Promise<SessionHistoryRecord[]> {
-	const backend = await resolveSessionBackend({
-
-	});
+	const backend = await resolveSessionBackend({});
 	return await listSessionHistoryFromBackend(backend, {
 		limit,
 		includeManifestFallback: true,

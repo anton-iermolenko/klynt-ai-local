@@ -116,13 +116,7 @@ describe("slash command registry", () => {
 		expect(
 			getVisibleSystemSlashCommands(registry).map((cmd) => cmd.name),
 		).toEqual(
-			expect.arrayContaining([
-				"settings",
-				"mcp",
-				"model",
-				"skills",
-				"quit",
-			]),
+			expect.arrayContaining(["settings", "mcp", "model", "skills", "quit"]),
 		);
 		expect(resolveSlashCommand(registry, "skills")).toMatchObject({
 			source: "tui",

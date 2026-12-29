@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	isAnsiSupported,
-	stripAnsi,
-	supportsTerminalControl,
-} from "./ansi";
+import { isAnsiSupported, stripAnsi, supportsTerminalControl } from "./ansi";
 
 const ttyStream = { isTTY: true } as NodeJS.WriteStream;
 const pipedStream = { isTTY: false } as NodeJS.WriteStream;
@@ -57,8 +53,8 @@ describe("isAnsiSupported", () => {
 describe("supportsTerminalControl", () => {
 	it("rejects dumb terminals even when stdin/stdout are TTYs", () => {
 		expect(supportsTerminalControl(ttyStream, { TERM: "dumb" })).toBe(false);
-		expect(
-			supportsTerminalControl(ttyStream, { TERM: "xterm-256color" }),
-		).toBe(true);
+		expect(supportsTerminalControl(ttyStream, { TERM: "xterm-256color" })).toBe(
+			true,
+		);
 	});
 });

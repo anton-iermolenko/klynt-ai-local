@@ -181,7 +181,9 @@ for (const item of targets) {
 	const binaryName = item.os === "win32" ? "klynt.exe" : "klynt";
 	const bunTarget = getBunTarget(item);
 
-	console.log(`\nBuilding Klynt CLI for ${displayTarget} (target: ${bunTarget})...`);
+	console.log(
+		`\nBuilding Klynt CLI for ${displayTarget} (target: ${bunTarget})...`,
+	);
 	const outDir = join(cliDir, `dist/${dirName}/bin`);
 	mkdirSync(outDir, { recursive: true });
 

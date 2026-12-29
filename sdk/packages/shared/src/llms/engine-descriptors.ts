@@ -51,9 +51,7 @@ export type EngineSamplingField =
 	| "presencePenalty"
 	| "frequencyPenalty"
 	| "repeatPenalty";
-export type EngineTransportAdapter =
-	| "llama.cpp-tokenizer"
-	| "ollama-options";
+export type EngineTransportAdapter = "llama.cpp-tokenizer" | "ollama-options";
 
 export interface EngineTokenCountDescriptor {
 	kind: TokenCountKind;

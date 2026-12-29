@@ -1,4 +1,3 @@
-
 import {
 	getProviderAuthHandler,
 	getProviderOAuthCredentialsFromSettings,
@@ -164,7 +163,6 @@ export class RuntimeOAuthTokenManager {
 			settings,
 			credentials: currentCredentials,
 			forceRefresh,
-
 		});
 		// A settings write (sign-out or a new sign-in) need not wait for an
 		// HTTP refresh. Never resurrect/overwrite credentials it replaced.

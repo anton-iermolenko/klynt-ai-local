@@ -203,7 +203,9 @@ export async function listPluginToolsWithDiagnostics(input: {
 			commands: contribution.commands.map((command) => command.name).sort(),
 			mcpServers: contribution.mcpServers.map((server) => server.name).sort(),
 			providers: contribution.providers.map((provider) => provider.name).sort(),
-			tokenCounters: contribution.tokenCounters.map((counter) => counter.id).sort(),
+			tokenCounters: contribution.tokenCounters
+				.map((counter) => counter.id)
+				.sort(),
 			state: "ready",
 		});
 	}

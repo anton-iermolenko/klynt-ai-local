@@ -318,7 +318,6 @@ export class HubServerTransport implements NativeHubTransport {
 				sessionService: new CoreSessionService(new SqliteSessionStore()),
 				fetch: options.fetch,
 				logger: options.logger,
-
 			});
 		this.sessionSearch = new SessionHistorySearchService(
 			this.sessionHost,
@@ -487,7 +486,6 @@ export class HubServerTransport implements NativeHubTransport {
 			this.cronService = new CronService({
 				runtimeHandlers: options.runtimeHandlers,
 				...options.cronOptions,
-
 			});
 		}
 		this.sessionHost.subscribe((event: CoreSessionEvent) => {
@@ -1317,4 +1315,3 @@ export class HubServerTransport implements NativeHubTransport {
 		}
 	}
 }
-

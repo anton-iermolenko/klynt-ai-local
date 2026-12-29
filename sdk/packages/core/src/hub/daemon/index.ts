@@ -9,10 +9,10 @@ import {
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 	getClineClientIdentity,
 	isBunEmbeddedModulePath,
 	isHubDaemonProcess,
+	KLYNT_RUN_AS_HUB_DAEMON_ENV,
 	resolveClineBuildEnv,
 	withHubLauncherIdentity,
 	withResolvedClineBuildEnv,
@@ -35,8 +35,8 @@ import {
 	isManagedHubReusable,
 	probeHubServer,
 	readHubDiscovery,
-	resolveKlyntDataDir,
 	resolveHubBuildIdentity,
+	resolveKlyntDataDir,
 	withHubStartupLock,
 	writeHubDiscovery,
 } from "../discovery";

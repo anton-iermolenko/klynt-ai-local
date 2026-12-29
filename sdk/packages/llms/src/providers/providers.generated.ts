@@ -17,23 +17,18 @@
 import type { BuiltinSpec } from "./builtin-types";
 
 export const GENERATED_PROVIDER_SPECS: readonly BuiltinSpec[] = [
-  {
-    "id": "lmstudio",
-    "name": "LMStudio",
-    "description": "LMStudio model provider from models.dev",
-    "family": "openai-compatible",
-    "capabilities": [
-      "tools",
-      "reasoning"
-    ],
-    "modelsProviderId": "lmstudio",
-    "defaultModelId": "openai/gpt-oss-20b",
-    "apiKeyEnv": [
-      "LMSTUDIO_API_KEY"
-    ],
-    "docsUrl": "https://lmstudio.ai/models",
-    "defaults": {
-      "baseUrl": "http://127.0.0.1:1234/v1"
-    }
-  }
+	{
+		id: "lmstudio",
+		name: "LMStudio",
+		description: "LMStudio model provider from models.dev",
+		family: "openai-compatible",
+		capabilities: ["tools", "reasoning"],
+		modelsProviderId: "lmstudio",
+		defaultModelId: "openai/gpt-oss-20b",
+		apiKeyEnv: ["LMSTUDIO_API_KEY"],
+		docsUrl: "https://lmstudio.ai/models",
+		defaults: {
+			baseUrl: "http://127.0.0.1:1234/v1",
+		},
+	},
 ];

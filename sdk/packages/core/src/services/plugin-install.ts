@@ -1148,7 +1148,12 @@ export async function installPlugin(
 	let packageRoot: string;
 	try {
 		if (parsed.type === "official") {
-			packageRoot = await installOfficialPlugin(parsed, stagingRoot, npmCommand, officialPluginsRepo);
+			packageRoot = await installOfficialPlugin(
+				parsed,
+				stagingRoot,
+				npmCommand,
+				officialPluginsRepo,
+			);
 		} else if (parsed.type === "npm") {
 			packageRoot = await installNpmPackage(parsed, stagingRoot, npmCommand);
 		} else if (parsed.type === "git") {

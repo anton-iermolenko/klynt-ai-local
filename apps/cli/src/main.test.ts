@@ -1391,7 +1391,7 @@ describe("runCli lightweight command dispatch", () => {
 		);
 	});
 
-it("always enables agentic compaction for prompt runs", async () => {
+	it("always enables agentic compaction for prompt runs", async () => {
 		mockState.runAgentCalls = 0;
 		runtimeMocks.runAgent.mockClear();
 

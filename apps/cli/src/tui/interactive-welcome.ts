@@ -1,7 +1,4 @@
-import {
-	getFileIndex,
-	type UserInstructionConfigService,
-} from "@cline/core";
+import { getFileIndex, type UserInstructionConfigService } from "@cline/core";
 import { byLengthAsc, Fzf, type FzfResultItem } from "fzf";
 
 export interface InteractiveSlashCommand {
@@ -163,4 +160,3 @@ export async function searchWorkspaceFilesForMention(input: {
 	const index = await getFileIndex(workspaceRoot);
 	return rankMentionPaths(index, input.query, limit);
 }
-

@@ -20,8 +20,6 @@ vi.mock("../../runtime/host/local-runtime-host", () => ({
 }));
 
 describe("hub runtime wiring", () => {
-;
-
 	it("forwards HubWebSocketServerOptions.fetch into the internal LocalRuntimeHost", async () => {
 		localRuntimeHostMock.mockClear();
 		const { HubServerTransport } = (await import(".")) as unknown as {

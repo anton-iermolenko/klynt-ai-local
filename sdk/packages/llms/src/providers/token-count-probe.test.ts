@@ -4,16 +4,21 @@ import { probeLocalInferenceTokenCounting } from "./token-count-probe";
 const settings = { contextWindow: 8_192, maxOutputTokens: 1_024 };
 
 function ok(body: unknown) {
-	return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+	return new Response(JSON.stringify(body), {
+		status: 200,
+		headers: { "content-type": "application/json" },
+	});
 }
 
 describe("probeLocalInferenceTokenCounting", () => {
 	it("reports present for a count-only endpoint without sending a generation request", async () => {
-		const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-			const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-			expect(body.messages).toEqual([{ role: "user", content: "ping" }]);
-			return ok({ input_tokens: 4, max_model_len: 8_192 });
-		});
+		const fetcher = vi.fn(
+			async (_input: RequestInfo | URL, init?: RequestInit) => {
+				const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+				expect(body.messages).toEqual([{ role: "user", content: "ping" }]);
+				return ok({ input_tokens: 4, max_model_len: 8_192 });
+			},
+		);
 		const result = await probeLocalInferenceTokenCounting({
 			engine: "qengine",
 			baseUrl: "http://localhost:8080/v1",
@@ -64,7 +69,9 @@ describe("probeLocalInferenceTokenCounting", () => {
 	});
 
 	it("treats malformed 2xx count responses as invalid_response", async () => {
-		const fetcher = vi.fn(async () => ok({ input_tokens: -1, max_model_len: 8_192 }));
+		const fetcher = vi.fn(async () =>
+			ok({ input_tokens: -1, max_model_len: 8_192 }),
+		);
 		const result = await probeLocalInferenceTokenCounting({
 			engine: "qengine",
 			baseUrl: "http://localhost:8080/v1",

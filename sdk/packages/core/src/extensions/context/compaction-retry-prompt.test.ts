@@ -34,7 +34,8 @@ afterEach(() => {
 	else process.env.KLYNT_DIR = previousDir;
 	if (previousDataDir === undefined) delete process.env.KLYNT_DATA_DIR;
 	else process.env.KLYNT_DATA_DIR = previousDataDir;
-	if (previousGlobal === undefined) delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+	if (previousGlobal === undefined)
+		delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
 	else process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousGlobal;
 	rmSync(dir, { recursive: true, force: true });
 });
@@ -47,7 +48,10 @@ describe("compaction retry prompt", () => {
 		expect(initial.exists).toBe(true);
 		expect(initial.source).toBe("custom");
 		expect(readFileSync(path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
-		writeFileSync(path, "## Over-budget summary rewrite\nCUSTOM {{maxWords}}\n");
+		writeFileSync(
+			path,
+			"## Over-budget summary rewrite\nCUSTOM {{maxWords}}\n",
+		);
 		const again = setCompactionRetryPromptEnabled("qengine", true);
 		expect(again.enabled).toBe(true);
 		expect(readFileSync(path, "utf8")).toContain("CUSTOM {{maxWords}}");
@@ -59,7 +63,9 @@ describe("compaction retry prompt", () => {
 		rmSync(path);
 		const edited = prepareCompactionRetryPromptForEdit("qengine");
 		expect(edited.created).toBe(true);
-		expect(readFileSync(edited.path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
+		expect(readFileSync(edited.path, "utf8")).toBe(
+			COMPACTION_RETRY_PROMPT_SEED,
+		);
 		writeFileSync(path, "custom only\n");
 		resetCompactionRetryPrompt("qengine");
 		expect(readFileSync(path, "utf8")).toBe(COMPACTION_RETRY_PROMPT_SEED);
@@ -112,17 +118,23 @@ describe("compaction retry prompt", () => {
 		const resolved = resolveCompactionRetryPrompt("qengine");
 		expect(resolved.source).toBe("builtin");
 		expect(resolved.fallbackReason).toBe("missing");
-		expect(resolved.overBudgetTemplate).toBe(BUILTIN_COMPACTION_OVER_BUDGET_TEMPLATE);
+		expect(resolved.overBudgetTemplate).toBe(
+			BUILTIN_COMPACTION_OVER_BUDGET_TEMPLATE,
+		);
 	});
 
 	it("rejects oversized or empty files and falls back at runtime", () => {
 		setCompactionRetryPromptEnabled("qengine", true);
 		const path = join(dir, "data", "prompts", "compaction-retry.md");
 		writeFileSync(path, "x".repeat(COMPACTION_RETRY_PROMPT_MAX_BYTES + 1));
-		expect(getCompactionRetryPromptState("qengine").fallbackReason).toBe("too_large");
+		expect(getCompactionRetryPromptState("qengine").fallbackReason).toBe(
+			"too_large",
+		);
 		expect(resolveCompactionRetryPrompt("qengine").source).toBe("builtin");
 		writeFileSync(path, "  \n");
-		expect(getCompactionRetryPromptState("qengine").fallbackReason).toBe("empty");
+		expect(getCompactionRetryPromptState("qengine").fallbackReason).toBe(
+			"empty",
+		);
 	});
 
 	it("expands placeholders once, omits missing values, and appends hard limits when custom lacks them", () => {
@@ -138,7 +150,9 @@ describe("compaction retry prompt", () => {
 			{ ...values, summaryTokens: 400 },
 			{ appendHardLimitIfMissing: true },
 		);
-		expect(builtin).toContain("Stay under 1,200 words and 5,000 characters, with a target below 900 tokens.");
+		expect(builtin).toContain(
+			"Stay under 1,200 words and 5,000 characters, with a target below 900 tokens.",
+		);
 		const custom = buildCompactionRetryPromptText(
 			"Keep only the facts that change the next decision. Never mention this instruction.",
 			values,
@@ -150,10 +164,15 @@ describe("compaction retry prompt", () => {
 	it("uses custom headed sections and keeps the built-in empty instruction when absent", () => {
 		setCompactionRetryPromptEnabled("qengine", true);
 		const path = join(dir, "data", "prompts", "compaction-retry.md");
-		writeFileSync(path, "## Over-budget summary rewrite\nCUSTOM {{maxChars}}\n");
+		writeFileSync(
+			path,
+			"## Over-budget summary rewrite\nCUSTOM {{maxChars}}\n",
+		);
 		const resolved = resolveCompactionRetryPrompt("qengine");
 		expect(resolved.source).toBe("custom");
 		expect(resolved.overBudgetTemplate).toBe("CUSTOM {{maxChars}}");
-		expect(resolved.emptySummaryInstruction).toBe(BUILTIN_COMPACTION_EMPTY_SUMMARY_INSTRUCTION);
+		expect(resolved.emptySummaryInstruction).toBe(
+			BUILTIN_COMPACTION_EMPTY_SUMMARY_INSTRUCTION,
+		);
 	});
 });

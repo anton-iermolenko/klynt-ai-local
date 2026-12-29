@@ -596,8 +596,6 @@ describe("createCheckpointHooks", () => {
 		).toEqual([1, 2]);
 	});
 
-;
-
 	it("drops persistent-index entries for untracked files that disappear between runs", async () => {
 		// The per-session GIT_INDEX_FILE caches untracked hashes across turns so
 		// unchanged files are not re-hashed; a file that was deleted (or became

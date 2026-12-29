@@ -274,5 +274,4 @@ export function ensureSessionSchema(db: SqliteDb): void {
 	for (const stmt of SCHEMA_STATEMENTS) {
 		db.exec(stmt);
 	}
-
 }

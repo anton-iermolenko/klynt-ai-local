@@ -11,9 +11,9 @@
 
 import { test } from "@microsoft/tui-test";
 import {
-	KLYNT_BIN,
 	EXIT_CODE_FAIL,
 	EXIT_CODE_SUCCESS,
+	KLYNT_BIN,
 	TERMINAL_WIDE,
 } from "../helpers/constants.js";
 import { clineEnv } from "../helpers/env.js";
@@ -86,7 +86,10 @@ test.describe("cline auth --help", () => {
 // ---------------------------------------------------------------------------
 test.describe("cline auth --provider only (partial flags)", () => {
 	test.use({
-		program: { file: KLYNT_BIN, args: ["auth", "--provider", "openai-compatible"] },
+		program: {
+			file: KLYNT_BIN,
+			args: ["auth", "--provider", "openai-compatible"],
+		},
 		...TERMINAL_WIDE,
 		env: clineEnv("unauthenticated"),
 	});

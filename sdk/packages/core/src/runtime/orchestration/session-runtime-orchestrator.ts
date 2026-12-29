@@ -453,7 +453,6 @@ export class SessionRuntime {
 				workspaceInfo: config.extensionContext?.workspace,
 				automation: config.extensionContext?.automation,
 				logger: config.extensionContext?.logger ?? this.logger,
-
 			},
 		});
 		// Resolve + validate eagerly so `getExtensionRegistry()` is
@@ -929,10 +928,7 @@ export class SessionRuntime {
 		}
 
 		// Build the AgentRuntime for this turn.
-		const agentModel = createAgentModelFromConfig(
-			this.config,
-			this.logger,
-		);
+		const agentModel = createAgentModelFromConfig(this.config, this.logger);
 		// Merge extension-contributed tools with the config-declared
 		// tools for this turn. Extensions register tools via
 		// `api.registerTool` during `setup()` — parity with legacy

@@ -540,9 +540,9 @@ export function createCheckpointHooks(
 			return undefined;
 		}
 
-				const startedAt = Date.now();
+		const startedAt = Date.now();
 
-const createHeadCheckpoint = async (
+		const createHeadCheckpoint = async (
 			warnPrefix: string,
 		): Promise<CheckpointEntry | undefined> => {
 			try {

@@ -10,19 +10,19 @@ import "opentui-spinner/react";
 import { useDialogPalette } from "../../hooks/use-theme";
 import type { DialogPalette } from "../../themes";
 import {
-	KLYNT_MODEL_PICKER_TIER_LABELS,
 	type ClineModelPickerEntry,
 	freeTierDescriptionFor,
+	KLYNT_MODEL_PICKER_TIER_LABELS,
 } from "./cline-model-entries";
 
 export {
 	buildFeaturedModelEntries,
-	KLYNT_MODEL_PICKER_TIER_LABELS,
 	type ClineModelPickerBrowse,
 	type ClineModelPickerEntry,
 	type ClineModelPickerItem,
 	type ClineModelPickerTier,
 	freeTierDescriptionFor,
+	KLYNT_MODEL_PICKER_TIER_LABELS,
 } from "./cline-model-entries";
 
 function tagColor(tag: string, palette: DialogPalette): string {

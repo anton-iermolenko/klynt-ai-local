@@ -43,10 +43,6 @@ describe("provider readiness", () => {
 		).toBe(true);
 	});
 
-;
-
-;
-
 	it("accepts keyless local providers with a resolved endpoint and model", () => {
 		expect(
 			isProviderSettingsUsable(

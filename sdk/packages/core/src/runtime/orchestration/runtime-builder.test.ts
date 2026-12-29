@@ -84,8 +84,6 @@ describe("DefaultRuntimeBuilder", () => {
 		expect(names).not.toContain("spawn_agent");
 	});
 
-;
-
 	it("excludes provider web search in yolo mode", async () => {
 		const settingsRoot = mkdtempSync(join(tmpdir(), "cline-model-tools-"));
 		tempDirs.push(settingsRoot);
@@ -119,8 +117,6 @@ describe("DefaultRuntimeBuilder", () => {
 
 		expect(runtime.modelTools).not.toContainEqual({ name: "web_search" });
 	});
-
-;
 
 	it("forwards runtime logger for downstream agent creation", async () => {
 		const logger = {
@@ -234,8 +230,6 @@ Use the review guidance.`,
 		).not.toContain("skills");
 		await runtime.shutdown("test");
 	});
-
-;
 
 	it("uses readonly preset in plan mode", async () => {
 		const runtime = await new DefaultRuntimeBuilder().build({

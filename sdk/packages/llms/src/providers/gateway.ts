@@ -381,8 +381,8 @@ export class DefaultGateway implements Gateway {
 			request.providerId,
 		);
 		const provider = await providerRecord.createProvider(providerRecord.config);
-		const gatewayLocalSettings = (providerRecord.config.options?.localInference ??
-			resolved.model.metadata?.localInference) as
+		const gatewayLocalSettings = (providerRecord.config.options
+			?.localInference ?? resolved.model.metadata?.localInference) as
 			| LocalInferenceSettings
 			| undefined;
 		const gatewayProbe = gatewayLocalSettings
