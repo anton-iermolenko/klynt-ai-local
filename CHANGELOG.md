@@ -1,5 +1,24 @@
 # Changelog
 
+## Klynt 2026.12.32
+
+### Added
+
+- Goal roles can allowlist exact MCP server and plugin tools — including `server__tool`, hashed fallback and plain plugin names — and skills from the global or repository catalog; unlisted MCP tools and skills stay disabled for that role, and role shell commands keep host detach-while-running support.
+- Compaction for delegated agents: spawned sub-agents, configured agents and teammates compact their own context under the main session's merge and gating rules.
+- The compacted-history file inventory records last access times and operation kinds, scoped to the activity folded into compaction.
+- A feedback round for local inference and provider configuration in the VS Code settings panel; the branding asset generators (CLI mascot frames, activity-bar glyph, new-chat hero) moved to `local/branding` with deterministic output.
+
+### Changed
+
+- Klynt identity is now end to end: proto message/field/rpc identifiers, the extension manifest (`aiermolenko.klynt`, `klynt.*` command and view IDs), the CLI client identity (`klynt-cli`), recovery, history and tool-result-cache handles (`klynt://`), and the global configuration layout (`~/.klynt`). The source manifest is the published extension identity and release stamping is a no-op.
+- Compaction consolidated to a single agentic method with fail-stop semantics: calibrated continuity-note reservation charged to the summarized-history budget, clearer history-index guidance for the compactor, and the `compaction_strategy` wire field dropped from the PreCompact hook.
+- The `apply_patch` tool and its GPT/Codex model routing were removed in favor of `run_commands`; the evals harness, unused third-party tool configs and the legacy LG CNS webhook integration were dropped.
+- Root docs, rules, skills and workflows were rebranded and reconciled with the repository state; the goal-team rule example moved to `bootstrap/goal-team-example/rules`. The mascot hero and activity-bar icon were restored to their primary designs.
+
+### Fixed
+
+- Unknown local capability flags no longer project an authoritative denial: with `supportsTools`/`supportsVision`/`supportsReasoning` left at the settings form's "Server default" state, headless openai-compatible sessions keep their tool definitions instead of silently rejecting every tool call, and vision and thinking behavior follow the descriptor matrix.
 ## Klynt 2027.1.1
 
 ### Added
