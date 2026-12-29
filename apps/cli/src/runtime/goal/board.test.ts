@@ -279,3 +279,46 @@ test("resumes with new role identities while rejecting callers outside the curre
 	expect(resumed.snapshot().recentUpdates.at(-1)?.agentId).toBe("architect");
 	expect(resumed.runtime.isTeammateActive("architect")).toBe(false);
 });
+test("update and block accept summary as an alias for reason", async () => {
+	const { board } = await fixture();
+	const feature = await call(board, "coordinator", "goal_task", {
+		action: "create",
+		title: "[FEATURE] Checkout",
+		description: "Requirement: FEATURE-1",
+		dependsOn: [],
+	});
+	await call(board, "coordinator", "goal_task", {
+		action: "update",
+		taskId: feature.taskId,
+		dependsOn: [],
+		summary: "Re-scoped after review",
+	});
+	expect(board.snapshot().recentUpdates.at(-1)?.summary).toContain(
+		"Updated board item: Re-scoped after review",
+	);
+	await call(board, "coordinator", "goal_task", {
+		action: "update",
+		taskId: feature.taskId,
+		status: "pending",
+		reason: "canonical",
+		summary: "ignored",
+	});
+	expect(board.snapshot().recentUpdates.at(-1)?.summary).toContain(
+		"Updated board item: canonical",
+	);
+	await call(board, "backend", "goal_task", {
+		action: "claim",
+		taskId: feature.taskId,
+	});
+	await call(board, "backend", "goal_task", {
+		action: "block",
+		taskId: feature.taskId,
+		summary: "Needs credentials",
+	});
+	const listed = await call(board, "coordinator", "goal_task", {
+		action: "list",
+	});
+	expect(listed.tasks.find((t: any) => t.id === feature.taskId).status).toBe(
+		"blocked",
+	);
+});

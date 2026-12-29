@@ -9,7 +9,7 @@ import {
 } from "@cline/core";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Config } from "../../utils/types";
-import { GoalTeam } from "./team";
+import { GoalTeam, NOTE_MAX_CHARS, truncateNote } from "./team";
 import { git } from "./workspace";
 
 const goalFile = `---
@@ -556,4 +556,25 @@ Create a working site.
 		await rm(repo, { recursive: true, force: true });
 		await rm(settings, { recursive: true, force: true });
 	}
+});
+test("note truncation keeps bounded text within the cap with a visible marker", () => {
+	const short = "Short report.";
+	expect(truncateNote(short)).toBe(short);
+
+	// A sentence boundary in the back half of the budget is preferred.
+	const sentenceEnd = `${"A".repeat(NOTE_MAX_CHARS - 100)}. ${"B".repeat(400)}`;
+	const truncated = truncateNote(sentenceEnd);
+	expect(truncated.length).toBeLessThanOrEqual(NOTE_MAX_CHARS);
+	expect(truncated.endsWith("[…truncated]")).toBe(true);
+	expect(truncated.startsWith(`${"A".repeat(NOTE_MAX_CHARS - 100)}.`));
+
+	// Without any boundary, cut hard at the budget.
+	const hard = truncateNote("C".repeat(NOTE_MAX_CHARS + 400));
+	expect(hard.length).toBeLessThanOrEqual(NOTE_MAX_CHARS);
+	expect(hard.endsWith("[…truncated]")).toBe(true);
+
+	// An early sentence boundary must not discard most of the content.
+	const early = truncateNote("Stop.".padEnd(NOTE_MAX_CHARS + 400, "x"));
+	expect(early.length).toBeLessThanOrEqual(NOTE_MAX_CHARS);
+	expect(early).not.toBe("Stop. […truncated]");
 });

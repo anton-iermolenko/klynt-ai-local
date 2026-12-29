@@ -46,14 +46,46 @@ function createGoalTool<Schema extends z.ZodType, Result>(definition: {
 }): AgentTool {
 	return createTool<unknown, Result>({
 		...definition,
-		inputSchema: zodToJsonSchema(definition.inputSchema),
+		// Tool input schemas describe what the model sends; describe the input
+		// side so transform-based field normalization (e.g. bounded notes) is
+		// representable in JSON Schema.
+		inputSchema: zodToJsonSchema(definition.inputSchema, { io: "input" }),
 		execute: (input, context) =>
 			definition.execute(definition.inputSchema.parse(input), context),
 	});
 }
 
 const status = z.enum(["idle", "working", "done", "blocked", "interrupted"]);
-const note = z.string().trim().min(1).max(1600);
+export const NOTE_MAX_CHARS = 6000;
+const NOTE_TRUNCATION_MARKER = " […truncated]";
+
+/**
+ * Bounded free-text field. Models cannot count characters reliably and
+ * repeatedly overshoot a hard cap, burning the run on validation errors;
+ * accept longer input and truncate at a sentence/word boundary with a
+ * visible marker instead of rejecting the call.
+ */
+const note = z
+	.string()
+	.trim()
+	.min(1)
+	.transform((text) =>
+		text.length <= NOTE_MAX_CHARS ? text : truncateNote(text),
+	);
+
+export function truncateNote(text: string): string {
+	if (text.length <= NOTE_MAX_CHARS) return text;
+	const head = text.slice(0, NOTE_MAX_CHARS - NOTE_TRUNCATION_MARKER.length);
+	const sentence = Math.max(
+		head.lastIndexOf("."),
+		head.lastIndexOf("!"),
+		head.lastIndexOf("?"),
+	);
+	const word = head.lastIndexOf(" ");
+	const cut =
+		sentence > head.length / 2 ? sentence + 1 : word > 0 ? word : head.length;
+	return `${head.slice(0, cut).trimEnd()}${NOTE_TRUNCATION_MARKER}`;
+}
 const actorLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,7}$/);
 const memberSchema = z.object({
 	sessionId: z.string(),
@@ -333,7 +365,7 @@ ${this.prompt}`;
 	get prompt(): string {
 		return [
 			"Coordinate this goal. Call goal_status first. Use only the listed roles and keep each focused on its own deliverable.",
-			"Read and interpret the goal intake yourself. Optimize assignments for worker focus: one coherent outcome, bounded scope and explicit acceptance criteria per dispatch. Supply the relevant user requirements, input paths/revisions and constraints in the assignment; workers do not automatically receive the goal body. Keep unrelated outcomes separate even for the same role. Dispatch subsequent work after its report. Combine changes only when separating them would break a tightly coupled implementation or verification step, and record that reason.",
+			"Read and interpret the goal intake yourself. Optimize assignments for worker focus: one coherent outcome, bounded scope and explicit acceptance criteria per dispatch. Supply the relevant user requirements, input paths/revisions and constraints in the assignment (task text is capped at 6000 characters; keep acceptance criteria terse); workers do not automatically receive the goal body. Keep unrelated outcomes separate even for the same role. Dispatch subsequent work after its report. Combine changes only when separating them would break a tightly coupled implementation or verification step, and record that reason.",
 			"Use goal_task and goal_mission_log for the persistent shared board. Link [FEATURE], [BUG], [FIX] and [REVIEW] items to versioned requirements, defect reports and evidence. Route work through coordinator. Defects stay open until coordinator records verified closure or a documented disposition.",
 			"Creating a card with an assignee only queues it. Always set dependsOn to real task IDs (or [] for independent work), never just prose. Use goal_task action=update with taskId and reason to correct ownership/dependencies or return work to pending. Dispatch tracked work with goal_assign taskId: prerequisites are checked before dispatch and the card starts when the worker runs. Check role states separately from board ownership. Resume interrupted dirty worktrees with refresh=false; preserve their files and conversation.",
 			"When a role is done, check its evidence, route messages, and wake the next role. Wake the same role for corrections.",
@@ -445,7 +477,7 @@ ${this.prompt}`;
 			createGoalTool({
 				name: "goal_assign",
 				description:
-					"Wake one named role for one coherent outcome, deliver its messages, wait for its report. Include relevant requirements, input paths/revisions, constraints and acceptance criteria; the full goal is not attached. Pass taskId for tracked work: checks the card owner/dependencies and starts it at dispatch. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters. By default refresh the clean role worktree from central. Set refresh=false to preserve unfinished work or resolve conflicts. Interrupted tracked work is marked blocked, not completed.",
+					"Wake one named role for one coherent outcome, deliver its messages, wait for its report. Include relevant requirements, input paths/revisions, constraints and acceptance criteria within the 6000-character task limit; the full goal is not attached. Pass taskId for tracked work: checks the card owner/dependencies and starts it at dispatch. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters. By default refresh the clean role worktree from central. Set refresh=false to preserve unfinished work or resolve conflicts. Interrupted tracked work is marked blocked, not completed.",
 				inputSchema: z.object({
 					role: roleId,
 					task: note,

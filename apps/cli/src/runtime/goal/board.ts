@@ -75,6 +75,22 @@ const taskInput = z.discriminatedUnion("action", [
 		),
 ]);
 
+/**
+ * Models habitually send `summary` where update/block require `reason`
+ * (complete already uses `summary`). Accept the alias so a misnamed field
+ * does not fail an otherwise valid board call; `reason` wins when both are
+ * present.
+ */
+function withReasonAlias(input: unknown): unknown {
+	if (typeof input !== "object" || input === null || !("action" in input))
+		return input;
+	const { action, ...rest } = input as Record<string, unknown>;
+	if ((action !== "update" && action !== "block") || !("summary" in rest))
+		return input;
+	const { summary, ...withoutSummary } = rest;
+	return { action, ...withoutSummary, reason: rest.reason ?? summary };
+}
+
 const isDefect = (title: string) => /^\[(?:BUG|DEFECT)\]/i.test(title);
 const cell = (value: string | undefined) =>
 	(value ?? "—").replaceAll("|", "\\|").replaceAll(/\r?\n/g, " ");
@@ -296,7 +312,7 @@ export class GoalBoard {
 						: tool.inputSchema,
 				description:
 					tool.name === "team_task"
-						? "Manage goal board items with create/list/claim/block/complete, or coordinator-only update. Create requires title, description and dependsOn (explicit [] for independent work); optional assignee sets ownership, leaving status pending. Coordinator update requires taskId and reason; change assignee (null clears), replace dependsOn, or return status to pending. Use real IDs in dependsOn; prose cannot enforce dependencies. claim requires taskId; block requires taskId/reason; complete requires taskId/summary. Pass taskId to goal_assign to start assigned work; unresolved dependencies block claim, dispatch and completion. Use [FEATURE], [BUG], [FIX] or [REVIEW] titles and linked Git evidence. Only coordinator may complete defects after verification or explicit disposition."
+						? "Manage goal board items with create/list/claim/block/complete, or coordinator-only update. Create requires title, description and dependsOn (explicit [] for independent work); optional assignee sets ownership, leaving status pending. Coordinator update requires taskId and reason; change assignee (null clears), replace dependsOn, or return status to pending. Use real IDs in dependsOn; prose cannot enforce dependencies. claim requires taskId; block requires taskId/reason; complete requires taskId/summary; update and block accept summary as an alias for reason. Pass taskId to goal_assign to start assigned work; unresolved dependencies block claim, dispatch and completion. Use [FEATURE], [BUG], [FIX] or [REVIEW] titles and linked Git evidence. Only coordinator may complete defects after verification or explicit disposition."
 						: `${tool.description} Use taskId to attach progress, fix commits, evidence paths and retest findings to a board item. This logs evidence; it does not send a message or wake a role.`,
 				execute: async (input, context) => {
 					if (tool.name !== "team_task") {
@@ -304,7 +320,7 @@ export class GoalBoard {
 						this.save();
 						return result;
 					}
-					const args = taskInput.parse(input);
+					const args = taskInput.parse(withReasonAlias(input));
 					if (args.action === "update") {
 						if (requesterId !== "coordinator")
 							throw new Error(

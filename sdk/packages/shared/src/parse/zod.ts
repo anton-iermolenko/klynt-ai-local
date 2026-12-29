@@ -18,6 +18,9 @@ export function validateWithZod<T>(schema: z.ZodType<T>, input: unknown): T {
 	return result.data;
 }
 
-export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
-	return z.toJSONSchema(schema);
+export function zodToJsonSchema(
+	schema: z.ZodTypeAny,
+	options?: Parameters<typeof z.toJSONSchema>[1],
+): Record<string, unknown> {
+	return z.toJSONSchema(schema, options);
 }
