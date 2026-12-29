@@ -1,5 +1,5 @@
 {
-  "version": "2027.1.1",
+  "version": "2026.12.32",
   "displayName": "Klynt",
   "repository": "https://github.com/anton-iermolenko/klynt-ai-local",
   "description": "Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you already run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or sign-in step."
