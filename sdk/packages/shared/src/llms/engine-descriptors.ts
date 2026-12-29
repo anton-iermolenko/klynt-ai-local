@@ -172,13 +172,12 @@ export const ENGINE_DESCRIPTORS = [
 			defaultReasoningFormat: "chat-template",
 			removeReasoningEffort: true,
 		},
-		sampling: { fields: ["temperature", "topP", "topK"] },
+		sampling: { fields: ALL_SAMPLING_FIELDS },
 		engineDefinedSettings: [
 			"reasoningFormat",
 			"reasoningEffort",
 			"thinkingBudgetField",
 			"useServerTokenCounter",
-			"repeatPenalty",
 		],
 		discovery: {
 			modelsPath: "/v1/models",
@@ -205,14 +204,13 @@ export const ENGINE_DESCRIPTORS = [
 			defaultReasoningFormat: "chat-template",
 			loopGuard: false,
 		},
-		sampling: { fields: ["temperature", "topP", "topK"] },
+		sampling: { fields: ALL_SAMPLING_FIELDS },
 		engineDefinedSettings: [
 			"reasoningFormat",
 			"reasoningEffort",
 			"thinkingBudgetField",
 			"useServerTokenCounter",
 			"preserveThinking",
-			"repeatPenalty",
 		],
 		discovery: {
 			modelsPath: "/v1/models",
@@ -263,17 +261,10 @@ export const ENGINE_DESCRIPTORS = [
 			effortField: "output_config",
 		},
 		sampling: {
-			fields: ["temperature", "topP", "topK"],
+			fields: ALL_SAMPLING_FIELDS,
 			rejectUnsupported: true,
 		},
-		engineDefinedSettings: [
-			"reasoningFormat",
-			"repeatPenalty",
-			"minP",
-			"presencePenalty",
-			"frequencyPenalty",
-			"useServerTokenCounter",
-		],
+		engineDefinedSettings: ["reasoningFormat", "useServerTokenCounter"],
 		discovery: { modelsPath: "/v1/models" },
 	} as const satisfies EngineDescriptor,
 	{
@@ -283,7 +274,11 @@ export const ENGINE_DESCRIPTORS = [
 		engine: "anthropic-compatible",
 		apiStyle: "anthropic-messages",
 		inferencePath: "/v1/messages",
-		tokenCount: NO_COUNT_ESTIMATE,
+		// The Messages API spec defines POST /v1/messages/count_tokens, and
+		// Anthropic-style servers (Anthropic itself, ninfer, gateways) expose
+		// it, so native counting is the declared default — matching the
+		// pre-configured anthropic-messages engines.
+		tokenCount: MESSAGES_COUNT,
 		thinking: {
 			offMode: "anthropic-thinking-object",
 			transport: "typed-messages",
@@ -299,20 +294,19 @@ export const ENGINE_DESCRIPTORS = [
 			normalizeOutputConfig: true,
 		},
 		sampling: {
-			fields: ["temperature", "topP", "topK"],
+			fields: ALL_SAMPLING_FIELDS,
 			rejectUnsupported: true,
 		},
-		engineDefinedSettings: [
-			"thinkingBudgetField",
-			"useServerTokenCounter",
-			"minP",
-			"presencePenalty",
-			"frequencyPenalty",
-			"repeatPenalty",
-		],
+		engineDefinedSettings: ["thinkingBudgetField", "useServerTokenCounter"],
 		discovery: {
 			modelsPath: "/v1/models",
 			headers: "anthropic-version",
+			// Servers that also speak the ninfer-style /props introspection
+			// report per-model context windows; others 404 and discovery
+			// degrades to listing-only defaults.
+			selectedModelPath: "/props",
+			selectedModelQueryParams: ["model"],
+			selectedModelAutoload: false,
 		},
 	} as const satisfies EngineDescriptor,
 	{
@@ -719,20 +713,21 @@ export function formatEngineThinkingOffParameters(
 	providerOrEngine: string | undefined,
 ): string {
 	const descriptor = resolveEngineDescriptor(providerOrEngine);
-	switch (descriptor.thinking.offMode) {
-		case "ollama-think-false":
-			return "think: false";
-		case "qengine-thinking-budget-zero":
-			return "thinking_budget: 0";
-		case "anthropic-thinking-object":
-			return 'thinking: { type: "disabled" }';
-		default:
-			if (descriptor.thinking.budgetField === "thinking_token_budget")
-				return "thinking_token_budget: 0, enable_thinking: false";
-			if (descriptor.thinking.budgetField === "reasoning_budget_tokens")
-				return "reasoning_budget_tokens: 0";
-			return 'enable_thinking: false, reasoning_effort: "none"';
-	}
+	const thinking = descriptor.thinking;
+	if (thinking.offMode === "ollama-think-false") return "think: false";
+	const parts: string[] = [];
+	if (thinking.budgetMode === "anthropic-object")
+		parts.push('thinking: { type: "disabled" }');
+	else if (
+		thinking.budgetMode === "top-level-field" &&
+		thinking.budgetField &&
+		thinking.budgetField !== "none"
+	)
+		parts.push(`${thinking.budgetField}: 0`);
+	if (thinking.transport === "chat-template")
+		parts.push('chat_template_kwargs: { "enable_thinking": false }');
+	if (!parts.length) return 'enable_thinking: false, reasoning_effort: "none"';
+	return parts.join(", ");
 }
 
 /** Test-time invariant: every frozen provider has exactly one coherent descriptor. */

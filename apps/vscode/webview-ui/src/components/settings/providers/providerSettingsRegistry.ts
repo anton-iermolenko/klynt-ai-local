@@ -110,3 +110,35 @@ export function getFallbackGenericProviderSettings(providerId: string): GenericP
 		providerName,
 	}
 }
+
+export type ProviderDropdownGroup = "Generic endpoints" | "Pre-configured engines" | "Custom"
+
+/**
+ * The provider dropdown groups the fixed catalog into curated generic
+ * endpoints and pre-configured engines; user-defined providers fall into the
+ * trailing Custom group. Both curated groups render alphabetically.
+ */
+const GENERIC_ENDPOINT_PROVIDER_IDS: ReadonlySet<string> = new Set(["openai-compatible", "anthropic-compatible"])
+
+const PRECONFIGURED_ENGINE_PROVIDER_IDS: ReadonlySet<string> = new Set([
+	"llamacpp",
+	"lmstudio",
+	"ninfer-all",
+	"omlx",
+	"ollama",
+	"qengine",
+	"seppia",
+	"vllm",
+])
+
+export const PROVIDER_DROPDOWN_GROUP_ORDER: readonly ProviderDropdownGroup[] = [
+	"Generic endpoints",
+	"Pre-configured engines",
+	"Custom",
+]
+
+export function getProviderDropdownGroup(providerId: string): ProviderDropdownGroup {
+	if (GENERIC_ENDPOINT_PROVIDER_IDS.has(providerId)) return "Generic endpoints"
+	if (PRECONFIGURED_ENGINE_PROVIDER_IDS.has(providerId)) return "Pre-configured engines"
+	return "Custom"
+}

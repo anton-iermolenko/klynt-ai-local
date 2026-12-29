@@ -179,24 +179,31 @@ function createFixture(
 afterEach(() => vi.unstubAllEnvs());
 
 describe("generic Anthropic-compatible Messages", () => {
-	it("does not call an unavailable counter, streams Messages and preserves actual usage", async () => {
+	it("counts natively, streams Messages and preserves actual usage", async () => {
 		const { model, calls } = createFixture("anthropic-compatible", {
 			apiKey: "proxy-key",
 		});
-		expect(await model.countInputTokens!(request)).toBeUndefined();
-		expect(calls).toHaveLength(0);
+		expect(await model.countInputTokens!(request)).toMatchObject({
+			inputTokens: 1234,
+			source: "tokenized",
+		});
 		const events = [];
 		for await (const event of await model.stream(request)) events.push(event);
-		expect(calls.map((call) => call.url)).toEqual([`${baseUrl}/messages`]);
-		expect(calls[0].headers.get("authorization")).toBe("Bearer proxy-key");
-		expect(calls[0].body).toMatchObject({
+		const messagesCalls = calls.filter(
+			(call) => call.url === `${baseUrl}/messages`,
+		);
+		expect(messagesCalls).toHaveLength(1);
+		expect(messagesCalls[0].headers.get("authorization")).toBe(
+			"Bearer proxy-key",
+		);
+		expect(messagesCalls[0].body).toMatchObject({
 			model: "fixture",
 			max_tokens: 8000,
 			thinking: { type: "enabled", budget_tokens: 2048 },
 		});
-		expect(calls[0].body).not.toHaveProperty("chat_template_kwargs");
-		expect(JSON.stringify(calls[0].body)).toContain("tool_result");
-		expect(JSON.stringify(calls[0].body)).toContain("image/png");
+		expect(messagesCalls[0].body).not.toHaveProperty("chat_template_kwargs");
+		expect(JSON.stringify(messagesCalls[0].body)).toContain("tool_result");
+		expect(JSON.stringify(messagesCalls[0].body)).toContain("image/png");
 		expect(events).toContainEqual(
 			expect.objectContaining({
 				type: "usage",
@@ -211,9 +218,12 @@ describe("generic Anthropic-compatible Messages", () => {
 		for await (const _event of await model.stream(request)) {
 			/* consume stream */
 		}
-		expect(calls).toHaveLength(1);
-		expect(calls[0].body?.thinking).toEqual({ type: "disabled" });
-		expect(calls[0].body).not.toHaveProperty("reasoning_effort");
+		const messagesCalls = calls.filter(
+			(call) => call.url === `${baseUrl}/messages`,
+		);
+		expect(messagesCalls).toHaveLength(1);
+		expect(messagesCalls[0].body?.thinking).toEqual({ type: "disabled" });
+		expect(messagesCalls[0].body).not.toHaveProperty("reasoning_effort");
 	});
 });
 describe.each([

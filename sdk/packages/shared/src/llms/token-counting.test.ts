@@ -40,7 +40,7 @@ describe("token counting modes", () => {
 		).toBe(false);
 	});
 
-	it("clamps editable chars per token to whole numbers 1-16", () => {
+	it("clamps editable chars per token to 1-16 with at most two decimals", () => {
 		expect(resolveTokenEstimateCharsPerToken({})).toBe(
 			DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
 		);
@@ -55,6 +55,9 @@ describe("token counting modes", () => {
 		).toBe(3);
 		expect(
 			resolveTokenEstimateCharsPerToken({ tokenEstimateCharsPerToken: 2.5 }),
+		).toBe(2.5);
+		expect(
+			resolveTokenEstimateCharsPerToken({ tokenEstimateCharsPerToken: 2.555 }),
 		).toBe(3);
 	});
 

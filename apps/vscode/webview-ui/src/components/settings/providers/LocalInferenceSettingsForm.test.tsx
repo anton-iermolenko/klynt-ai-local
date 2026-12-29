@@ -106,7 +106,7 @@ describe("native model controls", () => {
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0]).reasoningFormat).toBe("reasoning-effort")
 	})
-	it("shows QEngine native counting in Compaction Advanced without probing and hides unsupported repeat penalty", () => {
+	it("shows QEngine native counting in Compaction Advanced without probing and offers the repeat penalty", () => {
 		const qengine = { ...config("A", { ...defaults, inputTokenCounting: true }), providerId: "qengine" }
 		render(<LocalInferenceSettingsForm config={qengine} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
@@ -117,7 +117,7 @@ describe("native model controls", () => {
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
 		expect(screen.queryByRole("combobox", { name: "Token counting mode" })).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
-		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
 		expect(probeLocalInferenceTokenCounting).not.toHaveBeenCalled()
 	})
 	it("shows editable execution defaults without the removed compaction breakdown", () => {
@@ -126,8 +126,8 @@ describe("native model controls", () => {
 		expect(screen.getByRole("tab", { name: "Compaction" })).toHaveAttribute("aria-selected", "false")
 		expect(screen.queryByRole("button", { name: "Compaction settings" })).not.toBeInTheDocument()
 		expect(screen.queryByText(/Use Compaction settings/)).not.toBeInTheDocument()
-		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
-		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(8000)
+		expect(screen.getByLabelText("Maximum context size")).toBeEnabled()
+		expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(8000)
 		expect(screen.queryByLabelText(/Compaction:\s+Target/i)).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Summarized history budget")).not.toBeInTheDocument()
 		expect(screen.queryByRole("region", { name: "Context budget breakdown" })).not.toBeInTheDocument()
@@ -143,8 +143,8 @@ describe("native model controls", () => {
 		expect(budget).toBeEnabled()
 		expect(budget).toHaveValue(5200)
 		expect(screen.getByText("Advanced settings").closest("details")?.contains(budget)).toBe(false)
-		const context = screen.getByLabelText("Maximum context size (tokens)")
-		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		const context = screen.getByLabelText("Maximum context size")
+		const output = screen.getByLabelText("Maximum output tokens")
 		expect(context.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 		expect(output.compareDocumentPosition(budget) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 		const advancedHeadings = [...screen.getByText("Advanced settings").closest("details")!.querySelectorAll("h4")].map(
@@ -156,11 +156,11 @@ describe("native model controls", () => {
 	it("does not save unchanged fields when moving focus", () => {
 		const write = vi.fn()
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		fireEvent.blur(screen.getByLabelText("Maximum context size (tokens)"))
-		fireEvent.blur(screen.getByLabelText("Normal output tokens (including thinking)"))
+		fireEvent.blur(screen.getByLabelText("Maximum context size"))
+		fireEvent.blur(screen.getByLabelText("Maximum output tokens"))
 		fireEvent.blur(screen.getByLabelText("Reasoning effort"))
 		expect(write).not.toHaveBeenCalled()
-		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
+		expect(screen.getByLabelText("Maximum context size")).toBeEnabled()
 	})
 	it("shows the one-time Compaction migration notice and acknowledges dismissal", async () => {
 		acknowledgeLocalInferenceP2Migration.mockClear()
@@ -189,7 +189,7 @@ describe("native model controls", () => {
 				write={write}
 			/>,
 		)
-		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		const output = screen.getByLabelText("Maximum output tokens")
 		expect(output).toHaveStyle({ fontStyle: "normal" })
 		fireEvent.change(output, { target: { value: "" } })
 		expect(output).toHaveValue(null)
@@ -218,7 +218,7 @@ describe("native model controls", () => {
 				write={write}
 			/>,
 		)
-		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		const output = screen.getByLabelText("Maximum output tokens")
 		expect(output).toHaveValue(10000)
 		expect(output).toHaveStyle({ fontStyle: "italic" })
 		fireEvent.change(output, { target: { value: "16000" } })
@@ -230,7 +230,7 @@ describe("native model controls", () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		render(<LocalInferenceSettingsForm config={config("A", {})} selectedModelId="A" write={write} />)
 		expect(screen.getByRole("alert")).toHaveTextContent("Maximum context size is required")
-		const context = screen.getByLabelText("Maximum context size (tokens)")
+		const context = screen.getByLabelText("Maximum context size")
 		fireEvent.blur(context)
 		expect(write).not.toHaveBeenCalled()
 		fireEvent.change(context, { target: { value: "100000" } })
@@ -278,9 +278,9 @@ describe("native model controls", () => {
 			throw new Error("Selected model changed")
 		})
 		const view = render(<LocalInferenceSettingsForm config={config()} selectedModelId="B" write={write} />)
-		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toBeDisabled()
+		expect(screen.getByLabelText("Maximum output tokens")).toBeDisabled()
 		view.rerender(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		const output = screen.getByLabelText("Maximum output tokens")
 		fireEvent.change(output, { target: { value: "16000" } })
 		fireEvent.blur(output)
 		expect(await screen.findByRole("alert")).toHaveTextContent("Selected model changed")
@@ -362,10 +362,10 @@ describe("model profile buttons", () => {
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByRole("tab", { name: "Compaction" })).toHaveAttribute("aria-selected", "true")
 		expect(screen.queryByRole("button", { name: "Default" })).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Normal output tokens (including thinking)")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Maximum context size (tokens)")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Maximum output tokens")).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Maximum context size")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
-		const rawBudget = screen.getByLabelText("Raw history budget (messages retained)")
+		const rawBudget = screen.getByLabelText("Raw history budget")
 		expect(rawBudget).toBeEnabled()
 		expect(rawBudget).toHaveValue(45000)
 		expect(rawBudget).toHaveStyle({ fontStyle: "italic" })
@@ -377,22 +377,23 @@ describe("model profile buttons", () => {
 		expect(advanced).not.toHaveAttribute("open")
 		expect(screen.getByLabelText("Raw History Compaction Chunk Size")).toBeEnabled()
 		expect(screen.getByLabelText("Raw History Compaction Chunk Size")).toHaveValue(15000)
-		expect(screen.getByLabelText("Max Output tokens")).toHaveValue(11250)
-		expect(screen.getByLabelText("Max Output tokens")).toHaveStyle({ fontStyle: "italic" })
+		expect(screen.getByLabelText("Max compacted note size")).toHaveValue(11250)
+		expect(screen.getByLabelText("Max compacted note size")).toHaveStyle({ fontStyle: "italic" })
 		expect(screen.getByLabelText("Notes to merge")).toBeEnabled()
 		expect(screen.getByLabelText("Notes to merge")).toHaveValue(3)
-		expect(screen.getByText("thinking_token_budget: 0, enable_thinking: false")).toBeInTheDocument()
-		expect(screen.getByText(/never lets thinking consume the summary/)).toBeInTheDocument()
+		expect(
+			screen.getByText('thinking_token_budget: 0, chat_template_kwargs: { "enable_thinking": false }'),
+		).toBeInTheDocument()
+		expect(screen.getByText("Compaction always sends this engine-defined form.")).toBeInTheDocument()
 		expect(screen.getByLabelText("Temperature")).toBeEnabled()
 		expect(screen.queryByLabelText("Thinking")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Reasoning effort")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Tool calling")).not.toBeInTheDocument()
 		const compactionHeadings = [...advanced.querySelectorAll("h4")].map((heading) => heading.textContent)
 		expect(compactionHeadings).toEqual([
-			"Raw history compaction",
 			"Token counting",
 			"Compaction retry prompt",
-			"Thinking-off forcing parameters (read-only)",
+			"Thinking-off forcing parameters",
 			"Sampling & penalties",
 		])
 		fireEvent.change(screen.getByLabelText("Temperature"), { target: { value: "0.37" } })
@@ -440,7 +441,7 @@ describe("model profile buttons", () => {
 		})
 		const view = render(<LocalInferenceSettingsForm config={legacy} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		const rawBudget = screen.getByLabelText("Raw history budget (messages retained)")
+		const rawBudget = screen.getByLabelText("Raw history budget")
 		const summaryBudget = screen.getByLabelText("Summarized history budget")
 		expect(rawBudget).toHaveValue(78750)
 		expect(summaryBudget).toHaveValue(11250)
@@ -477,7 +478,7 @@ describe("model profile buttons", () => {
 			expect(labels).toEqual([
 				"Tools & instructions (estimate)",
 				"Summarized history budget",
-				"Raw history budget (messages retained)",
+				"Raw history budget",
 				"Next normal output (including thinking)",
 				"Counting margin + boundary",
 				"Minimum iteration reserve",
@@ -531,7 +532,7 @@ describe("model profile buttons", () => {
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0]).compaction.bufferTokens).toBe(0)
 	})
-	it("offers Auto, Fixed estimate and plugin controls for non-native engines without probing", async () => {
+	it("offers Fixed estimate and plugin controls with an Auto-detect button for non-native engines", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		const saved = ProviderConfigResponse.create({
 			...config("A"),
@@ -541,10 +542,12 @@ describe("model profile buttons", () => {
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		const mode = screen.getByRole("combobox", { name: "Token counting mode" })
-		expect(mode).toHaveValue("auto")
+		expect(mode).toHaveValue("estimate")
+		expect(screen.queryByRole("option", { name: "Auto" })).not.toBeInTheDocument()
+		expect(screen.getByRole("button", { name: "Auto-detect" })).toBeEnabled()
 		expect(screen.getByText("Counts tokens before input is sent so Klynt knows when to compact.")).toBeInTheDocument()
 		expect(screen.queryByText(/Native counting is automatic/)).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Characters per token (fixed estimate)")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Characters per token (fixed estimate)")).toHaveValue(3)
 		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
 		await waitFor(() => expect(getTokenCounterPlugins).toHaveBeenCalled())
@@ -580,7 +583,7 @@ describe("model profile buttons", () => {
 		const saved = ProviderConfigResponse.create({ ...config(), localInferenceProfile: "p1" })
 		view.rerender(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 		expect(screen.getByRole("button", { name: "Profile 1" })).toHaveAttribute("aria-pressed", "true")
-		const output = screen.getByLabelText("Normal output tokens (including thinking)")
+		const output = screen.getByLabelText("Maximum output tokens")
 		fireEvent.change(output, { target: { value: "16000" } })
 		fireEvent.blur(output)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
@@ -603,16 +606,16 @@ describe("model profile buttons", () => {
 		const budget = screen.getByLabelText("Thinking token budget")
 		expect(details.contains(budget)).toBe(false)
 		expect(budget).toHaveValue(5200)
-		const sendBudget = screen.getByRole("switch", { name: "Send budget setting" })
-		expect(sendBudget).toBeChecked()
-		fireEvent.click(sendBudget)
+		const sendBudget = screen.getByLabelText("Thinking")
+		expect(sendBudget).toHaveValue("on")
+		fireEvent.change(sendBudget, { target: { value: "off" } })
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0])).toMatchObject({ thinking: false, thinkingBudgetTokens: 0 })
 		await waitFor(() => expect(budget).toBeDisabled())
 		expect(budget).toHaveValue(0)
 		expect(screen.getByText(/the budget is 0/)).toBeInTheDocument()
 		await waitFor(() => expect(sendBudget).toBeEnabled())
-		fireEvent.click(sendBudget)
+		fireEvent.change(sendBudget, { target: { value: "on" } })
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
 		expect(parse(write.mock.calls[1][0]).thinking).toBe(true)
 		expect(parse(write.mock.calls[1][0]).thinkingBudgetTokens).toBeUndefined()
@@ -642,26 +645,17 @@ it("explains counting discrepancies and shows the larger default without preflig
 	)
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 	expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
-	expect(
-		screen.getByText("Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."),
-	).toBeInTheDocument()
+	expect(screen.getByText("Tokens reserved in case the server counts more input than the local estimate")).toBeInTheDocument()
 	expect(screen.queryByText("Counting margin (tokens)")).not.toBeInTheDocument()
 })
 
 describe("provider-specific local controls", () => {
-	it.each([
-		"ollama",
-		"lmstudio",
-		"openai",
-		"anthropic-compatible",
-	])("shows estimated counting in Compaction for %s", (providerId) => {
+	it.each(["ollama", "lmstudio", "openai"])("shows estimated counting in Compaction for %s", (providerId) => {
 		render(<LocalInferenceSettingsForm config={{ ...config(), providerId }} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
-		if (providerId === "anthropic-compatible") {
-			expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
-		} else if (providerId === "ollama") {
+		if (providerId === "ollama") {
 			fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 			expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
 		} else if (providerId === "openai") {
@@ -670,18 +664,37 @@ describe("provider-specific local controls", () => {
 		} else {
 			fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 			expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
-			expect(screen.getByText("Selected JSON argument")).toBeInTheDocument()
+			expect(screen.getByText("Engine wire format")).toBeInTheDocument()
 		}
+	})
+	it("offers a selectable counting mode for Anthropic Compatible endpoints", () => {
+		render(
+			<LocalInferenceSettingsForm
+				config={{ ...config(), providerId: "anthropic-compatible" }}
+				selectedModelId="A"
+				write={vi.fn()}
+			/>,
+		)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		const mode = screen.getByRole("combobox", { name: "Token counting mode" })
+		expect(mode).toHaveValue("native")
+		expect([...mode.querySelectorAll("option")].map((option) => option.value)).toEqual(["native", "estimate", "plugin"])
+		expect(screen.getByRole("button", { name: "Auto-detect" })).toBeEnabled()
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
+		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
+		fireEvent.change(mode, { target: { value: "estimate" } })
+		expect(screen.getByLabelText("Characters per token (fixed estimate)")).toBeInTheDocument()
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
 	})
 	it("offers ninfer history preservation and fixed native counting", () => {
 		render(<LocalInferenceSettingsForm config={{ ...config(), providerId: "ninfer" }} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.getByLabelText("Preserve thinking history")).toBeEnabled()
-		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
 	})
-	it("hides every engine-defined setting for QEngine, vLLM, oMLX and Anthropic Compatible", () => {
+	it("hides remaining engine-defined settings and offers sampling penalties for QEngine, vLLM, oMLX and Anthropic Compatible", () => {
 		const stored = { ...defaults, reasoningFormat: "reasoning-max-tokens", thinkingBudgetField: "thinking_budget" }
 		const { unmount } = render(
 			<LocalInferenceSettingsForm
@@ -692,9 +705,9 @@ describe("provider-specific local controls", () => {
 		)
 		expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
 		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Min P")).toBeInTheDocument()
 		unmount()
 		const { unmount: unmountVllm } = render(
 			<LocalInferenceSettingsForm config={config("A", stored)} selectedModelId="A" write={vi.fn()} />,
@@ -710,9 +723,9 @@ describe("provider-specific local controls", () => {
 			/>,
 		)
 		expect(screen.getByLabelText("Temperature")).toBeEnabled()
-		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Presence penalty")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Min P")).toBeInTheDocument()
+		expect(screen.getByLabelText("Presence penalty")).toBeInTheDocument()
+		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
 		unmountOmlx()
 		render(
 			<LocalInferenceSettingsForm
@@ -723,7 +736,7 @@ describe("provider-specific local controls", () => {
 		)
 		expect(screen.getByLabelText("Thinking request format")).toBeEnabled()
 		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Min P")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Min P")).toBeInTheDocument()
 	})
 	it("shows generic counting controls for non-native engines without a hidden server counter", () => {
 		render(
@@ -734,7 +747,7 @@ describe("provider-specific local controls", () => {
 			/>,
 		)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		expect(screen.getByRole("combobox", { name: "Token counting mode" })).toHaveValue("auto")
+		expect(screen.getByRole("combobox", { name: "Token counting mode" })).toHaveValue("estimate")
 		expect(screen.queryByLabelText("Preserve thinking history")).not.toBeInTheDocument()
 	})
 	it("renders the styled retry prompt row with switch, pencil edit and trash delete", async () => {
@@ -775,15 +788,15 @@ it("retains per-tab drafts across tab switches and keeps profile edits out of th
 		localInferenceCompactionJson: JSON.stringify({ ...defaults, temperature: 0.2 }),
 	})
 	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
-	const output = screen.getByLabelText("Normal output tokens (including thinking)")
+	const output = screen.getByLabelText("Maximum output tokens")
 	fireEvent.change(output, { target: { value: "12000" } })
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 	const temperature = screen.getByLabelText("Temperature")
 	fireEvent.change(temperature, { target: { value: "0.4" } })
 	fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
-	expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(12000)
+	expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(12000)
 	expect(write).not.toHaveBeenCalled()
-	fireEvent.blur(screen.getByLabelText("Normal output tokens (including thinking)"))
+	fireEvent.blur(screen.getByLabelText("Maximum output tokens"))
 	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 	expect(parse(write.mock.calls[0][0]).maxOutputTokens).toBe(12000)
 	expect(write.mock.calls[0][0]).toMatchObject({ localInferenceProfile: "default" })
@@ -814,13 +827,13 @@ it("supports arrow-key tab navigation without changing the active profile", () =
 	expect(write).not.toHaveBeenCalled()
 })
 
-it("shows the selected JSON argument and budget toggle without the removed transport heading", () => {
+it("shows the engine wire format block and thinking switch without the removed transport heading", () => {
 	render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn()} />)
 	expect(screen.queryByRole("heading", { name: /reasoning transport/i })).not.toBeInTheDocument()
-	expect(screen.getByText("Selected JSON argument")).toBeInTheDocument()
+	expect(screen.getByText("Engine wire format")).toBeInTheDocument()
 	expect(screen.getByText("thinking_token_budget")).toBeInTheDocument()
-	expect(screen.getByText("chat_template_kwargs.enable_thinking")).toBeInTheDocument()
-	expect(screen.getByRole("switch", { name: "Send budget setting" })).toBeChecked()
+	expect(screen.getByText('thinking_token_budget: 0, chat_template_kwargs: { "enable_thinking": false }')).toBeInTheDocument()
+	expect(screen.getByLabelText("Thinking")).toHaveValue("on")
 })
 
 it("selects a wire-supported thinking-off format for OpenAI-compatible compaction", async () => {
@@ -842,8 +855,16 @@ it("selects a wire-supported thinking-off format for OpenAI-compatible compactio
 		"reasoning-max-tokens",
 		"none",
 	])
+	// Dropdown labels must read exactly like the wire arguments compaction sends.
+	expect([...format.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+		'Default (chat_template_kwargs: { "enable_thinking": false })',
+		'chat_template_kwargs: { "enable_thinking": false }',
+		'thinking: { "type": "disabled" }',
+		'reasoning_effort: "none"',
+		'reasoning: { "enabled": false }',
+		"None",
+	])
 	expect(format).toHaveValue("")
-	expect(screen.getByText(/chat_template_kwargs: \{ "enable_thinking": false \}/)).toBeInTheDocument()
 	fireEvent.change(format, { target: { value: "reasoning-effort" } })
 	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 	expect(parse(write.mock.calls[0][0]).compaction.thinkingOffFormat).toBe("reasoning-effort")
@@ -871,7 +892,13 @@ it("selects a Messages thinking-off format for Anthropic-compatible compaction",
 		"reasoning-effort",
 		"none",
 	])
-	expect(screen.getByText(/thinking: \{ "type": "disabled" \}/)).toBeInTheDocument()
+	// Dropdown labels must read exactly like the wire arguments compaction sends.
+	expect([...format.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+		'Default (thinking: { "type": "disabled" })',
+		'thinking: { "type": "disabled" }',
+		'output_config: { "effort": "none" }',
+		"None",
+	])
 	fireEvent.change(format, { target: { value: "reasoning-effort" } })
 	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 	expect(parse(write.mock.calls[0][0]).compaction.thinkingOffFormat).toBe("reasoning-effort")
@@ -895,7 +922,7 @@ it("shows penalties and sampler controls according to each engine capability", (
 	unmountOllama()
 	render(<LocalInferenceSettingsForm config={{ ...config(), providerId: "ninfer" }} selectedModelId="A" write={vi.fn()} />)
 	expect(screen.getByLabelText("Temperature")).toBeEnabled()
-	expect(screen.queryByLabelText("Presence penalty")).not.toBeInTheDocument()
-	expect(screen.queryByLabelText("Frequency penalty")).not.toBeInTheDocument()
-	expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+	expect(screen.getByLabelText("Presence penalty")).toBeEnabled()
+	expect(screen.getByLabelText("Frequency penalty")).toBeEnabled()
+	expect(screen.getByLabelText("Repeat penalty")).toBeEnabled()
 })

@@ -61,9 +61,10 @@ export function resolveTokenEstimateCharsPerToken(
 	const value = settings?.tokenEstimateCharsPerToken;
 	if (
 		typeof value === "number" &&
-		Number.isSafeInteger(value) &&
+		Number.isFinite(value) &&
 		value >= MIN_TOKEN_ESTIMATE_CHARS_PER_TOKEN &&
-		value <= MAX_TOKEN_ESTIMATE_CHARS_PER_TOKEN
+		value <= MAX_TOKEN_ESTIMATE_CHARS_PER_TOKEN &&
+		Math.abs(value * 100 - Math.round(value * 100)) <= 1e-6
 	)
 		return value;
 	return DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN;

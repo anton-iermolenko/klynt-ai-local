@@ -17,6 +17,7 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 		onFocus,
 		onBlur,
 		placeholder,
+		style,
 	}: {
 		children?: ReactNode
 		value?: string
@@ -24,6 +25,7 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 		onFocus?: () => void
 		onBlur?: () => void
 		placeholder?: string
+		style?: React.CSSProperties
 	}) => (
 		<label>
 			{children}
@@ -33,6 +35,7 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 				onChange={(event) => onInput?.({ target: { value: event.target.value } })}
 				onFocus={onFocus}
 				placeholder={placeholder}
+				style={style}
 				value={value}
 			/>
 		</label>
@@ -133,7 +136,7 @@ describe("ProviderConnectionSettings", () => {
 		)
 		const input = screen.getByPlaceholderText("900000")
 		expect(input).toHaveValue("900000")
-		expect(screen.getByText(/Default: 900000/)).toBeInTheDocument()
+		expect(input).toHaveStyle({ fontStyle: "italic" })
 		fireEvent.change(input, { target: { value: "900000" } })
 		await new Promise((resolve) => setTimeout(resolve, 150))
 		expect(write).not.toHaveBeenCalled()
@@ -146,6 +149,7 @@ describe("ProviderConnectionSettings", () => {
 			/>,
 		)
 		expect(screen.getByPlaceholderText("900000")).toHaveValue("45000")
+		expect(screen.getByPlaceholderText("900000")).not.toHaveStyle({ fontStyle: "italic" })
 		fireEvent.change(screen.getByPlaceholderText("900000"), { target: { value: "900000" } })
 		await waitFor(() => expect(write).toHaveBeenCalledWith({ timeoutMs: 0 }))
 	})

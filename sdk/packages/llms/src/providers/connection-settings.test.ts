@@ -7,8 +7,35 @@ async function captureRequestHeaders(
 	providerId: "openai-compatible" | "anthropic-compatible",
 ): Promise<Headers> {
 	let captured: Headers | undefined;
-	const fetchStub = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-		captured = new Headers(init?.headers);
+	const fetchStub = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		// The local-inference request builder may carry headers inside the
+		// Request itself instead of the fetch init.
+		const request = input instanceof Request ? input : undefined;
+		const url =
+			request?.url ??
+			(typeof input === "string"
+				? input
+				: input instanceof URL
+					? input.toString()
+					: input.url);
+		captured = request?.headers ?? new Headers(init?.headers);
+		// The Messages counter consults the count route and, for context
+		// capacity, the model catalog before generation.
+		if (url.endsWith("/count_tokens"))
+			return new Response(JSON.stringify({ input_tokens: 5 }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
+		if (url.endsWith("/models"))
+			return new Response(
+				JSON.stringify({
+					data: [{ id: "fixture-model", max_model_len: 40_000 }],
+				}),
+				{
+					status: 200,
+					headers: { "content-type": "application/json" },
+				},
+			);
 		return new Response(JSON.stringify({ error: { message: "stub" } }), {
 			status: 400,
 			headers: { "content-type": "application/json" },
@@ -21,6 +48,9 @@ async function captureRequestHeaders(
 				apiKey: "test-key",
 				baseUrl: "http://fixture.local/v1",
 				headers: { "X-Custom-Header": "custom-secret-value" },
+				// The Messages route verifies native context capacity against
+				// the configured window before generating.
+				options: { localInference: { contextWindow: 40_000 } },
 				fetch: fetchStub,
 			},
 		],

@@ -180,8 +180,11 @@ export async function countLocalInferenceRequest(
 			// Proxies and older servers can return plain-text errors.
 		}
 		detail = detail.trim().slice(0, 1500);
-		throw new Error(
-			`Declared ${descriptor.engine} input counter failed (HTTP ${response.status}); request was not sent${detail ? `: ${detail}` : ""}`,
+		throw Object.assign(
+			new Error(
+				`Declared ${descriptor.engine} input counter failed (HTTP ${response.status}); request was not sent${detail ? `: ${detail}` : ""}`,
+			),
+			{ status: response.status },
 		);
 	}
 	const text = await response.text();
@@ -214,7 +217,12 @@ export async function countLocalInferenceRequest(
 			{ headers, signal },
 		);
 		if (!catalog.ok)
-			throw new Error("Cannot verify native model context capacity");
+			throw Object.assign(
+				new Error("Cannot verify native model context capacity"),
+				{
+					status: catalog.status,
+				},
+			);
 		const catalogText = await catalog.text();
 		signal.throwIfAborted();
 		if (catalogText.length > 8 * 1024 * 1024)

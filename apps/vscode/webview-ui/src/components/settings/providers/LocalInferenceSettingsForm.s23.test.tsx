@@ -108,7 +108,9 @@ describe("token counting section", () => {
 		render(<LocalInferenceSettingsForm config={generic} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		const mode = screen.getByRole("combobox", { name: "Token counting mode" })
-		expect(mode).toHaveValue("auto")
+		expect(mode).toHaveValue("estimate")
+		expect(screen.queryByRole("option", { name: "Auto" })).not.toBeInTheDocument()
+		expect(screen.getByRole("button", { name: "Auto-detect" })).toBeEnabled()
 		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
 		await waitFor(() => expect(plugins).toHaveBeenCalled())
 		await act(async () => {})
@@ -129,6 +131,56 @@ describe("token counting section", () => {
 		expect(probe).not.toHaveBeenCalled()
 	})
 
+	it("auto-detect selects the DeepSeek plugin when native counting is absent", async () => {
+		probe.mockResolvedValueOnce({
+			status: "not_supported",
+			httpStatus: 404,
+			elapsedMs: 8,
+			engine: "openai-compatible",
+		})
+		const write = vi.fn(async () => undefined)
+		const generic = ProviderConfigResponse.create({
+			providerId: "openai-compatible",
+			localInferenceModelId: "deepseek-v4",
+			localInferenceScope: "fixture-scope",
+			localInferenceJson: JSON.stringify(base),
+		})
+		render(<LocalInferenceSettingsForm config={generic} selectedModelId="deepseek-v4" write={write} />)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		await waitFor(() => expect(plugins).toHaveBeenCalled())
+		fireEvent.click(screen.getByRole("button", { name: "Auto-detect" }))
+		await waitFor(() => expect(probe).toHaveBeenCalledTimes(1))
+		await waitFor(() =>
+			expect(parse(write.mock.calls[0]?.[0])).toMatchObject({
+				tokenCountMode: "plugin",
+				tokenCounterPlugin: "deepseek-v41",
+			}),
+		)
+		expect(await screen.findByTestId("token-counting-auto-detect-status")).toHaveTextContent("DeepSeek v4.1 Tokenizer")
+		expect(screen.getByRole("combobox", { name: "Token counting mode" })).toHaveValue("plugin")
+	})
+
+	it("auto-detect falls back to Fixed estimate without native counting", async () => {
+		probe.mockResolvedValueOnce({
+			status: "unreachable",
+			elapsedMs: 2000,
+			engine: "openai-compatible",
+		})
+		const write = vi.fn(async () => undefined)
+		const generic = ProviderConfigResponse.create({
+			...config(),
+			providerId: "openai-compatible",
+		})
+		render(<LocalInferenceSettingsForm config={generic} selectedModelId="A" write={write} />)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		await waitFor(() => expect(plugins).toHaveBeenCalled())
+		fireEvent.click(screen.getByRole("button", { name: "Auto-detect" }))
+		await waitFor(() => expect(probe).toHaveBeenCalledTimes(1))
+		await waitFor(() => expect(parse(write.mock.calls[0]?.[0]).tokenCountMode).toBe("estimate"))
+		expect(await screen.findByTestId("token-counting-auto-detect-status")).toHaveTextContent("Fixed estimate")
+		expect(screen.getByRole("combobox", { name: "Token counting mode" })).toHaveValue("estimate")
+	})
+
 	it("persists editable characters per token within 1-16 for Fixed estimate", async () => {
 		const write = vi.fn(async () => undefined)
 		const generic = ProviderConfigResponse.create({
@@ -139,10 +191,14 @@ describe("token counting section", () => {
 		render(<LocalInferenceSettingsForm config={generic} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		const input = screen.getByLabelText("Characters per token (fixed estimate)")
-		fireEvent.change(input, { target: { value: "7" } })
+		fireEvent.change(input, { target: { value: "2.78" } })
 		fireEvent.blur(input)
 		await waitFor(() => expect(write).toHaveBeenCalled())
-		expect(parse(write.mock.calls[0]?.[0]).tokenEstimateCharsPerToken).toBe(7)
+		expect(parse(write.mock.calls[0]?.[0]).tokenEstimateCharsPerToken).toBe(2.78)
+		fireEvent.change(input, { target: { value: "7" } })
+		fireEvent.blur(input)
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+		expect(parse(write.mock.calls[1]?.[0]).tokenEstimateCharsPerToken).toBe(7)
 		expect(parse(write.mock.calls[0]?.[0]).tokenCountMode).toBe("estimate")
 		expect(probe).not.toHaveBeenCalled()
 	})

@@ -139,6 +139,7 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 			})
 	}
 
+	const timeoutUsesDefault = !(config?.timeoutMs && config.timeoutMs > 0)
 	return (
 		<details style={{ marginTop: 12 }}>
 			<summary>Provider-specific connection settings</summary>
@@ -192,13 +193,12 @@ export function ProviderConnectionSettings({ providerId, config, write }: Provid
 				<DebouncedTextField
 					initialValue={String(config?.timeoutMs ?? defaultTimeoutMs)}
 					onChange={handleTimeoutChange}
-					placeholder={String(defaultTimeoutMs)}>
-					<span>Request timeout (ms)</span>
+					placeholder={String(defaultTimeoutMs)}
+					style={
+						timeoutUsesDefault ? { color: "var(--vscode-descriptionForeground)", fontStyle: "italic" } : undefined
+					}>
+					<span style={timeoutUsesDefault ? { fontStyle: "normal" } : undefined}>Request timeout (ms)</span>
 				</DebouncedTextField>
-				<p style={{ fontSize: 12, color: "var(--vscode-descriptionForeground)", margin: "4px 0 0 0" }}>
-					Milliseconds to wait for response headers. Default: {defaultTimeoutMs}. Enter the default to clear an
-					override.
-				</p>
 				{error && (
 					<p role="alert" style={{ color: "var(--vscode-errorForeground)", margin: "4px 0 0 0" }}>
 						{error}

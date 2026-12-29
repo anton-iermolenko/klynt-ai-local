@@ -82,7 +82,7 @@ describe("GenericProviderSettings", () => {
 		const picker = screen.getByLabelText("Model")
 		expect(picker).toHaveValue("")
 		expect(screen.queryByLabelText("Custom model ID")).not.toBeInTheDocument()
-		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeDisabled()
+		expect(screen.getByLabelText("Maximum context size")).toBeDisabled()
 
 		fireEvent.change(picker, { target: { value: modelId } })
 		await waitFor(() => expect(commitSelection).toHaveBeenCalledExactlyOnceWith("act", { providerId: "vllm", modelId }))
@@ -98,11 +98,11 @@ describe("GenericProviderSettings", () => {
 			commitSelection,
 		})
 		rerender(form())
-		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
-		expect(screen.getByLabelText("Maximum context size (tokens)")).toHaveValue(153_600)
+		expect(screen.getByLabelText("Maximum context size")).toBeEnabled()
+		expect(screen.getByLabelText("Maximum context size")).toHaveValue(153_600)
 		expect(screen.queryByLabelText("Estimated allocation of maximum context")).not.toBeInTheDocument()
 		expect(screen.queryByRole("region", { name: "Context budget breakdown" })).not.toBeInTheDocument()
-		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(7680)
+		expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(7680)
 	})
 
 	it("refreshes native discovery after saving the key and URL", async () => {
@@ -657,7 +657,7 @@ describe("GenericProviderSettings", () => {
 		expect(screen.getByPlaceholderText("Enter API Key...")).toBeInTheDocument()
 		expect(screen.getByLabelText("Model")).toHaveValue(modelId)
 		expect(screen.getByRole("tab", { name: "Model profile" })).toHaveAttribute("aria-selected", "true")
-		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
-		expect(screen.getByLabelText("Normal output tokens (including thinking)")).toHaveValue(8000)
+		expect(screen.getByLabelText("Maximum context size")).toBeEnabled()
+		expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(8000)
 	})
 })

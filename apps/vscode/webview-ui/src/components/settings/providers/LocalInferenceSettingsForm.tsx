@@ -7,6 +7,7 @@ import {
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
 	describeEngineThinkingArguments,
 	describeThinkingOffArguments,
+	type EngineReasoningFormat,
 	type ExecutionModelProfileId,
 	ExecutionModelProfileIdSchema,
 	formatEngineThinkingOffParameters,
@@ -34,7 +35,9 @@ import {
 	CompactionRetryPromptRequest,
 	type CompactionRetryPromptState,
 	CompactionRetryPromptToggleRequest,
+	ProbeTokenCountingRequest,
 	type TokenCounterPluginEntry,
+	type TokenCountingProbeResponse,
 } from "@shared/proto/klynt/state"
 import { FileTextIcon, InfoIcon, PenIcon, Trash2Icon } from "lucide-react"
 import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react"
@@ -74,7 +77,6 @@ const inputStyle: CSSProperties = {
 	padding: 6,
 }
 const hint: CSSProperties = { color: "var(--vscode-descriptionForeground)", fontSize: 12, margin: "6px 0 12px" }
-const format = (value: number) => Math.floor(value).toLocaleString()
 
 export function LocalInferenceSettingsForm({
 	config,
@@ -131,6 +133,8 @@ export function LocalInferenceSettingsForm({
 	const [retryPromptBusy, setRetryPromptBusy] = useState(false)
 	const [retryPromptStatus, setRetryPromptStatus] = useState<string>()
 	const [retryPromptRefresh, setRetryPromptRefresh] = useState(0)
+	const [autoDetectBusy, setAutoDetectBusy] = useState(false)
+	const [autoDetectStatus, setAutoDetectStatus] = useState<string>()
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset profile drafts/errors on server/model changes even if JSON is identical.
 	useEffect(() => {
 		setTabStates((states) => ({
@@ -157,10 +161,23 @@ export function LocalInferenceSettingsForm({
 	])
 	const descriptor = getEngineDescriptor(config?.providerId)
 	const engine = descriptor?.engine ?? config?.providerId ?? ""
-	const isDescriptorNative = descriptor?.tokenCount.kind === "tokenized"
+	const nativeCapable = descriptor?.tokenCount.kind === "tokenized"
 	const tokenCountMode = resolveTokenCountMode(settings)
-	const effectiveTokenCountMode = isDescriptorNative ? "native" : tokenCountMode === "native" ? "auto" : tokenCountMode
-	const estimated = isDescriptorNative ? false : effectiveTokenCountMode === "auto" || effectiveTokenCountMode === "estimate"
+	// Product engines pin native counting; generic Messages endpoints may run
+	// against servers without the count route, so they keep the selector.
+	const forcedNativeCounting = nativeCapable && descriptor?.providerId !== "anthropic-compatible"
+	// "Auto" is no longer a selectable mode: legacy auto resolves to the fixed
+	// estimate for display, and the Auto-detect button picks an explicit mode.
+	const effectiveTokenCountMode = forcedNativeCounting
+		? "native"
+		: nativeCapable
+			? tokenCountMode === "auto" || tokenCountMode === undefined
+				? "native"
+				: tokenCountMode
+			: tokenCountMode === "auto"
+				? "estimate"
+				: tokenCountMode
+	const estimated = effectiveTokenCountMode === "estimate"
 	const messagesCompatible = descriptor?.thinking.normalizeOutputConfig === true
 	const selectableReasoningTransport = descriptor?.thinking.selectableReasoningTransport === true
 	const reasoningFormatOptions = descriptor?.thinking.reasoningFormatOptions ?? []
@@ -265,11 +282,11 @@ export function LocalInferenceSettingsForm({
 				throw new Error("Select a counting plugin or choose Fixed estimate.")
 			if (
 				next.tokenEstimateCharsPerToken !== undefined &&
-				(!Number.isInteger(next.tokenEstimateCharsPerToken) ||
-					next.tokenEstimateCharsPerToken < 1 ||
-					next.tokenEstimateCharsPerToken > 16)
+				(next.tokenEstimateCharsPerToken < 1 ||
+					next.tokenEstimateCharsPerToken > 16 ||
+					Math.abs(next.tokenEstimateCharsPerToken * 100 - Math.round(next.tokenEstimateCharsPerToken * 100)) > 1e-6)
 			)
-				throw new Error("Characters per token must be a whole number from 1 to 16.")
+				throw new Error("Characters per token must be from 1 to 16 with at most two decimals.")
 			next = applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...next }, profile)
 			const validationDisabledOverrides = [
 				...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(next.disabledOverrides ?? [])]),
@@ -354,6 +371,7 @@ export function LocalInferenceSettingsForm({
 		const custom = options?.active ?? active(key)
 		return (
 			<label key={key} style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+				<span>{label}</span>
 				<input
 					aria-label={label}
 					disabled={disabled || options?.disabled || (thinkingLocked && key === "thinkingBudgetTokens")}
@@ -407,7 +425,7 @@ export function LocalInferenceSettingsForm({
 					type="number"
 					value={fieldDrafts[key] ?? value ?? ""}
 				/>
-				<span>{caption ?? label}</span>
+				{caption && <span style={{ ...hint, margin: 0 }}>{caption}</span>}
 			</label>
 		)
 	}
@@ -416,6 +434,7 @@ export function LocalInferenceSettingsForm({
 		label: string,
 	) => (
 		<label key={key} style={{ display: "grid", gap: 4 }}>
+			<span>{label}</span>
 			<select
 				aria-label={label}
 				disabled={disabled || (thinkingLocked && key === "thinking")}
@@ -452,7 +471,6 @@ export function LocalInferenceSettingsForm({
 				<option value="true">{key === "thinking" || key === "preserveThinking" ? "On" : "Supported"}</option>
 				<option value="false">{key === "thinking" || key === "preserveThinking" ? "Off" : "Unsupported"}</option>
 			</select>
-			<span>{label}</span>
 		</label>
 	)
 	useEffect(() => {
@@ -524,6 +542,51 @@ export function LocalInferenceSettingsForm({
 		}
 		setSettings(next)
 		void save(next)
+	}
+	const runTokenCountAutoDetect = async () => {
+		const client = StateServiceClient as unknown as {
+			probeLocalInferenceTokenCounting?: (request: ProbeTokenCountingRequest) => Promise<TokenCountingProbeResponse>
+		}
+		if (typeof client.probeLocalInferenceTokenCounting !== "function") return
+		setAutoDetectBusy(true)
+		setError(undefined)
+		setAutoDetectStatus(undefined)
+		try {
+			const response = await client.probeLocalInferenceTokenCounting(
+				ProbeTokenCountingRequest.create({
+					providerId: config?.providerId ?? engine,
+					modelId: selectedModelId,
+					localInferenceJson: JSON.stringify(settings),
+				}),
+			)
+			if (response.status === "present") {
+				updateTokenCountMode("native")
+				setAutoDetectStatus("Native counting is supported — selected Native.")
+				return
+			}
+			const isDeepSeekModel = /deepseek/i.test(selectedModelId)
+			const deepSeekPlugin = tokenPlugins.find(
+				(plugin) => /deepseek/i.test(plugin.id) || /deepseek/i.test(plugin.displayName),
+			)
+			if (isDeepSeekModel && deepSeekPlugin) {
+				selectTokenCounterPlugin(deepSeekPlugin.id)
+				setAutoDetectStatus(
+					`No native counting found — selected the ${deepSeekPlugin.displayName} plugin for this DeepSeek model.`,
+				)
+			} else {
+				updateTokenCountMode("estimate")
+				setAutoDetectStatus(
+					isDeepSeekModel && !deepSeekPlugin
+						? "No native counting found and no DeepSeek tokenizer plugin is installed — using Fixed estimate."
+						: "No native counting found — using Fixed estimate.",
+				)
+			}
+		} catch (e) {
+			updateTokenCountMode("estimate")
+			setAutoDetectStatus(`Counting probe failed (${e instanceof Error ? e.message : String(e)}); using Fixed estimate.`)
+		} finally {
+			setAutoDetectBusy(false)
+		}
 	}
 	const toggleRetryPrompt = async (enabled: boolean) => {
 		const client = StateServiceClient as unknown as {
@@ -615,6 +678,10 @@ export function LocalInferenceSettingsForm({
 				: messagesCompatible && value === "reasoning-effort"
 					? "output_config.effort"
 					: value
+	// Thinking-off options must read exactly like the wire arguments compaction
+	// sends, so reuse the same descriptor strings as the selected-argument text.
+	const thinkingOffOptionLabel = (value: EngineReasoningFormat) =>
+		descriptor ? describeThinkingOffArguments(descriptor, value).arguments : value
 	const compactionMarginValue =
 		budget?.marginTokens ?? (estimated ? DEFAULT_COMPACTION_BUFFER_TOKENS : DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS)
 	const tokenCountingDescription = "Counts tokens before input is sent so Klynt knows when to compact."
@@ -691,10 +758,16 @@ export function LocalInferenceSettingsForm({
 						Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
 					</p>
 					<div style={grid}>
-						{numeric("contextWindow", "Maximum context size (tokens)", effective.contextWindow)}
-						{numeric("maxOutputTokens", "Normal output tokens (including thinking)", effective.maxOutputTokens)}
+						{numeric("contextWindow", "Maximum context size", effective.contextWindow, "Measured in tokens")}
+						{numeric(
+							"maxOutputTokens",
+							"Maximum output tokens",
+							effective.maxOutputTokens,
+							"Shared with thinking budget",
+						)}
 						{descriptor?.thinking.supportsThinkingBudget !== false && effective.supportsReasoning !== false && (
 							<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+								<span>Thinking token budget</span>
 								<input
 									aria-label="Thinking token budget"
 									disabled={disabled || thinkingOff}
@@ -724,14 +797,6 @@ export function LocalInferenceSettingsForm({
 									type="number"
 									value={thinkingOff ? 0 : (fieldDrafts.thinkingBudgetTokens ?? thinkingBudgetValue ?? "")}
 								/>
-								<span>Thinking token budget</span>
-								{!thinkingOff && explicitThinkingBudget === undefined && (
-									<span style={{ ...hint, margin: 0 }}>
-										Default:{" "}
-										{thinkingBudgetValue !== undefined ? format(thinkingBudgetValue) : "65% of output"} (65%
-										of normal output)
-									</span>
-								)}
 								{thinkingOff && <span style={{ ...hint, margin: 0 }}>Thinking is off, so the budget is 0.</span>}
 							</label>
 						)}
@@ -781,6 +846,7 @@ export function LocalInferenceSettingsForm({
 										<div style={grid}>
 											{descriptor?.thinking.supportsReasoningEffort !== false && (
 												<label style={{ display: "grid", gap: 4 }}>
+													<span>Reasoning effort</span>
 													<input
 														aria-label="Reasoning effort"
 														onBlur={() => commitField("reasoningEffort")}
@@ -805,13 +871,13 @@ export function LocalInferenceSettingsForm({
 														}}
 														value={effective.reasoningEffort ?? ""}
 													/>
-													<span>Reasoning effort</span>
 												</label>
 											)}
 											{descriptor &&
 												!isEngineDefinedSetting(descriptor, "reasoningFormat") &&
 												reasoningFormatOptions.length > 0 && (
 													<label style={{ display: "grid", gap: 4 }}>
+														<span>Thinking request format</span>
 														<select
 															aria-label="Thinking request format"
 															disabled={disabled}
@@ -835,13 +901,13 @@ export function LocalInferenceSettingsForm({
 																</option>
 															))}
 														</select>
-														<span>Thinking request format</span>
 													</label>
 												)}
 											{descriptor &&
 												!isEngineDefinedSetting(descriptor, "thinkingBudgetField") &&
 												budgetFieldOptions.length > 0 && (
 													<label style={{ display: "grid", gap: 4 }}>
+														<span>Thinking budget field</span>
 														<select
 															aria-label="Thinking budget field"
 															disabled={
@@ -867,60 +933,49 @@ export function LocalInferenceSettingsForm({
 																</option>
 															))}
 														</select>
-														<span>Thinking budget field</span>
 													</label>
 												)}
 										</div>
 									</>
 								) : (
-									<div style={grid}>
-										{descriptor?.thinking.supportsReasoningEffort !== false && (
-											<label style={{ display: "grid", gap: 4 }}>
-												<input
-													aria-label="Reasoning effort"
-													onBlur={() => commitField("reasoningEffort")}
-													onChange={(event) => {
-														const value = event.target.value
-														setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
-														setSettings(
-															mark(
-																{ ...settings, reasoningEffort: value || undefined },
-																"reasoningEffort",
-																!!value,
-															),
-														)
-													}}
-													placeholder="Server default"
-													style={{
-														...inputStyle,
-														fontStyle: active("reasoningEffort") ? "normal" : "italic",
-														color: active("reasoningEffort")
-															? "var(--vscode-input-foreground)"
-															: "var(--vscode-descriptionForeground)",
-													}}
-													value={effective.reasoningEffort ?? ""}
-												/>
-												<span>Reasoning effort</span>
-											</label>
-										)}
-										<div style={{ display: "grid", gap: 4, alignContent: "start" }}>
-											<span>Selected JSON argument</span>
-											{thinkingArguments?.budgetArgument && (
-												<p style={{ margin: 0 }}>
-													Budget setting: <code>{thinkingArguments.budgetArgument}</code>
-												</p>
+									<>
+										<div style={{ ...grid, alignItems: "start" }}>
+											{descriptor?.thinking.supportsReasoningEffort !== false && (
+												<label style={{ display: "grid", gap: 4 }}>
+													<span>Reasoning effort</span>
+													<input
+														aria-label="Reasoning effort"
+														onBlur={() => commitField("reasoningEffort")}
+														onChange={(event) => {
+															const value = event.target.value
+															setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
+															setSettings(
+																mark(
+																	{ ...settings, reasoningEffort: value || undefined },
+																	"reasoningEffort",
+																	!!value,
+																),
+															)
+														}}
+														placeholder="Server default"
+														style={{
+															...inputStyle,
+															fontStyle: active("reasoningEffort") ? "normal" : "italic",
+															color: active("reasoningEffort")
+																? "var(--vscode-input-foreground)"
+																: "var(--vscode-descriptionForeground)",
+														}}
+														value={effective.reasoningEffort ?? ""}
+													/>
+												</label>
 											)}
-											{thinkingArguments?.enableArgument && (
-												<p style={{ margin: 0 }}>
-													Thinking switch: <code>{thinkingArguments.enableArgument}</code>
-												</p>
-											)}
-											<span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-												<Switch
-													aria-label="Send budget setting"
-													checked={effective.thinking !== false}
+											<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+												<span>Thinking</span>
+												<select
+													aria-label="Thinking"
 													disabled={disabled}
-													onCheckedChange={(checked) => {
+													onChange={(event) => {
+														const checked = event.target.value === "on"
 														let updated: LocalInferenceSettings = { ...settings, thinking: checked }
 														if (!checked)
 															updated = { ...updated, thinking: false, thinkingBudgetTokens: 0 }
@@ -943,11 +998,38 @@ export function LocalInferenceSettingsForm({
 														setSettings(next)
 														void save(next)
 													}}
-												/>
-												<span>Send budget setting</span>
-											</span>
+													style={inputStyle}
+													value={effective.thinking !== false ? "on" : "off"}>
+													<option value="on">On</option>
+													<option value="off">Off</option>
+												</select>
+											</label>
 										</div>
-									</div>
+										{(thinkingArguments?.budgetArgument !== undefined || !thinkingOffFormat?.selectable) && (
+											<div
+												style={{
+													display: "grid",
+													gap: 4,
+													alignContent: "start",
+													minWidth: 0,
+													overflowWrap: "anywhere",
+													marginTop: 12,
+												}}>
+												<span style={{ fontWeight: 600 }}>Engine wire format</span>
+												{thinkingArguments?.budgetArgument && (
+													<p style={{ margin: 0 }}>
+														Budget setting: <code>{thinkingArguments.budgetArgument}</code>
+													</p>
+												)}
+												{!thinkingOffFormat?.selectable && (
+													<p style={{ margin: 0 }}>
+														Thinking off sends:{" "}
+														<code>{formatEngineThinkingOffParameters(config?.providerId)}</code>
+													</p>
+												)}
+											</div>
+										)}
+									</>
 								)}
 							</section>
 						)}
@@ -979,8 +1061,9 @@ export function LocalInferenceSettingsForm({
 					<div style={grid}>
 						{numeric(
 							"compaction.rawHistoryTokens",
-							"Raw history budget (messages retained)",
+							"Raw history budget",
 							compactionRawFieldValue,
+							"Messages retained",
 						)}
 						{numeric("compaction.summaryTokens", "Summarized history budget", budget?.summaryTokens)}
 					</div>
@@ -988,7 +1071,6 @@ export function LocalInferenceSettingsForm({
 					<details style={{ marginTop: 16 }}>
 						<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
 						<div style={{ marginTop: 12 }}>
-							<h4>Raw history compaction</h4>
 							<div style={grid}>
 								{numeric(
 									"compaction.chunkSizeTokens",
@@ -996,16 +1078,24 @@ export function LocalInferenceSettingsForm({
 									effective.compaction?.chunkSizeTokens ??
 										resolveDefaultCompactionChunkSizeTokens(activeEffective.contextWindow),
 								)}
-								{numeric("maxOutputTokens", "Max Output tokens", compactionMaxOutputValue, undefined, {
-									active: editingCompaction
-										? compactionExplicitMaxOutput !== undefined
-										: active("maxOutputTokens"),
-								})}
+							</div>
+							<div style={{ ...grid, marginTop: 12 }}>
+								{numeric(
+									"maxOutputTokens",
+									"Max compacted note size",
+									compactionMaxOutputValue,
+									"Applied to the raw history chunk or merged notes",
+									{
+										active: editingCompaction
+											? compactionExplicitMaxOutput !== undefined
+											: active("maxOutputTokens"),
+									},
+								)}
 								{numeric(
 									"compaction.notesToMerge",
 									"Notes to merge",
 									effective.compaction?.notesToMerge ?? DEFAULT_COMPACTION_NOTES_TO_MERGE,
-									"Default 3; minimum 2.",
+									"Minimum 2",
 								)}
 							</div>
 						</div>
@@ -1013,9 +1103,10 @@ export function LocalInferenceSettingsForm({
 							<section aria-label="Token counting" data-testid="token-counting-section" style={{ marginTop: 16 }}>
 								<h4>Token counting</h4>
 								<p style={hint}>{tokenCountingDescription}</p>
-								{isDescriptorNative ? (
+								{forcedNativeCounting ? (
 									<div style={grid}>
 										<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+											<span>Token counting mode</span>
 											<input
 												aria-label="Token counting mode"
 												disabled
@@ -1024,14 +1115,21 @@ export function LocalInferenceSettingsForm({
 												type="text"
 												value="Native"
 											/>
-											<span>Token counting mode</span>
 										</label>
 										{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
 									</div>
 								) : (
 									<>
-										<div style={grid}>
-											<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+										<div
+											style={{
+												display: "grid",
+												gap: 4,
+												alignContent: "start",
+												minWidth: 0,
+												maxWidth: 360,
+											}}>
+											<span>Token counting mode</span>
+											<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
 												<select
 													aria-label="Token counting mode"
 													disabled={disabled}
@@ -1040,24 +1138,52 @@ export function LocalInferenceSettingsForm({
 															event.target.value as LocalInferenceSettings["tokenCountMode"],
 														)
 													}
-													style={inputStyle}
+													style={{ ...inputStyle, flex: 1, minWidth: 0 }}
 													value={effectiveTokenCountMode}>
-													<option value="auto">Auto</option>
+													{nativeCapable && <option value="native">Native</option>}
 													<option value="estimate">Fixed estimate</option>
 													<option value="plugin">Counting plugin</option>
 												</select>
-												<span>Token counting mode</span>
-											</label>
+												<Button
+													data-testid="token-counting-auto-detect-button"
+													disabled={disabled || autoDetectBusy}
+													onClick={() => void runTokenCountAutoDetect()}
+													size="sm"
+													type="button"
+													variant="secondary">
+													{autoDetectBusy ? "Detecting…" : "Auto-detect"}
+												</Button>
+											</div>
+											{autoDetectStatus && (
+												<p
+													data-testid="token-counting-auto-detect-status"
+													role="status"
+													style={{ ...hint, margin: 0 }}>
+													{autoDetectStatus}
+												</p>
+											)}
+										</div>
+										<div style={{ ...grid, marginTop: 12 }}>
+											<div style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+												{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
+												{estimated && (
+													<span style={{ ...hint, margin: 0 }}>
+														Tokens reserved in case the server counts more input than the local
+														estimate
+													</span>
+												)}
+											</div>
 											{effectiveTokenCountMode === "estimate" &&
 												numeric(
 													"tokenEstimateCharsPerToken",
 													"Characters per token (fixed estimate)",
 													effective.tokenEstimateCharsPerToken ??
 														DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-													"Whole number 1-16; default 3.",
+													"From 1 to 16 with up to two decimals",
 												)}
 											{effectiveTokenCountMode === "plugin" && (
 												<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+													<span>Counting plugin</span>
 													<select
 														aria-label="Counting plugin"
 														disabled={disabled}
@@ -1071,20 +1197,8 @@ export function LocalInferenceSettingsForm({
 															</option>
 														))}
 													</select>
-													<span>Counting plugin</span>
 												</label>
 											)}
-										</div>
-										<div style={{ ...grid, marginTop: 12 }}>
-											<div style={{ display: "grid", gap: 4 }}>
-												{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
-												{estimated && (
-													<span style={{ ...hint, margin: 0 }}>
-														Tokens reserved in case the server counts more input than the local
-														estimate. Default: 2,048.
-													</span>
-												)}
-											</div>
 										</div>
 									</>
 								)}
@@ -1164,6 +1278,7 @@ export function LocalInferenceSettingsForm({
 							<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
 								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
 								<label style={{ display: "grid", gap: 4, maxWidth: 320 }}>
+									<span>Thinking off format</span>
 									<select
 										aria-label="Thinking off format"
 										disabled={disabled}
@@ -1176,21 +1291,15 @@ export function LocalInferenceSettingsForm({
 												: ""
 										}>
 										<option value="">
-											Default ({thinkingFormatOptionLabel(thinkingOffFormat.defaultFormat)})
+											Default ({thinkingOffOptionLabel(thinkingOffFormat.defaultFormat)})
 										</option>
 										{thinkingOffFormat.options.map((value) => (
 											<option key={value} value={value}>
-												{thinkingFormatOptionLabel(value)}
+												{thinkingOffOptionLabel(value)}
 											</option>
 										))}
 									</select>
-									<span>Thinking off format</span>
 								</label>
-								{thinkingOffArguments && (
-									<p style={{ ...hint, marginBottom: 4 }}>
-										Selected JSON argument: <code>{thinkingOffArguments.arguments}</code>
-									</p>
-								)}
 								{thinkingOffArguments?.warning && (
 									<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
 										{thinkingOffArguments.warning}
@@ -1203,12 +1312,9 @@ export function LocalInferenceSettingsForm({
 							</section>
 						) : descriptor ? (
 							<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
-								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters (read-only)</h4>
+								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
 								<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
-								<p style={hint}>
-									Compaction always sends this engine-defined thinking-off form and never lets thinking consume
-									the summary budget.
-								</p>
+								<p style={hint}>Compaction always sends this engine-defined form.</p>
 							</section>
 						) : null}
 						<h4 style={{ marginTop: 16 }}>Sampling & penalties</h4>

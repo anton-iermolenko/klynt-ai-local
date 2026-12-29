@@ -23,7 +23,7 @@ export function ContextBudgetBreakdown({ budget }: { budget: LocalModelBudget })
 	const parts = [
 		{ label: "Tools & instructions (estimate)", tokens: budget.overheadTokens, color: "#64748b" },
 		{ label: "Summarized history budget", tokens: budget.summaryTokens, color: "#a78bfa" },
-		{ label: "Raw history budget (messages retained)", tokens: budget.recentTokens, color: "#2dd4bf" },
+		{ label: "Raw history budget", tokens: budget.recentTokens, color: "#2dd4bf" },
 		{ label: "Next normal output (including thinking)", tokens: budget.maxOutputTokens, color: "#fb923c" },
 		{ label: "Counting margin + boundary", tokens: budget.marginTokens + budget.boundaryTokens, color: "#f472b6" },
 		{ label: "Minimum iteration reserve", tokens: budget.iterationReserveTokens, color: "#2563eb" },

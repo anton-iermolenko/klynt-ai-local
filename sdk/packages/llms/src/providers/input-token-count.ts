@@ -48,6 +48,18 @@ export function parseInputTokenCount(value: unknown): RequestInputTokenCount {
 	return v;
 }
 
+/**
+ * Servers that answered 404/405/501 for a declared counter route will not gain
+ * it mid-session; remember the miss so later requests skip the count call
+ * instead of paying the failed round trip. Bounded like the probe cache.
+ */
+const missingCounterRoutes = new Set<string>();
+
+function isMissingCounterRoute(error: unknown): boolean {
+	const status = (error as { status?: number } | undefined)?.status;
+	return status === 404 || status === 405 || status === 501;
+}
+
 /** Feed the SDK's real serialized request into a count-only endpoint. */
 export function createInputTokenCountFetch(
 	delegate: typeof fetch,
@@ -74,23 +86,40 @@ export function createInputTokenCountFetch(
 					"Count-only transport refused an unexpected inference endpoint",
 				);
 		}
+		const rawBody = native
+			? (JSON.parse(await request.clone().text()) as Record<string, unknown>)
+			: undefined;
 		const normalized = native
 			? normalizeLocalInferenceRequest(
-					JSON.parse(await request.clone().text()),
+					rawBody!,
 					native.engine,
 					native.settings,
 					native.continueAssistantMessage,
 				)
 			: undefined;
-		const nativeCount = native
-			? await countLocalInferenceRequest(
-					delegate,
-					normalized!,
-					request.headers,
-					request.signal,
-					native,
-				)
-			: undefined;
+		let nativeCount: RequestInputTokenCount | undefined;
+		if (native) {
+			const routeKey = `${native.engine}|${native.baseUrl}|${String(rawBody!.model ?? "")}`;
+			if (!missingCounterRoutes.has(routeKey)) {
+				try {
+					nativeCount = await countLocalInferenceRequest(
+						delegate,
+						normalized!,
+						request.headers,
+						request.signal,
+						native,
+					);
+				} catch (error) {
+					// A server without the declared count route must not abort
+					// inference; remember the miss and continue unmeasured.
+					// Count-only requests (probes, count RPCs) must still report it.
+					if (!isMissingCounterRoute(error)) throw error;
+					if (countOnly) throw error;
+					if (missingCounterRoutes.size >= 64) missingCounterRoutes.clear();
+					missingCounterRoutes.add(routeKey);
+				}
+			}
+		}
 		if (nativeCount && !countOnly) onMeasurement(nativeCount);
 		if (countOnly) {
 			const response = nativeCount

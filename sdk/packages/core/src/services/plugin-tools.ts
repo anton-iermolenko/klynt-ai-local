@@ -1,5 +1,10 @@
 import { isAbsolute, relative, resolve } from "node:path";
-import type { PluginErrorRecord, PluginRuntimeState } from "@cline/shared";
+import {
+	CONFIGURABLE_MODEL_TOOL_NAMES,
+	type ConfigurableModelToolName,
+	type PluginErrorRecord,
+	type PluginRuntimeState,
+} from "@cline/shared";
 import {
 	resolveAgentPluginPathsWithDiagnostics,
 	resolvePluginExecutionMode,
@@ -11,7 +16,14 @@ import type {
 } from "../extensions/plugin/plugin-load-report";
 import { fingerprintPluginSources } from "../extensions/plugin/plugin-module-import";
 import { getProcessPluginRegistry } from "../extensions/plugin/plugin-registry";
-import { resolveDisabledToolNames } from "./global-settings";
+import {
+	isModelToolEnabledGlobally,
+	resolveDisabledToolNames,
+} from "./global-settings";
+
+const CONFIGURABLE_MODEL_TOOL_NAME_SET: ReadonlySet<string> = new Set(
+	CONFIGURABLE_MODEL_TOOL_NAMES,
+);
 
 function isPathWithin(parentPath: string, childPath: string): boolean {
 	const relativePath = relative(resolve(parentPath), resolve(childPath));
@@ -119,7 +131,14 @@ function withEnabledState(
 ): PluginToolSummary[] {
 	return tools.map((tool) => ({
 		...tool,
-		enabled: !disabled.has(tool.name),
+		// Configurable model tools such as web_search are placeholders for the
+		// single implementation with the same name. When the placeholder is
+		// disabled, a plugin-provided implementation of that name is disabled
+		// at runtime too, so surface it as disabled here as well.
+		enabled:
+			!disabled.has(tool.name) &&
+			(!CONFIGURABLE_MODEL_TOOL_NAME_SET.has(tool.name) ||
+				isModelToolEnabledGlobally(tool.name as ConfigurableModelToolName)),
 	}));
 }
 

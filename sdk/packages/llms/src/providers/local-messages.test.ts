@@ -75,10 +75,10 @@ it("maps oMLX effort into the field its counter and generation both accept", () 
 		}),
 	).toMatchObject({ output_config: { effort: "high" } });
 });
-it("rejects unsupported oMLX samplers and Seppia Messages effort", () => {
-	expect(() =>
+it("maps oMLX penalties now that every sampler is offered and rejects Seppia Messages effort", () => {
+	expect(
 		normalizeLocalInferenceRequest(body, "omlx", { ...settings, minP: 0.1 }),
-	).toThrow("min_p");
+	).toMatchObject({ min_p: 0.1 });
 	expect(() =>
 		normalizeLocalInferenceRequest(body, "seppia", {
 			...settings,

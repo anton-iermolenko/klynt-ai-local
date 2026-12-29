@@ -46,7 +46,8 @@ type RuntimeToolCatalogEntry = Omit<ToolCatalogEntry, "defaultEnabled">;
 const BASE_TOOL_CATALOG: readonly RuntimeToolCatalogEntry[] = [
 	{
 		id: "web_search",
-		description: "Search the public web using the configured provider.",
+		description:
+			"Placeholder for the web_search tool. Search runs through the single implementation with this name — the provider's native search or an installed search plugin — and disabling this also disables that implementation.",
 		headlessToolNames: ["web_search"],
 	},
 	{

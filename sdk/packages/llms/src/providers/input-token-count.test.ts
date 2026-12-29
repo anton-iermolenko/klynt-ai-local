@@ -136,4 +136,75 @@ describe("real SDK input token counting", () => {
 		).rejects.toThrow("unexpected inference endpoint");
 		expect(fetch).not.toHaveBeenCalled();
 	});
+	it("falls back to unmeasured inference when a native counter route is missing", async () => {
+		const calls: string[] = [];
+		const fetch = (async (input: RequestInfo | URL) => {
+			const url =
+				typeof input === "string"
+					? input
+					: input instanceof URL
+						? input.toString()
+						: input.url;
+			calls.push(url);
+			if (url.endsWith("/messages/count_tokens"))
+				return new Response("not found", { status: 404 });
+			return new Response("data: [DONE]\n\n", {
+				headers: { "Content-Type": "text/event-stream" },
+			});
+		}) as typeof globalThis.fetch;
+		let measured: unknown;
+		const capture = createInputTokenCountFetch(
+			fetch,
+			"http://localhost/v1/messages",
+			false,
+			(count) => {
+				measured = count;
+			},
+			{
+				engine: "anthropic-compatible",
+				baseUrl: "http://localhost/v1",
+				settings: { contextWindow: 40000 },
+			},
+		);
+		const inference = () =>
+			new Request("http://localhost/v1/messages", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ model: "fixture", max_tokens: 8, messages: [] }),
+			});
+		const response = await capture(inference());
+		expect(response.status).toBe(200);
+		expect(measured).toBeUndefined();
+		expect(calls).toEqual([
+			"http://localhost/v1/messages/count_tokens",
+			"http://localhost/v1/messages",
+		]);
+		// The miss is remembered: the next request skips the dead route.
+		calls.length = 0;
+		await capture(inference());
+		expect(calls).toEqual(["http://localhost/v1/messages"]);
+	});
+	it("still fails loudly when an existing counter route errors", async () => {
+		const fetch = (async () =>
+			new Response("bad", { status: 400 })) as typeof globalThis.fetch;
+		const capture = createInputTokenCountFetch(
+			fetch,
+			"http://localhost/v1/messages",
+			false,
+			() => {},
+			{
+				engine: "anthropic-compatible",
+				baseUrl: "http://localhost/v1",
+				settings: { contextWindow: 40000 },
+			},
+		);
+		await expect(
+			capture(
+				new Request("http://localhost/v1/messages", {
+					method: "POST",
+					body: JSON.stringify({ model: "unrelated", messages: [] }),
+				}),
+			),
+		).rejects.toThrow("input counter failed (HTTP 400)");
+	});
 });

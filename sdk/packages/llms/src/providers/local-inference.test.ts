@@ -194,7 +194,7 @@ describe("native local inference", () => {
 		expect(measurements).toHaveLength(2);
 	});
 	it.each([
-		503, 404, 401,
+		503, 401,
 	])("does not hide a declared counter HTTP %s failure or submit inference", async (status) => {
 		const delegate = vi.fn(
 			async () => new Response("failure", { status }),
@@ -257,8 +257,11 @@ describe("native local inference", () => {
 				engine,
 			}),
 		).rejects.toEqual(
-			new Error(
-				`Declared ${engine} input counter failed (HTTP 502); request was not sent: ${"x".repeat(1500)}`,
+			Object.assign(
+				new Error(
+					`Declared ${engine} input counter failed (HTTP 502); request was not sent: ${"x".repeat(1500)}`,
+				),
+				{ status: 502 },
 			),
 		);
 	});
@@ -780,9 +783,9 @@ it("serializes QEngine thinking budget and rejects vLLM assistant continuation",
 		thinking_budget: 5,
 		top_k: 20,
 		chat_template_kwargs: { enable_thinking: true },
+		repeat_penalty: 1.2,
 	});
 	expect(result).not.toHaveProperty("reasoning_budget_tokens");
-	expect(result).not.toHaveProperty("repeat_penalty");
 	expect(() =>
 		normalizeLocalInferenceRequest(body, "qengine", settings, true),
 	).toThrow("native vLLM");

@@ -126,15 +126,8 @@ interface FeatureSettingsSectionProps {
 }
 
 const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionProps) => {
-	const {
-		enableCheckpointsSetting,
-		hooksEnabled,
-		mcpDisplayMode,
-		webSearchEnabled,
-		subagentsEnabled,
-		worktreesEnabled,
-		showFeatureTips,
-	} = useExtensionState()
+	const { enableCheckpointsSetting, hooksEnabled, mcpDisplayMode, subagentsEnabled, worktreesEnabled, showFeatureTips } =
+		useExtensionState()
 
 	// State lookup for mapped features
 	const featureState: Record<string, boolean | undefined> = {
@@ -155,21 +148,6 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 			{renderSectionHeader("features")}
 			<Section>
 				<div className="mb-5 flex flex-col gap-3">
-					{/* Core features */}
-					<div>
-						<div className="text-xs font-medium text-foreground/80 uppercase tracking-wider mb-3">Agent</div>
-						<div
-							className="relative p-3 pt-0 my-3 rounded-md border border-editor-widget-border/50"
-							id="agent-features">
-							<FeatureRow
-								checked={webSearchEnabled}
-								description="Let the model search the web when the selected provider and model support it. Applies to new tasks."
-								label="Web Search"
-								onChange={(checked) => updateSetting("webSearchEnabled", checked)}
-							/>
-						</div>
-					</div>
-
 					{/* Editor features */}
 					<div>
 						<div className="text-xs font-medium text-foreground/80 uppercase tracking-wider mb-3">Editor</div>

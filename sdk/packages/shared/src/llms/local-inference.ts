@@ -138,7 +138,15 @@ export const LocalInferenceSettingsSchema = z
 		/** Explicit counting strategy; absent falls back to legacy inputTokenCounting. */
 		tokenCountMode: z.enum(["auto", "native", "estimate", "plugin"]).optional(),
 		/** Fixed-estimate density; whole number of characters per token. */
-		tokenEstimateCharsPerToken: z.number().int().min(1).max(16).optional(),
+		tokenEstimateCharsPerToken: z
+			.number()
+			.min(1)
+			.max(16)
+			.refine(
+				(value) => Math.abs(value * 100 - Math.round(value * 100)) <= 1e-6,
+				"Characters per token must have at most two decimals",
+			)
+			.optional(),
 		/** Selected token-counting plugin id when tokenCountMode is "plugin". */
 		tokenCounterPlugin: z.string().min(1).max(128).optional(),
 		reasoningFormat: z

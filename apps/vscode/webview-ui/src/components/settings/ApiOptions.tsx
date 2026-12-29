@@ -2,7 +2,7 @@ import { isRemovedProviderId } from "@cline/shared"
 import type { Mode } from "@shared/storage/types"
 import { VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import Fuse from "fuse.js"
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import styled from "styled-components"
 
 import { useExtensionState } from "@/context/ExtensionStateContext"
@@ -14,8 +14,11 @@ import { OpenAICompatibleProvider } from "./providers/OpenAICompatible"
 import {
 	getFallbackGenericProviderSettings,
 	getGenericProviderSettings,
+	getProviderDropdownGroup,
 	hasCustomProviderSettings,
 	isKnownGenericProvider,
+	PROVIDER_DROPDOWN_GROUP_ORDER,
+	type ProviderDropdownGroup,
 } from "./providers/providerSettingsRegistry"
 import { useApiConfigurationHandlers } from "./utils/useApiConfigurationHandlers"
 
@@ -124,9 +127,45 @@ const ApiOptions = ({
 		})
 	}, [searchableItems])
 
+	const groupedDisplayItems = useMemo(() => {
+		// Group and alphabetize the full catalog; an active search stays flat and
+		// relevance-sorted.
+		if (searchTerm && searchTerm !== currentProviderLabel) return undefined
+		const byGroup = new Map<ProviderDropdownGroup, typeof searchableItems>()
+		for (const item of searchableItems) {
+			const group = getProviderDropdownGroup(item.value)
+			const items = byGroup.get(group) ?? []
+			items.push(item)
+			byGroup.set(group, items)
+		}
+		const grouped: { group: ProviderDropdownGroup; items: typeof searchableItems }[] = []
+		for (const group of PROVIDER_DROPDOWN_GROUP_ORDER) {
+			const items = byGroup.get(group)
+			if (items && items.length > 0) {
+				grouped.push({
+					group,
+					items: [...items].sort((a, b) => a.html.localeCompare(b.html, undefined, { sensitivity: "base" })),
+				})
+			}
+		}
+		return grouped
+	}, [searchableItems, searchTerm, currentProviderLabel])
+
 	const providerSearchResults = useMemo(() => {
+		if (groupedDisplayItems) return groupedDisplayItems.flatMap((entry) => entry.items)
 		return searchTerm && searchTerm !== currentProviderLabel ? fuse.search(searchTerm)?.map((r) => r.item) : searchableItems
-	}, [searchableItems, searchTerm, fuse, currentProviderLabel])
+	}, [groupedDisplayItems, searchableItems, searchTerm, fuse, currentProviderLabel])
+
+	const groupHeaderByIndex = useMemo(() => {
+		if (!groupedDisplayItems) return undefined
+		const headers = new Map<number, ProviderDropdownGroup>()
+		let offset = 0
+		for (const entry of groupedDisplayItems) {
+			headers.set(offset, entry.group)
+			offset += entry.items.length
+		}
+		return headers
+	}, [groupedDisplayItems])
 
 	const handleProviderChange = (newProvider: string) => {
 		handleModeFieldChange({ plan: "planModeApiProvider", act: "actModeApiProvider" }, newProvider as any, currentMode)
@@ -266,20 +305,29 @@ const ApiOptions = ({
 					</VSCodeTextField>
 					{isDropdownVisible && (
 						<ProviderDropdownList ref={dropdownListRef} role="listbox">
-							{providerSearchResults.map((item, index) => (
-								<ProviderDropdownItem
-									data-testid={`provider-option-${item.value}`}
-									isSelected={index === selectedIndex}
-									key={item.value}
-									onClick={() => handleProviderChange(item.value)}
-									onMouseEnter={() => setSelectedIndex(index)}
-									ref={(el) => {
-										itemRefs.current[index] = el
-									}}
-									role="option">
-									<span>{item.html}</span>
-								</ProviderDropdownItem>
-							))}
+							{providerSearchResults.map((item, index) => {
+								const header = groupHeaderByIndex?.get(index)
+								return (
+									<Fragment key={item.value}>
+										{header && (
+											<ProviderDropdownGroupHeader role="presentation">
+												{header}
+											</ProviderDropdownGroupHeader>
+										)}
+										<ProviderDropdownItem
+											data-testid={`provider-option-${item.value}`}
+											isSelected={index === selectedIndex}
+											onClick={() => handleProviderChange(item.value)}
+											onMouseEnter={() => setSelectedIndex(index)}
+											ref={(el) => {
+												itemRefs.current[index] = el
+											}}
+											role="option">
+											<span>{item.html}</span>
+										</ProviderDropdownItem>
+									</Fragment>
+								)
+							})}
 						</ProviderDropdownList>
 					)}
 				</ProviderDropdownWrapper>
@@ -383,4 +431,15 @@ const ProviderDropdownItem = styled.div<{ isSelected: boolean }>`
 		background-color: var(--vscode-list-activeSelectionBackground);
 		color: var(--vscode-list-activeSelectionForeground, inherit);
 	}
+`
+const ProviderDropdownGroupHeader = styled.div`
+	position: sticky;
+	top: 0;
+	padding: 5px 10px 2px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.4px;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+	background-color: var(--vscode-dropdown-background);
 `

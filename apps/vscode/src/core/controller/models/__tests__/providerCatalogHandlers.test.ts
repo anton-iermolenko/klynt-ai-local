@@ -6,6 +6,25 @@ import { parseProviderId } from "@/sdk/model-catalog/provider-id"
 import { ApiFormat, ModelOverrides } from "@/shared/proto/klynt/models"
 import type { ProviderCatalogController } from "../providerCatalogShared"
 
+// writeProviderConfig re-runs native model discovery when the Server URL or
+// model changes; keep the real network and settings storage out of the suite.
+vi.mock("@cline/core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@cline/core")>()
+	return {
+		...original,
+		discoverLocalInferenceModels: vi.fn(async () => ({})),
+		getLocalModelDefaults: vi.fn(() => undefined),
+		refreshLocalModelDefaults: vi.fn(async () => undefined),
+	}
+})
+vi.mock("@/sdk/provider-settings", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/sdk/provider-settings")>()
+	return {
+		...original,
+		getProviderSettingsManager: vi.fn(() => original.getProviderSettingsManager()),
+	}
+})
+
 type TestStateManager = {
 	setGlobalStateBatch: ReturnType<typeof vi.fn>
 	flushPendingState?: ReturnType<typeof vi.fn<() => Promise<void>>>
@@ -234,6 +253,45 @@ describe("provider model catalog handlers", () => {
 			apiKeyLength: "SECRET_SENTINEL_OLLAMA".length,
 		})
 		expect(JSON.stringify(response)).not.toContain("SECRET_SENTINEL_OLLAMA")
+	})
+
+	it("writeProviderConfig re-discovers server defaults when the Server URL changes", async () => {
+		const { discoverLocalInferenceModels, getLocalModelDefaults, refreshLocalModelDefaults } = await import("@cline/core")
+		const { getProviderSettingsManager } = await import("@/sdk/provider-settings")
+		vi.mocked(getProviderSettingsManager).mockReturnValue({
+			getProviderConfig: () => ({ baseUrl: "http://localhost:8080/v1", modelId: "model-a" }),
+		} as never)
+		vi.mocked(getLocalModelDefaults).mockReturnValue({ contextWindow: 128_000, maxOutputTokens: 8_000 })
+		const providerId = parseProviderId("openai-compatible")
+		const stale: EffectiveProviderConfig = { providerId, baseUrl: "http://old-server/v1" }
+		const fresh: EffectiveProviderConfig = {
+			providerId,
+			baseUrl: "http://localhost:8080/v1",
+			localInferenceModelId: "model-a",
+		}
+		const store: ProviderConfigStore = {
+			read: vi.fn(() => stale),
+			readSelection: vi.fn(() => undefined),
+			subscribe: vi.fn(() => ({ dispose: vi.fn() })),
+			write: vi.fn(() => fresh),
+			commitSelection: vi.fn(),
+		}
+		const controller = makeController(store, makeCatalog())
+		const { writeProviderConfig } = await import("../writeProviderConfig")
+
+		const response = await writeProviderConfig(controller, {
+			providerId: "openai-compatible",
+			patch: { baseUrl: "http://localhost:8080/v1", headers: {} },
+		})
+
+		expect(discoverLocalInferenceModels).toHaveBeenCalledTimes(1)
+		expect(refreshLocalModelDefaults).toHaveBeenCalledWith(expect.objectContaining({ modelId: "model-a" }), "model-a")
+		expect(JSON.parse(response.localInferenceJson ?? "{}")).toMatchObject({
+			serverDefaults: { contextWindow: 128_000, maxOutputTokens: 8_000 },
+		})
+		// Keep the file-wide delegating mocks intact for the remaining tests.
+		vi.mocked(getLocalModelDefaults).mockRestore()
+		vi.mocked(getProviderSettingsManager).mockRestore()
 	})
 
 	it("writeProviderConfig can explicitly clear headers", async () => {

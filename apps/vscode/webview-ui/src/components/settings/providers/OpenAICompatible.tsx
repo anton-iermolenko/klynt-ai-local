@@ -501,18 +501,6 @@ export const OpenAICompatibleProvider = ({
 				</>
 			)}
 
-			<p
-				style={{
-					fontSize: "12px",
-					marginTop: 3,
-					color: "var(--vscode-descriptionForeground)",
-				}}>
-				<span style={{ color: "var(--vscode-errorForeground)" }}>
-					(<span style={{ fontWeight: 500 }}>Note:</span> Klynt uses complex prompts, so behavior can vary across
-					models. Less capable models may not work as expected.)
-				</span>
-			</p>
-
 			{isOpenAiProvider && (
 				<>
 					{needsProfileActivation && (

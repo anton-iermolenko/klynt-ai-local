@@ -77,7 +77,12 @@ describe("engine descriptors", () => {
 			"/v1/messages/count_tokens",
 		],
 		["omlx", "anthropic-messages", "/v1/messages", "/v1/messages/count_tokens"],
-		["anthropic-compatible", "anthropic-messages", "/v1/messages", undefined],
+		[
+			"anthropic-compatible",
+			"anthropic-messages",
+			"/v1/messages",
+			"/v1/messages/count_tokens",
+		],
 		["vllm", "openai-chat", "/v1/chat/completions", "/tokenize"],
 		[
 			"llamacpp",
@@ -97,16 +102,19 @@ describe("engine descriptors", () => {
 
 	it("keeps thinking-off forms distinct per engine", () => {
 		expect(formatEngineThinkingOffParameters("vllm")).toBe(
-			"thinking_token_budget: 0, enable_thinking: false",
+			'thinking_token_budget: 0, chat_template_kwargs: { "enable_thinking": false }',
 		);
 		expect(formatEngineThinkingOffParameters("llamacpp")).toBe(
-			"reasoning_budget_tokens: 0",
+			'reasoning_budget_tokens: 0, chat_template_kwargs: { "enable_thinking": false }',
 		);
 		expect(formatEngineThinkingOffParameters("qengine")).toBe(
-			"thinking_budget: 0",
+			'thinking_budget: 0, chat_template_kwargs: { "enable_thinking": false }',
 		);
 		expect(formatEngineThinkingOffParameters("ollama")).toBe("think: false");
-		for (const id of ["ninfer-all", "seppia", "omlx", "anthropic-compatible"])
+		expect(formatEngineThinkingOffParameters("ninfer-all")).toBe(
+			'thinking: { type: "disabled" }, chat_template_kwargs: { "enable_thinking": false }',
+		);
+		for (const id of ["seppia", "omlx", "anthropic-compatible"])
 			expect(formatEngineThinkingOffParameters(id)).toBe(
 				'thinking: { type: "disabled" }',
 			);
@@ -214,7 +222,7 @@ describe("engine descriptors", () => {
 		);
 	});
 
-	it("gates sampling penalties by descriptor capability", () => {
+	it("offers every sampling field across all engine descriptors", () => {
 		const all = [
 			"temperature",
 			"topP",
@@ -224,36 +232,31 @@ describe("engine descriptors", () => {
 			"frequencyPenalty",
 			"repeatPenalty",
 		];
+		for (const descriptor of Object.values(ENGINE_DESCRIPTOR_BY_PROVIDER_ID)) {
+			expect(descriptor.sampling.fields).toEqual(all);
+		}
+		// The penalties are user-editable everywhere now; they are no longer
+		// hidden as engine-defined settings.
 		for (const id of [
-			"seppia",
-			"vllm",
-			"llamacpp",
-			"lmstudio",
-			"openai-compatible",
-			"ollama",
-		] as const)
-			expect(ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id].sampling.fields).toEqual(all);
-		for (const id of ["ninfer-all", "qengine"] as const)
-			expect(ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id].sampling.fields).toEqual([
-				"temperature",
-				"topP",
-				"topK",
-			]);
-		for (const id of ["omlx", "anthropic-compatible"] as const) {
+			"ninfer-all",
+			"qengine",
+			"omlx",
+			"anthropic-compatible",
+		] as const) {
 			const descriptor = ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id];
-			expect(descriptor.sampling.fields).toEqual([
-				"temperature",
-				"topP",
-				"topK",
-			]);
-			expect(descriptor.sampling.rejectUnsupported).toBe(true);
-			expect(descriptor.engineDefinedSettings).toEqual(
-				expect.arrayContaining([
-					"presencePenalty",
-					"frequencyPenalty",
-					"repeatPenalty",
-				]),
-			);
+			for (const field of [
+				"minP",
+				"presencePenalty",
+				"frequencyPenalty",
+				"repeatPenalty",
+			]) {
+				expect(descriptor.engineDefinedSettings).not.toContain(field);
+			}
+		}
+		for (const id of ["omlx", "anthropic-compatible"] as const) {
+			expect(
+				ENGINE_DESCRIPTOR_BY_PROVIDER_ID[id].sampling.rejectUnsupported,
+			).toBe(true);
 		}
 		expect(
 			ENGINE_DESCRIPTOR_BY_PROVIDER_ID.vllm.sampling.repeatPenaltyWire,

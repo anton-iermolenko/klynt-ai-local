@@ -37,10 +37,8 @@ describe("FeatureSettingsSection", () => {
 		expect(screen.getByText("Hooks")).toBeTruthy()
 
 		const advancedSection = container.querySelector("#advanced-features")
-		const agentSection = container.querySelector("#agent-features")
 
 		expect(advancedSection?.querySelector("#hooks-setting-control")).toBeTruthy()
-		expect(agentSection?.querySelector("#hooks-setting-control")).toBeNull()
 	})
 
 	it("renders Feature Tips toggle in the Editor section", () => {
@@ -49,10 +47,15 @@ describe("FeatureSettingsSection", () => {
 		expect(screen.getByText("Feature Tips")).toBeTruthy()
 
 		const editorSection = container.querySelector("#optional-features")
-		const agentSection = container.querySelector("#agent-features")
 
 		expect(editorSection?.querySelector("#show-feature-tips-setting-control")).toBeTruthy()
-		expect(agentSection?.querySelector("#show-feature-tips-setting-control")).toBeNull()
+	})
+
+	it("drops the Agent section because web search is governed by the Tools configuration", () => {
+		const { container } = render(<FeatureSettingsSection renderSectionHeader={() => null} />)
+
+		expect(container.querySelector("#agent-features")).toBeNull()
+		expect(screen.queryByText("Web Search")).toBeNull()
 	})
 
 	it("calls updateSetting with hooksEnabled when toggled", () => {
@@ -70,6 +73,4 @@ describe("FeatureSettingsSection", () => {
 
 		expect(mockUpdateSetting).toHaveBeenCalledWith("showFeatureTips", true)
 	})
-
-
 })
