@@ -43,19 +43,27 @@ describe("native local model profiles", () => {
 				compaction: { bufferTokens: 4096 },
 			},
 		});
+		// The anthropic-compatible descriptor declares native /v1/messages/count_tokens
+		// counting, so the manager no longer injects the estimated-counting flag for
+		// it; openai-compatible keeps the flag.
+		const nativeCounting = provider === "anthropic-compatible";
 		const config = store.getProviderConfig(provider)!;
 		expect(config.localInference).toMatchObject({
-			inputTokenCounting: false,
 			compaction: { bufferTokens: 4096 },
 		});
+		expect(config.localInference?.inputTokenCounting).toBe(
+			nativeCounting ? undefined : false,
+		);
 		const summary = store.getLocalModelProfileConfig(config, "p2");
 		expect(summary.localInference).toMatchObject({
 			profileId: "p2",
-			inputTokenCounting: false,
 			thinking: false,
 			thinkingBudgetTokens: 0,
 			compaction: { bufferTokens: 4096 },
 		});
+		expect(summary.localInference?.inputTokenCounting).toBe(
+			nativeCounting ? undefined : false,
+		);
 		expect(store.getProviderConfig(provider)?.localInference?.thinking).toBe(
 			true,
 		);

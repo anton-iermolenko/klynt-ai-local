@@ -57,7 +57,14 @@ it.each([
 			providerId,
 			modelId: "generic",
 			maxOutputTokens: 8000,
-			localInference: { contextWindow: 40000, maxOutputTokens: 8000 },
+			// The anthropic-compatible descriptor declares native counting; this
+			// scenario exercises the estimated-summary failure path, so pin the
+			// counting strategy explicitly.
+			localInference: {
+				contextWindow: 40000,
+				maxOutputTokens: 8000,
+				inputTokenCounting: false,
+			},
 		},
 		compaction: { enabled: true },
 	})!;
@@ -121,6 +128,7 @@ describe.each([
 					localInference: {
 						contextWindow: 40000,
 						maxOutputTokens: 8000,
+						inputTokenCounting: false,
 						compaction:
 							bufferTokens === undefined ? undefined : { bufferTokens },
 					},

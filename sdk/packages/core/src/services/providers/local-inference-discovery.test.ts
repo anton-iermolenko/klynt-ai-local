@@ -21,7 +21,7 @@ describe.each([
 	"openai-compatible",
 	"anthropic-compatible",
 ])("%s generic discovery", (providerId) => {
-	it("reads the routed catalog and retains estimated counting and advertised tools", async () => {
+	it("reads the routed catalog and retains the declared counting default and advertised tools", async () => {
 		const baseUrl = "http://gateway-fixture/mount/v1";
 		const models = await discoverLocalInferenceModels({
 			providerId,
@@ -52,10 +52,13 @@ describe.each([
 		expect(models["peer/model"].capabilities).toEqual(
 			expect.arrayContaining(["tools", "reasoning"]),
 		);
-		expect(
-			getLocalModelDefaults(baseUrl, "peer/model", providerId),
-		).toMatchObject({ inputTokenCounting: false });
-		expect(hasLocalInferenceTokenCounter(providerId)).toBe(false);
+		// anthropic-compatible declares native /v1/messages/count_tokens counting
+		// as its default (engine descriptor); openai-compatible keeps the
+		// estimated-counting default. Both retain the advertised tools.
+		const nativeCounting = providerId === "anthropic-compatible";
+		const stored = getLocalModelDefaults(baseUrl, "peer/model", providerId);
+		expect(stored?.inputTokenCounting).toBe(nativeCounting ? undefined : false);
+		expect(hasLocalInferenceTokenCounter(providerId)).toBe(nativeCounting);
 	});
 });
 
