@@ -812,7 +812,7 @@ export function LocalInferenceSettingsForm({
 						<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
 						{effective.supportsReasoning !== false && (
 							<>
-								<h4>Thinking controls</h4>
+								<h4 style={{ marginTop: 12 }}>Thinking controls</h4>
 								<div style={grid}>
 									{selectableReasoningTransport && select("thinking", "Thinking")}
 									{descriptor?.thinking.supportsPreserveThinking === true &&
@@ -827,7 +827,7 @@ export function LocalInferenceSettingsForm({
 							</p>
 						)}
 						{effective.supportsReasoning !== false && (selectableReasoningTransport || descriptor) && (
-							<section aria-label="Reasoning transport">
+							<section aria-label="Reasoning transport" style={{ marginTop: 16 }}>
 								{selectableReasoningTransport ? (
 									<>
 										<p style={hint}>
@@ -1033,11 +1033,11 @@ export function LocalInferenceSettingsForm({
 								)}
 							</section>
 						)}
-						<h4>Sampling & penalties</h4>
+						<h4 style={{ marginTop: 16 }}>Sampling & penalties</h4>
 						<div style={grid}>
 							{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}
 						</div>
-						<h4 style={{ marginTop: 32 }}>Model capabilities</h4>
+						<h4 style={{ marginTop: 16 }}>Model capabilities</h4>
 						<div style={grid}>
 							{select("supportsVision", "Image inputs")}
 							{select("supportsTools", "Tool calling")}
@@ -1084,7 +1084,7 @@ export function LocalInferenceSettingsForm({
 									"maxOutputTokens",
 									"Max compacted note size",
 									compactionMaxOutputValue,
-									"Applied to the raw history chunk or merged notes",
+									"Applied to each raw history chunk and merged note",
 									{
 										active: editingCompaction
 											? compactionExplicitMaxOutput !== undefined
