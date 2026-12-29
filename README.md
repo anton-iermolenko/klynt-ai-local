@@ -15,7 +15,7 @@ commands and tracks changes without an account or sign-in step.
 - **Polished lossy history compaction.** Always-on agentic compaction folds older exchanges into chronological notes, verifies each candidate against the live budget, and keeps the canonical transcript intact.
 - **Selective reads into context.** Klynt brings in the ranges, symbols, search hits and files a task needs instead of flooding the model with whole repositories.
 - **Goal-oriented multi-role workflows.** Goals turn Epic/Feature-level requirements into a self-coordinated team with a coordinator, specialist workers, isolated worktrees and acceptance criteria; run them from the CLI with `/goal`.
-- **Local AI first.** Use the local model server you already run — Ollama, LM Studio, llama.cpp, vLLM or any OpenAI- or Anthropic-compatible endpoint — from single-GPU RTX 3090 models like Qwen3.8 27B and Qwen4 35B MoE to multi-GPU setups like Muse Ember 1.1 and DeepSeek v4.1 1214.
+- **Local AI first.** Use the local model server you already run — oMLX, llama.cpp, QEngine, ninfer, vLLM, HyperQwen or any OpenAI- or Anthropic-compatible endpoint — from single-GPU RTX 3090 models like Qwen3.8 27B and Qwen4 35B MoE to multi-GPU setups like Muse Ember 1.1 and DeepSeek v4.1 1214.
 
 The CLI config view and VS Code **Customize → Tools** share the same `disabledTools` setting.
 
