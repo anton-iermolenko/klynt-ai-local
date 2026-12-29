@@ -11,6 +11,7 @@ import {
 	CommandTerminationError,
 	createBuiltinTools,
 	createShellExecutor,
+	RunCommandExecutionController,
 } from "./index";
 
 const context: AgentToolContext = {
@@ -113,5 +114,39 @@ describe("createBuiltinTools shell configuration", () => {
 			expect.any(Array),
 			expect.any(Object),
 		);
+	});
+
+	it("rebinds a bash executor override to the host execution controller", () => {
+		const controller = new RunCommandExecutionController();
+		const bind = vi.fn();
+		const override = Object.assign(
+			vi.fn(async () => "ok"),
+			{
+				bindExecutionController: bind,
+			},
+		);
+
+		createBuiltinTools({
+			executorOptions: { bash: { executionController: controller } },
+			executors: { bash: override },
+		});
+
+		expect(bind).toHaveBeenCalledWith(controller);
+	});
+
+	it("leaves a bash executor override unbound without a host controller", () => {
+		const bind = vi.fn();
+		const override = Object.assign(
+			vi.fn(async () => "ok"),
+			{
+				bindExecutionController: bind,
+			},
+		);
+
+		createBuiltinTools({
+			executors: { bash: override },
+		});
+
+		expect(bind).not.toHaveBeenCalled();
 	});
 });

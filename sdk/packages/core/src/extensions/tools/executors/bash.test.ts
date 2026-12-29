@@ -235,6 +235,58 @@ describe("createShellExecutor", () => {
 		}
 	});
 
+	it("detaches commands when the execution controller is bound after construction", async () => {
+		const controller = new RunCommandExecutionController();
+		const shell = createShellExecutor({
+			timeoutMs: 2_000,
+			detachedLogRetentionMs: 250,
+			processStartTokenProbe: (pid) => ({
+				status: "found",
+				token: `test-process-${pid}`,
+			}),
+		});
+		// The runtime host attaches its controller after construction, the
+		// way createBuiltinTools rebinds bash executor overrides; commands
+		// spawned afterwards must still be detachable through the host.
+		shell.bindExecutionController?.(controller);
+		let detachReady = false;
+		let resolveDetachReady: (() => void) | undefined;
+		const readyToDetach = new Promise<void>((resolve) => {
+			resolveDetachReady = resolve;
+		});
+		const execution = shell(
+			{
+				command: process.execPath,
+				args: [
+					"-e",
+					"process.stdout.write('started:' + process.pid + '\\n'); setTimeout(() => process.stdout.write('finished\\n'), 300)",
+				],
+			},
+			process.cwd(),
+			{
+				...ctx,
+				sessionId: "session-late-bind",
+				toolCallId: "call-late-bind",
+				emitUpdate: (update) => {
+					const payload = update as Record<string, unknown>;
+					if (payload.detachable === true && !detachReady) {
+						detachReady = true;
+						resolveDetachReady?.();
+					}
+				},
+			},
+		);
+
+		await readyToDetach;
+		expect(
+			controller.proceedWhileRunning("session-late-bind", "call-late-bind"),
+		).toBe(1);
+		const result = await execution;
+		expect(result).toContain("Command is still running");
+		const logPath = result.match(/Output will continue in (.+)]/)?.[1];
+		if (logPath) await rm(dirname(logPath), { recursive: true, force: true });
+	});
+
 	it("does not advertise detachment when process identity cannot be captured", async () => {
 		const controller = new RunCommandExecutionController();
 		const detachabilityUpdates: boolean[] = [];

@@ -159,7 +159,10 @@ export interface CreateBuiltinToolsOptions
 	 * An overriding `bash` executor replaces the built-in one wholesale: it
 	 * decides its own shell, and the resolved `shell` option only shapes the
 	 * run_commands description. Overriders must honor that shell themselves
-	 * to keep the description truthful.
+	 * to keep the description truthful. When
+	 * `executorOptions.bash.executionController` is set, an overriding bash
+	 * executor created by `createShellExecutor` is late-bound to it, so host
+	 * detach-while-running keeps working for overridden executors.
 	 */
 	executors?: Partial<ToolExecutors>;
 }
@@ -218,6 +221,19 @@ export function createBuiltinTools(
 		...createDefaultExecutors(resolvedExecutorOptions),
 		...(executorOverrides ?? {}),
 	};
+	// A bash override replaces the built-in executor wholesale, which would
+	// otherwise drop the host-scoped execution controller; rebind it so
+	// commands from overridden executors can still be released from their
+	// tool call while continuing to run (goal role sessions inject role
+	// environment through exactly this override).
+	if (
+		executorOverrides?.bash &&
+		resolvedExecutorOptions.bash?.executionController
+	) {
+		executorOverrides.bash.bindExecutionController?.(
+			resolvedExecutorOptions.bash.executionController,
+		);
+	}
 
 	if (
 		(executorOverrides?.bash || getShellKind(shell) === "wsl") &&

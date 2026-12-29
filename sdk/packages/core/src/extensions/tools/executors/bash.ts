@@ -1157,9 +1157,12 @@ export function createShellExecutor(
 		timeoutMs = 30000,
 		env = {},
 		combineOutput = true,
-		executionController,
 		processStartTokenProbe = probeProcessStartTokenAsync,
 	} = options;
+	// The execution controller may be late-bound by the runtime host after
+	// construction (hosts attach their controller to bash executor overrides
+	// they receive through capabilities), so reads happen per call.
+	let executionController = options.executionController;
 	const detachedLogRetentionMs = resolveDetachedLogRetentionMs(
 		options.detachedLogRetentionMs,
 	);
@@ -1204,5 +1207,8 @@ export function createShellExecutor(
 		);
 	};
 	executor.managesForegroundDeadline = true;
+	executor.bindExecutionController = (controller) => {
+		executionController = controller;
+	};
 	return executor;
 }

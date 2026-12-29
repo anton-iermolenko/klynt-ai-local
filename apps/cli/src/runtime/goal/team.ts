@@ -686,16 +686,26 @@ ${this.prompt}`;
 				}
 				for (const tool of tools)
 					policies[tool.name] = { enabled: true, autoApprove: true };
+				// Role-listed MCP server and plugin tools: exact registered
+				// names such as `research__search`, `__`-prefixed names, hashed
+				// `server_tool_hash` fallback names, or a plugin's plain tool
+				// name. Goal tools stay owned by this runtime, and an explicit
+				// global disable always wins.
 				for (const name of role.mcpTools) {
-					if (name.includes("__") && !name.startsWith("goal_")) {
-						policies[name] = {
-							enabled: true,
-							autoApprove:
-								config.toolPolicies[name]?.autoApprove ??
-								config.toolPolicies["*"]?.autoApprove,
-						};
-					}
+					if (name.startsWith("goal_")) continue;
+					if (config.toolPolicies[name]?.enabled === false) continue;
+					policies[name] = {
+						enabled: true,
+						autoApprove:
+							config.toolPolicies[name]?.autoApprove ??
+							config.toolPolicies["*"]?.autoApprove,
+					};
 				}
+				// Skills stay disabled unless the role lists them; the allow
+				// list then limits both the surfaced skill metadata and the
+				// invocable names to the listed skills.
+				if (role.skills.length > 0)
+					policies.skills = { enabled: true, autoApprove: true };
 				const systemPrompt = `You are ${role.id} on this goal team.
 Your identity and responsibilities:
 ${role.instructions}
@@ -736,6 +746,10 @@ Read current repository state before work, especially after a restart. Historica
 						enableAgentTeams: false,
 						disableMcpSettingsTools: role.mcpTools.length === 0,
 						mcpDownloadDirectory: downloads,
+						// Restrict the skills tool to the role's allowlist; an
+						// empty list must stay unset because the SDK reads an
+						// empty allowlist as "no restriction".
+						...(role.skills.length > 0 ? { skills: role.skills } : {}),
 						requireCompletionTool: true,
 						toolPolicies: policies,
 						extraTools: tools,

@@ -9,6 +9,7 @@ import type {
 	ImageContent,
 	TextContent,
 } from "@cline/shared";
+import type { RunCommandExecutionController } from "./executors/run-command-execution-controller";
 import type { FileEditorExecutor, FileEditorOptions } from "./file-editor";
 import type { ProcessWaitExecutor } from "./process-wait";
 import type {
@@ -87,6 +88,15 @@ export type ShellExecutor = ((
 ) => Promise<string>) & {
 	/** Executor owns its deadline, handing off or failing before returning. */
 	managesForegroundDeadline?: boolean;
+	/**
+	 * Late-bind the host-scoped run-command execution controller so commands
+	 * spawned by this executor can be released from their tool call while
+	 * continuing to run. `createShellExecutor` exposes this so host-provided
+	 * bash executor overrides (for example goal role sessions that inject a
+	 * role environment) keep host detach-while-running support instead of
+	 * dropping the controller when they replace the built-in executor.
+	 */
+	bindExecutionController?: (controller: RunCommandExecutionController) => void;
 };
 
 /**

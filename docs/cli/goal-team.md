@@ -149,11 +149,17 @@ versions, configuration or lifecycle. Restrict cross-database access explicitly;
 shared resources and superuser actions remain shared. Version migrations, seeds
 and setup commands so roles reproduce their own data without database dumps.
 
-List exact already-configured MCP tool names under each role's `mcpTools`, such
-as `research__search`. Other MCP tools remain disabled for that role. The
-configured SearXNG plugin can supply `web_search`; page tools remain built in.
-Persist the project and ordinary Cline config/session data across container
-replacement. Specify the local deployment target and access in the goal file.
+List exact already-configured MCP server and plugin tool names under each
+role's `mcpTools`, such as `research__search`, a `__`-prefixed name, a hashed
+fallback name, or a plugin's plain tool name. Other MCP and plugin tools
+remain disabled for that role, goal tools stay owned by the goal runtime, and
+a tool disabled in the startup policy remains disabled. Skills stay
+unavailable to a role unless named under its `skills`; the listed names then
+restrict the `skills` tool to those skills found globally or in the repository
+worktree. The configured SearXNG plugin can supply `web_search`; page tools
+remain built in. Persist the project and ordinary Cline config/session data
+across container replacement. Specify the local deployment target and access
+in the goal file.
 
 Start from the [website team example](goal-team.example.md) and remove roles you
 do not need.

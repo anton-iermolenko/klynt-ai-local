@@ -30,3 +30,49 @@ test("rejects duplicate and reserved role IDs", () => {
 		parseGoalPlan(goal.replace("id: backend", "id: constructor")),
 	).toThrow();
 });
+
+test("carries per-role MCP/plugin tool and skill allowlists", () => {
+	const plan = parseGoalPlan(
+		goal.replace(
+			"instructions: Build the UI.",
+			`instructions: Build the UI.
+    mcpTools:
+      - research__search
+      - __internal__ping
+      - research_server_ab12cd34
+      - start_background_command
+    skills:
+      - tuistory
+      - ms-office-suite:pdf`,
+		),
+	);
+	const [frontend, backend] = plan.roles;
+	expect(frontend.mcpTools).toEqual([
+		"research__search",
+		"__internal__ping",
+		"research_server_ab12cd34",
+		"start_background_command",
+	]);
+	expect(frontend.skills).toEqual(["tuistory", "ms-office-suite:pdf"]);
+	expect(backend.mcpTools).toEqual([]);
+	expect(backend.skills).toEqual([]);
+});
+
+test("rejects malformed tool and skill names", () => {
+	expect(() =>
+		parseGoalPlan(
+			goal.replace(
+				"instructions: Build the UI.",
+				'instructions: Build the UI.\n    mcpTools: ["bad name"]',
+			),
+		),
+	).toThrow();
+	expect(() =>
+		parseGoalPlan(
+			goal.replace(
+				"instructions: Build the UI.",
+				'instructions: Build the UI.\n    skills: [""]',
+			),
+		),
+	).toThrow();
+});

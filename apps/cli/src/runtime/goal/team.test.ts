@@ -416,3 +416,144 @@ test("goal role sessions supply processWait and isolate role checkouts", async (
 		await rm(settings, { recursive: true, force: true });
 	}
 });
+
+test("goal role sessions pass through listed MCP/plugin tools and skills", async () => {
+	const repo = await mkdtemp(join(tmpdir(), "cline-goal-team-tools-"));
+	const settings = await mkdtemp(join(tmpdir(), "cline-goal-settings-"));
+	const previousSettings = process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+	process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(
+		settings,
+		"global-settings.json",
+	);
+	try {
+		await git(repo, "init", "-q");
+		await git(repo, "config", "core.autocrlf", "false");
+		await git(repo, "config", "user.name", "Test");
+		await git(repo, "config", "user.email", "test@example.invalid");
+		await writeFile(
+			join(repo, "goal.md"),
+			`---
+roles:
+  - id: frontend
+    instructions: Work on the UI.
+    mcpTools:
+      - research__search
+      - __internal__ping
+      - start_background_command
+      - goal_finish
+      - disabled_tool
+      - approved_tool
+    skills:
+      - tuistory
+  - id: backend
+    instructions: Work on the API.
+---
+Create a working site.
+`,
+		);
+		await git(repo, "add", "goal.md");
+		await git(
+			repo,
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.invalid",
+			"commit",
+			"-qm",
+			"initial",
+		);
+		interface StartInput {
+			config: Config & {
+				toolPolicies?: Record<
+					string,
+					{ enabled?: boolean; autoApprove?: boolean }
+				>;
+				skills?: string[];
+			};
+			capabilities?: {
+				toolExecutors?: Partial<ToolExecutors>;
+			};
+		}
+		const starts: StartInput[] = [];
+		const core = {
+			start: vi.fn(async (input: StartInput) => {
+				starts.push(input);
+			}),
+			update: vi.fn(async () => ({ updated: true })),
+			readMessages: async () => [],
+			send: async () => ({ finishReason: "completed" }),
+		} as unknown as ClineCore;
+		const execute = (config: Config, name: string, args: unknown) => {
+			const tool = config.extraTools?.find((tool) => tool.name === name);
+			if (!tool) throw new Error(`Missing tool: ${name}`);
+			return tool.execute(args, { agentId: "test", iteration: 1 });
+		};
+		const config = {
+			providerId: "llamacpp",
+			modelId: "test",
+			toolPolicies: {
+				"*": { autoApprove: false },
+				disabled_tool: { enabled: false },
+				approved_tool: { autoApprove: true },
+			},
+		} as unknown as Config;
+		team = await GoalTeam.open("goal.md", repo);
+		for (const role of ["frontend", "backend"]) {
+			await execute(
+				{ ...config, extraTools: team.tools(core, config) },
+				"goal_assign",
+				{ role, task: "Inspect tools" },
+			);
+		}
+		expect(starts).toHaveLength(2);
+		const [frontendStart, backendStart] = starts;
+		const frontendPolicies = frontendStart.config.toolPolicies ?? {};
+		// Exact MCP and plugin tool names pass through, including `__`-prefixed
+		// and plain plugin names; autoApprove falls back to the `*` policy.
+		expect(frontendPolicies.research__search).toEqual({
+			enabled: true,
+			autoApprove: false,
+		});
+		expect(frontendPolicies.__internal__ping).toEqual({
+			enabled: true,
+			autoApprove: false,
+		});
+		expect(frontendPolicies.start_background_command).toEqual({
+			enabled: true,
+			autoApprove: false,
+		});
+		expect(frontendPolicies.approved_tool).toEqual({
+			enabled: true,
+			autoApprove: true,
+		});
+		// Goal tools stay owned by the goal runtime and an explicit global
+		// disable always wins.
+		expect(frontendPolicies.goal_finish).toBeUndefined();
+		expect(frontendPolicies.disabled_tool).toBeUndefined();
+		// Listed skills enable the skills tool and restrict it to the allow
+		// list; roles without skills keep it disabled.
+		expect(frontendPolicies.skills).toEqual({
+			enabled: true,
+			autoApprove: true,
+		});
+		expect(frontendStart.config.skills).toEqual(["tuistory"]);
+		expect(backendStart.config.toolPolicies?.skills).toBeUndefined();
+		expect(backendStart.config.skills).toBeUndefined();
+		// The role bash executor exposes the late-bind hook so the runtime
+		// host can attach its run-command execution controller.
+		expect(
+			typeof frontendStart.capabilities?.toolExecutors?.bash
+				?.bindExecutionController,
+		).toBe("function");
+	} finally {
+		team?.close();
+		team = undefined;
+		if (previousSettings === undefined) {
+			delete process.env.KLYNT_GLOBAL_SETTINGS_PATH;
+		} else {
+			process.env.KLYNT_GLOBAL_SETTINGS_PATH = previousSettings;
+		}
+		await rm(repo, { recursive: true, force: true });
+		await rm(settings, { recursive: true, force: true });
+	}
+});

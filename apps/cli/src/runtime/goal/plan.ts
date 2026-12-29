@@ -14,7 +14,21 @@ const planHeader = z.strictObject({
 					(id) => id !== "coordinator" && !Object.hasOwn(Object.prototype, id),
 				),
 				instructions: z.string().trim().min(1).max(2500),
+				// Exact registered tool names coming from MCP servers and
+				// plugins: `server__tool`, hashed `server_tool_hash` fallback
+				// names, names starting with `__`, or a plugin's plain tool
+				// name. Goal tools stay owned by the goal runtime.
 				mcpTools: z.array(z.string().regex(/^[a-zA-Z0-9_-]+$/)).default([]),
+				// Skill names (global or repository) the role may invoke
+				// through the skills tool. Empty keeps skills disabled.
+				skills: z
+					.array(
+						z
+							.string()
+							.trim()
+							.regex(/^[A-Za-z0-9_][A-Za-z0-9_.:-]*$/),
+					)
+					.default([]),
 			}),
 		)
 		.min(1)
