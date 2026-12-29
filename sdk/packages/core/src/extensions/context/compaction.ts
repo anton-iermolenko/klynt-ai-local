@@ -1177,19 +1177,25 @@ export function createContextCompactionPrepareTurn(
 								JSON.stringify(protectedPrompt.content),
 					),
 				);
+			// The agentic strategy intentionally folds the latest checkpoint into
+			// a newly merged summary message instead of keeping it byte-for-byte.
+			// The invariant is that folding history never leaves the transcript
+			// without a semantic checkpoint, not that the old checkpoint survives
+			// verbatim; requiring verbatim preservation made every measured
+			// re-compaction of an already-summarized session fail (2026-12-29).
+			const hadCheckpoints = context.messages.some(
+				(message) => message.metadata?.kind === "compaction_summary",
+			);
+			const keepsSemanticCheckpoint = () =>
+				!hadCheckpoints ||
+				!!result?.messages.some(
+					(message) => message.metadata?.kind === "compaction_summary",
+				);
 			const validCandidate = () =>
 				!!afterMeasurement &&
 				!!result?.messages?.length &&
 				protectsCurrentPrompt(result) &&
-				context.messages
-					.filter((message) => message.metadata?.kind === "compaction_summary")
-					.every((checkpoint) =>
-						result?.messages.some(
-							(message) =>
-								JSON.stringify(message.content) ===
-								JSON.stringify(checkpoint.content),
-						),
-					) &&
+				keepsSemanticCheckpoint() &&
 				afterMeasurement.inputTokens <= afterMeasurement.maxInputTokens &&
 				(!localBudget ||
 					afterMeasurement.inputTokens <=
@@ -1229,7 +1235,9 @@ export function createContextCompactionPrepareTurn(
 					? "no_usable_result"
 					: !protectsCurrentPrompt(result)
 						? "protected_prompt_changed"
-						: "target_not_reached";
+						: !keepsSemanticCheckpoint()
+							? "checkpoint_lost"
+							: "target_not_reached";
 				config.logger?.log("Measured compaction candidate rejected", {
 					severity: "warn",
 					reason,

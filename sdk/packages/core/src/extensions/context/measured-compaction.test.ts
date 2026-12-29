@@ -234,3 +234,73 @@ describe("measured target and protected prompt regressions", () => {
 		).toBe(false);
 	});
 });
+
+describe("re-compaction with an existing checkpoint", () => {
+	const checkpoint = (text: string): MessageWithMetadata => ({
+		role: "user",
+		content: [{ type: "text", text }],
+		metadata: {
+			kind: "compaction_summary",
+			displayRole: "system",
+			userRunSpan: 2,
+			summary: text,
+			details: { readFiles: [], modifiedFiles: [] },
+			tokensBefore: 70000,
+			generatedAt: 1,
+		},
+	});
+	const originalWithCheckpoint = (): MessageWithMetadata[] => [
+		checkpoint("<contextSummary>old notes</contextSummary>"),
+		{ role: "assistant", content: "work ".repeat(3000) },
+		prompt,
+	];
+	const prepareWith = (compact: () => MessageWithMetadata[]) =>
+		createContextCompactionPrepareTurn({
+			providerId: "openai",
+			modelId: "local",
+			compaction: {
+				enabled: true,
+				compact: async () => ({ messages: compact() }),
+			},
+		})!;
+
+	it("accepts a merged replacement for the existing checkpoint", async () => {
+		// Regression (2026-12-29 backend-session failure): the agentic strategy
+		// folds the latest checkpoint into a newly merged summary message. The
+		// measured gate must accept that replacement although it is not
+		// verbatim, instead of failing the turn as target_not_reached.
+		const _old = checkpoint("<contextSummary>old notes</contextSummary>");
+		const merged = checkpoint(
+			"<contextSummary>old notes merged with newer work</contextSummary>",
+		);
+		const original = originalWithCheckpoint();
+		const result = await prepareWith(() => [merged, prompt])(
+			turn(original, async (messages) =>
+				messages === original ? measured(72000) : measured(10000),
+			),
+		);
+		expect(result?.messages).toEqual([merged, prompt]);
+	});
+
+	it("still accepts a candidate that keeps the checkpoint verbatim", async () => {
+		const old = checkpoint("<contextSummary>old notes</contextSummary>");
+		const original = originalWithCheckpoint();
+		const result = await prepareWith(() => [old, prompt])(
+			turn(original, async (messages) =>
+				messages === original ? measured(72000) : measured(10000),
+			),
+		);
+		expect(result?.messages).toEqual([old, prompt]);
+	});
+
+	it("rejects a candidate that drops the checkpoint entirely", async () => {
+		const original = originalWithCheckpoint();
+		await expect(
+			prepareWith(() => [prompt])(
+				turn(original, async (messages) =>
+					messages === original ? measured(72000) : measured(10000),
+				),
+			),
+		).rejects.toThrow("checkpoint_lost");
+	});
+});

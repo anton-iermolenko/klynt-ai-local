@@ -210,11 +210,6 @@ describe("task execution context survives compaction", () => {
 					serverBoundaryTokens: 1,
 				}),
 			});
-		if (savedCheckpoint) {
-			await expect(run()).rejects.toThrow(/Original context was preserved/);
-			expect(JSON.stringify(canonical)).toBe(before);
-			return;
-		}
 		const compacted = await run();
 		expect(mocks.generate).toHaveBeenCalled();
 		const summaryRequests = JSON.stringify(mocks.generate.mock.calls);
@@ -228,6 +223,13 @@ describe("task execution context survives compaction", () => {
 		expect(saveState).toHaveBeenCalledTimes(1);
 		expect(saveState.mock.calls[0][1]).toBe(canonical);
 		expect(JSON.stringify(canonical)).toBe(before);
+		if (savedCheckpoint) {
+			// The saved checkpoint is folded into the merged notes rather than
+			// dropped; repeated measured compaction preserves its content.
+			expect(JSON.stringify(compacted?.messages)).toContain(
+				"Earlier work completed",
+			);
+		}
 	});
 	it("records failed and pending edits without claiming that they were saved", () => {
 		const messages = [
