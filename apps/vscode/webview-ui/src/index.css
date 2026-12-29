@@ -86,7 +86,7 @@
 	transform-origin: 481.5px 208.6px;
 }
 
-/* Reduced-motion static fallback: rotors keep their approved A3 rest pose. */
+/* Reduced-motion static fallback: rotors keep their approved rest pose. */
 @media (prefers-reduced-motion: reduce) {
 	.klynt-mascot .klynt-fan-rotor {
 		transform: none !important;

@@ -1,6 +1,6 @@
-# task_0112 remaining `cline` occurrence allowlist (A5-2/A5-3)
+# Remaining `cline` occurrence allowlist
 
-Scope: user-visible path roots, env vars and stored/user-visible JSON keys were moved to `.klynt` / `.klynt-goals` / `KLYNT_*` / `Klynt` (see `docs/klynt/configuration.md`). This file records intentional `cline` occurrences left after A5-2/A5-3; any other `.cline` / `.clinerules` / `CLINE_*` / old storage-key hit is a regression.
+Scope: user-visible path roots, env vars and stored/user-visible JSON keys were moved to `.klynt` / `.klynt-goals` / `KLYNT_*` / `Klynt` (see `docs/klynt/configuration.md`). This file records intentional `cline` occurrences left after the rebrand identity passes; any other `.cline` / `.clinerules` / `CLINE_*` / old storage-key hit is a regression.
 
 Updated 2026-12-28 (rules/skills/workflow cleanup): the rebrand went further than this note originally recorded — VS Code commands are `klynt.*`, protos and their wire names are `klynt` (`apps/vscode/proto/klynt/**`, `package klynt`, `klynt_version`), the extension id is `aiermolenko.klynt`, and the tracked dev rules moved from `.clinerules/` into `.klynt/rules|workflows|skills/` where they ARE runtime-discovered agent tooling. Categories below reflect the tree as of that pass; re-verify against the audit command rather than trusting older claims.
 
@@ -20,7 +20,7 @@ Updated 2026-12-28 (rules/skills/workflow cleanup): the rebrand went further tha
 ```bash
 # Old path roots, legacy env vars, old stored keys (excluding this allowlist / changelogs / generated code)
 git grep -n -I -E '(\.cline([^a-zA-Z0-9_-]|$)|\.clinerules|\.clineignore|\.cline-goals|\bCLINE_[A-Z0-9_]+|clineVersion|clineAccountId|cline_mcp_settings\.json)' -- \
-  ':!**/CHANGELOG.md' ':!**/generated/**' ':!local/notes/task_0112-rebrand-allowlist.md'
+  ':!**/CHANGELOG.md' ':!**/generated/**' ':!local/notes/rebrand-allowlist.md'
 ```
 
 Expected results are only the categories above (and test fixtures intentionally named in category 8). Note the pattern also matches `ctx.cline` property access (category 1) and the `CLINE_*` TS constant identifiers (category 5); those are allowlisted, not regressions.

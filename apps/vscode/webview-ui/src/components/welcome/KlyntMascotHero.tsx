@@ -8,8 +8,7 @@ export type KlyntMascotHeroProps = SVGProps<SVGSVGElement>
 export const KLYNT_MASCOT_HERO_FALLBACK_SRC = klyntMascotHeroFallback
 
 /**
- * A5 Klynt mascot hero: plain ember shoulder base (pre-SSD A3 footprint) and
- * two fan-eyed rotors. The SVG is inlined (not an <img>) so the fan activity
+ * Klynt mascot hero: plain ember shoulder base and two fan-eyed rotors. The SVG is inlined (not an <img>) so the fan activity
  * hook can drive the rotor groups through `data-klynt-fan-state` and the
  * `--klynt-fan-angle` CSS variable.
  */

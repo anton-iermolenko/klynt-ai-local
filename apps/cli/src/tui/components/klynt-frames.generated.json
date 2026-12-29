@@ -1,7 +1,7 @@
 {
 	"schema": 2,
 	"name": "klynt-mascot",
-	"description": "Klynt CLI two-eye mascot, A3 V2: wide GPU-shroud head whose two circular eyes are rotating 3-blade GPU fans; fan rotors and gaze follow typing and movement.",
+	"description": "Klynt CLI two-eye mascot: wide GPU-shroud head whose two circular eyes are rotating 3-blade GPU fans; fan rotors and gaze follow typing and movement.",
 	"cols": 28,
 	"rows": 12,
 	"default_color": "#FF7A3D",

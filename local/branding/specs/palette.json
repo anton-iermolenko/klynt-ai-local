@@ -1,0 +1,39 @@
+{
+  "name": "Klynt",
+  "version": "1.0",
+  "source": "PALETTE-TYPOGRAPHY.md",
+  "colors": {
+    "basalt-ink": { "hex": "#101216", "role": "Icon tile background, primary dark surface", "on": "light" },
+    "deep-basalt": { "hex": "#0B0D10", "role": "CLI / terminal background, deepest dark surface", "on": "dark" },
+    "graphite": { "hex": "#1A1D22", "role": "Elevated dark panels, cards, banners", "on": "dark" },
+    "klynt-ember": { "hex": "#FF7A3D", "role": "Primary brand accent: K mark, focus rings, active indicators", "on": "dark" },
+    "ember-deep": { "hex": "#A34712", "role": "Accent for text, links and active indicators on light surfaces (AA contrast)", "on": "light" },
+    "flint-cream": { "hex": "#FFF4E6", "role": "Four-point spark, primary text on dark surfaces", "on": "dark" },
+    "warm-slate": { "hex": "#A8A29A", "role": "Secondary text, captions on dark surfaces", "on": "dark" },
+    "bone-paper": { "hex": "#F4F1EA", "role": "Light surface background, README light canvas", "on": "light" },
+    "stone-muted": { "hex": "#6B665E", "role": "Secondary text, captions on light surfaces", "on": "light" }
+  },
+  "semantic": {
+    "accent-primary": "klynt-ember",
+    "accent-on-light": "ember-deep",
+    "text-on-dark": "flint-cream",
+    "text-muted-on-dark": "warm-slate",
+    "text-on-light": "basalt-ink",
+    "text-muted-on-light": "stone-muted",
+    "surface-dark": "basalt-ink",
+    "surface-light": "bone-paper",
+    "focus-ring-dark": "klynt-ember",
+    "focus-ring-light": "ember-deep"
+  },
+  "superseded": {
+    "note": "Previous Cline and AI Local palettes are not part of the Klynt identity: legacy AI Local navy #101f2b / mint #91e7c7 and Cline blue/robot artwork are replaced.",
+    "removed": ["#101f2b", "#91e7c7", "#d6eee4", "#29404d"]
+  },
+  "usage": {
+    "flat-only": true,
+    "gradients": false,
+    "minimum-contrast": "4.5:1 for body text; use flint-cream on basalt-ink (17.3:1) and ember-deep on bone-paper (5.4:1)",
+    "dark-theme-logo": "Full-color mark (ember K + cream spark) on basalt-ink or transparent dark surfaces",
+    "light-theme-logo": "Monochrome glyph in currentColor (dark ink) — never the cream spark on light surfaces"
+  }
+}
