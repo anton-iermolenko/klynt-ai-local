@@ -205,7 +205,7 @@ def supervise(project, lock_fd, executable):
                 cwd=project, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace',
             )
-            state.update(status='running', clinePid=child.pid)
+            state.update(status='running', cliPid=child.pid)
             save_json(control / 'run.json', state)
             readers = [threading.Thread(target=drain, args=(stream, is_stderr), daemon=True)
                        for stream, is_stderr in ((child.stdout, False), (child.stderr, True))]
