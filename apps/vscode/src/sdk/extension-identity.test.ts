@@ -61,10 +61,13 @@ describe("fork extension identity", () => {
 	})
 
 	it("keeps unstamped upstream development commands and callbacks consistent", async () => {
+		// The command prefix follows the source manifest name (967e959ff8 made
+		// the manifest the published identity), so an unstamped upstream
+		// manifest yields claude-dev.* commands alongside its own redirect URI.
 		Object.assign(fixture.manifest, { name: "claude-dev", publisher: "saoudrizwan" })
 		const { ExtensionRegistryInfo: registry } = await import("../registry")
 		const { getIdeRedirectUri } = await import("../hosts/vscode/hostbridge/env/getIdeRedirectUri")
-		expect(registry.commands.SettingsButton).toBe("klynt.settingsButtonClicked")
+		expect(registry.commands.SettingsButton).toBe("claude-dev.settingsButtonClicked")
 		expect(await getIdeRedirectUri({})).toEqual({ value: "vscode://saoudrizwan.claude-dev" })
 	})
 })
