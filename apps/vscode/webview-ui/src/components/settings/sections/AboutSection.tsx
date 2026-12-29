@@ -36,9 +36,10 @@ const AboutSection = ({ version, extensionVariant, renderSectionHeader }: AboutS
 						<img alt="Klynt artwork" className="max-w-[280px] rounded-lg" src={aboutArt} />
 					</div>
 					<p>
-						Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you already
-						run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or
-						sign-in step.
+						Klynt delivers polished context and compaction control for Local AI. It pairs lossy history compaction,
+						selective reads, and chunked editing with goal-oriented, self-coordinated multi-role workflows on
+						Epic/Feature requirements. Executes on 80K to 1M configured context, from RTX 3090 GPU + Qwen, to larger
+						models via platforms like OpenRouter.
 					</p>
 
 					<h3 className="text-md font-semibold">Project</h3>

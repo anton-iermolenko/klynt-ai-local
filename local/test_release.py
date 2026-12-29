@@ -33,7 +33,7 @@ class ReleaseTests(unittest.TestCase):
     def test_pitch_is_synced_across_readme_about_release_and_extension_manifest(self):
         root = Path(__file__).resolve().parent.parent
         pitch = release.read_release(root)["description"]
-        self.assertTrue(pitch.startswith("Klynt is a local-first coding agent"))
+        self.assertTrue(pitch.startswith("Klynt delivers polished context"))
         self.assertLessEqual(len(pitch), 350)
         self.assertNotIn("A workflow for sustained coding and investigation", pitch)
         self.assertNotIn("Long execution, done right", pitch)

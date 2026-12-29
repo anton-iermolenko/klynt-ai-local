@@ -16,7 +16,7 @@ describe("AboutSection", () => {
 
 		expect(screen.getByText(/Klynt v2026\.12\.19/)).toBeInTheDocument()
 		const pitch =
-			"Klynt is a local-first coding agent for your terminal and VS Code. Connect the model provider you already run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or sign-in step."
+			"Klynt delivers polished context and compaction control for Local AI. It pairs lossy history compaction, selective reads, and chunked editing with goal-oriented, self-coordinated multi-role workflows on Epic/Feature requirements. Executes on 80K to 1M configured context, from RTX 3090 GPU + Qwen, to larger models via platforms like OpenRouter."
 		expect(screen.getByText(pitch)).toBeInTheDocument()
 		expect(screen.queryByText(/Built for Local AI/)).not.toBeInTheDocument()
 		expect(screen.queryByText(/A workflow for sustained coding and investigation/)).not.toBeInTheDocument()
@@ -26,7 +26,7 @@ describe("AboutSection", () => {
 		const rendered = document.body.textContent ?? ""
 		expect(rendered).not.toContain("Long execution, done right")
 		expect(rendered).not.toContain("Klynt pairs")
-		expect(rendered.match(/Klynt is a local-first coding agent/g)).toHaveLength(1)
+		expect(rendered.match(/Klynt delivers polished context/g)).toHaveLength(1)
 
 		const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"))
 		expect(links).toContain("https://github.com/anton-iermolenko/klynt-ai-local")
