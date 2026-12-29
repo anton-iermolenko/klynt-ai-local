@@ -7,6 +7,11 @@ on:
         description: 'Existing annotated fork release tag to publish or retry'
         required: true
         type: string
+      macos_runner:
+        description: 'macOS runner label for the darwin build; leave the default for hosted macOS, or set a paid larger-runner label (e.g. macos-26-xlarge)'
+        required: false
+        type: string
+        default: 'macos-latest'
   push:
     tags:
       - 'fork/*'
@@ -102,7 +107,10 @@ jobs:
     # skips a queued macOS job; if no runner ever materializes, the run fails
     # visibly and the release simply ships without the darwin archive.
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
-    runs-on: macos-latest
+    # The label is overridable only through workflow_dispatch so a manual
+    # retry can build the darwin archive on a paid larger macOS runner; tag
+    # pushes always resolve to the hosted default.
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     timeout-minutes: 300
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}

@@ -322,7 +322,12 @@ class ReleaseTests(unittest.TestCase):
         # The macOS job queues first: without needs it never waits behind the
         # Linux validation and release jobs.
         self.assertNotIn("needs:", macos_job)
-        self.assertIn("runs-on: macos-latest", macos_job)
+        self.assertIn("runs-on: ${{ inputs.macos_runner || 'macos-latest' }}", macos_job)
+        # A manual dispatch can redirect the darwin build to a paid larger
+        # runner; the input defaults to the hosted label and tag pushes have
+        # no inputs, so the automatic pipeline is unchanged.
+        self.assertIn("macos_runner:", workflow)
+        self.assertIn("default: 'macos-latest'", workflow)
         # The Linux release must not depend on the macOS archive.
         release_job = workflow.split("  release:\n", 1)[1].split("  macos:\n", 1)[0]
         self.assertIn("needs: validate", release_job)
