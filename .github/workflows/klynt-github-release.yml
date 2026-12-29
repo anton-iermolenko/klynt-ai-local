@@ -95,6 +95,117 @@ jobs:
             --notes-file "$RUNNER_TEMP/klynt-release-notes.md" \
             "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" SHA256SUMS
 
+  macos:
+    # Queues first, in parallel with validation and the Linux release build:
+    # hosted macOS runners can take a long time to be allocated and the Linux
+    # release must never wait on them. Nothing in this workflow cancels or
+    # skips a queued macOS job; if no runner ever materializes, the run fails
+    # visibly and the release simply ships without the darwin archive.
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    runs-on: macos-latest
+    timeout-minutes: 300
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+          fetch-depth: 1
+          show-progress: false
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - name: Verify release tag and source
+        id: source
+        run: |
+          # Fetch only release ancestry and local-main, never every fork branch.
+          git fetch --quiet --no-tags --unshallow origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG" +refs/heads/local-main:refs/remotes/origin/local-main
+          version=$(python3 -c 'import json; print(json.load(open("local/release.json"))["version"])')
+          test "$RELEASE_TAG" = "fork/$version"
+          test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
+          git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
+          git fetch --quiet --no-tags origin "+refs/tags/fork/*:refs/tags/fork/*"
+          git fetch --quiet --no-tags https://github.com/cline/cline.git +refs/heads/main:refs/remotes/origin/main
+          git switch -C local-main
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the darwin-arm64 CLI archive
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, subprocess, sys, tarfile
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path.cwd()
+          sys.path.insert(0, str(root / "local"))
+          import release
+
+          rel = release.read_release(root)
+          version = rel["version"]
+          if release.git(root, "status", "--porcelain"):
+              raise SystemExit("Build the archive from a clean checkout")
+          record = release.provenance(root)
+          release.verify_release_identity(root, rel)
+          release.verify_packaging_surface(root)
+          package = root / "apps/cli/dist" / "cli-darwin-arm64"
+          # Install against upstream manifests before applying transient fork versions.
+          release.run(root, "bun", "install", "--frozen-lockfile")
+          with release.stamped_manifests(root, rel):
+              release.run(root, "bun", "run", "build:sdk")
+              # Native compilation clears dist; build the Node bundle afterwards.
+              release.run(root, "bun", "apps/cli/script/build.ts", "--single",
+                          "--skip-install", "--skip-sdk-build")
+              release.run(root, "bun", "-F", "@cline/cli", "build")
+              record["coreRuntimeBuildId"] = subprocess.check_output(
+                  ["bun", "--eval",
+                   "import {resolveSdkRuntimeBuildId} from './sdk/packages/core/scripts/runtime-build-id'; console.log(resolveSdkRuntimeBuildId(process.cwd()))"],
+                  cwd=root, text=True).strip()
+              record["builtAtUtc"] = datetime.now(timezone.utc).isoformat()
+              release.write_provenance(root, record, package)
+          if release.git(root, "status", "--porcelain"):
+              raise SystemExit("Build changed tracked source; review before packaging")
+          reported = subprocess.check_output(
+              [str(package / "bin/klynt"), "--version"], text=True).strip()
+          if reported != version:
+              raise SystemExit(f"darwin binary reports {reported!r}, expected {version!r}")
+          archive_name = f"klynt-ai-local-{version}-darwin-arm64"
+          dest_dir = root / "dist/klynt-release" / version
+          dest_dir.mkdir(parents=True, exist_ok=True)
+          destination = dest_dir / f"{archive_name}.tar.gz"
+          with tarfile.open(destination, "w:gz") as archive:
+              for relative in ("bin/klynt", "package.json", "source-provenance.json",
+                               release.THIRD_PARTY_NOTICES):
+                  archive.add(package / relative,
+                              arcname=f"{archive_name}/{relative}")
+              archive.add(root / "LICENSE", arcname=f"{archive_name}/LICENSE")
+          with destination.open("rb") as stream:
+              digest = hashlib.file_digest(stream, "sha256").hexdigest()
+          print(f"ARCHIVE={destination}")
+          print(f"SHA256={digest}  {archive_name}.tar.gz")
+          PY
+      - name: Attach the archive to the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          # The Linux release job publishes in parallel. Wait (bounded) for the
+          # release to exist, then attach the darwin archive and refresh the
+          # release checksums. Idempotent, so a job retry cannot duplicate lines.
+          archive="klynt-ai-local-$VERSION-darwin-arm64.tar.gz"
+          deadline=$((SECONDS + 7200))
+          until gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::Release $RELEASE_TAG was not published within the wait window; the darwin archive was built but not attached."
+              exit 1
+            fi
+            sleep 30
+          done
+          cd "dist/klynt-release/$VERSION"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -O SHA256SUMS
+          grep -q "  $archive\$" SHA256SUMS || sha256sum "$archive" >> SHA256SUMS
+          grep "  $archive\$" SHA256SUMS | sha256sum -c -
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$archive" SHA256SUMS
+
   searxng:
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(github.ref_name, 'searxng/')
     runs-on: ubuntu-24.04

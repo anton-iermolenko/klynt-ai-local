@@ -314,6 +314,25 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("local/release.py searxng --plugin-version", workflow)
         self.assertIn("klynt-searxng-$version.tar.gz", workflow)
 
+    def test_release_workflow_builds_macos_archive_in_parallel_without_gating_linux(self):
+        root = Path(__file__).resolve().parent.parent
+        workflow = (root / release.RELEASE_WORKFLOW).read_text()
+        self.assertIn("  macos:\n", workflow)
+        macos_job = workflow.split("  macos:\n", 1)[1].split("\n  searxng:\n", 1)[0]
+        # The macOS job queues first: without needs it never waits behind the
+        # Linux validation and release jobs.
+        self.assertNotIn("needs:", macos_job)
+        self.assertIn("runs-on: macos-latest", macos_job)
+        # The Linux release must not depend on the macOS archive.
+        release_job = workflow.split("  release:\n", 1)[1].split("  macos:\n", 1)[0]
+        self.assertIn("needs: validate", release_job)
+        self.assertNotIn("macos", release_job)
+        # The archive is attached to the already-published release rather than
+        # published as a separate one, and the checksums stay authoritative.
+        self.assertIn("gh release upload", macos_job)
+        self.assertIn("klynt-ai-local-$VERSION-darwin-arm64.tar.gz", macos_job)
+        self.assertNotIn("gh release create", macos_job)
+
     def _git_fixture(self, root):
         env = dict(
             os.environ,
