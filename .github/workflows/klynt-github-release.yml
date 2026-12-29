@@ -188,20 +188,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.source.outputs.version }}
         run: |
-          # The Linux release job publishes in parallel. Wait (bounded) for the
-          # release to exist, then attach the darwin archive and refresh the
-          # release checksums. Idempotent, so a job retry cannot duplicate lines.
+          # The Linux release job publishes in parallel. Wait (bounded) until
+          # the release and its checksums exist — gh release create makes the
+          # release visible before its assets finish uploading — then attach
+          # the darwin archive and refresh the checksums. Idempotent, so a job
+          # retry cannot duplicate lines.
           archive="klynt-ai-local-$VERSION-darwin-arm64.tar.gz"
+          cd "dist/klynt-release/$VERSION"
           deadline=$((SECONDS + 7200))
-          until gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; do
+          until gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -O SHA256SUMS 2>/dev/null; do
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::Release $RELEASE_TAG was not published within the wait window; the darwin archive was built but not attached."
+              echo "::error::Release $RELEASE_TAG (or its SHA256SUMS) was not published within the wait window; the darwin archive was built but not attached."
               exit 1
             fi
             sleep 30
           done
-          cd "dist/klynt-release/$VERSION"
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -O SHA256SUMS
           grep -q "  $archive\$" SHA256SUMS || sha256sum "$archive" >> SHA256SUMS
           grep "  $archive\$" SHA256SUMS | sha256sum -c -
           gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$archive" SHA256SUMS
