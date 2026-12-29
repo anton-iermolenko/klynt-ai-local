@@ -4,10 +4,13 @@ The six numbered files supplement the active Act/Plan prompt or team-role defini
 
 Keep these supplements focused on operating preferences beyond the base prompt and tool contracts. Role responsibilities, tool-specific procedures, and project setup details belong with their owners.
 
-Install only `0[1-6]-*.md` as rules. This README is reference documentation;
-do not copy it into an active global rule directory. Copying rules alone does
-not update Cline's compiled prompt: use a CLI/extension build containing the
-matching Act-prompt changes before or together with these supplements.
+The six numbered files deploy automatically: both clients embed the pack and
+manage `~/.klynt/rules` through the bootstrap described in the kit README
+(`bun run rules:generate` after editing these sources). This README is
+reference documentation; do not copy it into an active global rule directory.
+Copying rules alone does not update Klynt's compiled prompt: use a
+CLI/extension build containing the matching Act-prompt changes before or
+together with these supplements.
 
 ## Review the defaults in source
 

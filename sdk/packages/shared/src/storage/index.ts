@@ -1,3 +1,10 @@
+export {
+	type BootstrapRulesResult,
+	type BootstrapRulesStatus,
+	type EnsureBootstrapRulesOptions,
+	ensureBootstrapRules,
+	RULES_BOOTSTRAP_STATE_FILE_NAME,
+} from "./bootstrap-rules";
 export { resolveExistingFilePath } from "./path-resolution";
 export {
 	AGENT_CONFIG_DIRECTORY_NAME,

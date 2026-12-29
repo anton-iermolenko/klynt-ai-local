@@ -2,7 +2,7 @@
 // Import the module and reference it with the alias vscode in your code below
 
 import assert from "node:assert"
-import { disableCurrentDirectoryExecutableSearch } from "@cline/shared"
+import { disableCurrentDirectoryExecutableSearch, ensureBootstrapRules } from "@cline/shared"
 import * as vscode from "vscode"
 import { Logger } from "@/shared/services/Logger"
 import { sendChatButtonClickedEvent } from "./core/controller/ui/subscribeToChatButtonClicked"
@@ -56,6 +56,12 @@ export async function activate(context: vscode.ExtensionContext) {
 	// 1. Set up HostProvider for VSCode
 	// IMPORTANT: This must be done before any service can be registered
 	setupHostProvider(context)
+
+	// Deploy the bundled bootstrap rule supplements on first run and upgrade
+	// unmodified files on later releases; user-modified or externally managed
+	// (e.g. Homebrew tap) rule packs are preserved. Best-effort: failures are
+	// logged and never block activation.
+	ensureBootstrapRules({ logger: Logger })
 
 	setResponseCompletedPushPreferenceReader(() =>
 		vscode.workspace.getConfiguration("klynt.pushNotifications").get<boolean>("responseCompleted", false),

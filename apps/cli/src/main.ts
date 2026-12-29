@@ -2,7 +2,11 @@ import { fstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import type { ToolPolicy } from "@cline/core";
-import { CLINE_DEFAULT_MODEL_ID, registerDisposable } from "@cline/shared";
+import {
+	CLINE_DEFAULT_MODEL_ID,
+	ensureBootstrapRules,
+	registerDisposable,
+} from "@cline/shared";
 import type { Command } from "commander";
 import { createDashboardCommand } from "./commands/dashboard-command";
 import { registerHistoryCommand } from "./commands/history-command";
@@ -995,6 +999,10 @@ export async function runCli(): Promise<void> {
 			hasPrompt: !!args.prompt?.trim(),
 			cwd,
 		});
+		// Deploy the bundled bootstrap rule supplements on first run and
+		// upgrade unmodified files on later releases; user-modified or
+		// externally managed (e.g. Homebrew tap) rule packs are preserved.
+		ensureBootstrapRules({ logger: loggerAdapter.core });
 
 		const config: Config = {
 			providerId: provider,

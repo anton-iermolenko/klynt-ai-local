@@ -30,6 +30,10 @@ Default file layout:
 
 `providers.json` and the MCP settings file are written atomically (temporary file plus rename) and are shared by concurrent Klynt processes; `providers.json` is written with mode `0600` where the filesystem supports POSIX permissions. An unreadable or schema-invalid `providers.json` is treated as an empty provider store, so keep a valid JSON object when editing by hand.
 
+### Bootstrap rule supplements
+
+Both clients embed the six global rule supplements from `bootstrap/rules/` and deploy them automatically. On the first run that finds no `~/.klynt/rules` directory (or an empty one), Klynt writes the numbered `01-`–`06-*.md` files there and records each file's SHA-256 in `~/.klynt/data/rules-bootstrap.json`. On later runs and releases, Klynt upgrades only files whose on-disk checksum still matches the recorded one; a file you modified, deleted, or replaced with your own is left untouched and marked as skipped in the state file. A rules directory that already holds files without Klynt state — your own rules or a Homebrew tap rule pack — is never overwritten or taken over. Deployment is best-effort: failures are logged and never block a run. To re-take ownership after editing, remove the changed files (or the whole directory) together with `rules-bootstrap.json`; the next run deploys a fresh pack. The canonical sources, generator (`bun run rules:generate`) and the drift gate live in [`bootstrap/README.md`](../../bootstrap/README.md) and `local/README.md`.
+
 ## Global settings (`global-settings.json`)
 
 Schema: `GlobalSettingsSchema` in `sdk/packages/core/src/services/global-settings.ts`.

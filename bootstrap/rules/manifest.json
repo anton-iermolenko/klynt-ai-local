@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "packId": "d180403ca59e8e7aa4ec532f98307c92d4b127d1290775587f6676acd662282f",
+  "files": [
+    {
+      "name": "01-scope-and-communication.md",
+      "sha256": "1e88c7a8b607f42e39181bd1fe6af9bff8423ef2a5c4de0dd32a2714a00e5724"
+    },
+    {
+      "name": "02-workspace-and-evidence.md",
+      "sha256": "8750353d7669ff29f3151de9f2898aae292f02f8f2d67c31d0bdd8314f2a4d83"
+    },
+    {
+      "name": "03-tools-and-edits.md",
+      "sha256": "1321eb4deff5b3805b45aff479e043fa6c701e70355f99d79e48c969fb46a1f0"
+    },
+    {
+      "name": "04-recovery-and-continuity.md",
+      "sha256": "7f0a4a74f003529d9fc72a9a677b53168cec9b7dd877d9740d6d8c49943e756c"
+    },
+    {
+      "name": "05-validation-and-delivery.md",
+      "sha256": "480b76aeddd82ee36ba9678903e015ccee58ace12e3b6a3d4e11cfb9e69a3114"
+    },
+    {
+      "name": "06-documentation-and-backups.md",
+      "sha256": "134c2aafe3eb8236b69bd726033c3ad9d83f306d007088e11fe7ceafe95733e3"
+    }
+  ]
+}

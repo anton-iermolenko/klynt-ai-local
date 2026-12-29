@@ -629,6 +629,13 @@ export {
 export type { RuntimeEnv } from "./session/runtime-env";
 export * from "./session/workspace";
 export {
+	type BootstrapRulesResult,
+	type BootstrapRulesStatus,
+	type EnsureBootstrapRulesOptions,
+	ensureBootstrapRules,
+	RULES_BOOTSTRAP_STATE_FILE_NAME,
+} from "./storage/bootstrap-rules";
+export {
 	isChatWorkspacePath,
 	KLYNT_CHAT_WORKSPACE_DIRECTORY_NAME,
 	KLYNT_WORKSPACES_DIRECTORY_NAME,
