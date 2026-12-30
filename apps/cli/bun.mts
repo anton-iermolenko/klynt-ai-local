@@ -12,7 +12,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import { resolveSdkRuntimeBuildId } from "../../sdk/packages/core/scripts/runtime-build-id";
-import { copyBundledSamplePlugins } from "../../sdk/scripts/sample-plugins";
 
 const sourcemap = Bun.env.KLYNT_SOURCEMAPS === "1" ? "linked" : "none";
 const rootDir = dirname(fileURLToPath(import.meta.url));
@@ -105,21 +104,18 @@ if (result.logs.length > 0) {
 // user-facing copy survive the bundled CLI unchanged.
 const bundlePath = join(rootDir, "dist/index.js");
 const bundleSource = readFileSync(bundlePath, "utf8");
-if (new RegExp("[^\\x00-\\x7f]", "u").test(bundleSource)) {
-	const asciiBundle = bundleSource.replace(
-		new RegExp("[^\\x00-\\x7f]", "gu"),
-		(char) => {
-			const codePoint = char.codePointAt(0);
-			if (codePoint === undefined) return char;
-			if (codePoint <= 0xffff) {
-				return "\\u" + codePoint.toString(16).padStart(4, "0");
-			}
-			const offset = codePoint - 0x10000;
-			const high = 0xd800 + (offset >> 10);
-			const low = 0xdc00 + (offset & 0x3ff);
-			return "\\u" + high.toString(16) + "\\u" + low.toString(16);
-		},
-	);
+if (/[^\x00-\x7f]/u.test(bundleSource)) {
+	const asciiBundle = bundleSource.replace(/[^\x00-\x7f]/gu, (char) => {
+		const codePoint = char.codePointAt(0);
+		if (codePoint === undefined) return char;
+		if (codePoint <= 0xffff) {
+			return "\\u" + codePoint.toString(16).padStart(4, "0");
+		}
+		const offset = codePoint - 0x10000;
+		const high = 0xd800 + (offset >> 10);
+		const low = 0xdc00 + (offset & 0x3ff);
+		return "\\u" + high.toString(16) + "\\u" + low.toString(16);
+	});
 	writeFileSync(bundlePath, asciiBundle);
 }
 
@@ -130,7 +126,9 @@ const corePluginRuntimePath = join(
 const cliPluginRuntimePath = join(rootDir, "dist/plugin-runtime");
 rmSync(cliPluginRuntimePath, { recursive: true, force: true });
 cpSync(corePluginRuntimePath, cliPluginRuntimePath, { recursive: true });
-copyBundledSamplePlugins(join(rootDir, "dist/sample-plugins"));
+// Retire any sample plugins packaged by older builds so stale copies
+// cannot ride along into the CLI bundle.
+rmSync(join(rootDir, "dist/sample-plugins"), { recursive: true, force: true });
 
 if (existsSync(hubWebviewDistPath)) {
 	mkdirSync(dirname(cliHubWebviewDistPath), { recursive: true });
