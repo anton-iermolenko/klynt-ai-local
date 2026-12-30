@@ -11,6 +11,12 @@ type FileReadExecutor = NonNullable<ToolExecutors["readFile"]>
  * VS Code extension host is usually "/" — not the workspace — so every relative-path
  * read failed with ENOENT and pushed the model into terminal fallbacks. The terminal
  * and editor tools already run against the workspace root; this makes reads match.
+ *
+ * `klynt://` handles are session-served, not filesystem paths: canonical-history
+ * resources (`klynt://history/...`) and tool-result-cache recovery entries
+ * (`klynt://cache/...`) pass through untouched so the SDK reader's URI branches
+ * resolve them. Resolving one against the workspace would collapse the scheme to
+ * `<workspace>/klynt:/...` and miss every branch with ENOENT.
  */
 export function createWorkspaceFileReadExecutor(getWorkspaceRoot: () => Promise<string>): FileReadExecutor {
 	const readFile = createDefaultExecutors().readFile
@@ -18,7 +24,7 @@ export function createWorkspaceFileReadExecutor(getWorkspaceRoot: () => Promise<
 		throw new Error("SDK default executors did not provide a readFile executor")
 	}
 	return async (request, context) => {
-		if (request.path.startsWith("klynt://cache/") || path.isAbsolute(request.path)) {
+		if (request.path.startsWith("klynt://") || path.isAbsolute(request.path)) {
 			return readFile(request, context)
 		}
 		const workspaceRoot = await getWorkspaceRoot()

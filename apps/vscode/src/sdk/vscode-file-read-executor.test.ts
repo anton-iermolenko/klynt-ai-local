@@ -43,6 +43,33 @@ describe("createWorkspaceFileReadExecutor", () => {
 		expect(getWorkspaceRoot).not.toHaveBeenCalled()
 	})
 
+	it("passes canonical history URIs to the SDK reader without resolving a workspace path", async () => {
+		const getWorkspaceRoot = vi.fn(async () => workspaceRoot)
+		const reader = createWorkspaceFileReadExecutor(getWorkspaceRoot)
+		for (const uri of [
+			"klynt://history/user-inputs.txt",
+			"klynt://history/evidence.txt",
+			"klynt://history/file-activity.txt",
+		]) {
+			// Without readCanonicalHistory metadata the SDK reader reports the
+			// history resource as unavailable — proof the URI reached its
+			// exact-match branch instead of being rewritten into a filesystem
+			// path that would fail with ENOENT.
+			await expect(reader({ path: uri }, context)).rejects.toThrow("Canonical history is unavailable in this session.")
+		}
+		expect(getWorkspaceRoot).not.toHaveBeenCalled()
+	})
+
+	it("serves canonical history URIs from session metadata when provided", async () => {
+		const reader = createWorkspaceFileReadExecutor(async () => workspaceRoot)
+		const historyContext: AgentToolContext = {
+			...context,
+			metadata: { readCanonicalHistory: () => [] },
+		}
+		const content = await reader({ path: "klynt://history/user-inputs.txt" }, historyContext)
+		expect(content).toContain("Canonical human inputs")
+	})
+
 	it("preserves line-range options on resolved relative reads", async () => {
 		const content = await readFile({ path: "src/app.ts", start_line: 2, end_line: 2 }, context)
 		expect(content).toContain("line two")
