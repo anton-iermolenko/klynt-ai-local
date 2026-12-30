@@ -1100,9 +1100,7 @@ export function LocalInferenceSettingsForm({
 						role="tabpanel"
 						style={{ minWidth: 0 }}>
 						<p style={hint}>
-							Compaction settings belong to the selected model profile (Default or Profile 1). They are stored with
-							its model settings but apply only when Klynt compacts context; normal inference ignores them.
-							Compaction always runs non-thinking; token counting applies to both inference and compaction.
+							Profile-scoped overrides that apply only when Klynt compacts context; normal inference ignores them.
 						</p>
 						<p style={hint}>
 							Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
