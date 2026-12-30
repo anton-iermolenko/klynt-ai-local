@@ -624,7 +624,7 @@ export function LocalInferenceSettingsForm({
 		<>
 			{engine && (
 				<details data-testid="token-counting-details" style={{ marginTop: 16 }}>
-					<summary style={{ cursor: "pointer", fontWeight: 600 }}>Token counting</summary>
+					<summary style={{ cursor: "pointer" }}>Token counting</summary>
 					<section
 						aria-label="Token counting"
 						data-testid="token-counting-section"
@@ -1117,27 +1117,6 @@ export function LocalInferenceSettingsForm({
 							{numeric("compaction.summaryTokens", "Summarized history budget", budget?.summaryTokens)}
 						</div>
 						{budget && <ContextBudgetBreakdown budget={budget} />}
-						{compactionSamplingFields.length > 0 && (
-							<section
-								aria-label="Compaction sampling & penalties"
-								data-testid="compaction-sampling-section"
-								style={{ marginTop: 16 }}>
-								<h4>Compaction sampling & penalties</h4>
-								<p style={hint}>
-									Compaction summaries always run non-thinking. Grey fields reuse the profile's sampling values;
-									a normal value overrides them for compaction requests only.
-								</p>
-								<div style={grid}>
-									{compactionSamplingFields.map((field) =>
-										numeric(
-											field.overrideField,
-											field.label,
-											effective.compaction?.[field.compactionField] ?? effective[field.profileField],
-										),
-									)}
-								</div>
-							</section>
-						)}
 						<details style={{ marginTop: 16 }}>
 							<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
 							<div style={{ marginTop: 12 }}>
@@ -1282,6 +1261,27 @@ export function LocalInferenceSettingsForm({
 									<p style={hint}>Compaction always sends this engine-defined form.</p>
 								</section>
 							) : null}
+							{compactionSamplingFields.length > 0 && (
+								<section
+									aria-label="Compaction sampling & penalties"
+									data-testid="compaction-sampling-section"
+									style={{ marginTop: 16 }}>
+									<h4>Compaction sampling & penalties</h4>
+									<p style={hint}>
+										Compaction summaries always run non-thinking. Grey fields reuse the profile's sampling
+										values; a normal value overrides them for compaction requests only.
+									</p>
+									<div style={grid}>
+										{compactionSamplingFields.map((field) =>
+											numeric(
+												field.overrideField,
+												field.label,
+												effective.compaction?.[field.compactionField] ?? effective[field.profileField],
+											),
+										)}
+									</div>
+								</section>
+							)}
 						</details>
 					</div>
 				)}

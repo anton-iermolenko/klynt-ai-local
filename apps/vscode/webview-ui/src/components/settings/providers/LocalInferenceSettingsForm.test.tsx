@@ -383,8 +383,13 @@ describe("model profile buttons", () => {
 		).toBeInTheDocument()
 		expect(screen.getByText("Compaction always sends this engine-defined form.")).toBeInTheDocument()
 		const compactionHeadings = [...advanced.querySelectorAll("h4")].map((heading) => heading.textContent)
-		// Token counting moved out of Compaction Advanced into its own collapsible.
-		expect(compactionHeadings).toEqual(["Compaction retry prompt", "Thinking-off forcing parameters"])
+		// Token counting moved out of Compaction Advanced into its own collapsible;
+		// the compaction sampling section moved to the end of Advanced.
+		expect(compactionHeadings).toEqual([
+			"Compaction retry prompt",
+			"Thinking-off forcing parameters",
+			"Compaction sampling & penalties",
+		])
 		const chunk = screen.getByLabelText("Raw History Compaction Chunk Size")
 		fireEvent.change(chunk, { target: { value: "17000" } })
 		fireEvent.blur(chunk)
