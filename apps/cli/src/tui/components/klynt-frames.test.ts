@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
 	decodeKlyntMascotFrames,
-	isKlyntBlinkEligible,
 	KLYNT_DEFAULT_COLOR,
 	KLYNT_FRAME_MS,
 	KLYNT_MASCOT_SET_FRAME_COUNTS,
 	KLYNT_MASCOT_SET_NAMES,
 	KLYNT_MASCOT_SETS,
 	KLYNT_MASCOT_STATIC,
+	resolveKlyntMascotAnimationSet,
 	resolveKlyntMascotBaseState,
 } from "./klynt-frames";
 import encodedFrames from "./klynt-frames.generated.json";
@@ -157,40 +157,58 @@ describe("Klynt mascot behaviour helpers", () => {
 	const RECENT_MOVE = 950;
 	const BASE = { width: 80, now: NOW, lastCursorMoveAt: RECENT_MOVE };
 
-	it("prioritises typing over look direction and idle", () => {
+	it("spins with the idle animation while typing and holds still without activity", () => {
+		expect(
+			resolveKlyntMascotBaseState({ ...BASE, typing: true, cursorX: 40 }),
+		).toBe("spin");
+		expect(
+			resolveKlyntMascotBaseState({
+				typing: true,
+				width: 80,
+				now: NOW,
+				lastCursorMoveAt: 0,
+			}),
+		).toBe("spin");
+		// Typing keeps the eyes centred on the spin; the tracked caret (home
+		// view passes it while typing) never steers the look sets.
 		expect(
 			resolveKlyntMascotBaseState({ ...BASE, typing: true, cursorX: 5 }),
-		).toBe("typing");
-		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 36 })).toBe(
+		).toBe("spin");
+		expect(
+			resolveKlyntMascotBaseState({ ...BASE, typing: true, cursorX: 44 }),
+		).toBe("spin");
+		// Look hold expired and no typing: the fans come to rest.
+		expect(
+			resolveKlyntMascotBaseState({ ...BASE, cursorX: 36, now: 1650 }),
+		).toBe("still");
+		expect(
+			resolveKlyntMascotBaseState({
+				width: 80,
+				now: NOW,
+				lastCursorMoveAt: 0,
+			}),
+		).toBe("still");
+	});
+
+	it("follows a recent mouse move and spins inside the dead zone", () => {
+		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 5 })).toBe(
 			"look_left",
 		);
 		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 44 })).toBe(
 			"look_right",
 		);
-		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 40 })).toBe("idle");
-		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 38 })).toBe("idle");
+		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 40 })).toBe("spin");
+		expect(resolveKlyntMascotBaseState({ ...BASE, cursorX: 38 })).toBe("spin");
 	});
 
-	it("returns to idle outside the 650 ms look hold or in the dead zone", () => {
-		expect(
-			resolveKlyntMascotBaseState({ ...BASE, cursorX: 36, now: 1650 }),
-		).toBe("idle");
-		expect(
-			resolveKlyntMascotBaseState({
-				...BASE,
-				cursorX: 36,
-				lastCursorMoveAt: 0,
-			}),
-		).toBe("idle");
-		expect(
-			resolveKlyntMascotBaseState({ ...BASE, cursorX: 36, width: 70 }),
-		).toBe("idle");
-	});
-
-	it("suppresses the blink overlay while typing", () => {
-		expect(isKlyntBlinkEligible("typing")).toBe(false);
-		expect(isKlyntBlinkEligible("idle")).toBe(true);
-		expect(isKlyntBlinkEligible("look_left")).toBe(true);
-		expect(isKlyntBlinkEligible("look_right")).toBe(true);
+	it("maps base states to animation sets and holds still without a set", () => {
+		expect(resolveKlyntMascotAnimationSet("still")).toBeUndefined();
+		expect(resolveKlyntMascotAnimationSet("spin")).toBe(KLYNT_MASCOT_SETS.idle);
+		expect(resolveKlyntMascotAnimationSet("look_left")).toBe(
+			KLYNT_MASCOT_SETS.look_left,
+		);
+		expect(resolveKlyntMascotAnimationSet("look_right")).toBe(
+			KLYNT_MASCOT_SETS.look_right,
+		);
 	});
 });

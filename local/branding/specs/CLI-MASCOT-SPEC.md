@@ -60,7 +60,7 @@ Validation on decode (`klynt-frames.ts` — unchanged): `schema === 2`; `cols ==
 | Set | Frames | Frame time | Loop | Content |
 |---|---:|---:|---|---|
 | `idle` | 4 | 180 ms (720 ms loop) | yes | Both fan eyes centre; rotor phases 0–3 (one third turn per 4-frame loop ≈ 2.88 s per full turn, ~0.35 rev/s). |
-| `typing` | 4 | 80 ms (320 ms loop) | yes | Fan eyes scan down-left → down → down-right → down (gaze shifts one row down inside cream disc); rotors phases 0–3 at 2.25× speed (≈ 0.96 s per turn, ~1.04 rev/s). |
+| `typing` | 4 | 80 ms (320 ms loop) | yes | Fan eyes scan down-left → down → down-right → down (gaze shifts one row down inside cream disc); rotors phases 0–3 at 2.25× speed (≈ 0.96 s per turn, ~1.04 rev/s). Retained for data compatibility only: the behaviour state machine no longer plays it — typing activity uses the `idle` spin instead. |
 | `look_left` | 2 | 180 ms (360 ms loop) | yes | Fan eyes/rotors shift 1 cell left; phases 0, 2 (half-step shimmer). |
 | `look_right` | 2 | 180 ms (360 ms loop) | yes | Fan eyes/rotors shift 1 cell right; phases 0, 2. |
 | `blink` | 3 | 70 ms (210 ms one-shot) | no | Half-lids → closed (cream line) → half-lids; returns to the base state after the last frame. |
@@ -68,22 +68,22 @@ Validation on decode (`klynt-frames.ts` — unchanged): `schema === 2`; `cols ==
 
 ## 4. Behaviour state machine
 
-Priority: **typing > look (left/right) > idle**; **blink** is a short overlay allowed only when the base state is `idle`, `look_left` or `look_right` (suppressed while `typing`). The implementation in `klynt-frames.ts`, `klynt-animation.tsx`, `tracked-robot.tsx`, `home-view.tsx` and onboarding needs **no logic changes**; only the generated JSON and static/ASCII constants change.
+Priority: **typing (spin) > look (left/right) on a recent pointer move > still**. The fan eyes only spin while the user is active: typing plays the centred `idle` spin set — never the accelerated `typing` set (retained in the data but no longer played), and home-view tracks the input caret, not the mouse, while typing, so the eyes stay centred. When not typing, a pointer move outside the dead zone within the look hold plays `look_left`/`look_right`, so the fan eyes still follow the mouse direction; a move inside the dead zone keeps the centred spin. With no activity at all the mascot holds still on the `static` frame. **blink** is a short overlay allowed in every base state. Behaviour lives in `klynt-frames.ts` (`resolveKlyntMascotBaseState`, `resolveKlyntMascotAnimationSet`) and `klynt-animation.tsx`; `tracked-robot.tsx`, `home-view.tsx` and the onboarding wiring are unchanged.
 
 ### 4.1 Inputs / signals
 
 - `typing: boolean` (prop on `TrackedRobot`, default `false`): true while the user typed/pasted/deleted in the current view within the last **900 ms**.
   - Home view: `useTypingActivity(inputValue, inputKey, 900)` in `apps/cli/src/tui/views/home-view.tsx` from `inputValue` / `inputKey` changes; `onContentChange` covers printable keys, backspace, paste and submit-clear.
-  - Onboarding views (`apps/cli/src/tui/views/onboarding/screens.tsx`): pass `typing` from field value changes where available; otherwise `TrackedRobot` stays in `idle`/`look`.
+  - Onboarding views (`apps/cli/src/tui/views/onboarding/screens.tsx`): pass `typing` from field value changes where available; otherwise `TrackedRobot` relies on pointer activity (`spin`/`look`) or holds `still`.
 - `cursorX`, `cursorY` (existing numeric props): terminal cell coordinates supplied by `useMouseTracker` (30 ms throttle) and the input caret (`trackedCursorX/Y` in `home-view.tsx`). `TrackedRobot` reads terminal width with `useTerminalDimensions()` to compute `dx = cursorX - width / 2`.
 - Optional `reducedMotion?: boolean` (default from `process.env.NO_COLOR` or `process.env.KLYNT_REDUCED_MOTION === "1"`): render `static` frame without timers.
 
 ### 4.2 States and transitions
 
-1. **typing** (highest): entered immediately when `typing === true`; exits when `typing === false` (900 ms after last input). Fan-eye gaze uses `down_left`/`down`/`down_right` frames; rotors spin fast; blink timer paused/cancelled.
-2. **look_left / look_right**: when not typing and the cursor moved within the last **650 ms** and `dx <= -3` cells (`look_left`) or `dx >= +3` cells (`look_right`). With `home-view`'s `trackedCursorX` (mouse when input empty, input caret when text present), a pointer crossing left/right of the centred mascot makes the fan eyes follow; a caret move during typing is overridden by `typing`. On timeout (`now - lastCursorMoveAt >= 650 ms`) return to `idle`. `|dx| < 3` returns to `idle`.
-3. **idle**: default; fan eyes centre, rotors turn slowly.
-4. **blink overlay**: scheduled while base state is `idle` / `look_left` / `look_right` for a random **4000–7000 ms** interval (re-arm after each blink); plays the 3 `blink` frames once (210 ms), then restores the current base state and its elapsed frame index (or restarts the set from frame 0 — restarting is acceptable; document in code). If `typing` begins during a blink, cancel the blink and show `typing` immediately.
+1. **spin** (highest, while `typing === true`): plays the `idle` set (centred fan eyes, slow rotor spin) at 180 ms/frame; typing no longer switches to the accelerated set.
+2. **look_left / look_right**: when not typing and the cursor moved within the last **650 ms** and `dx <= -3` cells (`look_left`) or `dx >= +3` cells (`look_right`). With `home-view`'s `trackedCursorX` (mouse when input empty, input caret when text present), a pointer crossing left/right of the centred mascot makes the fan eyes follow. On timeout (`now - lastCursorMoveAt >= 650 ms`) the mascot returns to `still`; `|dx| < 3` (dead zone) keeps the centred `spin`.
+3. **still**: no typing and no recent pointer move; the mascot holds the `static` frame (idle frame 0) with no frame timer, so the fans rest. Blink overlays still play on top.
+4. **blink overlay**: scheduled in every base state for a random **4000–7000 ms** interval (re-arm after each blink); plays the 3 `blink` frames once (210 ms), then restores the current base state (restarting the set from frame 0 is acceptable; documented in code). A base-state change cancels an in-flight blink.
 
 Transitions take effect at the next frame boundary; state changes reset the frame index to 0 of the new set. Use a `setInterval`/`setTimeout` whose delay equals the active set's `frame_ms`, and recompute the timer when the active set changes.
 
@@ -94,11 +94,12 @@ Transitions take effect at the next frame boundary; state changes reset the fram
 | Typing hold | 900 ms after last input |
 | Look hold | 650 ms after last cursor movement |
 | Look dead-zone | ±3 terminal columns from mascot centre |
-| Blink interval | 4000–7000 ms randomized (eligible states only) |
+| Blink interval | 4000–7000 ms randomized (all base states) |
 | Blink duration | 210 ms (3 × 70 ms), one-shot |
-| Idle loop | 720 ms (4 × 180 ms) |
-| Typing loop | 320 ms (4 × 80 ms) |
+| Idle/spin loop | 720 ms (4 × 180 ms) |
+| Typing set | unused — retained in the frame data only |
 | Look loops | 360 ms (2 × 180 ms) |
+| Still hold | `static` frame, no timer |
 
 ## 5. Fallbacks and constraints
 

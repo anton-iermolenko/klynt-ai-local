@@ -1,7 +1,6 @@
 import { useTerminalDimensions } from "@opentui/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-	isKlyntBlinkEligible,
 	KLYNT_BLINK_MAX_MS,
 	KLYNT_BLINK_MIN_MS,
 	KLYNT_DEFAULT_COLOR,
@@ -9,6 +8,7 @@ import {
 	KLYNT_MASCOT_SETS,
 	KLYNT_MASCOT_STATIC,
 	type KlyntFrame,
+	resolveKlyntMascotAnimationSet,
 	resolveKlyntMascotBaseState,
 } from "./klynt-frames";
 import { KLYNT_MASCOT_ASCII } from "./klynt-splash-static";
@@ -141,15 +141,12 @@ export function KlyntAnimation(props: KlyntAnimationProps) {
 		setBlinkFrame(0);
 	}, [baseState]);
 
-	// Schedule a one-shot blink only while the base state is idle or looking.
+	// Schedule a one-shot blink in every base state: the fan eyes may blink
+	// even while at rest; only the spin is activity-gated. A base-state change
+	// cancels an in-flight blink (see the reset effect above), which re-arms
+	// this timer through the `blinkActive` dependency.
 	useEffect(() => {
-		if (
-			!interactive ||
-			useAscii ||
-			blinkActive ||
-			!isKlyntBlinkEligible(baseState)
-		)
-			return;
+		if (!interactive || useAscii || blinkActive) return;
 		const delay =
 			KLYNT_BLINK_MIN_MS +
 			Math.random() * (KLYNT_BLINK_MAX_MS - KLYNT_BLINK_MIN_MS);
@@ -158,7 +155,7 @@ export function KlyntAnimation(props: KlyntAnimationProps) {
 			setBlinkFrame(0);
 		}, delay);
 		return () => clearTimeout(timeout);
-	}, [interactive, useAscii, blinkActive, baseState]);
+	}, [interactive, useAscii, blinkActive]);
 
 	useEffect(() => {
 		if (!interactive || useAscii) return;
@@ -176,7 +173,8 @@ export function KlyntAnimation(props: KlyntAnimationProps) {
 			}, blinkSet.frame_ms);
 			return () => clearTimeout(timeout);
 		}
-		const activeSet = KLYNT_MASCOT_SETS[baseState];
+		const activeSet = resolveKlyntMascotAnimationSet(baseState);
+		if (!activeSet) return; // still: hold the static frame, fans at rest
 		const interval = setInterval(() => {
 			setFrameIndex((current) => (current + 1) % activeSet.frames.length);
 		}, activeSet.frame_ms);
@@ -207,10 +205,11 @@ export function KlyntAnimation(props: KlyntAnimationProps) {
 
 	const activeSet = blinkActive
 		? KLYNT_MASCOT_SETS.blink
-		: KLYNT_MASCOT_SETS[baseState];
-	const frame =
-		activeSet.frames[blinkActive ? blinkFrame : frameIndex] ??
-		activeSet.frames[0];
+		: resolveKlyntMascotAnimationSet(baseState);
+	const frame = activeSet
+		? (activeSet.frames[blinkActive ? blinkFrame : frameIndex] ??
+			activeSet.frames[0])
+		: KLYNT_MASCOT_STATIC;
 	if (!frame) return null;
 
 	return (

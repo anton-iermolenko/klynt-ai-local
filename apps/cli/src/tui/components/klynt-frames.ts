@@ -188,8 +188,10 @@ export const KLYNT_FRAME_MS = KLYNT_MASCOT_SETS.idle.frame_ms;
 export const KLYNT_DEFAULT_COLOR = decoded.defaultColor;
 
 export type KlyntMascotBaseState =
-	| "idle"
-	| "typing"
+	/** No user activity: the fan eyes hold still on the static frame. */
+	| "still"
+	/** User activity (typing or a recent pointer move): the idle spin plays. */
+	| "spin"
 	| "look_left"
 	| "look_right";
 
@@ -212,20 +214,39 @@ export interface KlyntMascotLookInput {
 export function resolveKlyntMascotBaseState(
 	input: KlyntMascotLookInput,
 ): KlyntMascotBaseState {
-	if (input.typing) return "typing";
-	if (input.cursorX === undefined || input.width <= 0) return "idle";
 	const lookHoldMs = input.lookHoldMs ?? KLYNT_LOOK_HOLD_MS;
 	const deadZone = input.deadZone ?? KLYNT_LOOK_DEAD_ZONE;
+	const cursorX = input.cursorX;
 	const movedRecently =
+		cursorX !== undefined &&
+		input.width > 0 &&
 		input.lastCursorMoveAt > 0 &&
 		input.now - input.lastCursorMoveAt < lookHoldMs;
-	if (!movedRecently) return "idle";
-	const dx = input.cursorX - input.width / 2;
-	if (dx <= -deadZone) return "look_left";
-	if (dx >= deadZone) return "look_right";
-	return "idle";
+	// Typing keeps the fan eyes centred on the idle spin (home-view tracks the
+	// input caret, not the mouse, while typing). A recent pointer move
+	// otherwise steers the look sets, and with no activity at all the mascot
+	// holds still so the fans rest.
+	if (input.typing === true) return "spin";
+	if (movedRecently && cursorX !== undefined) {
+		const dx = cursorX - input.width / 2;
+		if (dx <= -deadZone) return "look_left";
+		if (dx >= deadZone) return "look_right";
+		return "spin";
+	}
+	return "still";
 }
 
-export function isKlyntBlinkEligible(state: KlyntMascotBaseState): boolean {
-	return state !== "typing";
+/**
+ * The animation set that spins for a base state, or `undefined` when the
+ * mascot holds still: the fan eyes only spin while the user is active, and
+ * typing activity plays the ordinary idle spin instead of the accelerated
+ * `typing` set (retained in the frame data for compatibility, but no part
+ * of the base-state machine).
+ */
+export function resolveKlyntMascotAnimationSet(
+	state: KlyntMascotBaseState,
+): KlyntMascotSet | undefined {
+	if (state === "still") return undefined;
+	if (state === "spin") return KLYNT_MASCOT_SETS.idle;
+	return KLYNT_MASCOT_SETS[state];
 }
