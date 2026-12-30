@@ -1,0 +1,114 @@
+name: Klynt Marketplace Publish
+
+# Manual, opt-in publication of an already-built release VSIX to the Visual
+# Studio Marketplace. Nothing publishes automatically: the tag-push release
+# workflow only produces GitHub Release assets, so this run must be dispatched
+# explicitly for one selected `fork/<version>` tag.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing annotated fork/<version> release tag whose VSIX should be published'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run the gate and verify the release VSIX without publishing to the Marketplace'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: klynt-marketplace-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag, 'fork/')
+    environment:
+      name: ci-quiet-period
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Check release validation gate
+        run: python3 -B -m unittest discover -s local/ci -p 'test_*.py'
+      - name: Require successful SDK and extension checks for tagged source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: python3 -B local/ci/require_validation.py
+
+  publish:
+    needs: validate
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag, 'fork/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      # vsce reads VSCE_PAT, which keeps the token out of the command line.
+      VSCE_PAT: ${{ secrets.KLYNT_VS_MARKETPLACE_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release_tag }}
+          fetch-depth: 1
+          show-progress: false
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - name: Verify the tag matches the release manifest
+        id: version
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("local/release.json"))["version"])')
+          if [ "$RELEASE_TAG" != "fork/$version" ]; then
+            echo "::error::release_tag $RELEASE_TAG does not match local/release.json version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Download the release VSIX and verify its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/marketplace"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json name,url
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "klynt-ai-local-$VERSION.vsix" \
+            --pattern "SHA256SUMS" \
+            --dir "$RUNNER_TEMP/marketplace"
+          cd "$RUNNER_TEMP/marketplace"
+          grep -F "  klynt-ai-local-$VERSION.vsix" SHA256SUMS | sha256sum -c -
+      - name: Verify the VSIX identity and version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 -B local/ci/verify_marketplace_vsix.py "$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix" --version "$VERSION"
+      - name: Install the pinned vsce CLI
+        run: bun install --frozen-lockfile
+      - name: Publish the VSIX to the Visual Studio Marketplace
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::error::KLYNT_VS_MARKETPLACE_TOKEN is not available to this workflow"
+            exit 1
+          fi
+          vsix="$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Dry run: verified $vsix without publishing to the Marketplace"
+            exit 0
+          fi
+          apps/vscode/node_modules/.bin/vsce publish --packagePath "$vsix"

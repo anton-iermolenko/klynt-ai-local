@@ -102,6 +102,20 @@ Release attempts for the same tag are serialized; pushing newer branch work does
 
 If publication fails before a release is created, retry **Klynt GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication generates the release notes file with `local/release.py notes --tag` so the GitHub CLI can use it with an explicit repository.
 
+### Publish the extension to the VS Code Marketplace (manual)
+
+GitHub Release publication is automatic on the tag; publishing to the Visual
+Studio Marketplace is opt-in. Dispatch **Klynt Marketplace Publish**
+(`.github/workflows/klynt-marketplace-publish.yml`) with an existing annotated
+`fork/<version>` tag as `release_tag`. The run re-checks the same branch-CI gate,
+downloads that release's `klynt-ai-local-<version>.vsix` and `SHA256SUMS`,
+verifies the checksum, the Klynt identity and the version, then publishes the
+VSIX with `vsce`. `dry_run: true` performs every check without publishing.
+Publication needs the repository secret `KLYNT_VS_MARKETPLACE_TOKEN` (a
+Marketplace-scoped PAT owned by the `aiermolenko` publisher), so a run without
+that secret fails before uploading. Versions already on the Marketplace are not
+republished.
+
 Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
 
 ```sh
@@ -126,10 +140,10 @@ Install the matching VSIX into the intended editor host, keep marketplace update
 
 ## Retired upstream packaging (R12)
 
-The Klynt fork is local-only and no longer publishes to npm, the VS Code
-Marketplace, Open VSX, JetBrains or desktop app stores. The following upstream
-publish/test build steps were retired in R12 and are checked absent by
-`python3 local/release.py check`:
+The Klynt fork is local-only: it no longer publishes to npm, Open VSX, JetBrains
+or desktop app stores, and the VS Code Marketplace is no longer published
+automatically from a tag. The following upstream publish/test build steps were
+retired in R12 and are checked absent by `python3 local/release.py check`:
 
 - Workflows: `cli-publish.yml`, `sdk-publish.yml`, `desktop-publish.yml`,
   `ext-jb-test-integration.yml`, `ext-vscode-ab-package.yml`,
@@ -137,7 +151,10 @@ publish/test build steps were retired in R12 and are checked absent by
   (`repo-*.yml`). Kept workflows are `klynt-github-release.yml`, `sdk-test.yml`,
   `ext-vscode-test.yml` and `ext-vscode-test-e2e.yml`; their
   repository guards point at `anton-iermolenko/klynt-ai-local` and the upstream
-  `cline/cline` guard conditions were removed.
+  `cline/cline` guard conditions were removed. The manual
+  `klynt-marketplace-publish.yml` is not a reintroduced upstream publish
+  workflow: it reuses the release VSIX for one selected tag and needs an
+  explicit dispatch.
 - Build scripts: VS Code marketplace publish/nightly/report-issue scripts and
   `README.marketplace.md`, the cloud-session repro script and cloud vitest
   config (`test:cloud`), CLI `publish:npm` (`publish-npm.ts`), SDK
