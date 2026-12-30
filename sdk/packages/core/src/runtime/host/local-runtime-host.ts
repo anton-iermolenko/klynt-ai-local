@@ -758,7 +758,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 						logger: bootstrap.config.logger,
 						sessionId: `${sessionId}:delegated:${agentId}`,
 					},
-					{ providerSettingsManager: this.providerSettingsManager },
 				);
 			};
 		let runtime: Awaited<ReturnType<typeof this.runtimeBuilder.build>>;
@@ -808,9 +807,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 		let activeSessionRef: ActiveSession | undefined;
 		const rawInitialCompactionState =
 			explicitInitialCompactionState ?? resumedCompactionState;
-		const autoCompact = createContextCompactionPrepareTurn(configWithProvider, {
-			providerSettingsManager: this.providerSettingsManager,
-		});
+		const autoCompact = createContextCompactionPrepareTurn(configWithProvider);
 		// Resuming an imported session summarizes the foreign transcript before
 		// the model sees it. The summary persists to the compaction sidecar and
 		// the policy stands down once that sidecar projects, so it applies once
@@ -820,7 +817,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			: undefined;
 		const compact = importedFrom
 			? createImportedHistoryCompactionPrepareTurn({
-					providerSettingsManager: this.providerSettingsManager,
 					config: configWithProvider,
 					importedFrom: importedFrom.tool,
 					next: autoCompact,

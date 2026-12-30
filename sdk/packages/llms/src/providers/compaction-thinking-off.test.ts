@@ -9,7 +9,7 @@ const body = {
 const base = {
 	contextWindow: 100_000,
 	maxOutputTokens: 8000,
-	profileId: "p2" as const,
+	compactionSummary: true as const,
 	thinking: true,
 	thinkingBudgetTokens: 500,
 	reasoningEffort: "high",
@@ -61,7 +61,7 @@ describe.each([
 it("keeps normal execution requests on the selected transport instead of compaction forcing", () => {
 	const result = normalizeLocalInferenceRequest(body, "openai-compatible", {
 		...base,
-		profileId: "default",
+		compactionSummary: false,
 		reasoningFormat: "reasoning-effort",
 		thinking: true,
 		thinkingBudgetTokens: undefined,

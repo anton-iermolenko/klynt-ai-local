@@ -158,8 +158,8 @@ export {
 } from "./llms/engine-descriptors";
 export * from "./llms/gateway";
 export {
+	applyCompactionSummaryProjection,
 	applyLocalModelProfile,
-	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_LOCAL_OUTPUT_RATIO,
 	DEFAULT_THINKING_BUDGET_RATIO,
 	type ExecutionModelProfileId,
@@ -170,6 +170,7 @@ export {
 	LOCAL_FIRST_PROVIDER_IDS,
 	LOCAL_MODEL_PROFILE_LABELS,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
+	LEGACY_COMPACTION_PROFILE_ID,
 	LOCAL_PROVIDER_ALIASES,
 	type LocalFirstProviderId,
 	type LocalInferenceEngine,
@@ -188,6 +189,8 @@ export {
 	resolveDefaultThinkingBudgetTokens,
 	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
+	type StoredLocalModelProfileId,
+	StoredLocalModelProfileIdSchema,
 } from "./llms/local-inference";
 export {
 	COMPACTION_CHUNK_CONTEXT_RATIO,
@@ -210,6 +213,7 @@ export {
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
+	resolveLocalModelLimits,
 } from "./llms/local-model-budget";
 export {
 	type Base64MediaValidationFailure,

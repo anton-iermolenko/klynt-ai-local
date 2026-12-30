@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHandler } from "@cline/llms";
+import { resolveLocalModelLimits } from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import type { CoreCompactionContext } from "../../types/config";
@@ -26,35 +27,23 @@ function fixture(provider: "vllm" | "llamacpp") {
 		localInference: {
 			contextWindow: 30_000,
 			maxOutputTokens: 2_000,
-			temperature: 0.9,
-			thinking: true,
 			inputTokenCounting: false,
-			compaction: { targetTokens: 8_000, summaryTokens: 1_000 },
-		},
-	});
-	manager.saveProviderSettings(manager.getProviderSettings(provider), {
-		localModelProfileSlot: "p2",
-	});
-	manager.saveProviderSettings(
-		{
-			...manager.getProviderSettings(provider),
-			localInference: {
-				contextWindow: 30_000,
+			temperature: 0.23,
+			topP: 0.63,
+			topK: 13,
+			minP: 0.04,
+			presencePenalty: 0.2,
+			repeatPenalty: 1.07,
+			thinking: true,
+			thinkingBudgetTokens: 500,
+			reasoningEffort: "high",
+			compaction: {
+				targetTokens: 8_000,
+				summaryTokens: 1_000,
 				maxOutputTokens: 900,
-				inputTokenCounting: false,
-				temperature: 0.23,
-				topP: 0.63,
-				topK: 13,
-				minP: 0.04,
-				presencePenalty: 0.2,
-				repeatPenalty: 1.07,
-				thinking: true,
-				thinkingBudgetTokens: 500,
-				reasoningEffort: "high",
 			},
 		},
-		{ localModelProfileSlot: "p2" },
-	);
+	});
 	return manager;
 }
 function transport() {
@@ -88,7 +77,6 @@ describe("Compaction summarizer thinking-off projection", () => {
 				contextWindow: 100_000,
 				maxOutputTokens: 8000,
 				userOverrides: [],
-				profileId: "p2" as const,
 				thinking: true,
 				thinkingBudgetTokens: 500,
 				reasoningEffort: "high",
@@ -111,13 +99,14 @@ describe("Compaction summarizer thinking-off projection", () => {
 			summaryTokens: 7500,
 		});
 		expect(summary.localInference).toMatchObject({
-			profileId: "p2",
+			compactionSummary: true,
 			maxOutputTokens: 7500,
 			thinking: false,
 			thinkingBudgetTokens: 0,
 			reasoningEffort: "none",
 			reasoningFormat: "none",
 		});
+		expect(summary.localInference?.profileId).toBeUndefined();
 		expect(summary.localInference?.compaction).toEqual({ bufferTokens: 128 });
 		expect(summary.localInference?.compaction).not.toHaveProperty(
 			"thinkingOffFormat",
@@ -133,7 +122,6 @@ describe("Compaction summarizer thinking-off projection", () => {
 			localInference: {
 				contextWindow: 100_000,
 				maxOutputTokens: 8000,
-				profileId: "p2" as const,
 				compaction: { thinkingOffFormat: "none" as const },
 			},
 		};
@@ -146,8 +134,8 @@ describe("Compaction summarizer thinking-off projection", () => {
 	});
 });
 
-describe("Compaction (Non-Thinking) profile", () => {
-	it("applies p2 raw and summarized history budgets to automatic compaction", async () => {
+describe("per-profile compaction settings", () => {
+	it("applies the active profile raw and summarized history budgets to automatic compaction", async () => {
 		const root = mkdtempSync(join(tmpdir(), "compaction-budget-"));
 		roots.push(root);
 		const manager = new ProviderSettingsManager({
@@ -162,21 +150,16 @@ describe("Compaction (Non-Thinking) profile", () => {
 				maxOutputTokens: 5_000,
 				inputTokenCounting: false,
 				userOverrides: [],
+				compaction: { rawHistoryTokens: 30_000, summaryTokens: 7_500 },
 			},
 		});
-		manager.saveProviderSettings(
-			{
-				...manager.getProviderSettings("vllm"),
-				localInference: {
-					contextWindow: 100_000,
-					maxOutputTokens: 7_500,
-					inputTokenCounting: false,
-					compaction: { rawHistoryTokens: 30_000, summaryTokens: 7_500 },
-				},
-			},
-			{ localModelProfileSlot: "p2" },
-		);
 		const active = manager.getProviderConfig("vllm")!;
+		// Compaction settings never alter normal inference limits.
+		expect(resolveLocalModelLimits(active.localInference!)).toEqual({
+			contextWindow: 100_000,
+			maxOutputTokens: 5_000,
+			inputTokens: 95_000,
+		});
 		const compact = vi.fn(async (_context: CoreCompactionContext) => undefined);
 		const prepare = createContextCompactionPrepareTurn(
 			{
@@ -185,7 +168,7 @@ describe("Compaction (Non-Thinking) profile", () => {
 				providerConfig: active,
 				compaction: { enabled: true, compact },
 			},
-			{ mode: "auto", providerSettingsManager: manager },
+			{ mode: "auto" },
 		)!;
 		const messages = [
 			{
@@ -217,17 +200,19 @@ describe("Compaction (Non-Thinking) profile", () => {
 			37_500,
 		);
 		expect(compact.mock.calls[0][0].budget.messages.targetTokens).toBe(37_500);
-		expect(active.localInference?.compaction).toBeUndefined();
+		expect(active.localInference?.compaction).toMatchObject({
+			rawHistoryTokens: 30_000,
+			summaryTokens: 7_500,
+		});
 	});
 	it.each([
 		"vllm",
 		"llamacpp",
 	] as const)("retains the non-thinking template flag when %s reasoning support is disabled", async (provider) => {
 		const manager = fixture(provider);
-		const config = manager.getLocalModelProfileConfig(
-			manager.getProviderConfig(provider)!,
-			"p2",
-		);
+		const config = resolveSummarizerConfig({
+			activeProviderConfig: manager.getProviderConfig(provider)!,
+		});
 		const wire = transport();
 		for await (const chunk of createHandler({
 			...config,
@@ -249,7 +234,7 @@ describe("Compaction (Non-Thinking) profile", () => {
 	it.each([
 		"vllm",
 		"llamacpp",
-	] as const)("uses saved %s sampling for automatic and manual compaction without switching chat", async (provider) => {
+	] as const)("uses the profile's sampling for automatic and manual compaction without modifying saved settings", async (provider) => {
 		const manager = fixture(provider);
 		const active = manager.getProviderConfig(provider)!;
 		const before = readFileSync(manager.getFilePath(), "utf8");
@@ -268,7 +253,6 @@ describe("Compaction (Non-Thinking) profile", () => {
 			};
 			const prepare = createContextCompactionPrepareTurn(config, {
 				mode,
-				providerSettingsManager: manager,
 			})!;
 			const messages = [
 				...Array.from({ length: 10 }, (_, index) => ({
@@ -316,12 +300,13 @@ describe("Compaction (Non-Thinking) profile", () => {
 	it.each([
 		"vllm",
 		"llamacpp",
-	] as const)("locks manually selected %s requests even if a caller tries to enable reasoning", async (provider) => {
+	] as const)("keeps %s compaction summary requests non-thinking even if a caller enables reasoning", async (provider) => {
 		const manager = fixture(provider);
-		const config = manager.getLocalModelProfileConfig(
-			manager.getProviderConfig(provider)!,
-			"p2",
-		);
+		const active = manager.getProviderConfig(provider)!;
+		const config = resolveSummarizerConfig({
+			activeProviderConfig: active,
+			summaryTokens: 1_000,
+		});
 		const wire = transport();
 		for await (const chunk of createHandler({
 			...config,
@@ -350,9 +335,10 @@ describe("Compaction (Non-Thinking) profile", () => {
 			],
 		).toBe(0);
 		expect(config.localInference).toMatchObject({
-			profileId: "p2",
+			compactionSummary: true,
 			thinking: false,
 			thinkingBudgetTokens: 0,
 		});
+		expect(active.localInference?.thinking).toBe(true);
 	});
 });

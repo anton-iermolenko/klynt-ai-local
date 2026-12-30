@@ -48,7 +48,7 @@ describe.each([
 	it("locks compaction thinking off despite saved effort and budget", () => {
 		const normalized = normalizeLocalInferenceRequest(body, engine, {
 			...settings,
-			profileId: "p2",
+			compactionSummary: true,
 			thinking: true,
 			reasoningEffort: "high",
 			thinkingBudgetTokens: 2048,

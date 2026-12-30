@@ -1,4 +1,3 @@
-import { isLocalHostingProvider } from "@cline/shared"
 // Replaces classic manual-condense handling from src/core/task (see origin/main)
 //
 // Manual context compaction for the VSCode SDK adapter. This mirrors the CLI's
@@ -24,7 +23,6 @@ import {
 } from "@cline/core"
 import type { Message as SdkMessage, ModelInfo as SdkModelInfo } from "@cline/llms"
 import { Logger } from "@/shared/services/Logger"
-import { getProviderSettingsManager } from "./provider-settings"
 
 // When the active model does not declare a context window, fall back to a
 // conservative input budget so manual compaction still has a target to shrink
@@ -99,7 +97,6 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 		},
 		{
 			mode: "manual",
-			providerSettingsManager: isLocalHostingProvider(input.config.providerId) ? getProviderSettingsManager() : undefined,
 		},
 	)
 	if (!compact) {

@@ -9,7 +9,7 @@ What a plugin can do:
 - **Rewrite provider messages** — custom compaction, redaction, context shaping
 - **Emit automation events** — push normalized events into the runtime
 
-Published Klynt CLI and VS Code builds bundle the `deepseek-v41-tokenizer.ts` sample (with its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture) in `dist/sample-plugins`, so it appears in **Plugins** on a fresh install. SearXNG is not bundled with Klynt; install it separately from the standalone `searxng/*` release (or copy `searxng-search.ts` into `<KLYNT_DIR>/plugins` from a source checkout). Source checkouts can copy these files into `<KLYNT_DIR>/plugins`.
+Published Klynt CLI and VS Code builds bundle the `deepseek-v41-tokenizer.ts` sample (with its synthetic `deepseek-v41-tokenizer/tokenizer.json` fixture; the plugin also accepts DeepSeek's official Hugging Face tokenizer export for exact counts) in `dist/sample-plugins`, so it appears in **Plugins** on a fresh install. SearXNG is not bundled with Klynt; install it separately from the standalone `searxng/*` release (or copy `searxng-search.ts` into `<KLYNT_DIR>/plugins` from a source checkout). Source checkouts can copy these files into `<KLYNT_DIR>/plugins`.
 
 ## Examples
 

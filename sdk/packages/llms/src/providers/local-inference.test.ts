@@ -1,7 +1,4 @@
-import type {
-	GatewayStreamRequest,
-	LocalInferenceSettings,
-} from "@cline/shared";
+import { applyCompactionSummaryProjection, type GatewayStreamRequest, type LocalInferenceSettings } from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createGatewayApiHandler } from "./compat";
 import { createGateway } from "./gateway";
@@ -481,7 +478,10 @@ describe.each([
 		},
 		{
 			name: "keeps compaction thinking off",
-			profile: { profileId: "p2", thinking: true, reasoningEffort: "high" },
+			profile: applyCompactionSummaryProjection(
+				{ thinking: true, reasoningEffort: "high" },
+				providerId,
+			),
 			reasoning: { enabled: true },
 			thinking: false,
 			effort: "none",

@@ -1,5 +1,4 @@
 import {
-	COMPACTION_MODEL_PROFILE_ID,
 	type EngineDescriptor,
 	type LocalInferenceSettings,
 	resolveReasoningTransportFormat,
@@ -89,7 +88,7 @@ export function applyOpenAiStyleControls(
 		delete kwargs.reasoning_effort;
 	} else if (
 		(selectableOffFormat || compatible) &&
-		settings.profileId === COMPACTION_MODEL_PROFILE_ID
+		settings.compactionSummary === true
 	) {
 		// Compaction selects exactly one thinking-off wire shape.
 		delete out.thinking;
@@ -123,10 +122,12 @@ export function applyOpenAiStyleControls(
 				? undefined
 				: out.reasoning_effort);
 		const enabled =
-			settings.thinking ??
-			(effort === "none" || settings.thinkingBudgetTokens === 0
+			settings.compactionSummary === true
 				? false
-				: undefined);
+				: (settings.thinking ??
+					(effort === "none" || settings.thinkingBudgetTokens === 0
+						? false
+						: undefined));
 		if (enabled !== undefined && (!compatible || format === "chat-template"))
 			kwargs.enable_thinking = enabled;
 		if (effort !== undefined) {
@@ -214,7 +215,7 @@ export function applyOpenAiStyleControls(
 	}
 	if (compatible && format === "thinking") delete out.reasoning_effort;
 	if (
-		settings.profileId === COMPACTION_MODEL_PROFILE_ID &&
+		settings.compactionSummary === true &&
 		(!compatible || format === "chat-template")
 	)
 		kwargs.enable_thinking = false;

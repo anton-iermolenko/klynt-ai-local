@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { resolveSummarizerConfig } from "../../extensions/context/compaction-shared";
 import { ProviderSettingsManager } from "../storage/provider-settings-manager";
 import {
 	discoverLocalInferenceModels,
@@ -110,14 +111,13 @@ describe("Local-Only provider discovery", () => {
 				model: "A",
 			});
 			expect(manager.getLocalModelProfileId(provider)).toBe("p1");
-			const c = manager.getLocalModelProfileConfig(
-				manager.getProviderConfig(provider)!,
-				"p2",
-			);
-			expect(c.localInference).toMatchObject({
+			const summary = resolveSummarizerConfig({
+				activeProviderConfig: manager.getProviderConfig(provider)!,
+			});
+			expect(summary.localInference).toMatchObject({
+				compactionSummary: true,
 				thinking: false,
 				thinkingBudgetTokens: 0,
-				profileId: "p2",
 			});
 		} finally {
 			rmSync(dir, { recursive: true, force: true });

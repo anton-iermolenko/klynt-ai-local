@@ -8,6 +8,7 @@ import type {
 	AgentExtensionCommandResult,
 	AgentExtensionMcpServer,
 	AgentExtensionRule,
+	AgentExtensionTokenCountResult,
 	AgentRuntimeHooks,
 	AgentTool,
 	AgentToolContext,
@@ -714,7 +715,7 @@ function toJsonSafePayload(
 const warnedNonSerializablePayloads = new Set<string>();
 
 function warnNonSerializablePayloadOnce(
-	kind: "tool" | "hook",
+	kind: "tool" | "hook" | "tokenCounter",
 	name: string,
 	error: unknown,
 ): void {
@@ -726,7 +727,7 @@ function warnNonSerializablePayloadOnce(
 	const message = error instanceof Error ? error.message : String(error);
 	console.warn(
 		`[plugin-sandbox] ${kind} "${name}" received a payload that is not JSON-serializable (${message}); ` +
-			"retrying with non-serializable values dropped. Host-only objects must not be placed on tool contexts or hook payloads.",
+			"retrying with non-serializable values dropped. Host-only objects must not be placed on tool contexts, hook payloads or token counter inputs.",
 	);
 }
 
@@ -948,23 +949,38 @@ function registerTokenCounters(
 			displayName: counter.displayName,
 			engines: counter.engines,
 			count: async (input, ctx) => {
-				const callArgs = {
-					pluginId: descriptor.pluginId,
-					contributionId: counter.id,
-					input,
-					context: { cwd: ctx?.cwd, workspaceInfo: ctx?.workspaceInfo },
+				// Counter inputs carry the request's tool list. Tool entries are
+				// AgentTool instances with host functions (`execute`, hooks), which
+				// structured clone rejects; the fallback drops those leaves so the
+				// plugin still receives the JSON schema of each tool.
+				const invoke = async (
+					sandboxInput: unknown,
+				): Promise<AgentExtensionTokenCountResult> => {
+					const callArgs = {
+						pluginId: descriptor.pluginId,
+						contributionId: counter.id,
+						input: sandboxInput,
+						context: { cwd: ctx?.cwd, workspaceInfo: ctx?.workspaceInfo },
+					};
+					try {
+						return await sandbox.call<AgentExtensionTokenCountResult>(
+							"executeTokenCount",
+							callArgs,
+							{ timeoutMs: contributionTimeoutMs },
+						);
+					} catch (error) {
+						if (!isUnknownPluginIdError(error)) throw error;
+						await reinitialize();
+						return await sandbox.call<AgentExtensionTokenCountResult>(
+							"executeTokenCount",
+							callArgs,
+							{ timeoutMs: contributionTimeoutMs },
+						);
+					}
 				};
-				try {
-					return await sandbox.call("executeTokenCount", callArgs, {
-						timeoutMs: contributionTimeoutMs,
-					});
-				} catch (error) {
-					if (!isUnknownPluginIdError(error)) throw error;
-					await reinitialize();
-					return await sandbox.call("executeTokenCount", callArgs, {
-						timeoutMs: contributionTimeoutMs,
-					});
-				}
+				return await callWithSerializableFallback(invoke, input, (error) =>
+					warnNonSerializablePayloadOnce("tokenCounter", counter.id, error),
+				);
 			},
 		});
 	}

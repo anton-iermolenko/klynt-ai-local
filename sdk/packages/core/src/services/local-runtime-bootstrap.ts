@@ -275,9 +275,6 @@ function buildProviderConfig(
 	) {
 		providerConfig.localInference = applyLocalModelProfile(
 			providerConfig.localInference ?? {},
-			nativeSettings?.profileId ??
-				providerConfig.localInference?.profileId ??
-				"default",
 		);
 		const previousModel = providerConfig.knownModels?.[config.modelId];
 		const local = {

@@ -10,11 +10,17 @@ import {
 import { dirname } from "node:path";
 import {
 	applyLocalModelProfile,
-	COMPACTION_MODEL_PROFILE_ID,
+	DEFAULT_LOCAL_OUTPUT_TOKENS,
 	getEngineDescriptor,
+	LEGACY_COMPACTION_PROFILE_ID,
+	type LocalInferenceOverrideField,
+	type LocalInferenceSettings,
 	type LocalModelProfileId,
 	LocalModelProfileIdSchema,
-	resolveLocalModelBudget,
+	resolveDefaultLocalOutputTokens,
+	resolveExecutionModelProfile,
+	resolveExplicitCompactionMaxOutputTokens,
+	resolveLocalModelLimits,
 } from "@cline/shared";
 import { resolveProviderSettingsPath } from "@cline/shared/storage";
 import { getProviderAuthHandler } from "../../auth/provider-auth-registry";
@@ -36,7 +42,6 @@ import { getLiveModelsCatalog } from "../llms/provider-defaults";
 import {
 	getLocalModelDefaults,
 	localInferenceModelInfo,
-	localModelProfileConfig,
 	localModelProfileKey,
 } from "../providers/local-inference-discovery";
 import {
@@ -60,8 +65,6 @@ export interface ProviderSettingsManagerOptions {
 export interface SaveProviderSettingsOptions {
 	/** Activate a saved slot for the currently selected native model. */
 	localModelProfile?: LocalModelProfileId;
-	/** Save settings into a non-executable slot without changing execution selection. */
-	localModelProfileSlot?: LocalModelProfileId;
 	setLastUsed?: boolean;
 	tokenSource?: ProviderTokenSource;
 }
@@ -132,45 +135,234 @@ function sanitizeCredentialFields(
 	return next;
 }
 
-function normalizeLocalProfiles(
-	state: StoredProviderSettings,
-): StoredProviderSettings {
+const LEGACY_COMPACTION_SETTING_FIELDS = [
+	"bufferTokens",
+	"targetTokens",
+	"rawHistoryTokens",
+	"summaryTokens",
+	"maxTargetTokens",
+	"preserveRecentTokens",
+	"chunkSizeTokens",
+	"notesToMerge",
+	"thinkingOffFormat",
+] as const;
+const TOKEN_COUNTING_SETTING_FIELDS = [
+	"tokenCountMode",
+	"tokenCounterPlugin",
+	"tokenEstimateCharsPerToken",
+	"useServerTokenCounter",
+] as const;
+
+/**
+ * Fold a legacy "Compaction (Non-Thinking)" profile (`p2`) into an execution
+ * profile. Compaction is not a profile: its settings belong to Default and
+ * Profile 1. Only compaction settings (budgets, thinking-off format and the
+ * compacted summary output cap) and token-counting settings carry over; the
+ * legacy profile's model settings (context window, thinking, sampling) are
+ * ignored, and the execution profile's own model settings are never copied
+ * into the legacy slot.
+ */
+/**
+ * Legacy Compaction (p2) slots stored their explicit summary output cap as the
+ * profile's top-level `maxOutputTokens` (with provenance) rather than under
+ * `compaction`. Recover that cap for migration only.
+ */
+function legacyCompactionOutputCap(
+	legacy: LocalInferenceSettings,
+): number | undefined {
+	const value = legacy.maxOutputTokens;
+	if (!Number.isSafeInteger(value) || (value as number) <= 0) return undefined;
+	if ((legacy.disabledOverrides ?? []).includes("maxOutputTokens"))
+		return undefined;
+	if (legacy.userOverrides !== undefined)
+		return legacy.userOverrides.includes("maxOutputTokens") ? value : undefined;
+	const inheritedDefault =
+		legacy.serverDefaults?.maxOutputTokens ??
+		resolveDefaultLocalOutputTokens(legacy.contextWindow) ??
+		DEFAULT_LOCAL_OUTPUT_TOKENS;
+	return value === inheritedDefault ? undefined : value;
+}
+
+function mergeLegacyCompactionProfile(
+	profile: LocalInferenceSettings,
+	legacy: LocalInferenceSettings,
+): { settings: LocalInferenceSettings; changed: boolean } {
+	const legacyDisabled = new Set<string>(legacy.disabledOverrides ?? []);
+	const next: LocalInferenceSettings = { ...profile };
+	const compaction: NonNullable<LocalInferenceSettings["compaction"]> = {
+		...(profile.compaction ?? {}),
+	};
+	const migrated = new Set<LocalInferenceOverrideField>();
+	const disabledToAdd = new Set<LocalInferenceOverrideField>();
+	let changed = false;
+	for (const field of LEGACY_COMPACTION_SETTING_FIELDS) {
+		const key = `compaction.${field}` as LocalInferenceOverrideField;
+		if (legacyDisabled.has(key)) {
+			if (compaction[field] !== undefined) {
+				delete compaction[field];
+				changed = true;
+			}
+			disabledToAdd.add(key);
+			continue;
+		}
+		const value = legacy.compaction?.[field];
+		if (value !== undefined && compaction[field] === undefined) {
+			(compaction as Record<string, unknown>)[field] = value;
+			migrated.add(key);
+		}
+	}
+	if (legacyDisabled.has("compaction.maxOutputTokens")) {
+		if (compaction.maxOutputTokens !== undefined) {
+			delete compaction.maxOutputTokens;
+			changed = true;
+		}
+		disabledToAdd.add("compaction.maxOutputTokens");
+	} else if (legacyDisabled.has("maxOutputTokens")) {
+		if (compaction.maxOutputTokens !== undefined) {
+			delete compaction.maxOutputTokens;
+			changed = true;
+		}
+		disabledToAdd.add("compaction.maxOutputTokens");
+	} else {
+		const explicitCap =
+			resolveExplicitCompactionMaxOutputTokens(legacy) ??
+			legacyCompactionOutputCap(legacy);
+		if (explicitCap !== undefined && compaction.maxOutputTokens === undefined) {
+			compaction.maxOutputTokens = explicitCap;
+			migrated.add("compaction.maxOutputTokens");
+		}
+	}
+	if (
+		compaction !== profile.compaction &&
+		JSON.stringify(compaction) !== JSON.stringify(profile.compaction ?? {})
+	) {
+		next.compaction =
+			Object.keys(compaction).length > 0 ? compaction : undefined;
+		changed = true;
+	}
+	for (const field of TOKEN_COUNTING_SETTING_FIELDS) {
+		if (legacyDisabled.has(field)) {
+			if (next[field] !== undefined) {
+				delete next[field];
+				changed = true;
+			}
+			disabledToAdd.add(field);
+			continue;
+		}
+		const value = legacy[field];
+		if (value !== undefined && next[field] === undefined) {
+			(next as Record<string, unknown>)[field] = value;
+			migrated.add(field);
+		}
+	}
+	if (migrated.size > 0) {
+		next.userOverrides = [
+			...new Set([...(profile.userOverrides ?? []), ...migrated]),
+		];
+		changed = true;
+	}
+	if (disabledToAdd.size > 0) {
+		next.disabledOverrides = [
+			...new Set([...(profile.disabledOverrides ?? []), ...disabledToAdd]),
+		];
+		changed = true;
+	}
+	return { settings: next, changed };
+}
+
+function normalizeLocalProfiles(state: StoredProviderSettings): {
+	state: StoredProviderSettings;
+	changed: boolean;
+} {
 	let migratedFromP2 = false;
+	let changed = false;
 	for (const [providerId, entry] of Object.entries(state.providers)) {
 		if (!getEngineDescriptor(providerId)) continue;
-		for (const slots of Object.values(entry.localModelProfileSlots ?? {})) {
-			if (slots.selected === COMPACTION_MODEL_PROFILE_ID) {
-				slots.selected = "default";
+		const activeKey = entry.settings.model
+			? localModelProfileKey(entry.settings.baseUrl, entry.settings.model)
+			: undefined;
+		for (const [key, slots] of Object.entries(
+			entry.localModelProfileSlots ?? {},
+		)) {
+			const legacy = slots.p2;
+			if (legacy) {
+				const defaultProfile =
+					entry.localModelProfiles?.[key] ??
+					((slots.selected === "default" ||
+						slots.selected === LEGACY_COMPACTION_PROFILE_ID) &&
+					key === activeKey
+						? entry.settings.localInference
+						: undefined) ??
+					{};
+				const mergedDefault = mergeLegacyCompactionProfile(
+					defaultProfile,
+					legacy,
+				);
+				if (mergedDefault.changed) {
+					entry.localModelProfiles = {
+						...(entry.localModelProfiles ?? {}),
+						[key]: mergedDefault.settings,
+					};
+					if (
+						key === activeKey &&
+						(slots.selected === "default" ||
+							slots.selected === LEGACY_COMPACTION_PROFILE_ID)
+					)
+						entry.settings.localInference = mergedDefault.settings;
+					changed = true;
+				}
+				if (slots.p1) {
+					const mergedP1 = mergeLegacyCompactionProfile(slots.p1, legacy);
+					if (mergedP1.changed) {
+						slots.p1 = mergedP1.settings;
+						if (key === activeKey && slots.selected === "p1")
+							entry.settings.localInference = mergedP1.settings;
+						changed = true;
+					}
+				}
+				delete slots.p2;
+				changed = true;
 				migratedFromP2 = true;
 			}
-			if (slots.p1) slots.p1 = applyLocalModelProfile(slots.p1, "p1");
-			if (slots.p2)
-				slots.p2 = applyLocalModelProfile(
-					slots.p2,
-					COMPACTION_MODEL_PROFILE_ID,
-				);
+			if (slots.selected === LEGACY_COMPACTION_PROFILE_ID) {
+				slots.selected = "default";
+				if (key === activeKey)
+					entry.settings.localInference =
+						entry.localModelProfiles?.[key] ??
+						entry.settings.localInference ??
+						{};
+				migratedFromP2 = true;
+				changed = true;
+			}
+			if (slots.p1 && "profileId" in slots.p1) {
+				slots.p1 = applyLocalModelProfile(slots.p1, "p1");
+				changed = true;
+			}
 		}
 		for (const [key, settings] of Object.entries(
 			entry.localModelProfiles ?? {},
 		)) {
-			entry.localModelProfiles![key] = applyLocalModelProfile(
-				settings,
-				"default",
-			);
+			if ("profileId" in settings) {
+				entry.localModelProfiles![key] = applyLocalModelProfile(
+					settings,
+					"default",
+				);
+				changed = true;
+			}
 		}
 		if (entry.settings.model && entry.settings.localInference) {
-			const key = localModelProfileKey(
-				entry.settings.baseUrl,
-				entry.settings.model,
-			);
-			entry.settings.localInference = applyLocalModelProfile(
-				entry.settings.localInference,
-				entry.localModelProfileSlots?.[key]?.selected ?? "default",
-			);
+			if ("profileId" in entry.settings.localInference) {
+				entry.settings.localInference = applyLocalModelProfile(
+					entry.settings.localInference,
+					entry.localModelProfileSlots?.[activeKey ?? ""]?.selected ??
+						"default",
+				);
+				changed = true;
+			}
 		}
 	}
 	if (migratedFromP2) state.localInferenceP2ExecutionMigrated = true;
-	return state;
+	return { state, changed };
 }
 
 export class ProviderSettingsManager {
@@ -208,11 +400,11 @@ export class ProviderSettingsManager {
 				const normalized = normalizeStoredProviderSettingsAliases(result.data);
 				const pendingBeforeMigration =
 					normalized.localInferenceP2ExecutionMigrated === true;
-				normalizeLocalProfiles(normalized);
-				if (
-					normalized.localInferenceP2ExecutionMigrated &&
-					!pendingBeforeMigration
-				) {
+				const { changed } = normalizeLocalProfiles(normalized);
+				const newlyPendingNotice =
+					normalized.localInferenceP2ExecutionMigrated === true &&
+					!pendingBeforeMigration;
+				if (changed || newlyPendingNotice) {
 					try {
 						this.write(normalized);
 					} catch {
@@ -233,7 +425,7 @@ export class ProviderSettingsManager {
 	}
 
 	write(state: StoredProviderSettings): void {
-		const normalized = normalizeLocalProfiles(
+		const { state: normalized } = normalizeLocalProfiles(
 			normalizeStoredProviderSettingsAliases(
 				StoredProviderSettingsSchema.parse(state),
 			),
@@ -285,15 +477,10 @@ export class ProviderSettingsManager {
 			previousEntry?.localModelProfileSlots ?? {},
 		);
 		if (
-			(options.localModelProfile !== undefined ||
-				options.localModelProfileSlot !== undefined) &&
+			options.localModelProfile !== undefined &&
 			!getEngineDescriptor(providerId)
 		)
 			throw new Error("Model profiles require a native local provider");
-		if (options.localModelProfile === COMPACTION_MODEL_PROFILE_ID)
-			throw new Error(
-				"Compaction is not an execution profile; choose Default or Profile 1.",
-			);
 		if (getEngineDescriptor(providerId)) {
 			const old = previousEntry?.settings;
 			const oldKey = old?.model
@@ -319,13 +506,7 @@ export class ProviderSettingsManager {
 					options.localModelProfile !== undefined
 						? LocalModelProfileIdSchema.parse(options.localModelProfile)
 						: slots.selected;
-				const targetSlot =
-					options.localModelProfileSlot !== undefined
-						? LocalModelProfileIdSchema.parse(options.localModelProfileSlot)
-						: selected;
-				const compactionSlotEdit = targetSlot === COMPACTION_MODEL_PROFILE_ID;
-				const missingCompactionSlot =
-					compactionSlotEdit && !slots[COMPACTION_MODEL_PROFILE_ID];
+				const targetSlot = selected;
 				const submittedLocalInference = validatedSettings.localInference;
 				const modelChanged = oldKey !== key;
 				const slotChanged = targetSlot !== slots.selected;
@@ -350,20 +531,9 @@ export class ProviderSettingsManager {
 								: {}),
 						},
 					);
-				if (missingCompactionSlot) {
-					// Seed a missing Compaction slot from Default, then overlay the
-					// submitted p2 patch (or full legacy settings) so the first
-					// Compaction save is not discarded.
-					validatedSettings.localInference = {
-						...stripInheritedCompactionOutput(defaults()),
-						...structuredClone(submittedLocalInference ?? {}),
-					};
-					delete validatedSettings.reasoning;
-					delete validatedSettings.maxTokens;
-					delete validatedSettings.contextWindow;
-				} else if (
+				if (
 					(modelChanged && oldKey !== undefined) ||
-					(slotChanged && !compactionSlotEdit) ||
+					slotChanged ||
 					!submittedLocalInference
 				) {
 					validatedSettings.localInference = structuredClone(
@@ -375,41 +545,18 @@ export class ProviderSettingsManager {
 					delete validatedSettings.maxTokens;
 					delete validatedSettings.contextWindow;
 				}
-				if (
-					options.localModelProfile !== undefined ||
-					options.localModelProfileSlot !== undefined
-				)
-					resolveLocalModelBudget({
-						...getLocalModelDefaults(
-							validatedSettings.baseUrl,
-							validatedSettings.model,
-							providerId,
-						),
-						...validatedSettings.localInference,
-					});
 				validatedSettings.localInference = applyLocalModelProfile(
 					validatedSettings.localInference ?? {},
 					targetSlot,
 				);
+				if (options.localModelProfile !== undefined)
+					resolveLocalModelLimits(validatedSettings.localInference);
 				if (targetSlot === "default")
 					localModelProfiles[key] = validatedSettings.localInference;
 				else slots[targetSlot] = validatedSettings.localInference;
-				if (!compactionSlotEdit) slots.selected = selected;
-				if (
-					compactionSlotEdit ||
-					selected !== "default" ||
-					localModelProfileSlots[key]
-				)
+				slots.selected = selected;
+				if (selected !== "default" || localModelProfileSlots[key])
 					localModelProfileSlots[key] = slots;
-				if (compactionSlotEdit) {
-					// Editing Compaction settings must not replace the active
-					// execution profile's saved local inference settings.
-					validatedSettings.localInference = structuredClone(
-						selected === "default"
-							? defaults()
-							: (slots[selected] ?? defaults()),
-					);
-				}
 			} else {
 				if (options.localModelProfile !== undefined)
 					throw new Error("Select a model before activating its profile");
@@ -536,9 +683,11 @@ export class ProviderSettingsManager {
 		const entry = this.read().providers[normalizedProviderId];
 		const model = modelId ?? entry?.settings.model;
 		return entry && model && getEngineDescriptor(normalizedProviderId)
-			? (entry.localModelProfileSlots?.[
-					localModelProfileKey(entry.settings.baseUrl, model)
-				]?.selected ?? "default")
+			? resolveExecutionModelProfile(
+					entry.localModelProfileSlots?.[
+						localModelProfileKey(entry.settings.baseUrl, model)
+					]?.selected,
+				)
 			: "default";
 	}
 
@@ -571,92 +720,6 @@ export class ProviderSettingsManager {
 				modelId,
 				normalizedProviderId,
 			)
-		);
-	}
-
-	/** Read a saved slot's settings without activating it (e.g. Compaction panel). */
-	getLocalModelProfileSettings(
-		providerId: string,
-		modelId: string,
-		profileId: LocalModelProfileId,
-	): import("@cline/shared").LocalInferenceSettings | undefined {
-		const normalizedProviderId = normalizePersistedProviderId(providerId);
-		const entry = this.read().providers[normalizedProviderId];
-		if (!entry || !getEngineDescriptor(normalizedProviderId)) return undefined;
-		const key = localModelProfileKey(entry.settings.baseUrl, modelId);
-		const slots = entry.localModelProfileSlots?.[key];
-		if (profileId === "default") {
-			return entry.settings.model === modelId
-				? entry.settings.localInference
-				: entry.localModelProfiles?.[key];
-		}
-		return slots?.[profileId];
-	}
-
-	/** Resolve or initialize a slot without selecting it for normal conversation. */
-	getLocalModelProfileConfig(
-		config: ProviderConfig,
-		profileId: LocalModelProfileId,
-	): ProviderConfig {
-		if (!getEngineDescriptor(config.providerId)) return config;
-		const state = this.read();
-		const entry = state.providers[config.providerId];
-		const baseUrl = config.baseUrl ?? entry?.settings.baseUrl;
-		const key = localModelProfileKey(baseUrl, config.modelId);
-		const activeKey = entry?.settings.model
-			? localModelProfileKey(entry.settings.baseUrl, entry.settings.model)
-			: undefined;
-		const slots = entry?.localModelProfileSlots?.[key];
-		const defaults = getLocalModelDefaults(
-			baseUrl,
-			config.modelId,
-			config.providerId,
-		);
-		const defaultSettings =
-			(activeKey === key && (slots?.selected ?? "default") === "default"
-				? entry?.settings.localInference
-				: entry?.localModelProfiles?.[key]) ??
-			defaults ??
-			config.localInference ??
-			{};
-		const saved =
-			activeKey === key && (slots?.selected ?? "default") === profileId
-				? entry?.settings.localInference
-				: profileId === "default"
-					? defaultSettings
-					: slots?.[profileId];
-		const missingCompactionSlot =
-			profileId === COMPACTION_MODEL_PROFILE_ID && !slots?.[profileId];
-		const seed = saved ?? defaultSettings;
-		const settings = applyLocalModelProfile(
-			{
-				...(getEngineDescriptor(config.providerId)?.tokenCount.kind !==
-				"tokenized"
-					? { inputTokenCounting: false }
-					: {}),
-				...structuredClone(
-					missingCompactionSlot ? stripInheritedCompactionOutput(seed) : seed,
-				),
-			},
-			profileId,
-		);
-		if (entry && profileId !== "default" && !slots?.[profileId]) {
-			entry.localModelProfileSlots ??= {};
-			entry.localModelProfileSlots[key] = {
-				...slots,
-				selected: slots?.selected ?? "default",
-				[profileId]: settings,
-			};
-			this.write(state);
-		}
-		return localModelProfileConfig(
-			{ ...config, baseUrl },
-			{
-				...defaults,
-				...settings,
-				serverDefaults: defaults?.serverDefaults ?? settings.serverDefaults,
-			},
-			profileId,
 		);
 	}
 
@@ -743,30 +806,4 @@ function mergeLocalDefaults(
 			Object.entries(legacy).filter(([, value]) => value !== undefined),
 		),
 	};
-}
-
-/**
- * A missing Compaction (`p2`) slot is seeded from the Default execution
- * profile, but normal execution output is not an explicit summarizer cap.
- * Drop the inherited `maxOutputTokens` value and its override provenance so
- * compaction defaults to the summarized-history budget until explicitly set.
- */
-function stripInheritedCompactionOutput(
-	settings: import("@cline/shared").LocalInferenceSettings | undefined,
-): import("@cline/shared").LocalInferenceSettings {
-	const next = structuredClone(settings ?? {});
-	delete next.maxOutputTokens;
-	const withoutOutput = (fields: string[] | undefined) =>
-		fields?.filter((field) => field !== "maxOutputTokens");
-	if (next.userOverrides) {
-		next.userOverrides = withoutOutput(
-			next.userOverrides,
-		) as typeof next.userOverrides;
-	}
-	if (next.disabledOverrides) {
-		next.disabledOverrides = withoutOutput(
-			next.disabledOverrides,
-		) as typeof next.disabledOverrides;
-	}
-	return next;
 }

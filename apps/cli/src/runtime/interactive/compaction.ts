@@ -107,7 +107,7 @@ export async function compactInteractiveMessages(input: {
 
 			sessionId: input.sessionId,
 		},
-		{ mode: "manual", providerSettingsManager: input.providerSettingsManager },
+		{ mode: "manual" },
 	);
 	if (!compact) {
 		return { compacted: false, canonicalMessages: input.messages };

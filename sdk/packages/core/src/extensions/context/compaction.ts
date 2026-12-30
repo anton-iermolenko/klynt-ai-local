@@ -1,5 +1,4 @@
 import {
-	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	estimateRequestInputTokens,
 	getEngineDescriptor,
@@ -23,8 +22,6 @@ import {
 	countWithPluginTokenCounter,
 	pluginTokenCountToMeasurement,
 } from "../../services/plugin-token-counters";
-import { localModelProfileConfig } from "../../services/providers/local-inference-discovery";
-import type { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import {
 	createSessionCompactionState,
 	projectSessionCompactionState,
@@ -121,11 +118,6 @@ type BuiltinCompactionStrategyRunner = (
 	| undefined;
 
 export interface ContextCompactionPrepareTurnOptions {
-	/** The host's settings store; never infer another user's persistence directory. */
-	providerSettingsManager?: Pick<
-		ProviderSettingsManager,
-		"getLocalModelProfileConfig" | "getLocalModelProfileSettings"
-	>;
 	mode?: CoreCompactionMode;
 	manualTargetRatio?: number;
 	/** Overrides layered over `config.compaction`. */
@@ -280,29 +272,16 @@ export function createContextCompactionPrepareTurn(
 			| { localInference?: import("@cline/shared").LocalInferenceSettings }
 			| undefined
 	)?.localInference;
-	const compactionProfileSettings =
-		providerLocalInference &&
-		typeof options.providerSettingsManager?.getLocalModelProfileSettings ===
-			"function"
-			? options.providerSettingsManager.getLocalModelProfileSettings(
-					providerId,
-					config.modelId ?? config.providerConfig?.modelId ?? "",
-					COMPACTION_MODEL_PROFILE_ID,
-				)
-			: undefined;
-	// The Compaction tab stores its budget fields in the model's p2 slot. Merge
-	// those over the active execution profile while honoring disabled overrides
-	// from both slots.
+	// Compaction settings live on the selected execution profile (Default or
+	// Profile 1). The legacy separate Compaction profile no longer exists; the
+	// active profile's localInference.compaction (with its disabled overrides
+	// already resolved) feeds compaction only and never normal inference.
 	const providerCompaction: NonNullable<
 		import("@cline/shared").LocalInferenceSettings["compaction"]
 	> = {
-		...providerLocalInference?.compaction,
-		...compactionProfileSettings?.compaction,
+		...(providerLocalInference?.compaction ?? {}),
 	};
-	for (const field of new Set([
-		...(providerLocalInference?.disabledOverrides ?? []),
-		...(compactionProfileSettings?.disabledOverrides ?? []),
-	])) {
+	for (const field of providerLocalInference?.disabledOverrides ?? []) {
 		if (field.startsWith("compaction."))
 			delete providerCompaction[
 				field.slice(11) as keyof typeof providerCompaction
@@ -866,22 +845,6 @@ export function createContextCompactionPrepareTurn(
 					: undefined,
 			}),
 		};
-		const nativeSummarizer =
-			isLocal &&
-			strategy === "agentic" &&
-			effectiveMode !== "overflow_recovery" &&
-			!userCompaction.compact &&
-			!userCompaction.summarizer
-				? (options.providerSettingsManager?.getLocalModelProfileConfig(
-						connection,
-						COMPACTION_MODEL_PROFILE_ID,
-					) ??
-					localModelProfileConfig(
-						connection,
-						localSettings ?? {},
-						COMPACTION_MODEL_PROFILE_ID,
-					))
-				: undefined;
 		const builtinOptions = {
 			context: compactionContext,
 			// Resolved per turn from the live session config, with the same
@@ -894,15 +857,6 @@ export function createContextCompactionPrepareTurn(
 			compaction: {
 				...userCompaction,
 				...(isLocal ? { preserveRecentTokens: undefined } : {}),
-				...(nativeSummarizer
-					? {
-							summarizer: {
-								providerId: nativeSummarizer.providerId,
-								modelId: nativeSummarizer.modelId,
-								providerConfig: nativeSummarizer,
-							},
-						}
-					: {}),
 			},
 			estimateMessageTokens,
 			logger: config.logger,
@@ -1402,7 +1356,6 @@ export function createContextCompactionPrepareTurn(
  * compaction (if any).
  */
 export function createImportedHistoryCompactionPrepareTurn(input: {
-	providerSettingsManager?: ContextCompactionPrepareTurnOptions["providerSettingsManager"];
 	config: Parameters<typeof createContextCompactionPrepareTurn>[0];
 	/** Source tool id from the session's `importedFrom` metadata. */
 	importedFrom: string;
@@ -1411,7 +1364,6 @@ export function createImportedHistoryCompactionPrepareTurn(input: {
 	// Pass the live config through (not a copy) so the summary uses the
 	// credentials and model current on the resumed turn.
 	const summarize = createContextCompactionPrepareTurn(input.config, {
-		providerSettingsManager: input.providerSettingsManager,
 		mode: "manual",
 		compaction: { enabled: true, preserveRecentTokens: 0 },
 	});

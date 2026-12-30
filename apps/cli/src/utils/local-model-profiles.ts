@@ -1,6 +1,5 @@
 import type { ProviderSettingsManager } from "@cline/core";
 import {
-	COMPACTION_MODEL_PROFILE_ID,
 	type ExecutionModelProfileId,
 	ExecutionModelProfileIdSchema,
 	isLocalHostingProvider,
@@ -67,7 +66,7 @@ export function readLocalModelProfiles(
 	);
 }
 
-/** Commit model and slot together; a missing P1/P2 starts from that model's Default. */
+/** Commit model and slot together; a missing Profile 1 starts from that model's Default. */
 export function activateLocalModelProfile(
 	config: Config,
 	manager: Pick<
@@ -77,10 +76,6 @@ export function activateLocalModelProfile(
 	modelId: string,
 	profile: ExecutionModelProfileId,
 ): void {
-	if ((profile as string) === COMPACTION_MODEL_PROFILE_ID)
-		throw new Error(
-			"Compaction is not an execution profile; choose Default or Profile 1.",
-		);
 	if (!isNativeLocalProvider(config.providerId))
 		throw new Error("Model profiles require a native local provider");
 	const existing = manager.getProviderSettings(config.providerId);

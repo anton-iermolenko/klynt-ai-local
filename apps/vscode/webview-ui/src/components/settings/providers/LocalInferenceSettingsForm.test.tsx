@@ -117,6 +117,7 @@ describe("native model controls", () => {
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
 		expect(screen.queryByRole("combobox", { name: "Token counting mode" })).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
+		fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
 		expect(probeLocalInferenceTokenCounting).not.toHaveBeenCalled()
 	})
@@ -247,14 +248,8 @@ describe("native model controls", () => {
 			userOverrides: ["compaction.chunkSizeTokens"],
 			disabledOverrides: ["compaction.chunkSizeTokens"],
 		})
-		const configA = ProviderConfigResponse.create({
-			...config("A"),
-			localInferenceCompactionJson: JSON.stringify(compaction(150000)),
-		})
-		const configB = ProviderConfigResponse.create({
-			...config("B", { contextWindow: 200000, serverDefaults: { contextWindow: 200000 } }),
-			localInferenceCompactionJson: JSON.stringify(compaction(200000)),
-		})
+		const configA = config("A", { ...defaults, ...compaction(150000) })
+		const configB = config("B", compaction(200000))
 		const view = render(<LocalInferenceSettingsForm config={configA} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByLabelText("Raw History Compaction Chunk Size")).toHaveValue(15000)
@@ -342,19 +337,17 @@ describe("native model controls", () => {
 })
 
 describe("model profile buttons", () => {
-	it("keeps Compaction out of execution profiles, locks its reasoning and preserves editable sampling", async () => {
+	it("keeps Compaction out of execution profiles and edits settings on the active profile", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
-		const compaction = {
-			...defaults,
-			temperature: 0.2,
-			thinking: true,
-			thinkingBudgetTokens: 2000,
-			reasoningEffort: "high",
-		}
 		const saved = ProviderConfigResponse.create({
-			...config("A"),
-			localInferenceProfile: "p2",
-			localInferenceCompactionJson: JSON.stringify(compaction),
+			...config("A", {
+				...defaults,
+				temperature: 0.2,
+				thinking: true,
+				thinkingBudgetTokens: 2000,
+				reasoningEffort: "high",
+			}),
+			localInferenceProfile: "default",
 		})
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 		expect(screen.queryByRole("button", { name: /Compaction \(Non-Thinking\)/ })).not.toBeInTheDocument()
@@ -385,34 +378,25 @@ describe("model profile buttons", () => {
 			screen.getByText('thinking_token_budget: 0, chat_template_kwargs: { "enable_thinking": false }'),
 		).toBeInTheDocument()
 		expect(screen.getByText("Compaction always sends this engine-defined form.")).toBeInTheDocument()
-		expect(screen.getByLabelText("Temperature")).toBeEnabled()
-		expect(screen.queryByLabelText("Thinking")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Reasoning effort")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Tool calling")).not.toBeInTheDocument()
 		const compactionHeadings = [...advanced.querySelectorAll("h4")].map((heading) => heading.textContent)
-		expect(compactionHeadings).toEqual([
-			"Token counting",
-			"Compaction retry prompt",
-			"Thinking-off forcing parameters",
-			"Sampling & penalties",
-		])
-		fireEvent.change(screen.getByLabelText("Temperature"), { target: { value: "0.37" } })
-		fireEvent.blur(screen.getByLabelText("Temperature"))
+		expect(compactionHeadings).toEqual(["Token counting", "Compaction retry prompt", "Thinking-off forcing parameters"])
+		const chunk = screen.getByLabelText("Raw History Compaction Chunk Size")
+		fireEvent.change(chunk, { target: { value: "17000" } })
+		fireEvent.blur(chunk)
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0])).toMatchObject({
-			temperature: 0.37,
-			profileId: "p2",
-			thinking: false,
-			reasoningEffort: "none",
-			thinkingBudgetTokens: 0,
+			temperature: 0.2,
+			thinking: true,
+			thinkingBudgetTokens: 2000,
+			reasoningEffort: "high",
+			compaction: { chunkSizeTokens: 17000 },
 		})
+		expect(parse(write.mock.calls[0][0]).profileId).toBeUndefined()
+		expect(write.mock.calls[0][0]).toMatchObject({ localInferenceProfile: "default" })
 	})
 	it("edits compaction chunk size and notes to merge without storing defaults", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
-		const saved = ProviderConfigResponse.create({
-			...config("A"),
-			localInferenceCompactionJson: JSON.stringify(defaults),
-		})
+		const saved = config("A")
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		const chunk = screen.getByLabelText("Raw History Compaction Chunk Size")
@@ -428,16 +412,13 @@ describe("model profile buttons", () => {
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
 		const second = parse(write.mock.calls[1][0])
 		expect(second.compaction).toMatchObject({ chunkSizeTokens: 18000, notesToMerge: 4 })
-		expect(second.profileId).toBe("p2")
+		expect(second.profileId).toBeUndefined()
 	})
 	it("edits raw and summarized history budgets, converts a legacy target, and resets to defaults", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
-		const legacy = ProviderConfigResponse.create({
-			...config("A"),
-			localInferenceCompactionJson: JSON.stringify({
-				...defaults,
-				compaction: { targetTokens: 100000, summaryTokens: 11250 },
-			}),
+		const legacy = config("A", {
+			...defaults,
+			compaction: { targetTokens: 100000, summaryTokens: 11250 },
 		})
 		const view = render(<LocalInferenceSettingsForm config={legacy} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
@@ -518,7 +499,9 @@ describe("model profile buttons", () => {
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByTestId("token-counting-section")).toBeInTheDocument()
-		expect(screen.getByText("Counts tokens before input is sent so Klynt knows when to compact.")).toBeInTheDocument()
+		expect(
+			screen.getByText("Counts the profile's input tokens before input is sent, for context checks and compaction."),
+		).toBeInTheDocument()
 		expect(screen.getByLabelText("Token counting mode")).toHaveValue("Native")
 		expect(screen.getByLabelText("Token counting mode")).toBeDisabled()
 		expect(screen.queryByRole("combobox", { name: "Token counting mode" })).not.toBeInTheDocument()
@@ -537,7 +520,6 @@ describe("model profile buttons", () => {
 		const saved = ProviderConfigResponse.create({
 			...config("A"),
 			providerId: "openai-compatible",
-			localInferenceCompactionJson: JSON.stringify(defaults),
 		})
 		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
@@ -545,7 +527,9 @@ describe("model profile buttons", () => {
 		expect(mode).toHaveValue("estimate")
 		expect(screen.queryByRole("option", { name: "Auto" })).not.toBeInTheDocument()
 		expect(screen.getByRole("button", { name: "Auto-detect" })).toBeEnabled()
-		expect(screen.getByText("Counts tokens before input is sent so Klynt knows when to compact.")).toBeInTheDocument()
+		expect(
+			screen.getByText("Counts the profile's input tokens before input is sent, for context checks and compaction."),
+		).toBeInTheDocument()
 		expect(screen.queryByText(/Native counting is automatic/)).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Characters per token (fixed estimate)")).toHaveValue(3)
 		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
@@ -681,7 +665,6 @@ describe("provider-specific local controls", () => {
 		expect([...mode.querySelectorAll("option")].map((option) => option.value)).toEqual(["native", "estimate", "plugin"])
 		expect(screen.getByRole("button", { name: "Auto-detect" })).toBeEnabled()
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
-		expect(screen.getByLabelText("Repeat penalty")).toBeInTheDocument()
 		fireEvent.change(mode, { target: { value: "estimate" } })
 		expect(screen.getByLabelText("Characters per token (fixed estimate)")).toBeInTheDocument()
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
@@ -781,27 +764,27 @@ describe("provider-specific local controls", () => {
 	})
 })
 
-it("retains per-tab drafts across tab switches and keeps profile edits out of the compaction slot", async () => {
+it("retains edits across tab switches on the active profile", async () => {
 	const write = vi.fn(async (_patch: unknown) => undefined)
-	const saved = ProviderConfigResponse.create({
-		...config("A"),
-		localInferenceCompactionJson: JSON.stringify({ ...defaults, temperature: 0.2 }),
-	})
+	const saved = config("A", { ...defaults, temperature: 0.2 })
 	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 	const output = screen.getByLabelText("Maximum output tokens")
 	fireEvent.change(output, { target: { value: "12000" } })
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-	const temperature = screen.getByLabelText("Temperature")
-	fireEvent.change(temperature, { target: { value: "0.4" } })
+	const chunk = screen.getByLabelText("Raw History Compaction Chunk Size")
+	fireEvent.change(chunk, { target: { value: "17000" } })
 	fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 	expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(12000)
 	expect(write).not.toHaveBeenCalled()
 	fireEvent.blur(screen.getByLabelText("Maximum output tokens"))
 	await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
-	expect(parse(write.mock.calls[0][0]).maxOutputTokens).toBe(12000)
+	const savedPatch = parse(write.mock.calls[0][0])
+	expect(savedPatch.maxOutputTokens).toBe(12000)
+	expect(savedPatch.compaction.chunkSizeTokens).toBe(17000)
+	expect(savedPatch.temperature).toBe(0.2)
 	expect(write.mock.calls[0][0]).toMatchObject({ localInferenceProfile: "default" })
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-	expect(screen.getByLabelText("Temperature")).toHaveValue(0.4)
+	expect(screen.getByLabelText("Raw History Compaction Chunk Size")).toHaveValue(17000)
 	fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 	expect(screen.getByRole("tab", { name: "Model profile" })).toHaveAttribute("aria-selected", "true")
 })
@@ -841,7 +824,6 @@ it("selects a wire-supported thinking-off format for OpenAI-compatible compactio
 	const saved = ProviderConfigResponse.create({
 		...config("A"),
 		providerId: "openai-compatible",
-		localInferenceCompactionJson: JSON.stringify(defaults),
 	})
 	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
@@ -881,7 +863,6 @@ it("selects a Messages thinking-off format for Anthropic-compatible compaction",
 	const saved = ProviderConfigResponse.create({
 		...config("A"),
 		providerId: "anthropic-compatible",
-		localInferenceCompactionJson: JSON.stringify(defaults),
 	})
 	render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))

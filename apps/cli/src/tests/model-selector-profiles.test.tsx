@@ -32,7 +32,7 @@ async function picker(native = true) {
 								{ key: "A", name: "Model A", supportsReasoning: false },
 								{ key: "B", name: "Model B", supportsReasoning: true },
 							]}
-							modelProfiles={native ? { A: "default", B: "p2" } : undefined}
+							modelProfiles={native ? { A: "default", B: "p1" } : undefined}
 							onProfileSelect={(model, slot) => selections.push([model, slot])}
 						/>
 					),

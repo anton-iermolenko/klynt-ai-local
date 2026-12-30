@@ -1,6 +1,6 @@
 import {
 	LocalInferenceSettingsSchema,
-	LocalModelProfileIdSchema,
+	StoredLocalModelProfileIdSchema,
 } from "@cline/shared";
 import { z } from "zod";
 import {
@@ -38,8 +38,10 @@ export interface StoredProviderModes {
 }
 
 export const LocalModelProfileSlotsSchema = z.object({
-	selected: LocalModelProfileIdSchema.default("default"),
+	/** `p2` is a legacy Compaction selection migrated to `default` on read. */
+	selected: StoredLocalModelProfileIdSchema.default("default"),
 	p1: LocalInferenceSettingsSchema.optional(),
+	/** Legacy Compaction (Non-Thinking) profile slot; folded into Default/p1 on read. */
 	p2: LocalInferenceSettingsSchema.optional(),
 });
 export type LocalModelProfileSlots = z.infer<

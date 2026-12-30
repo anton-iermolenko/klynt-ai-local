@@ -1049,7 +1049,7 @@ describe("native local model settings", () => {
 		).toThrow("Provider URL changed")
 		expect(mocks.getSavedProviderSettings("vllm")?.localInference).toEqual({ maxOutputTokens: 7000 })
 	})
-	it("validates the first Compaction edit against the existing model context", async () => {
+	it("saves compaction settings on the active profile with its model limits", async () => {
 		mocks.reset()
 		mocks.setProviderSettings({
 			vllm: {
@@ -1063,10 +1063,11 @@ describe("native local model settings", () => {
 		const { createProviderConfigStore } = await import("./store")
 		const store = createProviderConfigStore()
 		const localInference = {
+			contextWindow: 150000,
+			maxOutputTokens: 8000,
 			temperature: 0.33,
 			compaction: { targetTokens: 61000, summaryTokens: 12000, chunkSizeTokens: 12000, notesToMerge: 3 },
 			userOverrides: [
-				"temperature" as const,
 				"compaction.targetTokens" as const,
 				"compaction.summaryTokens" as const,
 				"compaction.chunkSizeTokens" as const,
@@ -1078,11 +1079,11 @@ describe("native local model settings", () => {
 				localInference,
 				localInferenceModelId: "A",
 				localInferenceScope: JSON.stringify(["http://fixture/v1", "A"]),
-				localInferenceProfile: "p2",
+				localInferenceProfile: "p1",
 			}),
 		).not.toThrow()
 		expect(mocks.getSavedProviderSettings("vllm")?.localInference).toEqual(localInference)
-		expect(mocks.getLastSaveOptions()).toMatchObject({ localModelProfileSlot: "p2", setLastUsed: false })
+		expect(mocks.getLastSaveOptions()).toMatchObject({ setLastUsed: false })
 	})
 })
 

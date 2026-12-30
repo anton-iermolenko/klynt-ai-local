@@ -48,7 +48,7 @@ const authMocks = vi.hoisted(() => ({
 	runAuthCommand: vi.fn(),
 }));
 const providerSettingsMocks = vi.hoisted(() => ({
-	getLocalModelProfileId: vi.fn(() => "default" as "default" | "p1" | "p2"),
+	getLocalModelProfileId: vi.fn(() => "default" as "default" | "p1"),
 	getLastUsedProviderSettings: vi.fn<(options?: unknown) => unknown>(
 		() => undefined,
 	),

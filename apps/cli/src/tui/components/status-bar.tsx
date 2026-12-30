@@ -105,7 +105,7 @@ export function resolveModelDisplayName(config: {
 	knownModels?: Record<string, unknown>;
 	thinking?: boolean;
 	reasoningEffort?: string;
-	localModelProfile?: "default" | "p1" | "p2";
+	localModelProfile?: "default" | "p1";
 }): string {
 	let displayName = config.modelId;
 	if (isLocalHostingProvider(config.providerId ?? "")) {

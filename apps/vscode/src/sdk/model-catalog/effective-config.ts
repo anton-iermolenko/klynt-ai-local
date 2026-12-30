@@ -16,7 +16,6 @@ type ProviderSettingsLike = {
 	readonly localInferenceModelId?: string
 	readonly localInferenceScope?: string
 	readonly localInferenceProfile?: import("@cline/shared").LocalModelProfileId
-	readonly localInferenceCompaction?: LocalInferenceSettings
 	readonly localInferenceP2MigrationNotice?: boolean
 	readonly apiKey?: string
 	readonly baseUrl?: string
@@ -144,14 +143,6 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
 					? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
 					: undefined,
-			localInferenceCompaction:
-				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
-					? getProviderSettingsManager().getLocalModelProfileSettings(
-							toSdkProviderId(providerId),
-							readString(settings, "model") ?? "",
-							"p2",
-						)
-					: undefined,
 			localInferenceP2MigrationNotice:
 				isLocalHostingProvider(providerId.toString()) &&
 				getProviderSettingsManager().hasPendingLocalInferenceP2MigrationNotice()
@@ -196,7 +187,7 @@ function readStateConfig(providerId: ProviderId, config: ApiConfiguration): Conf
 	return {
 		apiKey: readStringFromConfig(config, apiKeyFields[provider]),
 		baseUrl: readStringFromConfig(config, baseUrlFields[provider]),
-			contextWindow: provider === "ollama" ? readPositiveInteger(config.ollamaApiOptionsCtxNum) : undefined,
+		contextWindow: provider === "ollama" ? readPositiveInteger(config.ollamaApiOptionsCtxNum) : undefined,
 		extras: readStateExtras(provider, config),
 	}
 }
@@ -219,7 +210,6 @@ export function buildEffectiveProviderConfig(providerId: ProviderId): EffectiveP
 	assignIfDefined(merged, "localInferenceModelId", providerSettings.localInferenceModelId)
 	assignIfDefined(merged, "localInferenceScope", providerSettings.localInferenceScope)
 	assignIfDefined(merged, "localInferenceProfile", providerSettings.localInferenceProfile)
-	assignIfDefined(merged, "localInferenceCompaction", providerSettings.localInferenceCompaction)
 	assignIfDefined(merged, "localInferenceP2MigrationNotice", providerSettings.localInferenceP2MigrationNotice)
 	assignIfDefined(merged, "apiKey", stateConfig.apiKey ?? providerSettings.apiKey)
 	assignIfDefined(merged, "baseUrl", stateConfig.baseUrl ?? providerSettings.baseUrl)

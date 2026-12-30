@@ -63,21 +63,23 @@ returns to its default. Clearing a budget keeps its previous number inactive in
 storage for recoverability, including across model switches. Sampling, penalties,
 normal-turn thinking and **Counting margin** are under **Advanced settings**.
 
-Each local provider/server/model has **Default**, **Profile 1** and
-**Compaction (Non-Thinking)** buttons. The last profile retains the former Profile 2
-settings. First use copies Default independently; later edits save to that slot.
-Automatic, manual and imported-history compaction read this model's Compaction
-profile when they run, including its sampling, context and output limits. This
-does not switch the active chat profile. Thinking is locked off in storage and
-the request serializer, including when the profile is selected manually for chat.
-The local compactor no longer imposes a fixed sampling preset. The chat profile
-still controls retention targets and the total summary quota; each summarizer
-request is additionally bounded by the Compaction profile's output limit.
+Each local provider/server/model has **Default** and **Profile 1** model profiles.
+Compaction is not a separate profile: its budgets, thinking-off format and compacted
+note output cap live inside the selected profile's `localInference.compaction`
+settings, and normal inference ignores them. The **Compaction** tab edits those
+settings on the active profile without changing the selected profile. When
+compaction runs, Klynt projects the active profile's configuration into a
+non-thinking summary request with the engine-selected thinking-off form and counting
+margin; the profile's own context window, normal output, thinking and sampling
+settings for chat remain unchanged. First use of Profile 1 copies Default
+independently; later edits save to the selected profile's slot. Legacy files with
+a separate `p2` Compaction slot are migrated on read: its compaction settings move
+into Default and Profile 1 without overwriting their model settings, and `p2` is
+removed.
 
 Switching models or server URLs restores the selected model's last active slot.
-Compact profile labels are **D**, **P1** and **C**, where C means Compaction
-(Non-Thinking). The actual model ID is unchanged. The CLI and editor share these
-settings.
+Compact profile labels are **D** and **P1**. The actual model ID is unchanged. The
+CLI and editor share these settings.
 
 Setting **Reasoning support** to **Unsupported** hides the thinking, thinking-budget
 and reasoning-effort controls. Their saved values remain intact, but native

@@ -1,4 +1,4 @@
-import { isLocalHostingProvider, resolveLocalModelBudget } from "@cline/shared"
+import { isLocalHostingProvider, resolveLocalModelLimits } from "@cline/shared"
 import type { ProviderModelsResult } from "@/sdk/model-catalog/contracts"
 import { providerAllowsCustomModelIds } from "@/sdk/model-catalog/custom-model-ids"
 import { ResolveModelInfoRequest, ResolveModelInfoResponse } from "@/shared/proto/klynt/models"
@@ -49,7 +49,7 @@ export async function resolveModelInfo(
 		const config = store.read(providerId)
 		const modelId = requestedModelId || config.localInferenceModelId
 		if (modelId && config.localInferenceModelId === modelId && config.localInference?.contextWindow) {
-			const budget = resolveLocalModelBudget(config.localInference)
+			const limits = resolveLocalModelLimits(config.localInference)
 			const selection = store.readSelection(providerId, "act") ?? store.readSelection(providerId, "plan")
 			const base = selection?.modelId === modelId ? selection.modelInfo : { supportsPromptCache: false }
 			return ResolveModelInfoResponse.create({
@@ -58,9 +58,9 @@ export async function resolveModelInfo(
 				source: "native-settings",
 				modelInfo: toProtobufModelInfo({
 					...base,
-					contextWindow: budget.contextWindow,
-					maxInputTokens: budget.inputTokens,
-					maxTokens: budget.maxOutputTokens,
+					contextWindow: limits.contextWindow,
+					maxInputTokens: limits.inputTokens,
+					maxTokens: limits.maxOutputTokens,
 				}),
 			})
 		}

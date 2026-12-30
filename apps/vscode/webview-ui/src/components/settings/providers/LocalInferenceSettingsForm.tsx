@@ -1,6 +1,5 @@
 import {
 	applyLocalModelProfile,
-	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
@@ -94,37 +93,23 @@ export function LocalInferenceSettingsForm({
 		localInferenceProfile?: string
 	}) => Promise<unknown>
 }) {
-	type TabSettingsState = {
-		settings: LocalInferenceSettings
-		drafts: Partial<Record<LocalInferenceOverrideField, string>>
-	}
 	const tabContext = useContext(LocalInferenceSettingsTabContext)
 	const [localActiveTab, setLocalActiveTab] = useState<LocalInferenceSettingsTab>(DEFAULT_LOCAL_INFERENCE_SETTINGS_TAB)
 	const activeTab = tabContext?.activeTab ?? localActiveTab
 	const setActiveTab = tabContext?.setActiveTab ?? setLocalActiveTab
 	const editingCompaction = activeTab === "compaction"
-	const [tabStates, setTabStates] = useState<Record<LocalInferenceSettingsTab, TabSettingsState>>({
-		profile: { settings: {}, drafts: {} },
-		compaction: { settings: {}, drafts: {} },
-	})
-	const activeTabState = tabStates[activeTab]
-	const settings = activeTabState.settings
-	const fieldDrafts = activeTabState.drafts
-	const setSettings = (next: LocalInferenceSettings) =>
-		setTabStates((states) => ({
-			...states,
-			[activeTab]: { ...states[activeTab], settings: next },
-		}))
+	// Compaction settings are not a separate profile: every setting on both tabs
+	// belongs to the selected execution profile (Default or Profile 1).
+	const [settings, setSettingsState] = useState<LocalInferenceSettings>({})
+	const [fieldDrafts, setFieldDraftsState] = useState<Partial<Record<LocalInferenceOverrideField, string>>>({})
+	const setSettings = (next: LocalInferenceSettings) => setSettingsState(next)
 	const setFieldDrafts = (
 		updater:
 			| Partial<Record<LocalInferenceOverrideField, string>>
-			| ((drafts: TabSettingsState["drafts"]) => TabSettingsState["drafts"]),
-	) =>
-		setTabStates((states) => {
-			const current = states[activeTab]
-			const drafts = typeof updater === "function" ? updater(current.drafts) : updater
-			return { ...states, [activeTab]: { ...current, drafts } }
-		})
+			| ((
+					drafts: Partial<Record<LocalInferenceOverrideField, string>>,
+			  ) => Partial<Record<LocalInferenceOverrideField, string>>),
+	) => setFieldDraftsState((current) => (typeof updater === "function" ? updater(current) : updater))
 	const [error, setError] = useState<string>()
 	const [saving, setSaving] = useState(false)
 	const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false)
@@ -135,30 +120,12 @@ export function LocalInferenceSettingsForm({
 	const [retryPromptRefresh, setRetryPromptRefresh] = useState(0)
 	const [autoDetectBusy, setAutoDetectBusy] = useState(false)
 	const [autoDetectStatus, setAutoDetectStatus] = useState<string>()
-	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset profile drafts/errors on server/model changes even if JSON is identical.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset drafts/errors on server/model/profile changes even if JSON is identical.
 	useEffect(() => {
-		setTabStates((states) => ({
-			...states,
-			profile: { settings: config?.localInferenceJson ? JSON.parse(config.localInferenceJson) : {}, drafts: {} },
-		}))
+		setSettingsState(config?.localInferenceJson ? JSON.parse(config.localInferenceJson) : {})
+		setFieldDraftsState({})
 		setError(undefined)
 	}, [config?.localInferenceJson, config?.localInferenceModelId, config?.localInferenceScope, config?.localInferenceProfile])
-	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset compaction drafts/errors on server/model changes even if JSON is identical.
-	useEffect(() => {
-		setTabStates((states) => ({
-			...states,
-			compaction: {
-				settings: config?.localInferenceCompactionJson ? JSON.parse(config.localInferenceCompactionJson) : {},
-				drafts: {},
-			},
-		}))
-		setError(undefined)
-	}, [
-		config?.localInferenceCompactionJson,
-		config?.localInferenceModelId,
-		config?.localInferenceScope,
-		config?.localInferenceProfile,
-	])
 	const descriptor = getEngineDescriptor(config?.providerId)
 	const engine = descriptor?.engine ?? config?.providerId ?? ""
 	const nativeCapable = descriptor?.tokenCount.kind === "tokenized"
@@ -196,12 +163,11 @@ export function LocalInferenceSettingsForm({
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const selectedProfile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
 	const executionProfile = resolveExecutionModelProfile(selectedProfile)
-	const profile: LocalModelProfileId = editingCompaction ? COMPACTION_MODEL_PROFILE_ID : executionProfile
-	const thinkingLocked = editingCompaction
+	const profile: LocalModelProfileId = executionProfile
 	const resolvedEffective = resolveLocalInferenceSettings(
 		applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...settings }, profile),
 	)
-	const thinkingOff = thinkingLocked || resolvedEffective.thinking === false
+	const thinkingOff = resolvedEffective.thinking === false
 	const effective = thinkingOff ? { ...resolvedEffective, thinking: false, thinkingBudgetTokens: 0 } : resolvedEffective
 	const thinkingArguments = descriptor ? describeEngineThinkingArguments(config?.providerId, effective) : undefined
 	const thinkingOffFormat = descriptor ? resolveThinkingOffFormat(descriptor, resolvedEffective.compaction) : undefined
@@ -220,41 +186,7 @@ export function LocalInferenceSettingsForm({
 		(editedFields.includes(key) ||
 			(key.startsWith("compaction.") &&
 				settings.compaction?.[key.slice(11) as keyof NonNullable<LocalInferenceSettings["compaction"]>] !== undefined))
-	const activeProfileSettings: LocalInferenceSettings =
-		Object.keys(tabStates.profile.settings).length > 0
-			? tabStates.profile.settings
-			: config?.localInferenceJson
-				? JSON.parse(config.localInferenceJson)
-				: {}
-	const activeEffective = resolveLocalInferenceSettings(applyLocalModelProfile(activeProfileSettings, executionProfile))
-	const activeProfileUserOverrides = localInferenceUserOverrides(activeProfileSettings)
-	const compactionUserOverrides = localInferenceUserOverrides(settings)
-	const combinedDisabledOverrides = [
-		...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(settings.disabledOverrides ?? [])]),
-	]
-	const resolveMergedCompaction = (
-		override: LocalInferenceSettings["compaction"] | undefined,
-		disabled: readonly string[] = combinedDisabledOverrides,
-	): LocalInferenceSettings["compaction"] | undefined => {
-		const merged = { ...activeEffective.compaction, ...(override ?? {}) }
-		for (const field of disabled) {
-			if (field.startsWith("compaction."))
-				delete merged[field.slice(11) as keyof NonNullable<LocalInferenceSettings["compaction"]>]
-		}
-		return Object.keys(merged).length > 0 ? merged : undefined
-	}
-	const budgetSettings: LocalInferenceSettings = editingCompaction
-		? {
-				...activeEffective,
-				...settings,
-				...(estimated ? { inputTokenCounting: false } : {}),
-				contextWindow: activeEffective.contextWindow,
-				maxOutputTokens: activeEffective.maxOutputTokens,
-				userOverrides: [...new Set([...activeProfileUserOverrides, ...compactionUserOverrides])],
-				disabledOverrides: combinedDisabledOverrides,
-				compaction: resolveMergedCompaction(settings.compaction),
-			}
-		: { ...(estimated ? { inputTokenCounting: false } : {}), ...settings }
+	const budgetSettings: LocalInferenceSettings = { ...(estimated ? { inputTokenCounting: false } : {}), ...settings }
 	let budget: LocalModelBudget | undefined
 	let budgetError: string | undefined
 	try {
@@ -288,22 +220,7 @@ export function LocalInferenceSettingsForm({
 			)
 				throw new Error("Characters per token must be from 1 to 16 with at most two decimals.")
 			next = applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...next }, profile)
-			const validationDisabledOverrides = [
-				...new Set([...(activeProfileSettings.disabledOverrides ?? []), ...(next.disabledOverrides ?? [])]),
-			]
-			const validationSettings: LocalInferenceSettings = editingCompaction
-				? {
-						...activeEffective,
-						...next,
-						...(estimated ? { inputTokenCounting: false } : {}),
-						contextWindow: activeEffective.contextWindow,
-						maxOutputTokens: activeEffective.maxOutputTokens,
-						userOverrides: [...new Set([...activeProfileUserOverrides, ...localInferenceUserOverrides(next)])],
-						disabledOverrides: validationDisabledOverrides,
-						compaction: resolveMergedCompaction(next.compaction, validationDisabledOverrides),
-					}
-				: { ...(estimated ? { inputTokenCounting: false } : {}), ...next }
-			resolveLocalModelBudget(validationSettings)
+			resolveLocalModelBudget({ ...(estimated ? { inputTokenCounting: false } : {}), ...next })
 			setSaving(true)
 			await write({
 				localInferenceJson: JSON.stringify(next),
@@ -318,7 +235,7 @@ export function LocalInferenceSettingsForm({
 		}
 	}
 	const activateProfile = async (selected: ExecutionModelProfileId) => {
-		if (disabled || (!editingCompaction && selected === executionProfile) || !config?.localInferenceModelId) return
+		if (disabled || selected === executionProfile || !config?.localInferenceModelId) return
 		setError(undefined)
 		setSaving(true)
 		try {
@@ -374,7 +291,7 @@ export function LocalInferenceSettingsForm({
 				<span>{label}</span>
 				<input
 					aria-label={label}
-					disabled={disabled || options?.disabled || (thinkingLocked && key === "thinkingBudgetTokens")}
+					disabled={disabled || options?.disabled}
 					onBlur={() => commitField(key)}
 					onChange={(event) => {
 						const text = event.target.value
@@ -437,7 +354,7 @@ export function LocalInferenceSettingsForm({
 			<span>{label}</span>
 			<select
 				aria-label={label}
-				disabled={disabled || (thinkingLocked && key === "thinking")}
+				disabled={disabled}
 				onChange={(event) => {
 					const rawValue = event.target.value
 					let updated: LocalInferenceSettings = {
@@ -663,12 +580,8 @@ export function LocalInferenceSettingsForm({
 		setSettings(next)
 		void save(next)
 	}
-	const compactionExplicitMaxOutput = editingCompaction
-		? resolveExplicitCompactionMaxOutputTokens(settings, activeEffective.contextWindow)
-		: undefined
-	const compactionMaxOutputValue = editingCompaction
-		? (compactionExplicitMaxOutput ?? budget?.summaryTokens)
-		: effective.maxOutputTokens
+	const compactionExplicitMaxOutput = resolveExplicitCompactionMaxOutputTokens(settings)
+	const compactionMaxOutputValue = compactionExplicitMaxOutput ?? budget?.summaryTokens
 	const compactionRawFieldValue = budget?.rawHistoryTokens
 	const thinkingFormatOptionLabel = (value: string) =>
 		value === "reasoning-max-tokens"
@@ -684,7 +597,7 @@ export function LocalInferenceSettingsForm({
 		descriptor ? describeThinkingOffArguments(descriptor, value).arguments : value
 	const compactionMarginValue =
 		budget?.marginTokens ?? (estimated ? DEFAULT_COMPACTION_BUFFER_TOKENS : DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS)
-	const tokenCountingDescription = "Counts tokens before input is sent so Klynt knows when to compact."
+	const tokenCountingDescription = "Counts the profile's input tokens before input is sent, for context checks and compaction."
 	const showMigrationNotice = config?.localInferenceP2MigrationNotice === true && !migrationNoticeDismissed
 	const dismissMigrationNotice = async () => {
 		setMigrationNoticeDismissed(true)
@@ -1052,8 +965,9 @@ export function LocalInferenceSettingsForm({
 					role="tabpanel"
 					style={{ minWidth: 0 }}>
 					<p style={hint}>
-						Compaction (Non-Thinking): thinking is always off; these settings are shared for compaction and do not
-						change your chat profiles.
+						Compaction settings belong to the selected model profile (Default or Profile 1). They are stored with its
+						model settings but apply only when Klynt compacts context; normal inference ignores them. Compaction
+						always runs non-thinking; token counting applies to both inference and compaction.
 					</p>
 					<p style={hint}>
 						Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
@@ -1076,20 +990,16 @@ export function LocalInferenceSettingsForm({
 									"compaction.chunkSizeTokens",
 									"Raw History Compaction Chunk Size",
 									effective.compaction?.chunkSizeTokens ??
-										resolveDefaultCompactionChunkSizeTokens(activeEffective.contextWindow),
+										resolveDefaultCompactionChunkSizeTokens(effective.contextWindow),
 								)}
 							</div>
 							<div style={{ ...grid, marginTop: 12 }}>
 								{numeric(
-									"maxOutputTokens",
+									"compaction.maxOutputTokens",
 									"Max compacted note size",
 									compactionMaxOutputValue,
 									"Applied to each raw history chunk and merged note",
-									{
-										active: editingCompaction
-											? compactionExplicitMaxOutput !== undefined
-											: active("maxOutputTokens"),
-									},
+									{ active: active("compaction.maxOutputTokens") },
 								)}
 								{numeric(
 									"compaction.notesToMerge",
@@ -1317,10 +1227,6 @@ export function LocalInferenceSettingsForm({
 								<p style={hint}>Compaction always sends this engine-defined form.</p>
 							</section>
 						) : null}
-						<h4 style={{ marginTop: 16 }}>Sampling & penalties</h4>
-						<div style={grid}>
-							{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}
-						</div>
 					</details>
 				</div>
 			)}

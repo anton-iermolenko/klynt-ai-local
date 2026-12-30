@@ -118,15 +118,7 @@ export async function summarizeMeasuredChunks(options: {
 	const retryPrompt = resolveCompactionRetryPrompt(base.providerId, {
 		logger: options.logger,
 	});
-	const cap = Math.max(
-		1,
-		Math.min(
-			base.maxOutputTokens ?? 5000,
-			base.localInference?.profileId === "p2"
-				? (base.localInference.maxOutputTokens ?? Infinity)
-				: Infinity,
-		),
-	);
+	const cap = Math.max(1, base.maxOutputTokens ?? 5000);
 	const configFor = (output: number) =>
 		resolveSummarizerConfig({
 			activeProviderConfig: base,

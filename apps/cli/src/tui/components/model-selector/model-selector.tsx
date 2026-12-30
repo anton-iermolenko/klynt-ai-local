@@ -329,7 +329,7 @@ export function ModelSelectorContent(
 
 			<text fg="gray">
 				{modelProfiles
-					? "Tab profile (D/P1/C), C: Compaction (Non-Thinking), Shift+Tab provider, Enter apply, Esc close"
+					? "Tab profile (D/P1), Shift+Tab provider, Enter apply, Esc close"
 					: "Type to search, ↑/↓ navigate, Enter to select, Tab to change provider, Esc to close"}
 			</text>
 		</box>

@@ -62,12 +62,9 @@ describe("CLI native model profiles", () => {
 		expect(profiles.A).toBe("p1");
 		profiles.A = nextLocalModelProfile(profiles.A);
 		expect(profiles.A).toBe("default");
-		expect(nextLocalModelProfile("p2")).toBe("p1");
 		expect(() =>
 			activateLocalModelProfile(config, manager, "A", "p2" as never),
-		).toThrow(
-			"Compaction is not an execution profile; choose Default or Profile 1.",
-		);
+		).toThrow();
 		expect(readFileSync(manager.getFilePath(), "utf8")).toBe(before);
 		expect(readLocalModelProfiles(manager, "anthropic", ["A"])).toBeUndefined();
 	});
@@ -124,9 +121,7 @@ describe("CLI native model profiles", () => {
 		});
 		expect(() =>
 			activateLocalModelProfile(config, manager, "A", "p2" as never),
-		).toThrow(
-			"Compaction is not an execution profile; choose Default or Profile 1.",
-		);
+		).toThrow();
 		expect(config.localModelProfile).toBe("p1");
 		manager.saveProviderSettings({
 			...manager.getProviderSettings(providerId),

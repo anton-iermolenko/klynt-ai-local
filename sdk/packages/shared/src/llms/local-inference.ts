@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
 	assertEngineDescriptorInvariants,
 	getEngineDescriptor,
+	resolveEngineDescriptor,
+	resolveThinkingOffFormat,
 } from "./engine-descriptors";
 
 export const DEFAULT_LOCAL_OUTPUT_TOKENS = 8_000;
@@ -31,25 +33,33 @@ export function resolveDefaultThinkingBudgetTokens(
 		return undefined;
 	return Math.floor(maxOutputTokens * DEFAULT_THINKING_BUDGET_RATIO);
 }
-export const LocalModelProfileIdSchema = z.enum(["default", "p1", "p2"]);
+export const LocalModelProfileIdSchema = z.enum(["default", "p1"]);
 export type LocalModelProfileId = z.infer<typeof LocalModelProfileIdSchema>;
 /** Profiles that may be selected for normal Plan/Act execution. */
 export const ExecutionModelProfileIdSchema = z.enum(["default", "p1"]);
 export type ExecutionModelProfileId = z.infer<
 	typeof ExecutionModelProfileIdSchema
 >;
-export const COMPACTION_MODEL_PROFILE_ID = "p2" as const;
+/**
+ * Removed "Compaction (Non-Thinking)" inference profile id. Compaction is not a
+ * profile: its settings belong to the selected execution profile. Stored files
+ * may still contain this slot/selection and are migrated on read.
+ */
+export const LEGACY_COMPACTION_PROFILE_ID = "p2" as const;
+export type StoredLocalModelProfileId =
+	| LocalModelProfileId
+	| typeof LEGACY_COMPACTION_PROFILE_ID;
+export const StoredLocalModelProfileIdSchema = z.enum(["default", "p1", "p2"]);
 
 /** Map a persisted/legacy slot id to an executable profile. */
 export function resolveExecutionModelProfile(
-	profileId: LocalModelProfileId | undefined,
+	profileId: StoredLocalModelProfileId | undefined,
 ): ExecutionModelProfileId {
 	return profileId === "p1" ? "p1" : "default";
 }
 export const LOCAL_MODEL_PROFILE_LABELS: Record<LocalModelProfileId, string> = {
 	default: "Default",
 	p1: "Profile 1",
-	p2: "Compaction (Non-Thinking)",
 };
 export const LOCAL_MODEL_PROFILE_SHORT_LABELS: Record<
 	LocalModelProfileId,
@@ -57,7 +67,6 @@ export const LOCAL_MODEL_PROFILE_SHORT_LABELS: Record<
 > = {
 	default: "D",
 	p1: "P1",
-	p2: "C",
 };
 
 export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
@@ -93,6 +102,7 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"compaction.chunkSizeTokens",
 	"compaction.notesToMerge",
 	"compaction.thinkingOffFormat",
+	"compaction.maxOutputTokens",
 ] as const;
 export type LocalInferenceOverrideField =
 	(typeof LOCAL_INFERENCE_OVERRIDE_FIELDS)[number];
@@ -100,17 +110,17 @@ export type LocalInferenceOverrideField =
 /** Model controls only. Connection credentials belong to the provider. */
 export const LocalInferenceSettingsSchema = z
 	.object({
-		/** Runtime profile identity; storage assigns it from the selected slot. */
-		profileId: LocalModelProfileIdSchema.optional(),
+		/** Legacy profile identity tolerated on read and stripped by normalization. */
+		profileId: StoredLocalModelProfileIdSchema.optional(),
 		/** Explicit user edits; absent only on profiles saved before provenance tracking. */
 		userOverrides: z
 			.array(z.enum(LOCAL_INFERENCE_OVERRIDE_FIELDS))
-			.max(32)
+			.max(LOCAL_INFERENCE_OVERRIDE_FIELDS.length)
 			.optional(),
 		/** Inactive overrides keep their saved values for later re-enabling. */
 		disabledOverrides: z
 			.array(z.enum(LOCAL_INFERENCE_OVERRIDE_FIELDS))
-			.max(32)
+			.max(LOCAL_INFERENCE_OVERRIDE_FIELDS.length)
 			.optional(),
 		serverDefaults: z
 			.object({
@@ -170,9 +180,17 @@ export const LocalInferenceSettingsSchema = z
 		thinkingBudgetTokens: z.number().int().nonnegative().optional(),
 		/** Capability declaration, not a health probe or an outage fallback switch. */
 		inputTokenCounting: z.boolean().optional(),
+		/**
+		 * Runtime-only projection set on compaction summary requests: the request
+		 * sends exactly one thinking-off wire shape selected by compaction.thinkingOffFormat.
+		 * Never persisted; ignored by normal inference.
+		 */
+		compactionSummary: z.boolean().optional(),
 		compaction: z
 			.object({
 				bufferTokens: z.number().int().nonnegative().optional(),
+				/** Explicit cap on a single compacted summary (legacy compaction (p2) output cap). */
+				maxOutputTokens: z.number().int().positive().optional(),
 				targetTokens: z.number().int().positive().optional(),
 				rawHistoryTokens: z.number().int().nonnegative().optional(),
 				summaryTokens: z.number().int().positive().optional(),
@@ -197,27 +215,33 @@ export type LocalInferenceSettings = z.infer<
 	typeof LocalInferenceSettingsSchema
 >;
 
-/** Compaction is automatic only; its reasoning policy is fixed and non-thinking. */
+/** Strip stored profile identity; Compaction is not an inference profile. */
 export function applyLocalModelProfile(
 	settings: LocalInferenceSettings,
-	profileId: LocalModelProfileId,
+	_profileId?: StoredLocalModelProfileId,
 ): LocalInferenceSettings {
-	if (profileId !== COMPACTION_MODEL_PROFILE_ID) {
-		const { profileId: _previousProfileId, ...rest } = settings;
-		return rest;
-	}
+	const { profileId: _previousProfileId, ...rest } = settings;
+	return rest;
+}
+
+/**
+ * Project a profile's model settings onto a compaction summary request. The
+ * summary runs with the selected profile's model settings but always sends the
+ * fixed thinking-off wire shape chosen by the profile's compaction settings.
+ */
+export function applyCompactionSummaryProjection(
+	settings: LocalInferenceSettings,
+	providerOrEngine?: string,
+): LocalInferenceSettings {
+	const descriptor = resolveEngineDescriptor(providerOrEngine);
+	const thinkingOff = resolveThinkingOffFormat(descriptor, settings.compaction);
 	return {
 		...settings,
-		profileId,
+		compactionSummary: true,
 		thinking: false,
 		reasoningEffort: "none",
 		thinkingBudgetTokens: 0,
-		disabledOverrides: settings.disabledOverrides?.filter(
-			(field) =>
-				!["thinking", "reasoningEffort", "thinkingBudgetTokens"].includes(
-					field,
-				),
-		),
+		...(thinkingOff.selectable ? { reasoningFormat: thinkingOff.format } : {}),
 	};
 }
 /** Frozen canonical local-first provider IDs (D2). */
@@ -373,7 +397,5 @@ export function resolveLocalInferenceSettings(
 		settings.serverDefaults?.maxOutputTokens ??
 		resolveDefaultLocalOutputTokens(out.contextWindow) ??
 		DEFAULT_LOCAL_OUTPUT_TOKENS;
-	return out.profileId === COMPACTION_MODEL_PROFILE_ID
-		? applyLocalModelProfile(out, COMPACTION_MODEL_PROFILE_ID)
-		: out;
+	return out;
 }

@@ -1,4 +1,4 @@
-import type { AgentModelRequest } from "@cline/shared";
+import { applyCompactionSummaryProjection, type AgentModelRequest } from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGateway } from "./gateway";
 
@@ -111,7 +111,7 @@ function fixture(
 		count?: unknown;
 		status?: number;
 		apiKey?: string;
-		profileId?: "p2";
+		compactionSummary?: true;
 	} = {},
 ) {
 	const calls: {
@@ -150,10 +150,9 @@ function fixture(
 				apiKey: options.apiKey,
 				baseUrl,
 				options: {
-					localInference: {
-						...settings,
-						...(options.profileId ? { profileId: options.profileId } : {}),
-					},
+					localInference: options.compactionSummary
+						? applyCompactionSummaryProjection(settings, "qengine")
+						: settings,
 				},
 				models: [
 					{
@@ -229,7 +228,7 @@ describe("QEngine native count adapter", () => {
 	it("preserves proxy authentication and non-thinking compaction controls", async () => {
 		const { model, calls } = fixture({
 			apiKey: "fixture-proxy-key",
-			profileId: "p2",
+			compactionSummary: true,
 		});
 		await model.countInputTokens!(request);
 		expect(calls[0].body).toMatchObject({

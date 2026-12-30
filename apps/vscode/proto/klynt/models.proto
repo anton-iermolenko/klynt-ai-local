@@ -225,7 +225,10 @@ message ProviderConfigResponse {
   optional string local_inference_model_id = 16;
   optional string local_inference_scope = 17;
   optional string local_inference_profile = 18;
-  optional string local_inference_compaction_json = 19;
+  // 19 was local_inference_compaction_json (removed: compaction settings live on
+  // the selected execution profile's local_inference_json).
+  reserved 19;
+  reserved "local_inference_compaction_json";
   optional bool local_inference_p2_migration_notice = 20;
   // Per-provider request timeout in milliseconds. Absent when unset.
   optional int64 timeout_ms = 21;

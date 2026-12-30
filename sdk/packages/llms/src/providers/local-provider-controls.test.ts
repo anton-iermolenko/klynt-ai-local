@@ -1,4 +1,4 @@
-import { applyLocalModelProfile } from "@cline/shared";
+import { applyCompactionSummaryProjection } from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
 	countLocalInferenceRequest,
@@ -46,9 +46,9 @@ describe("local provider controls", () => {
 		const result = normalizeLocalInferenceRequest(
 			body,
 			"ninfer",
-			applyLocalModelProfile(
+			applyCompactionSummaryProjection(
 				{ ...settings, thinking: true, thinkingBudgetTokens: 3000 },
-				"p2",
+				"ninfer",
 			),
 		);
 		expect(result.thinking).toEqual({ type: "disabled" });
@@ -167,11 +167,12 @@ describe("local provider controls", () => {
 			reasoningFormat: "reasoning-max-tokens" as const,
 			thinking: true,
 			thinkingBudgetTokens: 2048,
+			compaction: { thinkingOffFormat: "reasoning-max-tokens" as const },
 		};
 		const compacted = normalizeLocalInferenceRequest(
 			body,
 			"openai-compatible",
-			applyLocalModelProfile(configured, "p2"),
+			applyCompactionSummaryProjection(configured, "openai-compatible"),
 		);
 		expect(compacted.reasoning).toEqual({ enabled: false });
 		expect(compacted).not.toHaveProperty("reasoning_effort");
@@ -241,7 +242,7 @@ describe("local provider controls", () => {
 		const compact = normalizeLocalInferenceRequest(
 			request,
 			"anthropic-compatible",
-			applyLocalModelProfile(configured, "p2"),
+			applyCompactionSummaryProjection(configured, "anthropic-compatible"),
 		);
 		expect(compact.thinking).toEqual({ type: "disabled" });
 		expect(compact.output_config).not.toHaveProperty("effort");

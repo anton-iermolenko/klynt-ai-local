@@ -70,34 +70,15 @@ export function resolveCompactionDefaults(contextWindow: number) {
  */
 export function resolveExplicitCompactionMaxOutputTokens(
 	settings:
-		| Pick<
-				LocalInferenceSettings,
-				| "contextWindow"
-				| "maxOutputTokens"
-				| "serverDefaults"
-				| "userOverrides"
-				| "disabledOverrides"
-		  >
+		| Pick<LocalInferenceSettings, "compaction" | "disabledOverrides">
 		| undefined,
-	activeContextWindow?: number,
 ): number | undefined {
 	if (!settings) return undefined;
-	const value = settings.maxOutputTokens;
+	const value = settings.compaction?.maxOutputTokens;
 	if (!Number.isSafeInteger(value) || (value as number) <= 0) return undefined;
-	if ((settings.disabledOverrides ?? []).includes("maxOutputTokens"))
+	if ((settings.disabledOverrides ?? []).includes("compaction.maxOutputTokens"))
 		return undefined;
-	if (settings.userOverrides !== undefined) {
-		return settings.userOverrides.includes("maxOutputTokens")
-			? value
-			: undefined;
-	}
-	const inheritedDefault =
-		settings.serverDefaults?.maxOutputTokens ??
-		resolveDefaultLocalOutputTokens(
-			activeContextWindow ?? settings.contextWindow,
-		) ??
-		DEFAULT_LOCAL_OUTPUT_TOKENS;
-	return value === inheritedDefault ? undefined : value;
+	return value;
 }
 
 /** Thinking is included in normal output, so reserve it only once. */
@@ -115,6 +96,41 @@ export function resolveLocalInferenceInputTokens(input: {
 	if (available < 1)
 		throw new Error("Output allowance leaves no usable input capacity");
 	return Math.min(input.maxInputTokens ?? Infinity, available);
+}
+
+/**
+ * Model capability limits from a profile's inference settings. Compaction
+ * settings are never consulted, so compaction budgets cannot affect normal
+ * inference, model info or context-window indicators.
+ */
+export function resolveLocalModelLimits(
+	raw: LocalInferenceSettings,
+	options: { contextWindow?: number; maxOutputTokens?: number } = {},
+): { contextWindow: number; maxOutputTokens: number; inputTokens: number } {
+	const settings = resolveLocalInferenceSettings(raw);
+	const configuredContext = settings.contextWindow;
+	if (!configuredContext)
+		throw new Error(
+			"Maximum context size is required: discover it from the server or enter it manually.",
+		);
+	if (!Number.isSafeInteger(configuredContext) || configuredContext <= 0)
+		throw new Error("Maximum context size must be a positive whole number.");
+	const contextWindow = Math.min(
+		configuredContext,
+		options.contextWindow ?? Infinity,
+	);
+	const maxOutputTokens =
+		options.maxOutputTokens ??
+		settings.maxOutputTokens ??
+		DEFAULT_LOCAL_OUTPUT_TOKENS;
+	if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens <= 0)
+		throw new Error("Normal output must be a positive whole number.");
+	const inputTokens = resolveLocalInferenceInputTokens({
+		contextWindow,
+		maxOutputTokens,
+		nativeCounting: usesNativeTokenBudget(settings),
+	})!;
+	return { contextWindow, maxOutputTokens, inputTokens };
 }
 
 export function resolveLocalModelBudget(

@@ -1,15 +1,14 @@
 import type { ToolResultContent } from "@cline/llms";
 import {
+	applyCompactionSummaryProjection,
 	CHARS_PER_TOKEN,
 	createImageAwareReplacer,
 	ESTIMATED_TOKENS_PER_IMAGE,
 	estimateTokens,
 	type MessageWithMetadata,
 	resolveEffectiveMaxInputTokens,
-	resolveEngineDescriptor,
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
-	resolveThinkingOffFormat,
 	usesNativeTokenBudget,
 } from "@cline/shared";
 import {
@@ -1149,16 +1148,12 @@ export function resolveSummarizerConfig(options: {
 	const withSummarizerDefaults = (config: ProviderConfig): ProviderConfig => {
 		const requestedSummaryTokens =
 			options.summaryTokens ?? resolveSummaryMaxOutputTokens(config);
-		const explicitCompactionCap =
-			config.localInference?.profileId === "p2"
-				? resolveExplicitCompactionMaxOutputTokens(
-						config.localInference,
-						config.localInference.contextWindow,
-					)
-				: undefined;
-		// The compaction profile's Max Output tokens defaults to the
-		// summarized-history budget (not the execution profile's normal output).
-		// An explicit override replaces the default summarizer generation allowance.
+		// Max compacted note size defaults to the summarized-history budget, never
+		// the profile's normal output allowance; an explicit compaction override
+		// replaces the default summarizer generation allowance.
+		const explicitCompactionCap = resolveExplicitCompactionMaxOutputTokens(
+			config.localInference,
+		);
 		const maxOutputTokens = explicitCompactionCap ?? requestedSummaryTokens;
 		const summaryInputTokens = config.localInference
 			? resolveLocalInferenceInputTokens({
@@ -1167,10 +1162,10 @@ export function resolveSummarizerConfig(options: {
 					nativeCounting: usesNativeTokenBudget(config.localInference),
 				})
 			: undefined;
-		const thinkingOff = config.localInference
-			? resolveThinkingOffFormat(
-					resolveEngineDescriptor(config.providerId),
-					config.localInference.compaction,
+		const projectedLocal = config.localInference
+			? applyCompactionSummaryProjection(
+					config.localInference,
+					config.providerId,
 				)
 			: undefined;
 		return {
@@ -1200,29 +1195,21 @@ export function resolveSummarizerConfig(options: {
 					}
 				: {}),
 			thinking: false,
-			...(config.localInference
+			...(projectedLocal
 				? {
 						localInference: {
-							...config.localInference,
+							...projectedLocal,
 							maxOutputTokens,
-							...(thinkingOff?.selectable
-								? { reasoningFormat: thinkingOff.format }
-								: {}),
-							// The summary is a standalone request. Its output allowance
-							// must not revalidate normal-turn compaction targets against
-							// a different output reservation; retain only counting policy.
-							compaction: config.localInference.compaction
-								? {
-										bufferTokens: config.localInference.compaction.bufferTokens,
-									}
+							// The summary is a standalone request. Retain only the
+							// counting margin; other compaction settings stay out of
+							// the request projection.
+							compaction: projectedLocal.compaction?.bufferTokens !== undefined
+								? { bufferTokens: projectedLocal.compaction.bufferTokens }
 								: undefined,
 							disabledOverrides:
-								config.localInference.disabledOverrides?.filter(
+								projectedLocal.disabledOverrides?.filter(
 									(field) => field !== "maxOutputTokens",
 								),
-							thinking: false,
-							thinkingBudgetTokens: 0,
-							reasoningEffort: "none",
 						},
 					}
 				: {}),

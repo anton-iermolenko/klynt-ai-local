@@ -21,6 +21,7 @@ import {
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
+	resolveLocalModelLimits,
 } from "./local-model-budget";
 
 describe("percentage local compaction budgets", () => {
@@ -540,40 +541,61 @@ describe("Option B target field and summarized history budget", () => {
 	it("resolves an explicit compaction max output cap only when overridden", () => {
 		expect(
 			resolveExplicitCompactionMaxOutputTokens({
-				contextWindow: 300_000,
-				maxOutputTokens: 15_000,
-				userOverrides: ["maxOutputTokens"],
+				compaction: { maxOutputTokens: 15_000 },
 			}),
 		).toBe(15_000);
 		expect(
 			resolveExplicitCompactionMaxOutputTokens({
-				contextWindow: 300_000,
-				maxOutputTokens: 15_000,
-				userOverrides: ["temperature"],
+				compaction: { maxOutputTokens: 15_000, bufferTokens: 128 },
+			}),
+		).toBe(15_000);
+		expect(
+			resolveExplicitCompactionMaxOutputTokens({
+				compaction: { maxOutputTokens: 15_000 },
+				disabledOverrides: ["compaction.maxOutputTokens"],
 			}),
 		).toBeUndefined();
 		expect(
 			resolveExplicitCompactionMaxOutputTokens({
-				contextWindow: 300_000,
-				maxOutputTokens: 15_000,
-				userOverrides: ["maxOutputTokens"],
-				disabledOverrides: ["maxOutputTokens"],
+				compaction: { bufferTokens: 512 },
 			}),
 		).toBeUndefined();
 		expect(
 			resolveExplicitCompactionMaxOutputTokens({
-				contextWindow: 300_000,
-				maxOutputTokens: 15_000,
-				serverDefaults: { contextWindow: 300_000, maxOutputTokens: 15_000 },
+				compaction: { maxOutputTokens: 0 },
 			}),
 		).toBeUndefined();
-		expect(
-			resolveExplicitCompactionMaxOutputTokens({
-				contextWindow: 300_000,
-				maxOutputTokens: 9_000,
-				serverDefaults: { contextWindow: 300_000, maxOutputTokens: 15_000 },
-			}),
-		).toBe(9_000);
 		expect(resolveExplicitCompactionMaxOutputTokens(undefined)).toBeUndefined();
+	});
+
+	it("keeps compaction settings out of normal model limits", () => {
+		const plain = resolveLocalModelLimits({
+			contextWindow: 200_000,
+			maxOutputTokens: 10_000,
+		});
+		const withCompaction = resolveLocalModelLimits({
+			contextWindow: 200_000,
+			maxOutputTokens: 10_000,
+			compaction: {
+				bufferTokens: 4096,
+				maxOutputTokens: 2_000,
+				rawHistoryTokens: 50_000,
+				summaryTokens: 2_000,
+				chunkSizeTokens: 8_000,
+			},
+		});
+		expect(withCompaction).toEqual(plain);
+		expect(plain).toEqual({
+			contextWindow: 200_000,
+			maxOutputTokens: 10_000,
+			inputTokens: 189_999,
+		});
+		const noCounting = resolveLocalModelLimits({
+			contextWindow: 200_000,
+			maxOutputTokens: 10_000,
+			inputTokenCounting: false,
+			compaction: { bufferTokens: 4096 },
+		});
+		expect(noCounting.inputTokens).toBe(190_000);
 	});
 });

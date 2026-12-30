@@ -11,7 +11,7 @@ import {
 	resolveEngineDescriptor,
 	resolveLocalInferenceInputTokens,
 	resolveLocalInferenceSettings,
-	resolveLocalModelBudget,
+	resolveLocalModelLimits,
 } from "@cline/shared";
 import { normalizeAnthropicMessagesRequest } from "./local-messages";
 import { normalizeOllamaRequest } from "./local-ollama";
@@ -36,7 +36,8 @@ export function normalizeLocalInferenceRequest(
 		...settings,
 		inputTokenCounting: hasLocalInferenceTokenCounter(engine, settings),
 	});
-	resolveLocalModelBudget(settings);
+	// Validate only normal model limits; compaction settings never gate inference.
+	resolveLocalModelLimits(settings);
 	const descriptor = resolveEngineDescriptor(engine);
 	if (
 		continueAssistantMessage &&
@@ -125,7 +126,7 @@ export async function countLocalInferenceRequest(
 			`Declared ${descriptor.engine} input counter has no declared route`,
 		);
 	const settings = resolveLocalInferenceSettings(options.settings);
-	resolveLocalModelBudget(settings);
+	resolveLocalModelLimits(settings);
 	const countBody =
 		tokenCount.adapter === "vllm-tokenize"
 			? Object.fromEntries(

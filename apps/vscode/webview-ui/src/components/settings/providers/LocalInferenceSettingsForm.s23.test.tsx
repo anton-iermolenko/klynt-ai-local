@@ -184,9 +184,8 @@ describe("token counting section", () => {
 	it("persists editable characters per token within 1-16 for Fixed estimate", async () => {
 		const write = vi.fn(async () => undefined)
 		const generic = ProviderConfigResponse.create({
-			...config(),
+			...config({ ...base, tokenCountMode: "estimate" }),
 			providerId: "openai-compatible",
-			localInferenceCompactionJson: JSON.stringify({ ...base, tokenCountMode: "estimate" }),
 		})
 		render(<LocalInferenceSettingsForm config={generic} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))

@@ -1,5 +1,4 @@
 import {
-	COMPACTION_MODEL_PROFILE_ID,
 	type EngineDescriptor,
 	type LocalInferenceSettings,
 	resolveReasoningTransportFormat,
@@ -66,7 +65,7 @@ function normalizeTypedMessagesRequest(
 		);
 	delete out.chat_template_kwargs;
 
-	const locked = settings.profileId === COMPACTION_MODEL_PROFILE_ID;
+	const locked = settings.compactionSummary === true;
 	const effort = settings.reasoningEffort;
 	const enabled = locked
 		? false

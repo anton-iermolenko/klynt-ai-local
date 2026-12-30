@@ -298,9 +298,9 @@ describe("measured summary checkpoints", () => {
 			...options.providerConfig,
 			providerId: "vllm",
 			localInference: {
-				profileId: "p2" as const,
 				contextWindow: 128192,
 				maxOutputTokens: 2400,
+				compaction: { maxOutputTokens: 2400 },
 				temperature: 0.11,
 				topP: 0.72,
 				topK: 9,

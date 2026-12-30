@@ -1,4 +1,4 @@
-import type { AgentModelRequest } from "@cline/shared";
+import { applyCompactionSummaryProjection, type AgentModelRequest } from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGateway } from "./gateway";
 
@@ -112,7 +112,7 @@ function createFixture(
 		count?: unknown;
 		status?: number;
 		apiKey?: string;
-		profileId?: "p2";
+		compactionSummary?: true;
 	} = {},
 ) {
 	const calls: {
@@ -151,10 +151,9 @@ function createFixture(
 				apiKey: options.apiKey,
 				baseUrl,
 				options: {
-					localInference: {
-						...settings,
-						...(options.profileId ? { profileId: options.profileId } : {}),
-					},
+					localInference: options.compactionSummary
+						? applyCompactionSummaryProjection(settings, providerId)
+						: settings,
 				},
 				models: [
 					{
@@ -213,7 +212,7 @@ describe("generic Anthropic-compatible Messages", () => {
 	});
 	it("uses the non-thinking compaction profile on the Messages route", async () => {
 		const { model, calls } = createFixture("anthropic-compatible", {
-			profileId: "p2",
+			compactionSummary: true,
 		});
 		for await (const _event of await model.stream(request)) {
 			/* consume stream */
@@ -284,7 +283,7 @@ describe.each([
 	it("preserves proxy authentication and non-thinking compaction controls", async () => {
 		const { model, calls } = fixture({
 			apiKey: "fixture-proxy-key",
-			profileId: "p2",
+			compactionSummary: true,
 		});
 		await model.countInputTokens!(request);
 		expect(calls[0].body).toMatchObject({

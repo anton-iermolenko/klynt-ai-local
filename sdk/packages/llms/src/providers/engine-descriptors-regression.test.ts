@@ -1,6 +1,5 @@
 import {
-	applyLocalModelProfile,
-	COMPACTION_MODEL_PROFILE_ID,
+	applyCompactionSummaryProjection,
 	ENGINE_DESCRIPTORS,
 	type LocalInferenceSettings,
 } from "@cline/shared";
@@ -28,14 +27,15 @@ describe("engine descriptor regression — frozen 11 providers", () => {
 	it.each(
 		ENGINE_DESCRIPTORS.map((d) => [d.providerId, d] as const),
 	)("%s keeps its frozen inference path, count route and thinking-off wire form", (_providerId, descriptor) => {
-		const compaction = applyLocalModelProfile(
+		const compaction = applyCompactionSummaryProjection(
 			settingsFor(descriptor),
-			COMPACTION_MODEL_PROFILE_ID,
+			descriptor.providerId,
 		);
-		const out = normalizeLocalInferenceRequest(body, descriptor.engine, {
-			...compaction,
-			profileId: COMPACTION_MODEL_PROFILE_ID,
-		});
+		const out = normalizeLocalInferenceRequest(
+			body,
+			descriptor.engine,
+			compaction,
+		);
 		expect(out.model).toBe("local-model");
 		expect(out.messages).toEqual(body.messages);
 		switch (descriptor.thinking.offMode) {

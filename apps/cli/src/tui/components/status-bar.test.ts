@@ -145,8 +145,7 @@ describe("native footer profile", () => {
 	it.each([
 		["default", "D"],
 		["p1", "P1"],
-		["p2", "D"],
-	] as const)("shows the selected execution profile %s beside the exact id (legacy p2 normalizes to Default)", (profile, label) => {
+	] as const)("shows the selected execution profile %s beside the exact id", (profile, label) => {
 		expect(
 			resolveModelDisplayName({
 				providerId: "vllm",

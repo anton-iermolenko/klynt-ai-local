@@ -267,24 +267,29 @@ explicit values remain overrides.
 - Local model profiles can set `localInference.compaction` values
   (`bufferTokens`, `rawHistoryTokens`, `targetTokens`, `summaryTokens`,
   `maxTargetTokens`, `preserveRecentTokens`, `chunkSizeTokens`,
-  `notesToMerge` and `thinkingOffFormat`). VS Code's **Compaction** tab opens
-  the shared `p2` slot without changing the active execution profile. It
-  exposes editable **Raw history budget (messages retained)** (default 30% of
-  `C`), editable **Summarized history budget** (default 7.5% of `C`), legacy
+  `notesToMerge`, `thinkingOffFormat` and `maxOutputTokens`). These settings
+  live on the active execution profile (Default or Profile 1); normal
+  inference ignores them. VS Code's **Compaction** tab edits them on the
+  active profile without changing the selected profile or its model settings.
+  It exposes editable **Raw history budget (messages retained)** (default 30%
+  of `C`), editable **Summarized history budget** (default 7.5% of `C`), legacy
   `targetTokens` conversion on first edit, and the 12-row **Context budget
   breakdown**. A collapsed **Advanced settings** section lists, in order, Raw
-  History Compaction Chunk Size, Max Output tokens (defaulting to the
-  summarized-history budget), Notes to merge (default 3, minimum 2),
-  capability-gated **Token counting** (fixed Native with editable **Counting
-  margin** for native engines; Auto, Fixed estimate chars-per-token or plugin
-  for non-native engines; no probe button), the styled **Compaction retry
-  prompt** row (info tooltip, **Custom prompt** label/switch, **Edit custom
-  prompt** and **Delete custom prompt** buttons; no path/size/date), thinking-off
-  forcing parameters (a **Thinking off format** dropdown for generic compatible
-  endpoints; read-only engine-defined form for known engines), and **Sampling &
-  penalties** last. Engine-defined settings from the descriptor table in
-  [configuration.md](configuration.md#engine-descriptor-contract) are hidden.
-  The CLI edits the same JSON keys directly.
+  History Compaction Chunk Size, Max compacted note size
+  (`compaction.maxOutputTokens`, defaulting to the summarized-history budget),
+  Notes to merge (default 3, minimum 2), capability-gated **Token counting**
+  (fixed Native with editable **Counting margin** for native engines; Auto,
+  Fixed estimate chars-per-token or plugin for non-native engines; no probe
+  button), the styled **Compaction retry prompt** row (info tooltip, **Custom
+  prompt** label/switch, **Edit custom prompt** and **Delete custom prompt**
+  buttons; no path/size/date), and thinking-off forcing parameters (a
+  **Thinking off format** dropdown for generic compatible endpoints;
+  read-only engine-defined form for known engines). Sampling controls stay on
+  the **Model profile** tab. Engine-defined settings from the descriptor table
+  in [configuration.md](configuration.md#engine-descriptor-contract) are
+  hidden. The CLI edits the same JSON keys directly. Legacy files with a
+  separate `p2` Compaction slot are migrated on read into Default and Profile 1
+  and the slot is removed.
 - The task header's context-window display shows current usage and, when
   reported, the auto-compaction threshold. It is a display, not an on/off
   switch.
