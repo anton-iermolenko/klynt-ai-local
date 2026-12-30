@@ -103,6 +103,13 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"compaction.notesToMerge",
 	"compaction.thinkingOffFormat",
 	"compaction.maxOutputTokens",
+	"compaction.samplingTemperature",
+	"compaction.samplingTopP",
+	"compaction.samplingTopK",
+	"compaction.samplingMinP",
+	"compaction.samplingPresencePenalty",
+	"compaction.samplingFrequencyPenalty",
+	"compaction.samplingRepeatPenalty",
 ] as const;
 export type LocalInferenceOverrideField =
 	(typeof LOCAL_INFERENCE_OVERRIDE_FIELDS)[number];
@@ -207,6 +214,20 @@ export const LocalInferenceSettingsSchema = z
 						"none",
 					])
 					.optional(),
+				/**
+				 * Compaction-summary sampling overrides. Compaction always runs
+				 * non-thinking, so a profile may need sampling values that differ
+				 * from its thinking-mode defaults. Absent fields reuse the
+				 * profile's values; the summary-request projection copies stored
+				 * overrides onto the profile fields for that request only.
+				 */
+				samplingTemperature: z.number().min(0).max(2).optional(),
+				samplingTopP: z.number().min(0).max(1).optional(),
+				samplingTopK: z.number().int().nonnegative().optional(),
+				samplingMinP: z.number().min(0).max(1).optional(),
+				samplingPresencePenalty: z.number().min(-2).max(2).optional(),
+				samplingFrequencyPenalty: z.number().min(-2).max(2).optional(),
+				samplingRepeatPenalty: z.number().positive().optional(),
 			})
 			.optional(),
 	})
@@ -225,9 +246,57 @@ export function applyLocalModelProfile(
 }
 
 /**
+ * Compaction-summary sampling overrides: each entry pairs a profile sampling
+ * field with its compaction-stored twin. Compaction always runs non-thinking,
+ * so profiles may need sampling values that differ from their thinking-mode
+ * defaults (e.g. Qwen4 suggests distinct values per mode). The summary-request
+ * projection copies stored overrides onto the profile fields for that request
+ * only; absent overrides reuse the profile values.
+ */
+export const COMPACTION_SAMPLING_FIELDS = [
+	{
+		profileField: "temperature",
+		compactionField: "samplingTemperature",
+		overrideField: "compaction.samplingTemperature",
+	},
+	{
+		profileField: "topP",
+		compactionField: "samplingTopP",
+		overrideField: "compaction.samplingTopP",
+	},
+	{
+		profileField: "topK",
+		compactionField: "samplingTopK",
+		overrideField: "compaction.samplingTopK",
+	},
+	{
+		profileField: "minP",
+		compactionField: "samplingMinP",
+		overrideField: "compaction.samplingMinP",
+	},
+	{
+		profileField: "presencePenalty",
+		compactionField: "samplingPresencePenalty",
+		overrideField: "compaction.samplingPresencePenalty",
+	},
+	{
+		profileField: "frequencyPenalty",
+		compactionField: "samplingFrequencyPenalty",
+		overrideField: "compaction.samplingFrequencyPenalty",
+	},
+	{
+		profileField: "repeatPenalty",
+		compactionField: "samplingRepeatPenalty",
+		overrideField: "compaction.samplingRepeatPenalty",
+	},
+] as const;
+
+/**
  * Project a profile's model settings onto a compaction summary request. The
  * summary runs with the selected profile's model settings but always sends the
  * fixed thinking-off wire shape chosen by the profile's compaction settings.
+ * Stored compaction sampling overrides replace the profile's sampling values
+ * for this request.
  */
 export function applyCompactionSummaryProjection(
 	settings: LocalInferenceSettings,
@@ -235,7 +304,7 @@ export function applyCompactionSummaryProjection(
 ): LocalInferenceSettings {
 	const descriptor = resolveEngineDescriptor(providerOrEngine);
 	const thinkingOff = resolveThinkingOffFormat(descriptor, settings.compaction);
-	return {
+	const projected: LocalInferenceSettings = {
 		...settings,
 		compactionSummary: true,
 		thinking: false,
@@ -243,6 +312,11 @@ export function applyCompactionSummaryProjection(
 		thinkingBudgetTokens: 0,
 		...(thinkingOff.selectable ? { reasoningFormat: thinkingOff.format } : {}),
 	};
+	for (const { profileField, compactionField } of COMPACTION_SAMPLING_FIELDS) {
+		const value = settings.compaction?.[compactionField];
+		if (value !== undefined) projected[profileField] = value;
+	}
+	return projected;
 }
 /** Frozen canonical local-first provider IDs (D2). */
 export const LOCAL_FIRST_PROVIDER_IDS = [

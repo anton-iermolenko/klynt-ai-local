@@ -1,5 +1,5 @@
 import { ProviderConfigResponse } from "@shared/proto/klynt/models"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
 
@@ -920,4 +920,54 @@ it("shows penalties and sampler controls according to each engine capability", (
 	expect(screen.getByLabelText("Presence penalty")).toBeEnabled()
 	expect(screen.getByLabelText("Frequency penalty")).toBeEnabled()
 	expect(screen.getByLabelText("Repeat penalty")).toBeEnabled()
+})
+describe("compaction sampling overrides", () => {
+	it("saves compaction sampling independently of the profile values", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		render(
+			<LocalInferenceSettingsForm
+				config={config("A", { ...defaults, temperature: 0.2, topP: 0.9 })}
+				selectedModelId="A"
+				write={write}
+			/>,
+		)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		const section = screen.getByTestId("compaction-sampling-section")
+		// Unset overrides display the profile's effective values.
+		expect(within(section).getByLabelText("Temperature")).toHaveValue(0.2)
+		const temperature = within(section).getByLabelText("Temperature")
+		fireEvent.change(temperature, { target: { value: "0.7" } })
+		fireEvent.blur(temperature)
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		const written = parse(write.mock.calls[0][0])
+		expect(written.compaction.samplingTemperature).toBe(0.7)
+		expect(written.temperature).toBe(0.2)
+		expect(written.userOverrides).toContain("compaction.samplingTemperature")
+	})
+
+	it("restores the profile value when the override is cleared", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		render(
+			<LocalInferenceSettingsForm
+				config={config("A", {
+					...defaults,
+					temperature: 0.2,
+					compaction: { samplingTemperature: 0.7 },
+				})}
+				selectedModelId="A"
+				write={write}
+			/>,
+		)
+		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
+		const section = screen.getByTestId("compaction-sampling-section")
+		expect(within(section).getByLabelText("Temperature")).toHaveValue(0.7)
+		const temperature = within(section).getByLabelText("Temperature")
+		fireEvent.change(temperature, { target: { value: "" } })
+		fireEvent.blur(temperature)
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		const written = parse(write.mock.calls[0][0])
+		expect(written.disabledOverrides).toContain("compaction.samplingTemperature")
+		// The resolved view falls back to the profile's value.
+		expect(within(section).getByLabelText("Temperature")).toHaveValue(0.2)
+	})
 })

@@ -2,7 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHandler } from "@cline/llms";
-import { resolveLocalModelLimits } from "@cline/shared";
+import {
+	type LocalInferenceSettings,
+	resolveLocalModelLimits,
+} from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import type { CoreCompactionContext } from "../../types/config";
@@ -131,6 +134,64 @@ describe("Compaction summarizer thinking-off projection", () => {
 		});
 		expect(summary.localInference?.reasoningFormat).toBeUndefined();
 		expect(summary.localInference?.thinking).toBe(false);
+	});
+});
+
+describe("Compaction summarizer sampling overrides", () => {
+	const summarizerFixture = (
+		compaction: NonNullable<LocalInferenceSettings["compaction"]>,
+		temperature: number,
+	) => ({
+		providerId: "vllm",
+		modelId: "fixture",
+		baseUrl: "http://fixture/v1",
+		temperature,
+		maxOutputTokens: 8000,
+		localInference: {
+			contextWindow: 100_000,
+			maxOutputTokens: 8000,
+			temperature,
+			topP: 0.9,
+			repeatPenalty: 1.05,
+			compaction,
+		},
+	});
+
+	it("replaces the profile sampling on the summary request", () => {
+		const summary = resolveSummarizerConfig({
+			activeProviderConfig: summarizerFixture(
+				{
+					samplingTemperature: 0.6,
+					samplingTopP: 0.95,
+					samplingRepeatPenalty: 1.1,
+				},
+				0.2,
+			),
+			summaryTokens: 7500,
+		});
+		// Temperature also rides the provider config for the gateway options path.
+		expect(summary.temperature).toBe(0.6);
+		expect(summary.localInference).toMatchObject({
+			temperature: 0.6,
+			topP: 0.95,
+			repeatPenalty: 1.1,
+			compactionSummary: true,
+		});
+		// Stored overrides stay out of the request's compaction sub-object.
+		expect(summary.localInference?.compaction).toBeUndefined();
+	});
+
+	it("keeps the profile sampling when no override is stored", () => {
+		const summary = resolveSummarizerConfig({
+			activeProviderConfig: summarizerFixture({ bufferTokens: 128 }, 0.2),
+			summaryTokens: 7500,
+		});
+		expect(summary.temperature).toBe(0.2);
+		expect(summary.localInference).toMatchObject({
+			temperature: 0.2,
+			topP: 0.9,
+			repeatPenalty: 1.05,
+		});
 	});
 });
 

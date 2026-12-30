@@ -1,5 +1,6 @@
 import {
 	applyLocalModelProfile,
+	COMPACTION_SAMPLING_FIELDS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
@@ -161,6 +162,12 @@ export function LocalInferenceSettingsForm({
 						: fallback,
 				] as const,
 		)
+	// Compaction always runs non-thinking, so its summary requests carry
+	// sampling overrides that may differ from the profile's own values.
+	const compactionSamplingFields = editableSamplingFields.flatMap(([key, label]) => {
+		const field = COMPACTION_SAMPLING_FIELDS.find((entry) => entry.profileField === key)
+		return field ? [{ ...field, label }] : []
+	})
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const selectedProfile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
 	const executionProfile = resolveExecutionModelProfile(selectedProfile)
@@ -1110,6 +1117,27 @@ export function LocalInferenceSettingsForm({
 							{numeric("compaction.summaryTokens", "Summarized history budget", budget?.summaryTokens)}
 						</div>
 						{budget && <ContextBudgetBreakdown budget={budget} />}
+						{compactionSamplingFields.length > 0 && (
+							<section
+								aria-label="Compaction sampling & penalties"
+								data-testid="compaction-sampling-section"
+								style={{ marginTop: 16 }}>
+								<h4>Compaction sampling & penalties</h4>
+								<p style={hint}>
+									Compaction summaries always run non-thinking. Grey fields reuse the profile's sampling values;
+									a normal value overrides them for compaction requests only.
+								</p>
+								<div style={grid}>
+									{compactionSamplingFields.map((field) =>
+										numeric(
+											field.overrideField,
+											field.label,
+											effective.compaction?.[field.compactionField] ?? effective[field.profileField],
+										),
+									)}
+								</div>
+							</section>
+						)}
 						<details style={{ marginTop: 16 }}>
 							<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
 							<div style={{ marginTop: 12 }}>

@@ -1171,6 +1171,13 @@ export function resolveSummarizerConfig(options: {
 		return {
 			...config,
 			maxOutputTokens,
+			// A compaction sampling override replaces the profile temperature for
+			// this request; the other sampling fields ride along inside the
+			// projected localInference settings. Without an override the provider
+			// config keeps its own value untouched.
+			...(projectedLocal?.compaction?.samplingTemperature !== undefined
+				? { temperature: projectedLocal.temperature }
+				: {}),
 			// Native entries carry the configured normal-output cap; project an independent cap for this summary request only.
 			...(config.localInference && options.summaryTokens !== undefined
 				? {
@@ -1203,13 +1210,13 @@ export function resolveSummarizerConfig(options: {
 							// The summary is a standalone request. Retain only the
 							// counting margin; other compaction settings stay out of
 							// the request projection.
-							compaction: projectedLocal.compaction?.bufferTokens !== undefined
-								? { bufferTokens: projectedLocal.compaction.bufferTokens }
-								: undefined,
-							disabledOverrides:
-								projectedLocal.disabledOverrides?.filter(
-									(field) => field !== "maxOutputTokens",
-								),
+							compaction:
+								projectedLocal.compaction?.bufferTokens !== undefined
+									? { bufferTokens: projectedLocal.compaction.bufferTokens }
+									: undefined,
+							disabledOverrides: projectedLocal.disabledOverrides?.filter(
+								(field) => field !== "maxOutputTokens",
+							),
 						},
 					}
 				: {}),

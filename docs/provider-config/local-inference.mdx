@@ -60,8 +60,9 @@ thinking)**, **Raw history budget (messages retained)**, and **Summarized histor
 All numeric controls are editable directly. Server/calculated defaults are grey
 italic; editing a value creates an override in normal text. Clearing a value
 returns to its default. Clearing a budget keeps its previous number inactive in
-storage for recoverability, including across model switches. Sampling, penalties,
-normal-turn thinking and **Counting margin** are under **Advanced settings**.
+storage for recoverability, including across model switches. Sampling, penalties and
+normal-turn thinking are under **Advanced settings**; **Counting margin** lives in the
+**Token counting** collapsible below the model picker.
 
 Each local provider/server/model has **Default** and **Profile 1** model profiles.
 Compaction is not a separate profile: its budgets, thinking-off format and compacted
@@ -69,9 +70,9 @@ note output cap live inside the selected profile's `localInference.compaction`
 settings, and normal inference ignores them. The **Compaction** tab edits those
 settings on the active profile without changing the selected profile. When
 compaction runs, Klynt projects the active profile's configuration into a
-non-thinking summary request with the engine-selected thinking-off form and counting
-margin; the profile's own context window, normal output, thinking and sampling
-settings for chat remain unchanged. First use of Profile 1 copies Default
+non-thinking summary request with the engine-selected thinking-off form, counting
+margin and any saved sampling overrides; the profile's own context window, normal
+output, thinking and sampling settings for chat remain unchanged. First use of Profile 1 copies Default
 independently; later edits save to the selected profile's slot. Legacy files with
 a separate `p2` Compaction slot are migrated on read: its compaction settings move
 into Default and Profile 1 without overwriting their model settings, and `p2` is

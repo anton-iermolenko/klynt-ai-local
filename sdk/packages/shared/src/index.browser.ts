@@ -160,6 +160,7 @@ export * from "./llms/gateway";
 export {
 	applyCompactionSummaryProjection,
 	applyLocalModelProfile,
+	COMPACTION_SAMPLING_FIELDS,
 	DEFAULT_LOCAL_OUTPUT_RATIO,
 	DEFAULT_THINKING_BUDGET_RATIO,
 	type ExecutionModelProfileId,
