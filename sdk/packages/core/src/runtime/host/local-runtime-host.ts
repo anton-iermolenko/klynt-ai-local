@@ -1845,7 +1845,11 @@ export class LocalRuntimeHost implements RuntimeHost {
 				resource,
 			);
 		}).catch((error: unknown) => {
-			this.defaultLogger?.error?.("Failed to persist history access counts", {
+			// Prefer the session logger: the VS Code surface creates ClineCore
+			// without a host-level logger, so defaultLogger is undefined there
+			// and write failures would otherwise be swallowed silently.
+			const logger = session.config.logger ?? this.defaultLogger;
+			logger?.error?.("Failed to persist history access counts", {
 				sessionId: session.sessionId,
 				resource,
 				error,

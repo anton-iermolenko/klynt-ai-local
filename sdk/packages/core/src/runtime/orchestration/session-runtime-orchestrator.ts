@@ -345,6 +345,8 @@ export class SessionRuntime {
 	): void {
 		this.historyResourceAccessListener = listener;
 	}
+	/** Guards the warn-once drop log for a missing access listener. */
+	private historyAccessListenerWarned = false;
 	private cacheableToolNames = new Set<string>();
 	private readonly maxCachedResultChars: number;
 	private pendingTerminalError:
@@ -1018,8 +1020,26 @@ export class SessionRuntime {
 				toolResultCache: this.toolResultCache,
 				readCanonicalHistory: () => this.conversation.getMessages(),
 				readCompactedFileActivity: () => this.compactedFileActivity,
-				onHistoryResourceAccess: (resource: HistoryResourceKey) =>
-					this.historyResourceAccessListener?.(resource),
+				onHistoryResourceAccess: (resource: HistoryResourceKey) => {
+					if (!this.historyResourceAccessListener) {
+						// The host registers the listener right after agent
+						// creation; a read arriving without one would drop the
+						// count silently. Warn once so the gap stays visible.
+						if (!this.historyAccessListenerWarned) {
+							this.historyAccessListenerWarned = true;
+							this.logger?.log?.(
+								"History resource access was dropped: the runtime has no access listener",
+								{
+									severity: "warn",
+									sessionId: this.config.sessionId,
+									resource,
+								},
+							);
+						}
+						return;
+					}
+					this.historyResourceAccessListener(resource);
+				},
 			},
 			hooks: this.createRuntimeHooks(),
 			prepareTurn: this.createRuntimePrepareTurn(modelInfo, tools),

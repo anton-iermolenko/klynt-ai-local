@@ -118,9 +118,9 @@ export class VscodeSessionHost implements SdkSessionHost {
 				localRuntime: {
 					...(inputWithConfig.localRuntime ?? {}),
 					hooks: config.hooks,
-					configExtensions: (
-						inputWithConfig.localRuntime?.configExtensions ?? RUNTIME_CONFIG_EXTENSION_KINDS
-					).filter((kind) => kind !== "hooks"),
+					configExtensions: (inputWithConfig.localRuntime?.configExtensions ?? RUNTIME_CONFIG_EXTENSION_KINDS).filter(
+						(kind) => kind !== "hooks",
+					),
 				},
 				config,
 			}
@@ -128,6 +128,21 @@ export class VscodeSessionHost implements SdkSessionHost {
 
 		const inner = await ClineCore.create({
 			backendMode: "local",
+			// Surface host-level diagnostics (e.g. manifest write failures) in
+			// the extension's output channel. Without this the host's
+			// default logger is undefined on this surface and SDK error paths
+			// fail silently.
+			logger: {
+				debug: (message: string, metadata?: Record<string, unknown>) => {
+					Logger.debug(message, metadata)
+				},
+				log: (message: string, metadata?: Record<string, unknown>) => {
+					Logger.log(message, metadata)
+				},
+				error: (message: string, metadata?: Record<string, unknown>) => {
+					Logger.error(message, metadata)
+				},
+			},
 			capabilities: {
 				requestToolApproval: options.requestToolApproval as
 					| ((request: ToolApprovalRequest) => Promise<ToolApprovalResult>)
@@ -135,7 +150,6 @@ export class VscodeSessionHost implements SdkSessionHost {
 				toolExecutors: Object.keys(toolExecutors).length > 0 ? toolExecutors : undefined,
 			},
 			toolPolicies: options.toolPolicies,
-
 		})
 
 		Logger.log("[VscodeSessionHost] Initialized with ClineCore + VSCode extra tools")

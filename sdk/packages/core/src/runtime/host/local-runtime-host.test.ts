@@ -449,6 +449,173 @@ describe("LocalRuntimeHost", () => {
 		}
 	});
 
+	it("warns when a history access arrives before the session has artifacts", async () => {
+		const runtimeBuilder = {
+			build: vi.fn().mockReturnValue({
+				tools: [],
+				shutdown: vi.fn().mockResolvedValue(undefined),
+			}),
+		};
+		let listener: ((resource: string) => void) | undefined;
+		const agent = {
+			run: vi.fn().mockResolvedValue(createResult()),
+			continue: vi.fn().mockResolvedValue(createResult()),
+			getMessages: vi.fn().mockReturnValue([]),
+			getAgentId: vi.fn().mockReturnValue("agent-lazy"),
+			getConversationId: vi.fn().mockReturnValue("conv-lazy"),
+			abort: vi.fn(),
+			subscribeEvents: vi.fn().mockReturnValue(() => {}),
+			canStartRun: vi.fn().mockReturnValue(true),
+			shutdown: vi.fn().mockResolvedValue(undefined),
+			setHistoryResourceAccessListener: vi.fn(
+				(next: (resource: string) => void) => {
+					listener = next;
+				},
+			),
+		};
+		const manager = new RuntimeHostUnderTest({
+			distinctId,
+			sessionService: new FileSessionService(
+				join(isolatedHomeDir, "sessions-access-lazy-warn"),
+			),
+			runtimeBuilder: runtimeBuilder as never,
+			createAgent: () => agent as never,
+		});
+		try {
+			const loggedMessages: string[] = [];
+			await manager.startSession({
+				config: {
+					providerId: "mock-provider",
+					modelId: "mock-model",
+					systemPrompt: "You are a test agent",
+					enableTools: false,
+					enableSpawnAgent: false,
+					enableAgentTeams: false,
+				},
+				// ClineCore normalization delivers the session logger through
+				// localRuntime; mirror that production shape here.
+				localRuntime: {
+					logger: {
+						debug: vi.fn(),
+						log: (message: string) => {
+							loggedMessages.push(message);
+						},
+						error: vi.fn(),
+					},
+				},
+				// No initial messages: brand-new empty sessions stay lazy, so
+				// an access arriving before the first turn has no manifest
+				// handle. The drop must be visible, not silent.
+			});
+			expect(typeof listener).toBe("function");
+			listener?.("user-inputs");
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(
+				loggedMessages.some((message) =>
+					message.includes("no artifacts handle"),
+				),
+			).toBe(true);
+		} finally {
+			await manager.dispose();
+		}
+	});
+
+	it("routes manifest write failures to the session logger", async () => {
+		const runtimeBuilder = {
+			build: vi.fn().mockReturnValue({
+				tools: [],
+				shutdown: vi.fn().mockResolvedValue(undefined),
+			}),
+		};
+		let listener: ((resource: string) => void) | undefined;
+		const agent = {
+			run: vi.fn().mockResolvedValue(createResult()),
+			continue: vi.fn().mockResolvedValue(createResult()),
+			getMessages: vi.fn().mockReturnValue([]),
+			getAgentId: vi.fn().mockReturnValue("agent-write-fail"),
+			getConversationId: vi.fn().mockReturnValue("conv-write-fail"),
+			abort: vi.fn(),
+			subscribeEvents: vi.fn().mockReturnValue(() => {}),
+			canStartRun: vi.fn().mockReturnValue(true),
+			shutdown: vi.fn().mockResolvedValue(undefined),
+			setHistoryResourceAccessListener: vi.fn(
+				(next: (resource: string) => void) => {
+					listener = next;
+				},
+			),
+		};
+		const baseService = new FileSessionService(
+			join(isolatedHomeDir, "sessions-access-write-fail"),
+		);
+		// Fail only the post-start writes so startSession can seed normally.
+		let failWrites = false;
+		const sessionService = new Proxy(baseService, {
+			get(target, prop) {
+				if (prop === "writeSessionManifest" && failWrites) {
+					return () => {
+						throw new Error("simulated manifest write failure");
+					};
+				}
+				const value = Reflect.get(target, prop);
+				return typeof value === "function" ? value.bind(target) : value;
+			},
+		});
+		const manager = new RuntimeHostUnderTest({
+			distinctId,
+			sessionService: sessionService as never,
+			runtimeBuilder: runtimeBuilder as never,
+			createAgent: () => agent as never,
+		});
+		let chatWorkspace = "";
+		try {
+			const loggedErrors: string[] = [];
+			const result = await manager.startSession({
+				config: {
+					providerId: "mock-provider",
+					modelId: "mock-model",
+					systemPrompt: "You are a test agent",
+					enableTools: false,
+					enableSpawnAgent: false,
+					enableAgentTeams: false,
+				},
+				// ClineCore normalization delivers the session logger through
+				// localRuntime; mirror that production shape here.
+				localRuntime: {
+					logger: {
+						debug: vi.fn(),
+						log: vi.fn(),
+						error: (message: string) => {
+							loggedErrors.push(message);
+						},
+					},
+				},
+				initialMessages: [{ role: "user", content: "seed for persistence" }],
+			});
+			chatWorkspace = result.manifest.cwd;
+			expect(typeof listener).toBe("function");
+			failWrites = true;
+			listener?.("evidence");
+			for (
+				let attempt = 0;
+				attempt < 100 && loggedErrors.length === 0;
+				attempt++
+			) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+			expect(
+				loggedErrors.some((message) =>
+					message.includes("Failed to persist history access counts"),
+				),
+			).toBe(true);
+		} finally {
+			failWrites = false;
+			await manager.dispose();
+			if (chatWorkspace) {
+				rmSync(dirname(chatWorkspace), { recursive: true, force: true });
+			}
+		}
+	});
+
 	it("routes MCP Apps requests to the session runtime", async () => {
 		const mcpApps = {
 			resolveTool: vi.fn().mockResolvedValue({
