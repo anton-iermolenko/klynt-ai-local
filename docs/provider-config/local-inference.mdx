@@ -164,6 +164,10 @@ full-chat endpoint. The same request codec handles inference and counting,
 including tools, template settings, reasoning history and image processing.
 A declared counter failure stops the request and includes the server's error
 message when available; it never silently uses estimates.
+Plugin-mode profiles replace this native preflight: the selected counting
+plugin measures the assembled request before it is sent and an over-allowance
+payload fails with the same context-window error; a server-declared counter
+route stays idle in plugin mode.
 When the exact same normalized request is counted twice in a row — typically
 the compaction preflight immediately followed by request-time verification —
 the first measurement is reused instead of paying another round trip. Any

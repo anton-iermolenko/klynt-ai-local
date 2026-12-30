@@ -55,6 +55,26 @@ export function resolveTokenCountMode(
 	return settings?.inputTokenCounting === false ? "estimate" : "auto";
 }
 
+/**
+ * The counting plugin selected for plugin-mode profiles, if any. Shared by
+ * the runtime's model decorator and the provider transport so both agree on
+ * when plugin counting replaces native counting end to end (compaction
+ * measurement, auto-compaction trigger evaluation, and the request-time
+ * pre-flight check).
+ */
+export function resolvePluginTokenCounterId(
+	settings?: Pick<
+		LocalInferenceSettings,
+		"tokenCountMode" | "tokenCounterPlugin"
+	>,
+): string | undefined {
+	if (resolveTokenCountMode(settings) !== "plugin") return undefined;
+	const pluginId = settings?.tokenCounterPlugin;
+	return typeof pluginId === "string" && pluginId.trim().length > 0
+		? pluginId
+		: undefined;
+}
+
 export function resolveTokenEstimateCharsPerToken(
 	settings?: Pick<LocalInferenceSettings, "tokenEstimateCharsPerToken">,
 ): number {

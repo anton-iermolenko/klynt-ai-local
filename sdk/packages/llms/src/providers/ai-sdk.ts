@@ -26,6 +26,7 @@ import {
 	modelSupportsToolCalling,
 	parseJsonStream,
 	resolveEngineDescriptor,
+	resolvePluginTokenCounterId,
 	sanitizeSurrogates,
 	usesImageGenerationOperation,
 	validateAndReserveBase64Media,
@@ -2066,9 +2067,17 @@ function createAiSdkProvider(
 				: undefined;
 			const nativeCounter =
 				native && nativeCountingEnabled(native) ? native : undefined;
+			// Plugin-mode profiles own counting end to end: the runtime's model
+			// decorator measures through the selected plugin and pre-flights the
+			// request, so the transport must not add a second native count via a
+			// server-declared route.
+			const pluginCountingActive =
+				resolvePluginTokenCounterId(nativeSettings) !== undefined;
 			const countEndpoint = nativeCounter
 				? config.baseUrl
-				: context.model.metadata?.inputTokenCountUrl;
+				: pluginCountingActive
+					? undefined
+					: context.model.metadata?.inputTokenCountUrl;
 			if (request.inputTokenCountOnly && typeof countEndpoint !== "string") {
 				yield { type: "finish", reason: "stop" };
 				return;

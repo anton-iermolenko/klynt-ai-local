@@ -21,6 +21,10 @@ import {
 } from "@cline/shared";
 import { applyLocalModelLimits } from "../providers/local-provider-registry";
 import { createAgentModelFromApiHandler } from "./apihandler-agent-model-adapter";
+import {
+	resolvePluginTokenCountConfig,
+	withPluginTokenCounting,
+} from "./plugin-token-count-model";
 import type { ProviderConfig } from "./provider-settings";
 
 function compactOptions(
@@ -296,7 +300,7 @@ export function createAgentModelFromConfig(
 		gateway.registerProvider(registration);
 	}
 
-	return gateway.createAgentModel(
+	const gatewayModel = gateway.createAgentModel(
 		{
 			providerId: normalizedProviderConfig.providerId,
 			modelId: normalizedProviderConfig.modelId,
@@ -306,4 +310,21 @@ export function createAgentModelFromConfig(
 			temperature: normalizedProviderConfig.temperature,
 		},
 	);
+
+	// Plugin-mode profiles measure their own input tokens: compaction
+	// budgeting and the auto-compaction trigger run on the plugin count, and
+	// every request is pre-flighted through the plugin before it reaches the
+	// server. Other modes keep the gateway model as-is.
+	const workspace = normalizedProviderConfig.extensionContext?.workspace;
+	const pluginCountConfig = resolvePluginTokenCountConfig({
+		providerId: normalizedProviderConfig.providerId,
+		modelId: normalizedProviderConfig.modelId,
+		baseUrl: normalizedProviderConfig.baseUrl,
+		localInference: normalizedProviderConfig.localInference,
+		workspacePath: workspace?.rootPath ?? workspace?.cwd,
+		cwd: process.cwd(),
+	});
+	return pluginCountConfig
+		? withPluginTokenCounting(gatewayModel, pluginCountConfig)
+		: gatewayModel;
 }

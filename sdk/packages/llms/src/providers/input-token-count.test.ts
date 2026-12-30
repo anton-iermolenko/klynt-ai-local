@@ -208,3 +208,112 @@ describe("real SDK input token counting", () => {
 		).rejects.toThrow("input counter failed (HTTP 400)");
 	});
 });
+
+describe("plugin-mode counting owns the request path", () => {
+	const pluginSettings = {
+		tokenCountMode: "plugin" as const,
+		tokenCounterPlugin: "deepseek-v41",
+		contextWindow: 81_920,
+		maxOutputTokens: 8_192,
+	};
+	function pluginModeModel(fetch: typeof globalThis.fetch) {
+		return createGateway({
+			providerConfigs: [
+				{
+					providerId: "openai-compatible",
+					baseUrl: "http://localhost/v1",
+					apiKey: "fixture",
+					fetch,
+					options: { localInference: pluginSettings },
+					models: [
+						{
+							id: "local",
+							contextWindow: 81_920,
+							maxInputTokens: 73_728,
+							maxOutputTokens: 8_192,
+							capabilities: ["tools"],
+							// A server-declared native counter must stay idle: the
+							// runtime's plugin decorator owns counting end to end.
+							metadata: {
+								inputTokenCountUrl:
+									"http://localhost/v1/chat/completions/input_tokens",
+							},
+						},
+					],
+				},
+			],
+		}).createAgentModel({
+			providerId: "openai-compatible",
+			modelId: "local",
+		});
+	}
+	const request = {
+		systemPrompt: "System",
+		messages: [
+			{
+				id: "message",
+				createdAt: 0,
+				role: "user" as const,
+				content: [{ type: "text" as const, text: "hello" }],
+			},
+		],
+		tools: [],
+	};
+
+	it("never pays a native count round trip in plugin mode", async () => {
+		const calls: string[] = [];
+		const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const normalized =
+				input instanceof Request ? input : new Request(input, init);
+			calls.push(normalized.url);
+			if (normalized.url.endsWith("/input_tokens"))
+				return Response.json(measurement);
+			const chunks = [
+				{
+					id: "local",
+					object: "chat.completion.chunk",
+					created: 1,
+					model: "local",
+					choices: [
+						{
+							index: 0,
+							delta: { role: "assistant", content: "hello" },
+							finish_reason: null,
+						},
+					],
+				},
+				{
+					id: "local",
+					object: "chat.completion.chunk",
+					created: 1,
+					model: "local",
+					choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+				},
+			];
+			return new Response(
+				chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") +
+					"data: [DONE]\n\n",
+				{ headers: { "Content-Type": "text/event-stream" } },
+			);
+		}) as typeof globalThis.fetch;
+		const model = pluginModeModel(fetch);
+
+		// Count-only requests belong to the plugin decorator above the
+		// transport; the gateway must not call the declared counter route.
+		expect(await model.countInputTokens?.(request)).toBeUndefined();
+		expect(calls).toHaveLength(0);
+
+		// Normal inference streams without a pre-request native count.
+		const events = [];
+		for await (const event of await model.stream({
+			...request,
+			options: { maxTokens: 8_192 },
+		}))
+			events.push(event);
+		expect(calls).toHaveLength(1);
+		expect(calls[0]).toBe("http://localhost/v1/chat/completions");
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: "text-delta", text: "hello" }),
+		);
+	});
+});

@@ -5,6 +5,7 @@ import {
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
 	getTokenCountProbe,
 	recordTokenCountProbe,
+	resolvePluginTokenCounterId,
 	resolveTokenCountMode,
 	resolveTokenEstimateCharsPerToken,
 	shouldUseNativeCountingFromProbe,
@@ -26,6 +27,44 @@ describe("token counting modes", () => {
 			"estimate",
 		);
 		expect(resolveTokenCountMode({})).toBe("auto");
+	});
+
+	it("selects the counting plugin only for plugin mode with a plugin id", () => {
+		expect(
+			resolvePluginTokenCounterId({
+				tokenCountMode: "plugin",
+				tokenCounterPlugin: "deepseek-v41",
+			}),
+		).toBe("deepseek-v41");
+		// Plugin mode without a selection stays unconfigured; the UI requires
+		// a plugin before saving this mode.
+		expect(
+			resolvePluginTokenCounterId({ tokenCountMode: "plugin" }),
+		).toBeUndefined();
+		expect(
+			resolvePluginTokenCounterId({
+				tokenCountMode: "plugin",
+				tokenCounterPlugin: "   ",
+			}),
+		).toBeUndefined();
+		// Other modes never select a plugin, even with one stored.
+		expect(
+			resolvePluginTokenCounterId({
+				tokenCountMode: "native",
+				tokenCounterPlugin: "deepseek-v41",
+			}),
+		).toBeUndefined();
+		expect(
+			resolvePluginTokenCounterId({
+				tokenCountMode: "estimate",
+				tokenCounterPlugin: "deepseek-v41",
+			}),
+		).toBeUndefined();
+		expect(
+			resolvePluginTokenCounterId({ tokenCounterPlugin: "deepseek-v41" }),
+		).toBeUndefined();
+		expect(resolvePluginTokenCounterId({})).toBeUndefined();
+		expect(resolvePluginTokenCounterId(undefined)).toBeUndefined();
 	});
 
 	it("uses native buffers for exact modes and estimate buffers for estimates", () => {

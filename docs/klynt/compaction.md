@@ -77,7 +77,12 @@ a native count-only endpoint (`ninfer-all`, `qengine`, `seppia`, `omlx`, `vllm`,
 default margin, without probing. Generic engines (`openai-compatible`,
 `anthropic-compatible`, `ollama`, `lmstudio`) estimate complete requests
 locally by default (2,048-token default margin) and can optionally use a
-counting plugin. Token counting lives in
+counting plugin. A selected plugin owns counting end to end: the same plugin
+count drives compaction measurement and the early auto-compaction trigger
+evaluation (instead of the estimate-only fallback used when no native counter
+is available) and pre-flights the assembled request before it is sent, so an
+over-allowance payload fails as a context-window error before the server is
+contacted — the same contract as native counting. Token counting lives in
 the **Compaction** tab's **Advanced settings**. If provider usage shows the
 estimator is undercounting, Klynt conservatively scales the budget down for
 subsequent requests.
