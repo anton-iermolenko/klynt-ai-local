@@ -663,6 +663,76 @@ describe("UnifiedSessionPersistenceService", () => {
 		expect(manifest.metadata).toMatchObject({ title: "first user message" });
 	});
 
+	sqliteIt(
+		"merges caller metadata over host-written manifest keys instead of replacing them",
+		async () => {
+			const dbDir = mkdtempSync(join(tmpdir(), "meta-merge-db-"));
+			const sessionsDir = mkdtempSync(join(tmpdir(), "meta-merge-sessions-"));
+			tempDirs.push(dbDir, sessionsDir);
+
+			const store = new SqliteSessionStore({ sessionsDir: dbDir });
+			stores.push(store);
+			const service = new CoreSessionService(store, {
+				sessionArtifactsDir: sessionsDir,
+			});
+			const sessionId = "meta-merge-session";
+			const artifacts = await service.createRootSessionWithArtifacts({
+				sessionId,
+				source: SessionSource.CLI,
+				pid: process.pid,
+				interactive: true,
+				provider: "mock-provider",
+				model: "mock-model",
+				cwd: "/tmp/project",
+				workspaceRoot: "/tmp/project",
+				enableTools: true,
+				enableSpawn: false,
+				enableTeams: false,
+				prompt: "first user message",
+				startedAt: "2026-01-01T00:00:00.000Z",
+			});
+
+			// The host's mutate path persists access counts into the JSON
+			// manifest only (writeSessionManifest never touches the DB row).
+			const seeded = JSON.parse(
+				readFileSync(artifacts.manifestPath, "utf8"),
+			) as { metadata?: Record<string, unknown> };
+			seeded.metadata = {
+				...(seeded.metadata ?? {}),
+				history_access_counts: { "user-inputs": 1 },
+			};
+			writeFileSync(
+				artifacts.manifestPath,
+				`${JSON.stringify(seeded, null, 2)}\n`,
+				"utf8",
+			);
+
+			// An extension-driven usage push supplies metadata without the
+			// host-owned key; it must merge over the manifest, not replace it.
+			const result = await service.updateSession({
+				sessionId,
+				metadata: { tokensIn: 100, tokensOut: 5 },
+			});
+			expect(result).toMatchObject({ updated: true });
+
+			const manifest = JSON.parse(
+				readFileSync(artifacts.manifestPath, "utf8"),
+			) as { metadata?: Record<string, unknown> };
+			expect(manifest.metadata).toMatchObject({
+				tokensIn: 100,
+				tokensOut: 5,
+				history_access_counts: { "user-inputs": 1 },
+			});
+
+			// The DB row picks the preserved keys up on this write as well.
+			const [row] = await service.listSessions(10);
+			expect(row?.metadata).toMatchObject({
+				tokensIn: 100,
+				history_access_counts: { "user-inputs": 1 },
+			});
+		},
+	);
+
 	it("derives a title from a prompt only when the session has no title yet", async () => {
 		const sessionsDir = mkdtempSync(join(tmpdir(), "empty-title-sessions-"));
 		tempDirs.push(sessionsDir);

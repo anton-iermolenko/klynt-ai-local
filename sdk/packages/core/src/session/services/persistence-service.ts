@@ -40,6 +40,27 @@ export type { PersistedSessionUpdateInput, SessionPersistenceAdapter };
 
 const OCC_MAX_RETRIES = 4;
 
+/**
+ * Metadata keys owned by the host runtime rather than metadata callers.
+ * The JSON manifest is the host's working copy: mutateSessionManifest
+ * persists keys like history_access_counts there without the DB row — and
+ * without usage-push/hook callers — knowing about them. updateSession must
+ * preserve these across caller metadata replacement while still letting
+ * callers replace or clear every other key.
+ */
+const HOST_OWNED_METADATA_KEYS = ["history_access_counts"] as const;
+
+function pickHostOwnedMetadata(
+	source: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+	if (!source) return {};
+	const picked: Record<string, unknown> = {};
+	for (const key of HOST_OWNED_METADATA_KEYS) {
+		if (source[key] !== undefined) picked[key] = source[key];
+	}
+	return picked;
+}
+
 export class UnifiedSessionPersistenceService {
 	private readonly manifestStore: SessionManifestStore;
 	private readonly teamChildren: TeamChildSessionManager;
@@ -230,9 +251,18 @@ export class UnifiedSessionPersistenceService {
 			if (!row) return { updated: false };
 
 			const existingMeta = row.metadata ?? undefined;
+			// Preserve host-owned manifest keys (JSON-only writes from
+			// mutateSessionManifest) across caller metadata replacement; every
+			// other key keeps the caller's replace semantics.
 			const baseMeta =
 				input.metadata !== undefined
-					? (sanitizeMetadata(input.metadata) ?? {})
+					? {
+							...pickHostOwnedMetadata(
+								this.manifestStore.readManifestFile(input.sessionId).manifest
+									?.metadata,
+							),
+							...(sanitizeMetadata(input.metadata) ?? {}),
+						}
 					: (sanitizeMetadata(existingMeta) ?? {});
 
 			const existingTitle = normalizeTitle(
@@ -277,7 +307,10 @@ export class UnifiedSessionPersistenceService {
 				}
 				const manifestMeta =
 					input.metadata !== undefined
-						? (sanitizeMetadata(input.metadata) ?? {})
+						? {
+								...pickHostOwnedMetadata(manifest.metadata),
+								...(sanitizeMetadata(input.metadata) ?? {}),
+							}
 						: (sanitizeMetadata(manifest.metadata) ?? {});
 				if (nextTitle) manifestMeta.title = nextTitle;
 				manifest.metadata =
