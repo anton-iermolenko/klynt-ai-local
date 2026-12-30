@@ -162,6 +162,11 @@ full-chat endpoint. The same request codec handles inference and counting,
 including tools, template settings, reasoning history and image processing.
 A declared counter failure stops the request and includes the server's error
 message when available; it never silently uses estimates.
+When the exact same normalized request is counted twice in a row — typically
+the compaction preflight immediately followed by request-time verification —
+the first measurement is reused instead of paying another round trip. Any
+change to the request body, counting settings, engine or server misses the
+reuse and counts again.
 A server-declared `input_token_counting: false` initializes a configuration
 without counting. These configurations use the same profile budget and hierarchical
 history-window compactor with local estimates, a configurable 2,048-token safety

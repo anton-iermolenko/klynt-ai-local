@@ -294,7 +294,10 @@ it("counts and generates the identical assistant prefix through the real native 
 	expect((wire.messages as { role: string; content: string }[]).at(-1)).toEqual(
 		{ role: "assistant", content: prefix },
 	);
-	expect(counted).toHaveLength(2);
+	// The measurement memo deduplicates identical count requests across model
+	// instances: the generate path's count hits the entry stored by the preflight
+	// count, so only the first /tokenize request reaches the transport.
+	expect(counted).toHaveLength(1);
 	for (const body of counted) {
 		expect(body.messages).toEqual(wire.messages);
 		expect(body.continue_final_message).toBe(true);

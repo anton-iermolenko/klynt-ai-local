@@ -147,7 +147,7 @@ describe("native local inference", () => {
 			source: "tokenized",
 		});
 	});
-	it("count-only mode never submits inference and inference counts the same normalized request", async () => {
+	it("count-only mode never submits inference and an identical request reuses the measured count", async () => {
 		const sent: { url: string; body: Record<string, unknown> }[] = [];
 		const delegate = vi.fn(
 			async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -173,6 +173,7 @@ describe("native local inference", () => {
 			body: JSON.stringify(body),
 		});
 		expect(sent.map((s) => s.url)).toEqual(["http://server/mount/tokenize"]);
+		const preflightBody = sent[0].body;
 		sent.length = 0;
 		const infer = createInputTokenCountFetch(
 			delegate,
@@ -185,13 +186,34 @@ describe("native local inference", () => {
 			method: "POST",
 			body: JSON.stringify(body),
 		});
+		// Byte-identical counting inputs reuse the preflight measurement
+		// instead of paying a second counter round trip; the measurement is
+		// still emitted and the inference body matches the counted one.
+		expect(sent.map((s) => s.url)).toEqual([
+			"http://server/mount/v1/chat/completions",
+		]);
+		for (const key of ["messages", "tools", "chat_template_kwargs"])
+			expect(sent[0].body[key]).toEqual(preflightBody[key]);
+		expect(measurements).toHaveLength(2);
+		expect(measurements[1]).toEqual(measurements[0]);
+		// A changed counting input (settings) misses the memo and counts again.
+		sent.length = 0;
+		const inferChangedSettings = createInputTokenCountFetch(
+			delegate,
+			options.baseUrl,
+			false,
+			(count) => measurements.push(count),
+			{ ...options, settings: { ...settings, contextWindow: 200 } },
+		);
+		await inferChangedSettings("http://server/mount/v1/chat/completions", {
+			method: "POST",
+			body: JSON.stringify(body),
+		});
 		expect(sent.map((s) => s.url)).toEqual([
 			"http://server/mount/tokenize",
 			"http://server/mount/v1/chat/completions",
 		]);
-		for (const key of ["messages", "tools", "chat_template_kwargs"])
-			expect(sent[0].body[key]).toEqual(sent[1].body[key]);
-		expect(measurements).toHaveLength(2);
+		expect(measurements).toHaveLength(3);
 	});
 	it.each([
 		503, 401,

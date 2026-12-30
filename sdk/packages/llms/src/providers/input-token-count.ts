@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	engineInferenceSuffix,
 	type RequestInputTokenCount,
@@ -60,6 +61,70 @@ function isMissingCounterRoute(error: unknown): boolean {
 	return status === 404 || status === 405 || status === 501;
 }
 
+/**
+ * The compaction preflight and the request-time wrapper feed nearly identical
+ * normalized bodies to the declared counter seconds apart. A small bounded
+ * memo lets the second count reuse the first measurement when — and only
+ * when — every counting input (engine, base URL, settings and the normalized
+ * request body) is identical, so a hit is provably the same answer the server
+ * just returned for this exact payload. FIFO-evicted; only measurements are
+ * retained, never request bodies.
+ */
+const MEASUREMENT_MEMO_LIMIT = 16;
+const measurementMemo = new Map<string, RequestInputTokenCount>();
+
+/** Test hook: the memo is module state and must not leak across test cases. */
+export function clearInputTokenCountMemo(): void {
+	measurementMemo.clear();
+}
+
+function stableCountKey(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(stableCountKey).join(",")}]`;
+	if (value !== null && typeof value === "object") {
+		const entries = Object.entries(value as Record<string, unknown>)
+			.filter(([, entry]) => entry !== undefined)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+		return `{${entries
+			.map(([key, entry]) => `${JSON.stringify(key)}:${stableCountKey(entry)}`)
+			.join(",")}}`;
+	}
+	return JSON.stringify(value) ?? "null";
+}
+
+function measurementMemoKey(
+	native: NativeCountOptions,
+	body: Record<string, unknown>,
+): string {
+	return createHash("sha256")
+		.update(
+			stableCountKey({
+				engine: native.engine,
+				baseUrl: native.baseUrl,
+				settings: native.settings,
+				body,
+			}),
+		)
+		.digest("hex");
+}
+
+function takeMeasurementMemo(key: string): RequestInputTokenCount | undefined {
+	const cached = measurementMemo.get(key);
+	if (cached) {
+		// Refresh recency so repeated identical counts keep being served.
+		measurementMemo.delete(key);
+		measurementMemo.set(key, cached);
+	}
+	return cached;
+}
+
+function rememberMeasurement(key: string, count: RequestInputTokenCount): void {
+	if (measurementMemo.size >= MEASUREMENT_MEMO_LIMIT) {
+		const oldest = measurementMemo.keys().next().value;
+		if (oldest !== undefined) measurementMemo.delete(oldest);
+	}
+	measurementMemo.set(key, count);
+}
+
 /** Feed the SDK's real serialized request into a count-only endpoint. */
 export function createInputTokenCountFetch(
 	delegate: typeof fetch,
@@ -101,22 +166,32 @@ export function createInputTokenCountFetch(
 		if (native) {
 			const routeKey = `${native.engine}|${native.baseUrl}|${String(rawBody!.model ?? "")}`;
 			if (!missingCounterRoutes.has(routeKey)) {
-				try {
-					nativeCount = await countLocalInferenceRequest(
-						delegate,
-						normalized!,
-						request.headers,
-						request.signal,
-						native,
-					);
-				} catch (error) {
-					// A server without the declared count route must not abort
-					// inference; remember the miss and continue unmeasured.
-					// Count-only requests (probes, count RPCs) must still report it.
-					if (!isMissingCounterRoute(error)) throw error;
-					if (countOnly) throw error;
-					if (missingCounterRoutes.size >= 64) missingCounterRoutes.clear();
-					missingCounterRoutes.add(routeKey);
+				const memoKey = measurementMemoKey(native, normalized!);
+				const cached = takeMeasurementMemo(memoKey);
+				if (cached) {
+					// Byte-identical counting inputs: the memoized measurement is
+					// the answer the server just gave for this exact payload, so
+					// skip the second round trip and reuse it.
+					nativeCount = cached;
+				} else {
+					try {
+						nativeCount = await countLocalInferenceRequest(
+							delegate,
+							normalized!,
+							request.headers,
+							request.signal,
+							native,
+						);
+						rememberMeasurement(memoKey, nativeCount);
+					} catch (error) {
+						// A server without the declared count route must not abort
+						// inference; remember the miss and continue unmeasured.
+						// Count-only requests (probes, count RPCs) must still report it.
+						if (!isMissingCounterRoute(error)) throw error;
+						if (countOnly) throw error;
+						if (missingCounterRoutes.size >= 64) missingCounterRoutes.clear();
+						missingCounterRoutes.add(routeKey);
+					}
 				}
 			}
 		}
