@@ -26,6 +26,8 @@ interface TaskHeaderProps {
 	cacheReads?: number
 	totalCost: number
 	lastApiReqTotalTokens?: number
+	/** Locally measured input tokens for the last request (compaction gate scale). */
+	preparedInputTokens?: number
 	compactDisabled: boolean
 	compactTask: () => Promise<boolean>
 	onClose: () => void
@@ -59,6 +61,7 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 	cacheReads,
 	totalCost,
 	lastApiReqTotalTokens,
+	preparedInputTokens,
 	compactDisabled,
 	compactTask,
 	onClose,
@@ -247,6 +250,7 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 							lastApiReqTotalTokens={lastApiReqTotalTokens}
 							maxInputTokens={selectedModelInfo?.maxInputTokens}
 							onSendMessage={onSendMessage}
+							preparedInputTokens={preparedInputTokens}
 							tokensIn={tokensIn}
 							tokensOut={tokensOut}
 						/>

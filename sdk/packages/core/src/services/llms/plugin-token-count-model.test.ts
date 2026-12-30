@@ -178,9 +178,10 @@ describe("plugin token counting model", () => {
 		expect(measurement?.inputTokens).toBeGreaterThan(0);
 		expect(measurement?.contextWindow).toBe(8192);
 		expect(measurement?.maxOutputTokens).toBe(1024);
-		// Exact plugin counts keep the native margin: window - output - 1.
+		// Exact plugin counts keep the native allowance shape: window - output - 1.
 		expect(measurement?.maxInputTokens).toBe(8192 - 1024 - 1);
-		expect(measurement?.compactionBufferTokens).toBe(128);
+		// Their default margin scales with the context: 3% of 8192.
+		expect(measurement?.compactionBufferTokens).toBe(245);
 		expect(measurement?.serverBoundaryTokens).toBe(1);
 		// Counting never delegates to the wrapped model.
 		expect(seen.streams).toBe(0);

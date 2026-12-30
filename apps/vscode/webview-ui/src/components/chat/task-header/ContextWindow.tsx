@@ -18,6 +18,12 @@ interface ContextWindowInfoProps {
 
 interface ContextWindowProgressProps extends ContextWindowInfoProps {
 	lastApiReqTotalTokens?: number
+	/**
+	 * Locally measured input tokens for the last request — the same scale the
+	 * compaction gate compares against its trigger. Preferred over the
+	 * provider-reported total so the bar matches what the gate measures.
+	 */
+	preparedInputTokens?: number
 	contextWindow?: number
 	maxInputTokens?: number
 	compactDisabled: boolean
@@ -63,6 +69,7 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	compactDisabled,
 	compactTask,
 	lastApiReqTotalTokens = 0,
+	preparedInputTokens,
 	onSendMessage,
 	tokensIn,
 	tokensOut,
@@ -101,12 +108,16 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	const tokenData = useMemo(() => {
 		const allowance = maxInputTokens ?? contextWindow
 		if (!allowance) return null
+		// Prefer the locally measured (prepared) input count: it is the scale
+		// the compaction gate compares against its trigger, so the bar and the
+		// gate agree. Provider-reported totals remain the fallback.
+		const used = preparedInputTokens ?? lastApiReqTotalTokens
 		return {
-			percentage: (lastApiReqTotalTokens / allowance) * 100,
+			percentage: (used / allowance) * 100,
 			max: allowance,
-			used: lastApiReqTotalTokens,
+			used,
 		}
-	}, [contextWindow, maxInputTokens, lastApiReqTotalTokens])
+	}, [contextWindow, maxInputTokens, lastApiReqTotalTokens, preparedInputTokens])
 
 	const debounceCloseHover = useCallback((e: React.MouseEvent) => {
 		e.preventDefault()
@@ -148,7 +159,13 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 		<div className="flex flex-col mt-1.5" onMouseLeave={debounceCloseHover}>
 			<div className="flex gap-1 flex-row @max-xs:flex-col @max-xs:items-start items-center text-sm">
 				<div className="flex items-center gap-1.5 flex-1 whitespace-nowrap">
-					<span className="cursor-pointer text-sm" title="Current tokens used in this request">
+					<span
+						className="cursor-pointer text-sm"
+						title={
+							preparedInputTokens !== undefined
+								? "Estimated input tokens for this request — the scale the compaction gate measures"
+								: "Current tokens used in this request"
+						}>
 						{formatTokenNumber(tokenData.used)}
 					</span>
 					<div className="flex relative items-center gap-1 flex-1 w-full h-full" onMouseEnter={() => setIsOpened(true)}>

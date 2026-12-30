@@ -90,11 +90,12 @@ export class Logger {
 	 * Verbose (development) builds serialize everything. Production builds are
 	 * deliberately narrow because these lines end up in the output channel and
 	 * in bug reports that users paste publicly: only error messages (never
-	 * stacks, and never other properties of an error), numbers and booleans are
-	 * kept. Strings, objects and everything else are dropped, since they routinely
-	 * carry URLs with OAuth codes, file or terminal contents, and settings.
-	 * Error messages get the same trust as the log message itself: code that
-	 * builds an error message must not put secrets in it.
+	 * stacks, and never other properties of an error), numbers, booleans and a
+	 * fixed set of diagnostic values are kept. Arbitrary strings, objects and
+	 * everything else are dropped, since they routinely carry URLs with OAuth
+	 * codes, file or terminal contents, and settings. Error messages get the
+	 * same trust as the log message itself: code that builds an error message
+	 * must not put secrets in it.
 	 */
 	static #formatArgs(args: unknown[]): string {
 		const parts: string[] = []
@@ -125,7 +126,7 @@ export class Logger {
 		if (arg instanceof Error) {
 			return Logger.#describeError(arg)
 		}
-		if (arg && typeof arg === "object") {
+		if (arg && typeof arg === "object" && !Array.isArray(arg)) {
 			// Error-like objects (e.g. gRPC service errors) and metadata bags of the
 			// form `{ ...context, error }`, as SDK loggers pass them.
 			const record = arg as { message?: unknown; error?: unknown }
@@ -135,8 +136,33 @@ export class Logger {
 			if (record.error instanceof Error) {
 				return Logger.#describeError(record.error)
 			}
+			// Structured diagnostics (token counts, budgets, compaction
+			// measurements) ride in metadata bags. Keep their numbers and
+			// booleans, plus enum-like strings only under allowlisted diagnostic
+			// keys, so production logs stay debuggable without widening what
+			// arbitrary strings can leak.
+			return Logger.#formatSafeMetadata(arg as Record<string, unknown>)
 		}
 		return undefined
+	}
+
+	static #formatSafeMetadata(record: Record<string, unknown>): string | undefined {
+		const parts: string[] = []
+		for (const [key, value] of Object.entries(record)) {
+			if (parts.length >= MAX_SAFE_METADATA_FIELDS) break
+			if (typeof value === "number" && Number.isFinite(value)) {
+				parts.push(`${key}=${value}`)
+			} else if (typeof value === "boolean") {
+				parts.push(`${key}=${value}`)
+			} else if (typeof value === "string") {
+				if (SAFE_DIAGNOSTIC_STRING_KEYS.has(key) && SAFE_DIAGNOSTIC_TOKEN_PATTERN.test(value)) {
+					parts.push(`${key}=${value}`)
+				} else if (PERCENTAGE_PATTERN.test(value)) {
+					parts.push(`${key}=${value}`)
+				}
+			}
+		}
+		return parts.length > 0 ? parts.join(" ") : undefined
 	}
 
 	static #describeError(error: Error): string {
@@ -160,3 +186,19 @@ export class Logger {
 }
 
 const MAX_CAUSE_DEPTH = 3
+
+/** Cap on structured fields rendered from one metadata bag in production logs. */
+const MAX_SAFE_METADATA_FIELDS = 24
+
+/**
+ * Metadata keys whose string values are SDK-authored diagnostic enums
+ * (compaction modes, rejection reasons, strategies, severity levels). Values
+ * must still match SAFE_DIAGNOSTIC_TOKEN_PATTERN to be rendered.
+ */
+const SAFE_DIAGNOSTIC_STRING_KEYS = new Set(["failureClass", "mode", "reason", "severity", "status", "strategy", "trigger"])
+
+/** Bare enum-like tokens: no whitespace, quotes, slashes or URL characters. */
+const SAFE_DIAGNOSTIC_TOKEN_PATTERN = /^[A-Za-z0-9_.%+-]{1,64}$/
+
+/** Percentage-formatted values such as utilization readings ("40.5%"). */
+const PERCENTAGE_PATTERN = /^\d+(?:\.\d+)?%$/

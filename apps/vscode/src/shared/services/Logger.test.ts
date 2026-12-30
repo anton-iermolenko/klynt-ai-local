@@ -100,6 +100,38 @@ describe("Logger", () => {
 			expect(last()).toBe("LOG settings")
 		})
 
+		it("renders structured diagnostics from a metadata bag", () => {
+			Logger.log("Context compaction completed", {
+				severity: "info",
+				strategy: "agentic",
+				reason: "target_not_reached",
+				requestInputTokens: 304162,
+				requestTriggerTokens: 294399,
+				tokensSaved: 124741,
+				utilizationAfter: "40.5%",
+			})
+			expect(last()).toBe(
+				"LOG Context compaction completed severity=info strategy=agentic reason=target_not_reached requestInputTokens=304162 requestTriggerTokens=294399 tokensSaved=124741 utilizationAfter=40.5%",
+			)
+		})
+
+		it("drops strings under non-diagnostic metadata keys and caps the rendered field count", () => {
+			const wide: Record<string, unknown> = {
+				apiKey: "sk-secret",
+				baseUrl: "https://example.com/?token=SECRET",
+			}
+			for (let i = 0; i < 30; i++) wide[`count${i}`] = i
+			Logger.log("bounded", wide)
+			expect(lines.join("\n")).not.toContain("sk-secret")
+			expect(lines.join("\n")).not.toContain("SECRET")
+			expect((last().match(/count\d+=/g) ?? []).length).toBe(24)
+		})
+
+		it("drops enum-like strings under non-allowlisted keys", () => {
+			Logger.log("nope", { sessionId: "1798640672075_n05ft", url: "example.com" })
+			expect(last()).toBe("LOG nope")
+		})
+
 		it("does not read a secret out of an Error that carries extra properties", () => {
 			const error = Object.assign(new Error("Request failed with status code 401"), {
 				config: { headers: { Authorization: "Bearer sk-secret" } },

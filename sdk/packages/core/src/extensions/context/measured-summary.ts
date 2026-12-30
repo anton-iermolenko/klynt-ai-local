@@ -1,6 +1,5 @@
 import type { BasicLogger, MessageWithMetadata } from "@cline/shared";
 import {
-	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	estimateRequestInputTokens,
 	getEngineDescriptor,
@@ -9,6 +8,7 @@ import {
 	MAX_COMPACTION_NOTES_TO_MERGE,
 	MIN_COMPACTION_NOTES_TO_MERGE,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveEstimateCompactionBufferTokens,
 	resolveTokenCountMode,
 } from "@cline/shared";
 import { createAgentModelFromConfig } from "../../services/llms/handler-factory";
@@ -18,7 +18,9 @@ import {
 } from "../../services/plugin-token-counters";
 import type { ProviderConfig } from "../../types/provider-settings";
 import {
+	compactEvidenceText,
 	formatSummaryContent,
+	normalizeToolResultText,
 	resolveProviderMaxInputTokens,
 	resolveSummarizerConfig,
 	serializeMessage,
@@ -81,25 +83,121 @@ export const WINDOW_MEMORY_INSTRUCTION = `Record what happened and what was lear
 - References to inputs and working artifacts needed for the next step, with their purpose and unfinished state. Do not reproduce an exhaustive file inventory.
 Reading code establishes what the code describes, not runtime verification. Plans, script contents and older test results do not establish a newly completed action. Return concrete bullet notes; omit categories absent from the window. You do not need to reconstruct the overall task.`;
 
+/** An atomic summarization unit: the messages of one exchange, kept together. */
+export interface SummaryUnit {
+	text: string;
+	messages: MessageWithMetadata[];
+}
+
 /** Never cut a message or separate a tool call from its results. */
-export function summaryUnits(messages: MessageWithMetadata[]): string[] {
-	const units: string[] = [],
+export function summaryUnits(messages: MessageWithMetadata[]): SummaryUnit[] {
+	const units: SummaryUnit[] = [],
 		pending = new Set<string>();
 	let exchange: string[] = [];
+	let exchangeMessages: MessageWithMetadata[] = [];
 	for (const message of messages) {
 		const text = serializeMessage(message, { preserveContent: true });
-		if (text) exchange.push(text);
+		if (text) {
+			exchange.push(text);
+			exchangeMessages.push(message);
+		}
 		for (const block of Array.isArray(message.content) ? message.content : []) {
 			if (block.type === "tool_use") pending.add(block.id);
 			if (block.type === "tool_result") pending.delete(block.tool_use_id);
 		}
 		if (!pending.size && exchange.length) {
-			units.push(exchange.join("\n\n"));
+			units.push({ text: exchange.join("\n\n"), messages: exchangeMessages });
 			exchange = [];
+			exchangeMessages = [];
 		}
 	}
-	if (exchange.length) units.push(exchange.join("\n\n"));
+	if (exchange.length)
+		units.push({ text: exchange.join("\n\n"), messages: exchangeMessages });
 	return units;
+}
+
+const MAX_UNIT_TRUNCATION_PASSES = 3;
+
+async function truncateUnitToBudget(
+	unit: SummaryUnit,
+	options: {
+		budgetTokens: number;
+		tokens: (text: string) => Promise<number>;
+		logger?: BasicLogger;
+	},
+): Promise<SummaryUnit> {
+	const beforeTokens = await options.tokens(unit.text);
+	let current = unit;
+	let currentTokens = beforeTokens;
+	let truncatedResults = 0;
+	let passes = 0;
+	while (
+		currentTokens > options.budgetTokens &&
+		passes < MAX_UNIT_TRUNCATION_PASSES
+	) {
+		passes++;
+		// The truncation markers add tokens back, so later passes shrink harder.
+		const scale =
+			(options.budgetTokens / Math.max(1, currentTokens)) *
+			(passes === 1 ? 1 : 0.8);
+		let changed = false;
+		const messages = current.messages.map((message) => {
+			if (!Array.isArray(message.content)) return message;
+			let messageChanged = false;
+			const content = message.content.map((block) => {
+				if (block.type !== "tool_result") return block;
+				const text = normalizeToolResultText(block.content);
+				const limit = Math.max(1, Math.floor(text.length * scale));
+				if (limit >= text.length) return block;
+				messageChanged = true;
+				truncatedResults++;
+				return { ...block, content: compactEvidenceText(text, limit) };
+			});
+			if (!messageChanged) return message;
+			changed = true;
+			return { ...message, content };
+		});
+		if (!changed) break;
+		const text = messages
+			.map((message) => serializeMessage(message, { preserveContent: true }))
+			.filter(Boolean)
+			.join("\n\n");
+		current = { text, messages };
+		currentTokens = await options.tokens(text);
+	}
+	if (current !== unit) {
+		options.logger?.log("Compaction summary unit truncated to chunk budget", {
+			budgetTokens: options.budgetTokens,
+			beforeTokens,
+			afterTokens: currentTokens,
+			truncatedResults,
+			passes,
+		});
+	}
+	return current;
+}
+
+/**
+ * A tool call and its results form one atomic summarization unit, so a single
+ * oversized tool output can make a unit larger than an entire merge-note
+ * (chunk) budget. Such units cannot be split, but their tool results can be
+ * trimmed the same way the API preview trims them: keep the head, the tail and
+ * terminal error markers, and append the standard truncation note. Units
+ * without tool results stay untouched.
+ */
+export async function truncateOversizedSummaryUnits(
+	units: SummaryUnit[],
+	options: {
+		budgetTokens: number;
+		tokens: (text: string) => Promise<number>;
+		logger?: BasicLogger;
+	},
+): Promise<SummaryUnit[]> {
+	const result: SummaryUnit[] = [];
+	for (const unit of units) {
+		result.push(await truncateUnitToBudget(unit, options));
+	}
+	return result;
 }
 
 export async function summarizeMeasuredChunks(options: {
@@ -160,9 +258,13 @@ export async function summarizeMeasuredChunks(options: {
 	const estimatedInputLimit = nativeCounting
 		? undefined
 		: resolveProviderMaxInputTokens(configFor(cap));
+	// Fixed estimates default to a context-scaled margin; an explicit
+	// compaction.bufferTokens override always wins.
 	const margin =
 		base.localInference?.compaction?.bufferTokens ??
-		DEFAULT_COMPACTION_BUFFER_TOKENS;
+		resolveEstimateCompactionBufferTokens(
+			base.localInference?.contextWindow ?? model?.contextWindow,
+		);
 	const estimationFactor = options.inputEstimationFactor ?? 1;
 	if (!Number.isFinite(estimationFactor) || estimationFactor < 1)
 		throw new Error("Input estimation factor must be at least one");
@@ -430,9 +532,12 @@ export async function summarizeMeasuredChunks(options: {
 			})
 		).trim();
 	};
-	const fit = async (units: string[], start: number, limit: number) => {
+	const fit = async (units: SummaryUnit[], start: number, limit: number) => {
 		const fits = async (end: number) => {
-			const source = units.slice(start, end).join("\n\n");
+			const source = units
+				.slice(start, end)
+				.map((unit) => unit.text)
+				.join("\n\n");
 			const sourceTokens = await tokens(source);
 			if (sourceTokens > limit) return false;
 			const measured = await count(
@@ -443,7 +548,7 @@ export async function summarizeMeasuredChunks(options: {
 		let low = start + 1,
 			high = units.length;
 		// An oversized intact exchange is permitted only within the real hard allowance.
-		const first = units[start];
+		const first = units[start].text;
 		const one = await count(
 			requestFor(first, false, targetFor(await tokens(first))),
 		);
@@ -459,7 +564,13 @@ export async function summarizeMeasuredChunks(options: {
 		}
 		return low;
 	};
-	const units = summaryUnits(options.messages);
+	// Tool outputs that alone exceed the whole merge-note budget are trimmed
+	// before batching so one giant tool call cannot dominate a note or blow
+	// past the summarizer allowance.
+	const units = await truncateOversizedSummaryUnits(
+		summaryUnits(options.messages),
+		{ budgetTokens: preference, tokens, logger: options.logger },
+	);
 	const previousNotes = savedHistoryNotes(options.previousSummary ?? "");
 	let round = Math.max(0, ...previousNotes.map((note) => note.lastRound));
 	const notes: HistoryNotes[] = [...previousNotes];
@@ -469,7 +580,10 @@ export async function summarizeMeasuredChunks(options: {
 	for (let start = 0; start < units.length; ) {
 		const end = await fit(units, start, preference);
 		const addition = await generate(
-			units.slice(start, end).join("\n\n"),
+			units
+				.slice(start, end)
+				.map((unit) => unit.text)
+				.join("\n\n"),
 			false,
 		);
 		const unitCount = end - start;

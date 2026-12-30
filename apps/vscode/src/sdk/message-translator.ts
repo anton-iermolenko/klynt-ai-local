@@ -218,6 +218,25 @@ export class MessageTranslatorState {
 		return ts
 	}
 
+	/**
+	 * Most recent locally measured input-token count for the active task — the
+	 * compaction gate's scale. Attached to subsequent usage messages so the
+	 * webview's context bar shows the same number the gate compares against the
+	 * trigger. Deliberately NOT cleared by the per-iteration `reset()`: every
+	 * prepareTurn re-measures and overwrites it.
+	 */
+	private preparedInputTokens: number | undefined
+
+	/** Remember the latest measured input-token count. */
+	setPreparedInputTokens(tokens: number): void {
+		this.preparedInputTokens = tokens
+	}
+
+	/** The latest measured input-token count, if one has been reported. */
+	getPreparedInputTokens(): number | undefined {
+		return this.preparedInputTokens
+	}
+
 	/** Get and increment for streaming text */
 	getStreamingTextTs(): number {
 		if (!this.streamingTextTs) {
@@ -1854,7 +1873,17 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 					messages.push(buildCompactionMessage(compaction, ts))
 					break
 				}
-				if (event.metadata?.kind === "input_token_count" || INTERNAL_STATUS_NOTICES.has(event.message ?? "")) {
+				if (event.metadata?.kind === "input_token_count") {
+					// Not a chat row: remember the measured count so the next usage
+					// message can carry it to the webview's context bar, keeping the
+					// bar on the same scale as the compaction gate.
+					const measuredInputTokens = asFiniteNumber(event.metadata.inputTokens)
+					if (measuredInputTokens !== undefined && measuredInputTokens > 0) {
+						state.setPreparedInputTokens(measuredInputTokens)
+					}
+					break
+				}
+				if (INTERNAL_STATUS_NOTICES.has(event.message ?? "")) {
 					break
 				}
 			}
@@ -1881,6 +1910,13 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 				cacheWrites: usageEvent.cacheWrites,
 				cacheReads: usageEvent.cacheReads,
 				cost: usageEvent.totalCost,
+			}
+			// The locally measured input count (what the compaction gate compares)
+			// rides along so the context bar can prefer it over provider-reported
+			// totals; pricing/usage fields above stay provider-based.
+			const preparedInputTokens = state.getPreparedInputTokens()
+			if (preparedInputTokens !== undefined) {
+				apiReqInfo.preparedInputTokens = preparedInputTokens
 			}
 			messages.push({
 				ts: state.nextTs(),

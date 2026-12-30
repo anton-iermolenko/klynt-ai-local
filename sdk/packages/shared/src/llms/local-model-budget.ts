@@ -4,10 +4,16 @@ import {
 	resolveDefaultLocalOutputTokens,
 	resolveLocalInferenceSettings,
 } from "./local-inference";
-import { usesNativeTokenBudget } from "./token-counting";
+import { resolveTokenCountMode, usesNativeTokenBudget } from "./token-counting";
 
 export const DEFAULT_COMPACTION_BUFFER_TOKENS = 2_048;
 export const DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS = 128;
+// Default counting margins scale with the context window instead of being a
+// flat token count: exact plugin counts track the server closely but still
+// drift (~1.4% observed for DeepSeek v4.1), while fixed estimates can be far
+// off. Native counting stays at the small flat boundary buffer.
+export const COMPACTION_PLUGIN_BUFFER_CONTEXT_RATIO = 0.03;
+export const COMPACTION_ESTIMATE_BUFFER_CONTEXT_RATIO = 0.1;
 export { DEFAULT_LOCAL_OUTPUT_TOKENS } from "./local-inference";
 export const ESTIMATED_INSTRUCTION_TOKENS = 10_000;
 export const COMPACTION_TRIGGER_RATIO = 0.9;
@@ -35,6 +41,48 @@ export function resolveDefaultCompactionChunkSizeTokens(
 	return Math.max(
 		DEFAULT_COMPACTION_CHUNK_SIZE_TOKENS,
 		Math.floor(contextWindow * COMPACTION_CHUNK_CONTEXT_RATIO),
+	);
+}
+
+/**
+ * Default counting margin for exact plugin token counts: a share of the
+ * context window that absorbs the residual drift between the plugin's local
+ * encoding and the server's count. Falls back to the flat native buffer when
+ * the context window is unknown.
+ */
+export function resolvePluginCompactionBufferTokens(
+	contextWindow: number | undefined,
+): number {
+	if (
+		typeof contextWindow !== "number" ||
+		!Number.isFinite(contextWindow) ||
+		contextWindow <= 0
+	)
+		return DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS;
+	return Math.max(
+		1,
+		Math.floor(contextWindow * COMPACTION_PLUGIN_BUFFER_CONTEXT_RATIO),
+	);
+}
+
+/**
+ * Default counting margin for fixed (estimate) token counts: a larger share
+ * of the context window, since a chars/tokens estimate can drift far more
+ * than an exact BPE count. Falls back to the flat estimate buffer when the
+ * context window is unknown.
+ */
+export function resolveEstimateCompactionBufferTokens(
+	contextWindow: number | undefined,
+): number {
+	if (
+		typeof contextWindow !== "number" ||
+		!Number.isFinite(contextWindow) ||
+		contextWindow <= 0
+	)
+		return DEFAULT_COMPACTION_BUFFER_TOKENS;
+	return Math.max(
+		1,
+		Math.floor(contextWindow * COMPACTION_ESTIMATE_BUFFER_CONTEXT_RATIO),
 	);
 }
 
@@ -166,11 +214,14 @@ export function resolveLocalModelBudget(
 		maxOutputTokens,
 		nativeCounting,
 	})!;
+	const countMode = resolveTokenCountMode(settings);
 	const marginTokens =
 		settings.compaction?.bufferTokens ??
-		(nativeCounting
-			? DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS
-			: DEFAULT_COMPACTION_BUFFER_TOKENS);
+		(countMode === "plugin"
+			? resolvePluginCompactionBufferTokens(contextWindow)
+			: nativeCounting
+				? DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS
+				: resolveEstimateCompactionBufferTokens(contextWindow));
 	if (!Number.isSafeInteger(marginTokens) || marginTokens < 0)
 		throw new Error("Counting margin must be a nonnegative whole number.");
 	const inputCapTokens = inputTokens - marginTokens;

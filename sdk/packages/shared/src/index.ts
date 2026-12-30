@@ -225,7 +225,9 @@ export {
 } from "./llms/local-inference";
 export {
 	COMPACTION_CHUNK_CONTEXT_RATIO,
+	COMPACTION_ESTIMATE_BUFFER_CONTEXT_RATIO,
 	COMPACTION_HISTORY_TARGET_RATIO,
+	COMPACTION_PLUGIN_BUFFER_CONTEXT_RATIO,
 	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_TRIGGER_RATIO,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
@@ -240,10 +242,12 @@ export {
 	resolveAutoCompactionTargetTokens,
 	resolveCompactionDefaults,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveEstimateCompactionBufferTokens,
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
 	resolveLocalModelLimits,
+	resolvePluginCompactionBufferTokens,
 } from "./llms/local-model-budget";
 export {
 	type Base64MediaValidationFailure,

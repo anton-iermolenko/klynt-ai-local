@@ -1,6 +1,5 @@
 import {
 	applyLocalModelProfile,
-	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
@@ -20,10 +19,12 @@ import {
 	localInferenceUserOverrides,
 	resolveDefaultCompactionChunkSizeTokens,
 	resolveDefaultThinkingBudgetTokens,
+	resolveEstimateCompactionBufferTokens,
 	resolveExecutionModelProfile,
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolvePluginCompactionBufferTokens,
 	resolveReasoningTransportFormat,
 	resolveThinkingOffFormat,
 	resolveTokenCountMode,
@@ -596,7 +597,12 @@ export function LocalInferenceSettingsForm({
 	const thinkingOffOptionLabel = (value: EngineReasoningFormat) =>
 		descriptor ? describeThinkingOffArguments(descriptor, value).arguments : value
 	const compactionMarginValue =
-		budget?.marginTokens ?? (estimated ? DEFAULT_COMPACTION_BUFFER_TOKENS : DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS)
+		budget?.marginTokens ??
+		(effectiveTokenCountMode === "plugin"
+			? resolvePluginCompactionBufferTokens(effective.contextWindow)
+			: estimated
+				? resolveEstimateCompactionBufferTokens(effective.contextWindow)
+				: DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS)
 	const tokenCountingDescription = "Counts the profile's input tokens before input is sent, for context checks and compaction."
 	const showMigrationNotice = config?.localInferenceP2MigrationNotice === true && !migrationNoticeDismissed
 	const dismissMigrationNotice = async () => {
@@ -608,633 +614,655 @@ export function LocalInferenceSettingsForm({
 		}
 	}
 	return (
-		<fieldset disabled={disabled} style={{ border: "none", padding: 0, marginTop: 16, minWidth: 0 }}>
-			<legend style={{ fontWeight: 600 }}>Model context & compaction</legend>
-			{showMigrationNotice && (
-				<div role="status" style={{ ...hint, display: "flex", gap: 8, alignItems: "center", marginTop: 0 }}>
-					<span>
-						Compaction now runs automatically. Your previous Compaction selection is no longer a chat profile; you are
-						on Default.
-					</span>
-					<button
-						aria-label="Dismiss Compaction migration notice"
-						disabled={disabled}
-						onClick={() => void dismissMigrationNotice()}
-						type="button">
-						Dismiss
-					</button>
-				</div>
-			)}
-			<LocalInferenceSettingsTabs activeTab={activeTab} disabled={disabled} onTabChange={setActiveTab} />
-			{activeTab === "profile" ? (
-				<div
-					aria-labelledby="local-inference-tab-profile"
-					id="local-inference-panel-profile"
-					role="tabpanel"
-					style={{ minWidth: 0 }}>
-					<div
-						aria-label="Model profiles"
-						role="group"
-						style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 12px" }}>
-						{ExecutionModelProfileIdSchema.options.map((id) => (
-							<button
-								aria-pressed={executionProfile === id}
-								disabled={disabled || executionProfile === id}
-								key={id}
-								onClick={() => void activateProfile(id)}
-								onMouseDown={(event) => event.preventDefault()}
-								style={{
-									flex: "1 1 100px",
-									padding: "6px 8px",
-									cursor: "pointer",
-									border: "1px solid var(--vscode-button-border, transparent)",
-									background:
-										executionProfile === id
-											? "var(--vscode-button-background)"
-											: "var(--vscode-button-secondaryBackground)",
-									color:
-										executionProfile === id
-											? "var(--vscode-button-foreground)"
-											: "var(--vscode-button-secondaryForeground)",
-								}}
-								title={
-									id === "default"
-										? "Use this model's Default settings"
-										: "Activate saved settings; first use copies Default"
-								}
-								type="button">
-								{id === "default" ? "Default" : "Profile 1"}
-							</button>
-						))}
-					</div>
-					<p style={hint}>
-						Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
-					</p>
-					<div style={grid}>
-						{numeric("contextWindow", "Maximum context size", effective.contextWindow, "Measured in tokens")}
-						{numeric(
-							"maxOutputTokens",
-							"Maximum output tokens",
-							effective.maxOutputTokens,
-							"Shared with thinking budget",
-						)}
-						{descriptor?.thinking.supportsThinkingBudget !== false && effective.supportsReasoning !== false && (
-							<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-								<span>Thinking token budget</span>
-								<input
-									aria-label="Thinking token budget"
-									disabled={disabled || thinkingOff}
-									onBlur={() => commitField("thinkingBudgetTokens")}
-									onChange={(event) => {
-										const text = event.target.value
-										setFieldDrafts((drafts) => ({ ...drafts, thinkingBudgetTokens: text }))
-										const value = text === "" ? undefined : Number(text)
-										setSettings(
-											mark(
-												{ ...settings, thinkingBudgetTokens: value },
-												"thinkingBudgetTokens",
-												value !== undefined,
-											),
-										)
-									}}
-									placeholder="0"
-									step="1"
-									style={{
-										...inputStyle,
-										color:
-											thinkingOff || explicitThinkingBudget !== undefined
-												? "var(--vscode-input-foreground)"
-												: "var(--vscode-descriptionForeground)",
-										fontStyle: thinkingOff || explicitThinkingBudget !== undefined ? "normal" : "italic",
-									}}
-									type="number"
-									value={thinkingOff ? 0 : (fieldDrafts.thinkingBudgetTokens ?? thinkingBudgetValue ?? "")}
-								/>
-								{thinkingOff && <span style={{ ...hint, margin: 0 }}>Thinking is off, so the budget is 0.</span>}
-							</label>
-						)}
-					</div>
-					{modelCost}
-					{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
-						<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-							Compaction target subtotal is smaller than the instruction allowance plus summarized history budget
-							(no raw history budget remains).
-						</p>
-					)}
-					<details style={{ marginTop: 16 }}>
-						<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
-						{effective.supportsReasoning !== false && (
+		<>
+			{engine && (
+				<details data-testid="token-counting-details" style={{ marginTop: 16 }}>
+					<summary style={{ cursor: "pointer", fontWeight: 600 }}>Token counting</summary>
+					<section
+						aria-label="Token counting"
+						data-testid="token-counting-section"
+						style={{ marginTop: 8, minWidth: 0 }}>
+						<p style={{ ...hint, marginTop: 0 }}>{tokenCountingDescription}</p>
+						{forcedNativeCounting ? (
+							<div style={grid}>
+								<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+									<span>Token counting mode</span>
+									<input
+										aria-label="Token counting mode"
+										disabled
+										readOnly
+										style={{ ...inputStyle, fontStyle: "normal" }}
+										type="text"
+										value="Native"
+									/>
+								</label>
+								{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
+							</div>
+						) : (
 							<>
-								<h4 style={{ marginTop: 12 }}>Thinking controls</h4>
-								<div style={grid}>
-									{selectableReasoningTransport && select("thinking", "Thinking")}
-									{descriptor?.thinking.supportsPreserveThinking === true &&
-										select("preserveThinking", "Preserve thinking history")}
+								<div
+									style={{
+										display: "grid",
+										gap: 4,
+										alignContent: "start",
+										minWidth: 0,
+										maxWidth: 360,
+									}}>
+									<span>Token counting mode</span>
+									<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+										<select
+											aria-label="Token counting mode"
+											disabled={disabled}
+											onChange={(event) =>
+												updateTokenCountMode(
+													event.target.value as LocalInferenceSettings["tokenCountMode"],
+												)
+											}
+											style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+											value={effectiveTokenCountMode}>
+											{nativeCapable && <option value="native">Native</option>}
+											<option value="estimate">Fixed estimate</option>
+											<option value="plugin">Counting plugin</option>
+										</select>
+										<Button
+											data-testid="token-counting-auto-detect-button"
+											disabled={disabled || autoDetectBusy}
+											onClick={() => void runTokenCountAutoDetect()}
+											size="sm"
+											type="button"
+											variant="secondary">
+											{autoDetectBusy ? "Detecting…" : "Auto-detect"}
+										</Button>
+									</div>
+									{autoDetectStatus && (
+										<p
+											data-testid="token-counting-auto-detect-status"
+											role="status"
+											style={{ ...hint, margin: 0 }}>
+											{autoDetectStatus}
+										</p>
+									)}
+								</div>
+								<div style={{ ...grid, marginTop: 12 }}>
+									<div style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+										{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
+										{estimated && (
+											<span style={{ ...hint, margin: 0 }}>
+												Tokens reserved in case the server counts more input than the local estimate
+											</span>
+										)}
+									</div>
+									{effectiveTokenCountMode === "estimate" &&
+										numeric(
+											"tokenEstimateCharsPerToken",
+											"Characters per token (fixed estimate)",
+											effective.tokenEstimateCharsPerToken ?? DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+											"From 1 to 16 with up to two decimals",
+										)}
+									{effectiveTokenCountMode === "plugin" && (
+										<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+											<span>Counting plugin</span>
+											<select
+												aria-label="Counting plugin"
+												disabled={disabled}
+												onChange={(event) => selectTokenCounterPlugin(event.target.value)}
+												style={inputStyle}
+												value={settings.tokenCounterPlugin ?? ""}>
+												<option value="">None (use fixed estimate)</option>
+												{tokenPlugins.map((plugin) => (
+													<option key={`${plugin.pluginName}:${plugin.id}`} value={plugin.id}>
+														{plugin.displayName} ({plugin.pluginName})
+													</option>
+												))}
+											</select>
+										</label>
+									)}
 								</div>
 							</>
 						)}
-						{descriptor?.apiStyle === "ollama-chat" && (
-							<p style={hint}>
-								Ollama supports thinking on/off and model-specific effort levels, but has no thinking token
-								budget. Some models cannot disable thinking; Ollama uses their lowest supported level.
+					</section>
+				</details>
+			)}
+			<fieldset disabled={disabled} style={{ border: "none", padding: 0, marginTop: 16, minWidth: 0 }}>
+				<legend style={{ fontWeight: 600 }}>Model context & compaction</legend>
+				{showMigrationNotice && (
+					<div role="status" style={{ ...hint, display: "flex", gap: 8, alignItems: "center", marginTop: 0 }}>
+						<span>
+							Compaction now runs automatically. Your previous Compaction selection is no longer a chat profile; you
+							are on Default.
+						</span>
+						<button
+							aria-label="Dismiss Compaction migration notice"
+							disabled={disabled}
+							onClick={() => void dismissMigrationNotice()}
+							type="button">
+							Dismiss
+						</button>
+					</div>
+				)}
+				<LocalInferenceSettingsTabs activeTab={activeTab} disabled={disabled} onTabChange={setActiveTab} />
+				{activeTab === "profile" ? (
+					<div
+						aria-labelledby="local-inference-tab-profile"
+						id="local-inference-panel-profile"
+						role="tabpanel"
+						style={{ minWidth: 0 }}>
+						<div
+							aria-label="Model profiles"
+							role="group"
+							style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 12px" }}>
+							{ExecutionModelProfileIdSchema.options.map((id) => (
+								<button
+									aria-pressed={executionProfile === id}
+									disabled={disabled || executionProfile === id}
+									key={id}
+									onClick={() => void activateProfile(id)}
+									onMouseDown={(event) => event.preventDefault()}
+									style={{
+										flex: "1 1 100px",
+										padding: "6px 8px",
+										cursor: "pointer",
+										border: "1px solid var(--vscode-button-border, transparent)",
+										background:
+											executionProfile === id
+												? "var(--vscode-button-background)"
+												: "var(--vscode-button-secondaryBackground)",
+										color:
+											executionProfile === id
+												? "var(--vscode-button-foreground)"
+												: "var(--vscode-button-secondaryForeground)",
+									}}
+									title={
+										id === "default"
+											? "Use this model's Default settings"
+											: "Activate saved settings; first use copies Default"
+									}
+									type="button">
+									{id === "default" ? "Default" : "Profile 1"}
+								</button>
+							))}
+						</div>
+						<p style={hint}>
+							Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
+						</p>
+						<div style={grid}>
+							{numeric("contextWindow", "Maximum context size", effective.contextWindow, "Measured in tokens")}
+							{numeric(
+								"maxOutputTokens",
+								"Maximum output tokens",
+								effective.maxOutputTokens,
+								"Shared with thinking budget",
+							)}
+							{descriptor?.thinking.supportsThinkingBudget !== false && effective.supportsReasoning !== false && (
+								<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
+									<span>Thinking token budget</span>
+									<input
+										aria-label="Thinking token budget"
+										disabled={disabled || thinkingOff}
+										onBlur={() => commitField("thinkingBudgetTokens")}
+										onChange={(event) => {
+											const text = event.target.value
+											setFieldDrafts((drafts) => ({ ...drafts, thinkingBudgetTokens: text }))
+											const value = text === "" ? undefined : Number(text)
+											setSettings(
+												mark(
+													{ ...settings, thinkingBudgetTokens: value },
+													"thinkingBudgetTokens",
+													value !== undefined,
+												),
+											)
+										}}
+										placeholder="0"
+										step="1"
+										style={{
+											...inputStyle,
+											color:
+												thinkingOff || explicitThinkingBudget !== undefined
+													? "var(--vscode-input-foreground)"
+													: "var(--vscode-descriptionForeground)",
+											fontStyle: thinkingOff || explicitThinkingBudget !== undefined ? "normal" : "italic",
+										}}
+										type="number"
+										value={thinkingOff ? 0 : (fieldDrafts.thinkingBudgetTokens ?? thinkingBudgetValue ?? "")}
+									/>
+									{thinkingOff && (
+										<span style={{ ...hint, margin: 0 }}>Thinking is off, so the budget is 0.</span>
+									)}
+								</label>
+							)}
+						</div>
+						{modelCost}
+						{budget && budget.targetTokens < budget.overheadTokens + budget.summaryTokens && (
+							<p style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+								Compaction target subtotal is smaller than the instruction allowance plus summarized history
+								budget (no raw history budget remains).
 							</p>
 						)}
-						{effective.supportsReasoning !== false && (selectableReasoningTransport || descriptor) && (
-							<section aria-label="Reasoning transport" style={{ marginTop: 16 }}>
-								{selectableReasoningTransport ? (
-									<>
-										<p style={hint}>
-											Choose the reasoning fields your server accepts for this endpoint.
-											{messagesCompatible
-												? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
-												: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
-										</p>
-										{effectiveReasoningFormat === "reasoning-max-tokens" && (
-											<p style={hint}>
-												Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an
-												effort, not both. OpenRouter may translate token budgets to effort levels for
-												models without a hard token cap.
-											</p>
-										)}
-										<div style={grid}>
-											{descriptor?.thinking.supportsReasoningEffort !== false && (
-												<label style={{ display: "grid", gap: 4 }}>
-													<span>Reasoning effort</span>
-													<input
-														aria-label="Reasoning effort"
-														onBlur={() => commitField("reasoningEffort")}
-														onChange={(event) => {
-															const value = event.target.value
-															setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
-															setSettings(
-																mark(
-																	{ ...settings, reasoningEffort: value || undefined },
-																	"reasoningEffort",
-																	!!value,
-																),
-															)
-														}}
-														placeholder="Server default"
-														style={{
-															...inputStyle,
-															fontStyle: active("reasoningEffort") ? "normal" : "italic",
-															color: active("reasoningEffort")
-																? "var(--vscode-input-foreground)"
-																: "var(--vscode-descriptionForeground)",
-														}}
-														value={effective.reasoningEffort ?? ""}
-													/>
-												</label>
-											)}
-											{descriptor &&
-												!isEngineDefinedSetting(descriptor, "reasoningFormat") &&
-												reasoningFormatOptions.length > 0 && (
-													<label style={{ display: "grid", gap: 4 }}>
-														<span>Thinking request format</span>
-														<select
-															aria-label="Thinking request format"
-															disabled={disabled}
-															onChange={(event) => {
-																const selected = reasoningFormatOptions.find(
-																	(option) => option === event.target.value,
-																)
-																if (!selected) return
-																const next = mark(
-																	{ ...settings, reasoningFormat: selected },
-																	"reasoningFormat",
-																)
-																setSettings(next)
-																void save(next)
-															}}
-															style={inputStyle}
-															value={effectiveReasoningFormat ?? ""}>
-															{reasoningFormatOptions.map((value) => (
-																<option key={value} value={value}>
-																	{thinkingFormatOptionLabel(value)}
-																</option>
-															))}
-														</select>
-													</label>
-												)}
-											{descriptor &&
-												!isEngineDefinedSetting(descriptor, "thinkingBudgetField") &&
-												budgetFieldOptions.length > 0 && (
-													<label style={{ display: "grid", gap: 4 }}>
-														<span>Thinking budget field</span>
-														<select
-															aria-label="Thinking budget field"
-															disabled={
-																disabled || effectiveReasoningFormat === "reasoning-max-tokens"
-															}
-															onChange={(event) => {
-																const selected = budgetFieldOptions.find(
-																	(option) => option === event.target.value,
-																)
-																if (!selected) return
-																const next = mark(
-																	{ ...settings, thinkingBudgetField: selected },
-																	"thinkingBudgetField",
-																)
-																setSettings(next)
-																void save(next)
-															}}
-															style={inputStyle}
-															value={effective.thinkingBudgetField ?? "none"}>
-															{budgetFieldOptions.map((value) => (
-																<option key={value} value={value}>
-																	{value}
-																</option>
-															))}
-														</select>
-													</label>
-												)}
-										</div>
-									</>
-								) : (
-									<>
-										<div style={{ ...grid, alignItems: "start" }}>
-											{descriptor?.thinking.supportsReasoningEffort !== false && (
-												<label style={{ display: "grid", gap: 4 }}>
-													<span>Reasoning effort</span>
-													<input
-														aria-label="Reasoning effort"
-														onBlur={() => commitField("reasoningEffort")}
-														onChange={(event) => {
-															const value = event.target.value
-															setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
-															setSettings(
-																mark(
-																	{ ...settings, reasoningEffort: value || undefined },
-																	"reasoningEffort",
-																	!!value,
-																),
-															)
-														}}
-														placeholder="Server default"
-														style={{
-															...inputStyle,
-															fontStyle: active("reasoningEffort") ? "normal" : "italic",
-															color: active("reasoningEffort")
-																? "var(--vscode-input-foreground)"
-																: "var(--vscode-descriptionForeground)",
-														}}
-														value={effective.reasoningEffort ?? ""}
-													/>
-												</label>
-											)}
-											<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-												<span>Thinking</span>
-												<select
-													aria-label="Thinking"
-													disabled={disabled}
-													onChange={(event) => {
-														const checked = event.target.value === "on"
-														let updated: LocalInferenceSettings = { ...settings, thinking: checked }
-														if (!checked)
-															updated = { ...updated, thinking: false, thinkingBudgetTokens: 0 }
-														else if (
-															settings.thinkingBudgetTokens === 0 ||
-															settings.thinkingBudgetTokens === undefined
-														) {
-															updated = {
-																...updated,
-																thinking: true,
-																thinkingBudgetTokens: undefined,
-															}
-															setFieldDrafts((drafts) => {
-																const copy = { ...drafts }
-																delete copy.thinkingBudgetTokens
-																return copy
-															})
-														}
-														const next = mark(updated, "thinking", true)
-														setSettings(next)
-														void save(next)
-													}}
-													style={inputStyle}
-													value={effective.thinking !== false ? "on" : "off"}>
-													<option value="on">On</option>
-													<option value="off">Off</option>
-												</select>
-											</label>
-										</div>
-										{(thinkingArguments?.budgetArgument !== undefined || !thinkingOffFormat?.selectable) && (
-											<div
-												style={{
-													display: "grid",
-													gap: 4,
-													alignContent: "start",
-													minWidth: 0,
-													overflowWrap: "anywhere",
-													marginTop: 12,
-												}}>
-												<span style={{ fontWeight: 600 }}>Engine wire format</span>
-												{thinkingArguments?.budgetArgument && (
-													<p style={{ margin: 0 }}>
-														Budget setting: <code>{thinkingArguments.budgetArgument}</code>
-													</p>
-												)}
-												{!thinkingOffFormat?.selectable && (
-													<p style={{ margin: 0 }}>
-														Thinking off sends:{" "}
-														<code>{formatEngineThinkingOffParameters(config?.providerId)}</code>
-													</p>
-												)}
-											</div>
-										)}
-									</>
-								)}
-							</section>
-						)}
-						<h4 style={{ marginTop: 16 }}>Sampling & penalties</h4>
-						<div style={grid}>
-							{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}
-						</div>
-						<h4 style={{ marginTop: 16 }}>Model capabilities</h4>
-						<div style={grid}>
-							{select("supportsVision", "Image inputs")}
-							{select("supportsTools", "Tool calling")}
-							{select("supportsReasoning", "Reasoning support")}
-						</div>
-					</details>
-				</div>
-			) : (
-				<div
-					aria-labelledby="local-inference-tab-compaction"
-					id="local-inference-panel-compaction"
-					role="tabpanel"
-					style={{ minWidth: 0 }}>
-					<p style={hint}>
-						Compaction settings belong to the selected model profile (Default or Profile 1). They are stored with its
-						model settings but apply only when Klynt compacts context; normal inference ignores them. Compaction
-						always runs non-thinking; token counting applies to both inference and compaction.
-					</p>
-					<p style={hint}>
-						Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
-					</p>
-					<div style={grid}>
-						{numeric(
-							"compaction.rawHistoryTokens",
-							"Raw history budget",
-							compactionRawFieldValue,
-							"Messages retained",
-						)}
-						{numeric("compaction.summaryTokens", "Summarized history budget", budget?.summaryTokens)}
-					</div>
-					{budget && <ContextBudgetBreakdown budget={budget} />}
-					<details style={{ marginTop: 16 }}>
-						<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
-						<div style={{ marginTop: 12 }}>
-							<div style={grid}>
-								{numeric(
-									"compaction.chunkSizeTokens",
-									"Raw History Compaction Chunk Size",
-									effective.compaction?.chunkSizeTokens ??
-										resolveDefaultCompactionChunkSizeTokens(effective.contextWindow),
-								)}
-							</div>
-							<div style={{ ...grid, marginTop: 12 }}>
-								{numeric(
-									"compaction.maxOutputTokens",
-									"Max compacted note size",
-									compactionMaxOutputValue,
-									"Applied to each raw history chunk and merged note",
-									{ active: active("compaction.maxOutputTokens") },
-								)}
-								{numeric(
-									"compaction.notesToMerge",
-									"Notes to merge",
-									effective.compaction?.notesToMerge ?? DEFAULT_COMPACTION_NOTES_TO_MERGE,
-									"Minimum 2",
-								)}
-							</div>
-						</div>
-						{engine && (
-							<section aria-label="Token counting" data-testid="token-counting-section" style={{ marginTop: 16 }}>
-								<h4>Token counting</h4>
-								<p style={hint}>{tokenCountingDescription}</p>
-								{forcedNativeCounting ? (
+						<details style={{ marginTop: 16 }}>
+							<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
+							{effective.supportsReasoning !== false && (
+								<>
+									<h4 style={{ marginTop: 12 }}>Thinking controls</h4>
 									<div style={grid}>
-										<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-											<span>Token counting mode</span>
-											<input
-												aria-label="Token counting mode"
-												disabled
-												readOnly
-												style={{ ...inputStyle, fontStyle: "normal" }}
-												type="text"
-												value="Native"
-											/>
-										</label>
-										{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
+										{selectableReasoningTransport && select("thinking", "Thinking")}
+										{descriptor?.thinking.supportsPreserveThinking === true &&
+											select("preserveThinking", "Preserve thinking history")}
 									</div>
-								) : (
-									<>
-										<div
-											style={{
-												display: "grid",
-												gap: 4,
-												alignContent: "start",
-												minWidth: 0,
-												maxWidth: 360,
-											}}>
-											<span>Token counting mode</span>
-											<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-												<select
-													aria-label="Token counting mode"
-													disabled={disabled}
-													onChange={(event) =>
-														updateTokenCountMode(
-															event.target.value as LocalInferenceSettings["tokenCountMode"],
-														)
-													}
-													style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-													value={effectiveTokenCountMode}>
-													{nativeCapable && <option value="native">Native</option>}
-													<option value="estimate">Fixed estimate</option>
-													<option value="plugin">Counting plugin</option>
-												</select>
-												<Button
-													data-testid="token-counting-auto-detect-button"
-													disabled={disabled || autoDetectBusy}
-													onClick={() => void runTokenCountAutoDetect()}
-													size="sm"
-													type="button"
-													variant="secondary">
-													{autoDetectBusy ? "Detecting…" : "Auto-detect"}
-												</Button>
-											</div>
-											{autoDetectStatus && (
-												<p
-													data-testid="token-counting-auto-detect-status"
-													role="status"
-													style={{ ...hint, margin: 0 }}>
-													{autoDetectStatus}
+								</>
+							)}
+							{descriptor?.apiStyle === "ollama-chat" && (
+								<p style={hint}>
+									Ollama supports thinking on/off and model-specific effort levels, but has no thinking token
+									budget. Some models cannot disable thinking; Ollama uses their lowest supported level.
+								</p>
+							)}
+							{effective.supportsReasoning !== false && (selectableReasoningTransport || descriptor) && (
+								<section aria-label="Reasoning transport" style={{ marginTop: 16 }}>
+									{selectableReasoningTransport ? (
+										<>
+											<p style={hint}>
+												Choose the reasoning fields your server accepts for this endpoint.
+												{messagesCompatible
+													? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
+													: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
+											</p>
+											{effectiveReasoningFormat === "reasoning-max-tokens" && (
+												<p style={hint}>
+													Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an
+													effort, not both. OpenRouter may translate token budgets to effort levels for
+													models without a hard token cap.
 												</p>
 											)}
-										</div>
-										<div style={{ ...grid, marginTop: 12 }}>
-											<div style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-												{numeric("compaction.bufferTokens", "Counting margin", compactionMarginValue)}
-												{estimated && (
-													<span style={{ ...hint, margin: 0 }}>
-														Tokens reserved in case the server counts more input than the local
-														estimate
-													</span>
+											<div style={grid}>
+												{descriptor?.thinking.supportsReasoningEffort !== false && (
+													<label style={{ display: "grid", gap: 4 }}>
+														<span>Reasoning effort</span>
+														<input
+															aria-label="Reasoning effort"
+															onBlur={() => commitField("reasoningEffort")}
+															onChange={(event) => {
+																const value = event.target.value
+																setFieldDrafts((drafts) => ({
+																	...drafts,
+																	reasoningEffort: value,
+																}))
+																setSettings(
+																	mark(
+																		{ ...settings, reasoningEffort: value || undefined },
+																		"reasoningEffort",
+																		!!value,
+																	),
+																)
+															}}
+															placeholder="Server default"
+															style={{
+																...inputStyle,
+																fontStyle: active("reasoningEffort") ? "normal" : "italic",
+																color: active("reasoningEffort")
+																	? "var(--vscode-input-foreground)"
+																	: "var(--vscode-descriptionForeground)",
+															}}
+															value={effective.reasoningEffort ?? ""}
+														/>
+													</label>
 												)}
+												{descriptor &&
+													!isEngineDefinedSetting(descriptor, "reasoningFormat") &&
+													reasoningFormatOptions.length > 0 && (
+														<label style={{ display: "grid", gap: 4 }}>
+															<span>Thinking request format</span>
+															<select
+																aria-label="Thinking request format"
+																disabled={disabled}
+																onChange={(event) => {
+																	const selected = reasoningFormatOptions.find(
+																		(option) => option === event.target.value,
+																	)
+																	if (!selected) return
+																	const next = mark(
+																		{ ...settings, reasoningFormat: selected },
+																		"reasoningFormat",
+																	)
+																	setSettings(next)
+																	void save(next)
+																}}
+																style={inputStyle}
+																value={effectiveReasoningFormat ?? ""}>
+																{reasoningFormatOptions.map((value) => (
+																	<option key={value} value={value}>
+																		{thinkingFormatOptionLabel(value)}
+																	</option>
+																))}
+															</select>
+														</label>
+													)}
+												{descriptor &&
+													!isEngineDefinedSetting(descriptor, "thinkingBudgetField") &&
+													budgetFieldOptions.length > 0 && (
+														<label style={{ display: "grid", gap: 4 }}>
+															<span>Thinking budget field</span>
+															<select
+																aria-label="Thinking budget field"
+																disabled={
+																	disabled ||
+																	effectiveReasoningFormat === "reasoning-max-tokens"
+																}
+																onChange={(event) => {
+																	const selected = budgetFieldOptions.find(
+																		(option) => option === event.target.value,
+																	)
+																	if (!selected) return
+																	const next = mark(
+																		{ ...settings, thinkingBudgetField: selected },
+																		"thinkingBudgetField",
+																	)
+																	setSettings(next)
+																	void save(next)
+																}}
+																style={inputStyle}
+																value={effective.thinkingBudgetField ?? "none"}>
+																{budgetFieldOptions.map((value) => (
+																	<option key={value} value={value}>
+																		{value}
+																	</option>
+																))}
+															</select>
+														</label>
+													)}
 											</div>
-											{effectiveTokenCountMode === "estimate" &&
-												numeric(
-													"tokenEstimateCharsPerToken",
-													"Characters per token (fixed estimate)",
-													effective.tokenEstimateCharsPerToken ??
-														DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
-													"From 1 to 16 with up to two decimals",
+										</>
+									) : (
+										<>
+											<div style={{ ...grid, alignItems: "start" }}>
+												{descriptor?.thinking.supportsReasoningEffort !== false && (
+													<label style={{ display: "grid", gap: 4 }}>
+														<span>Reasoning effort</span>
+														<input
+															aria-label="Reasoning effort"
+															onBlur={() => commitField("reasoningEffort")}
+															onChange={(event) => {
+																const value = event.target.value
+																setFieldDrafts((drafts) => ({
+																	...drafts,
+																	reasoningEffort: value,
+																}))
+																setSettings(
+																	mark(
+																		{ ...settings, reasoningEffort: value || undefined },
+																		"reasoningEffort",
+																		!!value,
+																	),
+																)
+															}}
+															placeholder="Server default"
+															style={{
+																...inputStyle,
+																fontStyle: active("reasoningEffort") ? "normal" : "italic",
+																color: active("reasoningEffort")
+																	? "var(--vscode-input-foreground)"
+																	: "var(--vscode-descriptionForeground)",
+															}}
+															value={effective.reasoningEffort ?? ""}
+														/>
+													</label>
 												)}
-											{effectiveTokenCountMode === "plugin" && (
 												<label style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
-													<span>Counting plugin</span>
+													<span>Thinking</span>
 													<select
-														aria-label="Counting plugin"
+														aria-label="Thinking"
 														disabled={disabled}
-														onChange={(event) => selectTokenCounterPlugin(event.target.value)}
+														onChange={(event) => {
+															const checked = event.target.value === "on"
+															let updated: LocalInferenceSettings = {
+																...settings,
+																thinking: checked,
+															}
+															if (!checked)
+																updated = { ...updated, thinking: false, thinkingBudgetTokens: 0 }
+															else if (
+																settings.thinkingBudgetTokens === 0 ||
+																settings.thinkingBudgetTokens === undefined
+															) {
+																updated = {
+																	...updated,
+																	thinking: true,
+																	thinkingBudgetTokens: undefined,
+																}
+																setFieldDrafts((drafts) => {
+																	const copy = { ...drafts }
+																	delete copy.thinkingBudgetTokens
+																	return copy
+																})
+															}
+															const next = mark(updated, "thinking", true)
+															setSettings(next)
+															void save(next)
+														}}
 														style={inputStyle}
-														value={settings.tokenCounterPlugin ?? ""}>
-														<option value="">None (use fixed estimate)</option>
-														{tokenPlugins.map((plugin) => (
-															<option key={`${plugin.pluginName}:${plugin.id}`} value={plugin.id}>
-																{plugin.displayName} ({plugin.pluginName})
-															</option>
-														))}
+														value={effective.thinking !== false ? "on" : "off"}>
+														<option value="on">On</option>
+														<option value="off">Off</option>
 													</select>
 												</label>
+											</div>
+											{(thinkingArguments?.budgetArgument !== undefined ||
+												!thinkingOffFormat?.selectable) && (
+												<div
+													style={{
+														display: "grid",
+														gap: 4,
+														alignContent: "start",
+														minWidth: 0,
+														overflowWrap: "anywhere",
+														marginTop: 12,
+													}}>
+													<span style={{ fontWeight: 600 }}>Engine wire format</span>
+													{thinkingArguments?.budgetArgument && (
+														<p style={{ margin: 0 }}>
+															Budget setting: <code>{thinkingArguments.budgetArgument}</code>
+														</p>
+													)}
+													{!thinkingOffFormat?.selectable && (
+														<p style={{ margin: 0 }}>
+															Thinking off sends:{" "}
+															<code>{formatEngineThinkingOffParameters(config?.providerId)}</code>
+														</p>
+													)}
+												</div>
 											)}
-										</div>
-									</>
-								)}
-							</section>
-						)}
-						{engine && (
-							<section
-								aria-label="Compaction retry prompt"
-								data-testid="compaction-retry-prompt-section"
-								style={{ marginTop: 16 }}>
-								<h4>Compaction retry prompt</h4>
-								<div className="flex items-center gap-2 rounded bg-text-block-background px-2 py-1.5 mb-2">
-									<span className="flex flex-1 items-center gap-1.5 min-w-0 overflow-hidden">
-										<FileTextIcon className="size-4 shrink-0 opacity-80" />
-										<span className="truncate">Custom prompt</span>
-										<Tooltip>
-											<TooltipTrigger asChild className="cursor-help">
-												<InfoIcon className="size-[0.85rem] shrink-0 opacity-70" />
-											</TooltipTrigger>
-											<TooltipContent>
-												Used only on compaction retry attempts for {engine}. Enabling seeds a Markdown
-												file with placeholders {"{{"}maxWords{"}}"}, {"{{"}maxChars{"}}"}, {"{{"}
-												targetTokens{"}}"}, {"{{"}summaryTokens{"}}"}. Deleting removes the file from disk
-												and disables the custom prompt; Edit seeds the built-in prompt when the file is
-												absent.
-											</TooltipContent>
-										</Tooltip>
-									</span>
-									<div className="flex shrink-0 items-center gap-1">
-										<Switch
-											aria-label="Custom prompt"
-											checked={retryPromptState?.enabled ?? false}
-											disabled={retryPromptBusy}
-											onCheckedChange={(checked) => void toggleRetryPrompt(checked)}
-											title={retryPromptState?.enabled ? "Disable custom prompt" : "Enable custom prompt"}
-										/>
-										<Button
-											aria-label="Edit custom prompt"
-											disabled={retryPromptBusy}
-											onClick={() => void editRetryPrompt()}
-											size="xs"
-											title="Edit custom prompt"
-											type="button"
-											variant="icon">
-											<PenIcon />
-										</Button>
-										<Button
-											aria-label="Delete custom prompt"
-											disabled={retryPromptBusy || !retryPromptState?.exists}
-											onClick={() => void deleteRetryPrompt()}
-											size="xs"
-											title="Delete custom prompt"
-											type="button"
-											variant="icon">
-											<Trash2Icon />
-										</Button>
-									</div>
+										</>
+									)}
+								</section>
+							)}
+							<h4 style={{ marginTop: 16 }}>Sampling & penalties</h4>
+							<div style={grid}>
+								{editableSamplingFields.map(([key, label]) => numeric(key, label, effective[key]))}
+							</div>
+							<h4 style={{ marginTop: 16 }}>Model capabilities</h4>
+							<div style={grid}>
+								{select("supportsVision", "Image inputs")}
+								{select("supportsTools", "Tool calling")}
+								{select("supportsReasoning", "Reasoning support")}
+							</div>
+						</details>
+					</div>
+				) : (
+					<div
+						aria-labelledby="local-inference-tab-compaction"
+						id="local-inference-panel-compaction"
+						role="tabpanel"
+						style={{ minWidth: 0 }}>
+						<p style={hint}>
+							Compaction settings belong to the selected model profile (Default or Profile 1). They are stored with
+							its model settings but apply only when Klynt compacts context; normal inference ignores them.
+							Compaction always runs non-thinking; token counting applies to both inference and compaction.
+						</p>
+						<p style={hint}>
+							Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.
+						</p>
+						<div style={grid}>
+							{numeric(
+								"compaction.rawHistoryTokens",
+								"Raw history budget",
+								compactionRawFieldValue,
+								"Messages retained",
+							)}
+							{numeric("compaction.summaryTokens", "Summarized history budget", budget?.summaryTokens)}
+						</div>
+						{budget && <ContextBudgetBreakdown budget={budget} />}
+						<details style={{ marginTop: 16 }}>
+							<summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced settings</summary>
+							<div style={{ marginTop: 12 }}>
+								<div style={grid}>
+									{numeric(
+										"compaction.chunkSizeTokens",
+										"Raw History Compaction Chunk Size",
+										effective.compaction?.chunkSizeTokens ??
+											resolveDefaultCompactionChunkSizeTokens(effective.contextWindow),
+									)}
 								</div>
-								{retryPromptState?.enabled && retryPromptState.usingBuiltin && (
-									<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-										{retryPromptState.fallbackReason === "missing"
-											? "Custom prompt file missing — using built-in; use Edit to create."
-											: `Custom prompt file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; use Edit to fix.`}
-									</p>
-								)}
-								{retryPromptStatus && (
-									<p
-										data-testid="compaction-retry-prompt-status"
-										role="status"
-										style={{ ...hint, color: "var(--vscode-foreground)" }}>
-										{retryPromptStatus}
-									</p>
-								)}
-							</section>
-						)}
-						{descriptor && thinkingOffFormat?.selectable && thinkingOffFormat.options?.length ? (
-							<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
-								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
-								<label style={{ display: "grid", gap: 4, maxWidth: 320 }}>
-									<span>Thinking off format</span>
-									<select
-										aria-label="Thinking off format"
-										disabled={disabled}
-										onChange={(event) => updateThinkingOffFormat(event.target.value)}
-										style={inputStyle}
-										value={
-											resolvedEffective.compaction?.thinkingOffFormat &&
-											thinkingOffFormat.options?.includes(resolvedEffective.compaction.thinkingOffFormat)
-												? resolvedEffective.compaction.thinkingOffFormat
-												: ""
-										}>
-										<option value="">
-											Default ({thinkingOffOptionLabel(thinkingOffFormat.defaultFormat)})
-										</option>
-										{thinkingOffFormat.options.map((value) => (
-											<option key={value} value={value}>
-												{thinkingOffOptionLabel(value)}
+								<div style={{ ...grid, marginTop: 12 }}>
+									{numeric(
+										"compaction.maxOutputTokens",
+										"Max compacted note size",
+										compactionMaxOutputValue,
+										"Applied to each raw history chunk and merged note",
+										{ active: active("compaction.maxOutputTokens") },
+									)}
+									{numeric(
+										"compaction.notesToMerge",
+										"Notes to merge",
+										effective.compaction?.notesToMerge ?? DEFAULT_COMPACTION_NOTES_TO_MERGE,
+										"Minimum 2",
+									)}
+								</div>
+							</div>
+							{engine && (
+								<section
+									aria-label="Compaction retry prompt"
+									data-testid="compaction-retry-prompt-section"
+									style={{ marginTop: 16 }}>
+									<h4>Compaction retry prompt</h4>
+									<div className="flex items-center gap-2 rounded bg-text-block-background px-2 py-1.5 mb-2">
+										<span className="flex flex-1 items-center gap-1.5 min-w-0 overflow-hidden">
+											<FileTextIcon className="size-4 shrink-0 opacity-80" />
+											<span className="truncate">Custom prompt</span>
+											<Tooltip>
+												<TooltipTrigger asChild className="cursor-help">
+													<InfoIcon className="size-[0.85rem] shrink-0 opacity-70" />
+												</TooltipTrigger>
+												<TooltipContent>
+													Used only on compaction retry attempts for {engine}. Enabling seeds a Markdown
+													file with placeholders {"{{"}maxWords{"}}"}, {"{{"}maxChars{"}}"}, {"{{"}
+													targetTokens{"}}"}, {"{{"}summaryTokens{"}}"}. Deleting removes the file from
+													disk and disables the custom prompt; Edit seeds the built-in prompt when the
+													file is absent.
+												</TooltipContent>
+											</Tooltip>
+										</span>
+										<div className="flex shrink-0 items-center gap-1">
+											<Switch
+												aria-label="Custom prompt"
+												checked={retryPromptState?.enabled ?? false}
+												disabled={retryPromptBusy}
+												onCheckedChange={(checked) => void toggleRetryPrompt(checked)}
+												title={
+													retryPromptState?.enabled ? "Disable custom prompt" : "Enable custom prompt"
+												}
+											/>
+											<Button
+												aria-label="Edit custom prompt"
+												disabled={retryPromptBusy}
+												onClick={() => void editRetryPrompt()}
+												size="xs"
+												title="Edit custom prompt"
+												type="button"
+												variant="icon">
+												<PenIcon />
+											</Button>
+											<Button
+												aria-label="Delete custom prompt"
+												disabled={retryPromptBusy || !retryPromptState?.exists}
+												onClick={() => void deleteRetryPrompt()}
+												size="xs"
+												title="Delete custom prompt"
+												type="button"
+												variant="icon">
+												<Trash2Icon />
+											</Button>
+										</div>
+									</div>
+									{retryPromptState?.enabled && retryPromptState.usingBuiltin && (
+										<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+											{retryPromptState.fallbackReason === "missing"
+												? "Custom prompt file missing — using built-in; use Edit to create."
+												: `Custom prompt file is ${retryPromptState.fallbackReason ?? "unavailable"} — using built-in; use Edit to fix.`}
+										</p>
+									)}
+									{retryPromptStatus && (
+										<p
+											data-testid="compaction-retry-prompt-status"
+											role="status"
+											style={{ ...hint, color: "var(--vscode-foreground)" }}>
+											{retryPromptStatus}
+										</p>
+									)}
+								</section>
+							)}
+							{descriptor && thinkingOffFormat?.selectable && thinkingOffFormat.options?.length ? (
+								<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
+									<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
+									<label style={{ display: "grid", gap: 4, maxWidth: 320 }}>
+										<span>Thinking off format</span>
+										<select
+											aria-label="Thinking off format"
+											disabled={disabled}
+											onChange={(event) => updateThinkingOffFormat(event.target.value)}
+											style={inputStyle}
+											value={
+												resolvedEffective.compaction?.thinkingOffFormat &&
+												thinkingOffFormat.options?.includes(
+													resolvedEffective.compaction.thinkingOffFormat,
+												)
+													? resolvedEffective.compaction.thinkingOffFormat
+													: ""
+											}>
+											<option value="">
+												Default ({thinkingOffOptionLabel(thinkingOffFormat.defaultFormat)})
 											</option>
-										))}
-									</select>
-								</label>
-								{thinkingOffArguments?.warning && (
-									<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
-										{thinkingOffArguments.warning}
+											{thinkingOffFormat.options.map((value) => (
+												<option key={value} value={value}>
+													{thinkingOffOptionLabel(value)}
+												</option>
+											))}
+										</select>
+									</label>
+									{thinkingOffArguments?.warning && (
+										<p role="status" style={{ ...hint, color: "var(--vscode-editorWarning-foreground)" }}>
+											{thinkingOffArguments.warning}
+										</p>
+									)}
+									<p style={hint}>
+										Compaction always applies this thinking-off format and never lets thinking consume the
+										summary budget.
 									</p>
-								)}
-								<p style={hint}>
-									Compaction always applies this thinking-off format and never lets thinking consume the summary
-									budget.
-								</p>
-							</section>
-						) : descriptor ? (
-							<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
-								<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
-								<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
-								<p style={hint}>Compaction always sends this engine-defined form.</p>
-							</section>
-						) : null}
-					</details>
-				</div>
-			)}
-			{(error ?? budgetError) && (
-				<p role="alert" style={{ color: "var(--vscode-errorForeground)" }}>
-					{error ?? budgetError}
-				</p>
-			)}
-		</fieldset>
+								</section>
+							) : descriptor ? (
+								<section aria-label="Thinking-off forcing parameters" style={{ marginTop: 16 }}>
+									<h4 style={{ marginBottom: 4 }}>Thinking-off forcing parameters</h4>
+									<code style={{ fontSize: 12 }}>{formatEngineThinkingOffParameters(config?.providerId)}</code>
+									<p style={hint}>Compaction always sends this engine-defined form.</p>
+								</section>
+							) : null}
+						</details>
+					</div>
+				)}
+				{(error ?? budgetError) && (
+					<p role="alert" style={{ color: "var(--vscode-errorForeground)" }}>
+						{error ?? budgetError}
+					</p>
+				)}
+			</fieldset>
+		</>
 	)
 }

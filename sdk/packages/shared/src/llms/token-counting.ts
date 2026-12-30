@@ -90,7 +90,13 @@ export function resolveTokenEstimateCharsPerToken(
 	return DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN;
 }
 
-/** Native-style buffers (128) apply to exact/native counting and plugins. */
+/**
+ * Whether the budget path uses the native-style counting shape (server
+ * boundary of 1 token). Plugins share this shape, but their default counting
+ * margin scales with the context window — see resolveLocalModelBudget and
+ * resolvePluginCompactionBufferTokens — instead of the flat 128-token native
+ * buffer.
+ */
 export function usesNativeTokenBudget(
 	settings?: Pick<
 		LocalInferenceSettings,

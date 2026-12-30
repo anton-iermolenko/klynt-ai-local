@@ -2310,6 +2310,80 @@ describe("translateSessionEvent — agent_event usage", () => {
 			totalCost: 0.0112674,
 		})
 	})
+
+	it("attaches the measured input count to the usage message for the context bar", () => {
+		const state = new MessageTranslatorState()
+		// The compaction gate's measurement arrives before the request's usage.
+		translateSessionEvent(
+			{
+				type: "agent_event",
+				payload: {
+					sessionId: "session-1",
+					event: {
+						type: "notice",
+						noticeType: "status",
+						displayRole: "status",
+						message: "input-token-count",
+						metadata: { kind: "input_token_count", inputTokens: 304162 },
+					} as AgentEvent,
+				},
+			},
+			state,
+		)
+		const event: CoreSessionEvent = {
+			type: "agent_event",
+			payload: {
+				sessionId: "session-1",
+				event: {
+					type: "usage",
+					inputTokens: 24481,
+					outputTokens: 261,
+					cacheReadTokens: 24478,
+					cacheWriteTokens: 0,
+					cost: 0.0112674,
+					totalInputTokens: 24481,
+					totalOutputTokens: 261,
+					totalCacheReadTokens: 24478,
+					totalCacheWriteTokens: 0,
+					totalCost: 0.0112674,
+				} as AgentEvent,
+			},
+		}
+		const result = translateSessionEvent(event, state)
+		expect(result.messages).toHaveLength(1)
+		expect(result.messages[0].say).toBe("api_req_started")
+		expect(JSON.parse(result.messages[0].text ?? "{}")).toMatchObject({
+			preparedInputTokens: 304162,
+			tokensIn: 3,
+			cost: 0.0112674,
+		})
+	})
+
+	it("omits preparedInputTokens when nothing was measured", () => {
+		const state = new MessageTranslatorState()
+		const event: CoreSessionEvent = {
+			type: "agent_event",
+			payload: {
+				sessionId: "session-1",
+				event: {
+					type: "usage",
+					inputTokens: 24481,
+					outputTokens: 261,
+					cacheReadTokens: 24478,
+					cacheWriteTokens: 0,
+					cost: 0.0112674,
+					totalInputTokens: 24481,
+					totalOutputTokens: 261,
+					totalCacheReadTokens: 24478,
+					totalCacheWriteTokens: 0,
+					totalCost: 0.0112674,
+				} as AgentEvent,
+			},
+		}
+		const result = translateSessionEvent(event, state)
+		expect(result.messages).toHaveLength(1)
+		expect(JSON.parse(result.messages[0].text ?? "{}")).not.toHaveProperty("preparedInputTokens")
+	})
 })
 
 // ---------------------------------------------------------------------------

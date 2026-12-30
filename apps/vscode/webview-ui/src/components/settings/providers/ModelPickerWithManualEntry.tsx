@@ -79,7 +79,9 @@ export function ModelPickerWithManualEntry({
 	}
 
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+		// marginTop separates the Model label from the provider connection
+		// settings block above it, which previously sat flush against it.
+		<div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
 			<label htmlFor="provider-model-picker">
 				<span className="font-medium">Model</span>
 			</label>

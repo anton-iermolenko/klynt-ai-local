@@ -106,10 +106,12 @@ describe("native model controls", () => {
 		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 		expect(parse(write.mock.calls[0][0]).reasoningFormat).toBe("reasoning-effort")
 	})
-	it("shows QEngine native counting in Compaction Advanced without probing and offers the repeat penalty", () => {
+	it("shows QEngine native counting in the Token counting collapsible without probing and offers the repeat penalty", () => {
 		const qengine = { ...config("A", { ...defaults, inputTokenCounting: true }), providerId: "qengine" }
 		render(<LocalInferenceSettingsForm config={qengine} selectedModelId="A" write={vi.fn()} />)
-		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
+		// Token counting moved out of the Compaction tab into its own collapsible
+		// under the model picker: collapsed by default, but always mounted.
+		expect(screen.getByTestId("token-counting-details")).not.toHaveAttribute("open")
 		expect(screen.getByLabelText("Reasoning effort")).toBeEnabled()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByTestId("token-counting-section")).toBeInTheDocument()
@@ -136,7 +138,9 @@ describe("native model controls", () => {
 		expect(screen.queryByText("Hard compaction cap")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Raw History Compaction Chunk Size")).not.toBeInTheDocument()
 		expect(screen.queryByLabelText("Notes to merge")).not.toBeInTheDocument()
-		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
+		// The Token counting collapsible lives outside the tabs now; assert its
+		// collapsed presence instead of absence.
+		expect(screen.getByTestId("token-counting-details")).not.toHaveAttribute("open")
 		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Tool calling")).toBeEnabled()
 		expect(screen.getByText("Advanced settings").closest("details")).not.toHaveAttribute("open")
@@ -379,7 +383,8 @@ describe("model profile buttons", () => {
 		).toBeInTheDocument()
 		expect(screen.getByText("Compaction always sends this engine-defined form.")).toBeInTheDocument()
 		const compactionHeadings = [...advanced.querySelectorAll("h4")].map((heading) => heading.textContent)
-		expect(compactionHeadings).toEqual(["Token counting", "Compaction retry prompt", "Thinking-off forcing parameters"])
+		// Token counting moved out of Compaction Advanced into its own collapsible.
+		expect(compactionHeadings).toEqual(["Compaction retry prompt", "Thinking-off forcing parameters"])
 		const chunk = screen.getByLabelText("Raw History Compaction Chunk Size")
 		fireEvent.change(chunk, { target: { value: "17000" } })
 		fireEvent.blur(chunk)
@@ -494,7 +499,7 @@ describe("model profile buttons", () => {
 			view.unmount()
 		}
 	})
-	it("moves token counting into Compaction Advanced with fixed Native and editable margin for native engines", async () => {
+	it("keeps fixed Native and editable margin for native engines in the standalone Token counting collapsible", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
@@ -533,7 +538,8 @@ describe("model profile buttons", () => {
 		expect(screen.queryByText(/Native counting is automatic/)).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Characters per token (fixed estimate)")).toHaveValue(3)
 		expect(screen.queryByLabelText("Counting plugin")).not.toBeInTheDocument()
-		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
+		// The estimate-mode default margin scales with the context: 10% of 150k.
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(15000)
 		await waitFor(() => expect(getTokenCounterPlugins).toHaveBeenCalled())
 		await act(async () => {})
 		fireEvent.change(mode, { target: { value: "estimate" } })
@@ -628,17 +634,24 @@ it("explains counting discrepancies and shows the larger default without preflig
 		/>,
 	)
 	fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-	expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
+	// The estimate-mode default margin scales with the context: 10% of 150k.
+	expect(screen.getByLabelText("Counting margin")).toHaveValue(15000)
 	expect(screen.getByText("Tokens reserved in case the server counts more input than the local estimate")).toBeInTheDocument()
 	expect(screen.queryByText("Counting margin (tokens)")).not.toBeInTheDocument()
 })
 
 describe("provider-specific local controls", () => {
-	it.each(["ollama", "lmstudio", "openai"])("shows estimated counting in Compaction for %s", (providerId) => {
+	it.each([
+		"ollama",
+		"lmstudio",
+		"openai",
+	])("shows estimated counting in the Token counting collapsible for %s", (providerId) => {
 		render(<LocalInferenceSettingsForm config={{ ...config(), providerId }} selectedModelId="A" write={vi.fn()} />)
-		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
+		// The section is a standalone collapsible now: mounted but collapsed.
+		expect(screen.getByTestId("token-counting-details")).not.toHaveAttribute("open")
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
-		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
+		// The estimate-mode default margin scales with the context: 10% of 150k.
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(15000)
 		if (providerId === "ollama") {
 			fireEvent.click(screen.getByRole("tab", { name: "Model profile" }))
 			expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
@@ -667,7 +680,8 @@ describe("provider-specific local controls", () => {
 		expect(screen.getByLabelText("Counting margin")).toHaveValue(128)
 		fireEvent.change(mode, { target: { value: "estimate" } })
 		expect(screen.getByLabelText("Characters per token (fixed estimate)")).toBeInTheDocument()
-		expect(screen.getByLabelText("Counting margin")).toHaveValue(2048)
+		// Switching to Fixed estimate widens the default margin to 10% of context.
+		expect(screen.getByLabelText("Counting margin")).toHaveValue(15000)
 	})
 	it("offers ninfer history preservation and fixed native counting", () => {
 		render(<LocalInferenceSettingsForm config={{ ...config(), providerId: "ninfer" }} selectedModelId="A" write={vi.fn()} />)

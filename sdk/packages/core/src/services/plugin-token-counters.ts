@@ -1,8 +1,9 @@
 import type { RequestInputTokenCount } from "@cline/shared";
 import {
-	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
+	resolveEstimateCompactionBufferTokens,
 	resolveLocalInferenceInputTokens,
+	resolvePluginCompactionBufferTokens,
 	TOKEN_COUNT_PLUGIN_TIMEOUT_MS,
 } from "@cline/shared";
 import { resolveAgentPluginPathsWithDiagnostics } from "../extensions/plugin/plugin-config-loader";
@@ -181,9 +182,13 @@ export function pluginTokenCountToMeasurement(
 		contextWindow: input.contextWindow,
 		maxInputTokens,
 		maxOutputTokens,
+		// Exact plugin counts default to a context-scaled margin that absorbs
+		// residual plugin/server drift; inexact plugin results fall back to the
+		// caller-provided margin or the larger context-scaled estimate margin.
 		compactionBufferTokens: result.exact
-			? 128
-			: (input.compactionBufferTokens ?? DEFAULT_COMPACTION_BUFFER_TOKENS),
+			? resolvePluginCompactionBufferTokens(input.contextWindow)
+			: (input.compactionBufferTokens ??
+				resolveEstimateCompactionBufferTokens(input.contextWindow)),
 		serverBoundaryTokens: 1,
 	};
 }

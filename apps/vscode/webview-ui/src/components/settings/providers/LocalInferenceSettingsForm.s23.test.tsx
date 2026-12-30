@@ -84,7 +84,9 @@ describe("token counting section", () => {
 	it("shows fixed Native and editable margin for descriptor-native engines without probing", async () => {
 		const write = vi.fn(async () => undefined)
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		expect(screen.queryByTestId("token-counting-section")).not.toBeInTheDocument()
+		// Token counting moved out of the Compaction tab into its own collapsible
+		// under the model picker: collapsed by default, but always mounted.
+		expect(screen.getByTestId("token-counting-details")).not.toHaveAttribute("open")
 		expect(screen.getByLabelText("Reasoning effort")).toBeEnabled()
 		fireEvent.click(screen.getByRole("tab", { name: "Compaction" }))
 		expect(screen.getByTestId("token-counting-section")).toBeInTheDocument()

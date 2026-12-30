@@ -71,30 +71,19 @@ export function getApiMetrics(messages: KlyntMessage[]): ApiMetrics {
 	return result
 }
 
+interface LastRequestTokens {
+	totalTokens: number | undefined
+	preparedInputTokens: number | undefined
+}
+
 /**
- * Gets the total token count from the last API request.
- *
- * This is used for context window progress display - it shows how much of the
- * context window is used in the current/most recent request, not cumulative totals.
- *
- * A completed compaction divider that postdates the last request rescales that
- * request's total by the compaction's tokensAfter/tokensBefore ratio, so the
- * context-window bar updates immediately instead of waiting for the next
- * request to run. The ratio is used rather than tokensAfter itself because the
- * compaction counters are the SDK's estimate (chars/4-class), a different
- * scale from the provider-reported usage that normally drives this value —
- * substituting the estimate would make the bar visibly re-snap when the next
- * request's real usage lands. Both counters come from the same estimator, so
- * their ratio is scale-free. Multiple compactions since the last request
- * compound. The ratio is deliberately not clamped to 1: compacting a small
- * conversation can grow the context (the summary outweighs the original
- * messages), and the header must move in the same direction as the divider row
- * (e.g. "1k → 1.3k tokens") rather than silently show the stale value.
- *
- * @param messages - An array of KlyntMessage objects to process.
- * @returns The total tokens (tokensIn + tokensOut + cacheWrites + cacheReads) from the last api_req_started message, rescaled by any completed compactions that happened after it, or 0 if none found.
+ * Scans backwards for the most recent request that carries usage, accumulating
+ * the shrink fraction of any completed compactions that postdate it (see
+ * getLastApiReqTotalTokens for why the ratio is applied). Returns both the
+ * provider-reported total and the locally measured (prepared) input count of
+ * that same request; either is undefined when absent.
  */
-export function getLastApiReqTotalTokens(messages: KlyntMessage[]): number {
+function scanLastRequestTokens(messages: KlyntMessage[]): LastRequestTokens {
 	let shrinkFraction: number | undefined
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const msg = messages[i]
@@ -119,15 +108,68 @@ export function getLastApiReqTotalTokens(messages: KlyntMessage[]): number {
 		}
 		if (msg.say === "api_req_started") {
 			try {
-				const { tokensIn, tokensOut, cacheWrites, cacheReads } = JSON.parse(msg.text)
+				const { tokensIn, tokensOut, cacheWrites, cacheReads, preparedInputTokens } = JSON.parse(msg.text)
 				const total = (tokensIn || 0) + (tokensOut || 0) + (cacheWrites || 0) + (cacheReads || 0)
 				if (total > 0) {
-					return shrinkFraction === undefined ? total : Math.ceil(total * shrinkFraction)
+					const measured =
+						typeof preparedInputTokens === "number" && Number.isFinite(preparedInputTokens) && preparedInputTokens > 0
+							? preparedInputTokens
+							: undefined
+					return {
+						totalTokens: shrinkFraction === undefined ? total : Math.ceil(total * shrinkFraction),
+						preparedInputTokens:
+							measured === undefined
+								? undefined
+								: shrinkFraction === undefined
+									? measured
+									: Math.ceil(measured * shrinkFraction),
+					}
 				}
 			} catch {
 				// Ignore JSON parse errors, continue searching
 			}
 		}
 	}
-	return 0
+	return { totalTokens: undefined, preparedInputTokens: undefined }
+}
+
+/**
+ * Gets the total token count from the last API request.
+ *
+ * This is used for context window progress display - it shows how much of the
+ * context window is used in the current/most recent request, not cumulative totals.
+ *
+ * A completed compaction divider that postdates the last request rescales that
+ * request's total by the compaction's tokensAfter/tokensBefore ratio, so the
+ * context-window bar updates immediately instead of waiting for the next
+ * request to run. The ratio is used rather than tokensAfter itself because the
+ * compaction counters are the SDK's estimate (chars/4-class), a different
+ * scale from the provider-reported usage that normally drives this value —
+ * substituting the estimate would make the bar visibly re-snap when the next
+ * request's real usage lands. Both counters come from the same estimator, so
+ * their ratio is scale-free. Multiple compactions since the last request
+ * compound. The ratio is deliberately not clamped to 1: compacting a small
+ * conversation can grow the context (the summary outweighs the original
+ * messages), and the header must move in the same direction as the divider row
+ * (e.g. "1k → 1.3k tokens") rather than silently show the stale value.
+ *
+ * @param messages - An array of KlyntMessage objects to process.
+ * @returns The total tokens (tokensIn + tokensOut + cacheWrites + cacheReads) from the last api_req_started message, rescaled by any completed compactions that happened after it, or 0 if none found.
+ */
+export function getLastApiReqTotalTokens(messages: KlyntMessage[]): number {
+	return scanLastRequestTokens(messages).totalTokens ?? 0
+}
+
+/**
+ * Gets the locally measured input-token count attached to the last API request
+ * that reported usage — the number the compaction gate compares against its
+ * trigger, on the wire-payload scale. Undefined when the last request carried
+ * no measurement (the bar then falls back to the provider-reported total).
+ * Rescaled by later completed compactions exactly like
+ * {@link getLastApiReqTotalTokens}.
+ *
+ * @param messages - An array of KlyntMessage objects to process.
+ */
+export function getLastPreparedInputTokens(messages: KlyntMessage[]): number | undefined {
+	return scanLastRequestTokens(messages).preparedInputTokens
 }

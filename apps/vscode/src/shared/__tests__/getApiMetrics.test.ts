@@ -1,7 +1,7 @@
 import { describe, it } from "bun:test"
 import { strict as assert } from "node:assert"
 import type { KlyntMessage } from "../ExtensionMessage"
-import { getApiMetrics, getLastApiReqTotalTokens } from "../getApiMetrics"
+import { getApiMetrics, getLastApiReqTotalTokens, getLastPreparedInputTokens } from "../getApiMetrics"
 
 describe("getApiMetrics", () => {
 	it("includes subagent_usage in aggregate totals", () => {
@@ -251,5 +251,49 @@ describe("getLastApiReqTotalTokens", () => {
 
 		const total = getLastApiReqTotalTokens(messages)
 		assert.equal(total, 32_000)
+	})
+})
+describe("getLastPreparedInputTokens", () => {
+	it("returns the measured input count of the latest request", () => {
+		const messages: KlyntMessage[] = [
+			{
+				ts: 1,
+				type: "say",
+				say: "api_req_started",
+				text: JSON.stringify({ tokensIn: 11, tokensOut: 7, cacheWrites: 2, cacheReads: 3, preparedInputTokens: 23 }),
+			},
+		]
+		assert.equal(getLastPreparedInputTokens(messages), 23)
+	})
+
+	it("is undefined when the latest request carries no measurement", () => {
+		const messages: KlyntMessage[] = [
+			{
+				ts: 1,
+				type: "say",
+				say: "api_req_started",
+				text: JSON.stringify({ tokensIn: 11, tokensOut: 7, cacheWrites: 2, cacheReads: 3 }),
+			},
+		]
+		assert.equal(getLastPreparedInputTokens(messages), undefined)
+	})
+
+	it("scales the measured count by a compaction completed after the request", () => {
+		const messages: KlyntMessage[] = [
+			{
+				ts: 1,
+				type: "say",
+				say: "api_req_started",
+				text: JSON.stringify({ tokensIn: 90_000, tokensOut: 5_000, cacheReads: 5_000, preparedInputTokens: 200_000 }),
+			},
+			{
+				ts: 2,
+				type: "say",
+				say: "compaction",
+				text: JSON.stringify({ status: "completed", mode: "manual", tokensBefore: 200_000, tokensAfter: 50_000 }),
+			},
+		]
+		// Same ratio the provider total uses: 200_000 * (50_000 / 200_000).
+		assert.equal(getLastPreparedInputTokens(messages), 50_000)
 	})
 })

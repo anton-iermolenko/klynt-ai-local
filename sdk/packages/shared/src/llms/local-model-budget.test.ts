@@ -11,17 +11,21 @@ import {
 	COMPACTION_RAW_HISTORY_RATIO,
 	COMPACTION_SUMMARIZED_HISTORY_RATIO,
 	COMPACTION_SUMMARY_CONTEXT_RATIO,
+	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_COMPACTION_CHUNK_SIZE_TOKENS,
 	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_LOCAL_OUTPUT_TOKENS,
+	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	ESTIMATED_INSTRUCTION_TOKENS,
 	resolveAutoCompactionTargetTokens,
 	resolveCompactionDefaults,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveEstimateCompactionBufferTokens,
 	resolveExplicitCompactionMaxOutputTokens,
 	resolveLocalInferenceInputTokens,
 	resolveLocalModelBudget,
 	resolveLocalModelLimits,
+	resolvePluginCompactionBufferTokens,
 } from "./local-model-budget";
 
 describe("percentage local compaction budgets", () => {
@@ -430,16 +434,19 @@ it("rejects non-integral capacities and restores a cleared manual context from t
 	).toBe(150_000);
 });
 
-it("uses 128 tokens only with native preflight and 2048 when counts are estimated", () => {
+it("uses 128 tokens for native, 3% of context for plugins and 10% when counts are estimated", () => {
 	const base = { contextWindow: 150_000, maxOutputTokens: 8_000 };
 	expect(resolveLocalModelBudget(base).marginTokens).toBe(128);
 	expect(
+		resolveLocalModelBudget({ ...base, tokenCountMode: "plugin" }).marginTokens,
+	).toBe(4_500);
+	expect(
 		resolveLocalModelBudget({ ...base, inputTokenCounting: false }),
 	).toMatchObject({
-		marginTokens: 2_048,
+		marginTokens: 15_000,
 		boundaryTokens: 0,
-		inputCapTokens: 139_952,
-		hardCapTokens: 119_952,
+		inputCapTokens: 127_000,
+		hardCapTokens: 107_000,
 	});
 	expect(
 		resolveLocalModelBudget({
@@ -448,6 +455,23 @@ it("uses 128 tokens only with native preflight and 2048 when counts are estimate
 			compaction: { bufferTokens: 256 },
 		}).marginTokens,
 	).toBe(256);
+});
+
+it("scales default plugin and estimate margins with the context window", () => {
+	expect(resolvePluginCompactionBufferTokens(320_000)).toBe(9_600);
+	expect(resolvePluginCompactionBufferTokens(undefined)).toBe(
+		DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
+	);
+	expect(resolvePluginCompactionBufferTokens(0)).toBe(
+		DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
+	);
+	expect(resolveEstimateCompactionBufferTokens(320_000)).toBe(32_000);
+	expect(resolveEstimateCompactionBufferTokens(undefined)).toBe(
+		DEFAULT_COMPACTION_BUFFER_TOKENS,
+	);
+	expect(resolveEstimateCompactionBufferTokens(-5)).toBe(
+		DEFAULT_COMPACTION_BUFFER_TOKENS,
+	);
 });
 
 describe("Option B target field and summarized history budget", () => {

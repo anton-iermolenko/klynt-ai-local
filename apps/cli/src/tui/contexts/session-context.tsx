@@ -125,8 +125,17 @@ export function SessionProvider(props: {
 	const [inputTokenSource, setInputTokenSource] = useState<
 		"prepared" | "last request"
 	>("last request");
+	// Mirror for callbacks that must see the source at call time. Once a
+	// locally measured (prepared) input count arrives it stays the bar's value
+	// until the next measurement replaces it: the bar then shows what the
+	// compaction gate measures over the wire payload, not the provider's
+	// post-hoc total, so the display and the gate agree.
+	const inputTokenSourceRef = useRef<"prepared" | "last request">(
+		"last request",
+	);
 	const setPreparedInputTokens = useCallback((tokens: number) => {
 		if (!Number.isSafeInteger(tokens) || tokens < 0) return;
+		inputTokenSourceRef.current = "prepared";
 		setLastTotalTokens(tokens);
 		setInputTokenSource("prepared");
 	}, []);
@@ -221,13 +230,18 @@ export function SessionProvider(props: {
 
 	const clearEntries = useCallback(() => {
 		setEntries([]);
+		inputTokenSourceRef.current = "last request";
+		setInputTokenSource("last request");
 		setLastTotalTokens(0);
 		setLastTotalCost(0);
 	}, []);
 
 	const addUsageDelta = useCallback((usage: UsageDelta) => {
 		const nextTotalTokens = nextUsageTokenDisplay(0, usage);
-		if (nextTotalTokens > 0) {
+		// A prepared (locally measured) input count is the gate's scale; keep it
+		// as the bar's value instead of re-snapping to the provider-reported
+		// total. Usage still drives the cost display below.
+		if (nextTotalTokens > 0 && inputTokenSourceRef.current !== "prepared") {
 			setInputTokenSource("last request");
 			setLastTotalTokens((prev) => nextUsageTokenDisplay(prev, usage));
 		}

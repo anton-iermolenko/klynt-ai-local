@@ -350,6 +350,13 @@ export interface KlyntApiReqInfo {
 	cacheWrites?: number
 	cacheReads?: number
 	cost?: number
+	/**
+	 * Locally measured input-token count for the request that produced this
+	 * usage — the same scale the compaction gate compares against its trigger.
+	 * The webview's context bar prefers this over provider-reported totals so
+	 * the bar matches the gate; provider fields above stay as reported.
+	 */
+	preparedInputTokens?: number
 	cancelReason?: KlyntApiReqCancelReason
 	streamingFailedMessage?: string
 }
