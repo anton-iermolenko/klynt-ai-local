@@ -1,4 +1,8 @@
-import { applyCompactionSummaryProjection, type GatewayStreamRequest, type LocalInferenceSettings } from "@cline/shared";
+import {
+	applyCompactionSummaryProjection,
+	type GatewayStreamRequest,
+	type LocalInferenceSettings,
+} from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createGatewayApiHandler } from "./compat";
 import { createGateway } from "./gateway";
@@ -383,7 +387,7 @@ describe("native local inference", () => {
 			providerId: "vllm",
 			modelId: "fixture",
 		});
-		const count = await model.countInputTokens!({
+		const count = await model.countInputTokens?.({
 			messages: [
 				{
 					id: "message",
@@ -414,8 +418,9 @@ describe("native local inference", () => {
 			],
 		});
 		expect(
-			await gateway.createAgentModel({ providerId: "vllm", modelId: "fixture" })
-				.countInputTokens!({ messages: [], tools: [] }),
+			await gateway
+				.createAgentModel({ providerId: "vllm", modelId: "fixture" })
+				.countInputTokens?.({ messages: [], tools: [] }),
 		).toBeUndefined();
 		expect(fetcher).not.toHaveBeenCalled();
 	});

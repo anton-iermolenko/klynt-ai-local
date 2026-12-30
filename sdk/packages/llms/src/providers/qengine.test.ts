@@ -1,4 +1,7 @@
-import { applyCompactionSummaryProjection, type AgentModelRequest } from "@cline/shared";
+import {
+	type AgentModelRequest,
+	applyCompactionSummaryProjection,
+} from "@cline/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGateway } from "./gateway";
 
@@ -179,7 +182,7 @@ describe("QEngine native count adapter", () => {
 	it("counts the actual Messages payload and sends the identical payload for generation", async () => {
 		vi.stubEnv("ANTHROPIC_API_KEY", "cloud-key-must-not-reach-local-server");
 		const { model, gateway, calls } = fixture();
-		const count = await model.countInputTokens!(request);
+		const count = await model.countInputTokens?.(request);
 		expect(count).toMatchObject({
 			inputTokens: 1234,
 			source: "tokenized",
@@ -230,7 +233,7 @@ describe("QEngine native count adapter", () => {
 			apiKey: "fixture-proxy-key",
 			compactionSummary: true,
 		});
-		await model.countInputTokens!(request);
+		await model.countInputTokens?.(request);
 		expect(calls[0].body).toMatchObject({
 			thinking_budget: 0,
 			reasoning_effort: "none",
@@ -247,7 +250,7 @@ describe("QEngine native count adapter", () => {
 		404, 503,
 	])("stops on a failed native counter (%s) without sending inference", async (status) => {
 		const { model, calls } = fixture({ status });
-		await expect(model.countInputTokens!(request)).rejects.toThrow(
+		await expect(model.countInputTokens?.(request)).rejects.toThrow(
 			`HTTP ${status}`,
 		);
 		expect(calls.map((c) => c.url)).toEqual([
@@ -270,7 +273,7 @@ describe("QEngine native count adapter", () => {
 	});
 	it("rejects malformed counts instead of estimating", async () => {
 		const { model, calls } = fixture({ count: "1234" });
-		await expect(model.countInputTokens!(request)).rejects.toThrow(
+		await expect(model.countInputTokens?.(request)).rejects.toThrow(
 			"invalid input tokens",
 		);
 		expect(calls.some((c) => c.url === `${baseUrl}/messages`)).toBe(false);
