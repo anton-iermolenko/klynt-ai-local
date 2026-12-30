@@ -206,7 +206,7 @@ describe("ProviderCatalog Phase 3.1 cache", () => {
 })
 
 describe("ProviderCatalog Phase 3.2 resolveModels happy path", () => {
-it("resolves SDK knownModels, adapts model info, and uses SDK default when present", async () => {
+	it("resolves SDK knownModels, adapts model info, and uses SDK default when present", async () => {
 		const { createProviderCatalog } = await import("./catalog")
 		mocks.resolveProviderConfig.mockResolvedValue({
 			modelId: "sdk-default",
@@ -238,7 +238,7 @@ it("resolves SDK knownModels, adapts model info, and uses SDK default when prese
 		expect(mocks.resolveProviderConfig).toHaveBeenCalledTimes(1)
 		expect(mocks.resolveProviderConfig).toHaveBeenCalledWith(
 			providerId,
-			expect.objectContaining({ loadLatestOnInit: true, loadPrivateOnAuth: true, failOnError: false }),
+			expect.objectContaining({ loadLatestOnInit: false, loadPrivateOnAuth: true, failOnError: false }),
 			expect.objectContaining({
 				providerId,
 				modelId: "selected",
@@ -528,10 +528,12 @@ describe("ProviderCatalog Phase 3.5 listProviders", () => {
 		})
 		expect(listings[0]).not.toHaveProperty("models")
 		expect(mocks.listLocalProviders).toHaveBeenCalledTimes(1)
-		expect(mocks.listLocalProviders).toHaveBeenCalledWith(expect.objectContaining({ getProviderSettings: expect.any(Function) }))
+		expect(mocks.listLocalProviders).toHaveBeenCalledWith(
+			expect.objectContaining({ getProviderSettings: expect.any(Function) }),
+		)
 	})
 
-it("caches provider listings per catalog instance without reading provider config", async () => {
+	it("caches provider listings per catalog instance without reading provider config", async () => {
 		const { createProviderCatalog } = await import("./catalog")
 		mocks.listLocalProviders.mockResolvedValue({
 			providers: [

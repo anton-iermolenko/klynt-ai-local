@@ -41,7 +41,11 @@ interface ResolveRecordOptions {
 
 const DEFAULT_MODEL_CACHE_TTL_MS = 5 * 60 * 1000
 const DEFAULT_MODEL_CATALOG_CONFIG: ModelCatalogConfig = {
-	loadLatestOnInit: true,
+	// Klynt ships a frozen local-first provider set. Local engines report
+	// their model IDs from their own endpoints and the bundled catalog
+	// carries the models.dev snapshot, so resolving models does not fetch
+	// models.dev at runtime.
+	loadLatestOnInit: false,
 	loadPrivateOnAuth: true,
 	failOnError: false,
 	cacheTtlMs: 0,
