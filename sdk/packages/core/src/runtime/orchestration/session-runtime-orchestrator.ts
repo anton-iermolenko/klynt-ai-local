@@ -51,12 +51,17 @@ import {
 	type ToolCallRecord,
 	usesImageGenerationOperation,
 } from "@cline/shared";
+import {
+	type FileAccessRecord,
+	persistedFileActivity,
+} from "../../extensions/context/compaction-shared";
 import { filterDisabledTools } from "../../services/global-settings";
 import {
 	createAgentModelFromConfig,
 	resolveKnownModelsFromConfig,
 } from "../../services/llms/handler-factory";
 import { toPersistedToolResultContent } from "../../session/persisted-tool-result-content";
+import type { HistoryResourceKey } from "../../session/services/history-resource-access";
 import {
 	DEFAULT_MAX_TOOL_RESULT_CHARS,
 	getMessageBuilderOptionsFromEnv,
@@ -324,6 +329,22 @@ export class SessionRuntime {
 	private readonly logger?: BasicLogger;
 	private readonly conversation: ConversationStore;
 	private readonly toolResultCache: ToolResultCache;
+	/**
+	 * Persisted file-activity ledger of the newest compaction summary; serves
+	 * file-activity.txt when the canonical history (full transcript) carries no
+	 * summary.
+	 */
+	private compactedFileActivity: FileAccessRecord[] = [];
+	/** Listener notified when read_files serves a conversation history resource. */
+	private historyResourceAccessListener?: (
+		resource: HistoryResourceKey,
+	) => void;
+	/** The runtime host registers this to persist access counts with the manifest. */
+	setHistoryResourceAccessListener(
+		listener: (resource: HistoryResourceKey) => void,
+	): void {
+		this.historyResourceAccessListener = listener;
+	}
 	private cacheableToolNames = new Set<string>();
 	private readonly maxCachedResultChars: number;
 	private pendingTerminalError:
@@ -996,6 +1017,9 @@ export class SessionRuntime {
 				...this.config.toolContextMetadata,
 				toolResultCache: this.toolResultCache,
 				readCanonicalHistory: () => this.conversation.getMessages(),
+				readCompactedFileActivity: () => this.compactedFileActivity,
+				onHistoryResourceAccess: (resource: HistoryResourceKey) =>
+					this.historyResourceAccessListener?.(resource),
 			},
 			hooks: this.createRuntimeHooks(),
 			prepareTurn: this.createRuntimePrepareTurn(modelInfo, tools),
@@ -1346,6 +1370,12 @@ export class SessionRuntime {
 				previousRequestInputTokens: context.previousRequestInputTokens,
 				emitStatusNotice: context.emitStatusNotice,
 			});
+			if (result?.messages) {
+				// Cache the persisted file-activity ledger so file-activity.txt can
+				// serve the folded-round inventory even when the canonical history
+				// (the full transcript) does not carry the compaction summary.
+				this.compactedFileActivity = persistedFileActivity(result.messages);
+			}
 			if (!result) {
 				return undefined;
 			}

@@ -85,6 +85,10 @@ import {
 	SessionManifestSchema,
 } from "../../session/models/session-manifest";
 import type { SessionRow } from "../../session/models/session-row";
+import {
+	type HistoryResourceKey,
+	incrementHistoryAccessCounts,
+} from "../../session/services/history-resource-access";
 import type { RootSessionArtifacts } from "../../session/services/session-service";
 import { createCoreSessionSnapshot } from "../../session/session-snapshot";
 import { SessionVersioningService } from "../../session/session-versioning-service";
@@ -1019,6 +1023,12 @@ export class LocalRuntimeHost implements RuntimeHost {
 			lastInteractiveTurnFinishReason: undefined,
 		};
 		activeSessionRef = active;
+		// Custom createAgent implementations may predate the listener API.
+		if (typeof agent.setHistoryResourceAccessListener === "function") {
+			agent.setHistoryResourceAccessListener((resource) => {
+				this.recordHistoryResourceAccess(active, resource);
+			});
+		}
 		if (
 			active.compactionState &&
 			!this.isCompactionStateForSession(
@@ -1804,6 +1814,25 @@ export class LocalRuntimeHost implements RuntimeHost {
 				if (updates.modelId) manifest.model = updates.modelId;
 			});
 		}
+	}
+
+	/** Count read_files accesses of conversation history resources per session. */
+	private recordHistoryResourceAccess(
+		session: ActiveSession,
+		resource: HistoryResourceKey,
+	): void {
+		this.mutateSessionManifest(session, (manifest) => {
+			manifest.metadata = incrementHistoryAccessCounts(
+				manifest.metadata,
+				resource,
+			);
+		}).catch((error: unknown) => {
+			this.defaultLogger?.error?.("Failed to persist history access counts", {
+				sessionId: session.sessionId,
+				resource,
+				error,
+			});
+		});
 	}
 
 	/**

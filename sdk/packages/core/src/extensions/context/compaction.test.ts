@@ -970,8 +970,12 @@ describe("createContextCompactionPrepareTurn", () => {
 				displayRole: "system",
 				userRunSpan: 2,
 				details: {
-					readFiles: ["/tmp/example.ts"],
-					modifiedFiles: [],
+					fileActivity: [
+						expect.objectContaining({
+							path: "/tmp/example.ts",
+							lastOp: "read",
+						}),
+					],
 				},
 			}),
 		});
@@ -984,7 +988,7 @@ describe("createContextCompactionPrepareTurn", () => {
 				: ""
 			: "";
 		expect(summaryContent).toContain('<contextSummary formatVersion="2"');
-		expect(summaryContent).toContain("klynt://history/files.txt");
+		expect(summaryContent).toContain("klynt://history/file-activity.txt");
 		expect(summaryContent).not.toContain("## Files");
 		expect(result?.messages[1]).toEqual({
 			role: "user",
@@ -1597,7 +1601,7 @@ describe("createContextCompactionPrepareTurn", () => {
 					displayRole: "system",
 					userRunSpan: 2,
 					summary: "earlier work",
-					details: { readFiles: [], modifiedFiles: [] },
+					details: { fileActivity: [] },
 					tokensBefore: 100,
 					generatedAt: 1,
 				},

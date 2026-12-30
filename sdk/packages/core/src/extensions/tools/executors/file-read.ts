@@ -5,7 +5,9 @@ import {
 	formatUserHistory,
 	USER_HISTORY_URI,
 } from "../../../session/services/context-recovery";
-import { FILE_INVENTORY_URI } from "../../context/summary-format";
+import type { HistoryResourceKey } from "../../../session/services/history-resource-access";
+import type { FileAccessRecord } from "../../context/compaction-shared";
+import { FILE_ACTIVITY_URI } from "../../context/summary-format";
 /**
  * File Read Executor
  *
@@ -34,6 +36,35 @@ import {
 	MAX_READ_LINES,
 	MAX_READ_OUTPUT_CHARS,
 } from "./output-limits";
+
+/**
+ * The persisted compaction ledger for file-activity.txt: a live session keeps
+ * the summary (and its ledger) in the request window, not the canonical
+ * history.
+ */
+function readCompactedLedger(context: AgentToolContext): FileAccessRecord[] {
+	const getter = context.metadata?.readCompactedFileActivity;
+	if (typeof getter !== "function") return [];
+	const records = (getter as () => FileAccessRecord[] | undefined)();
+	return Array.isArray(records) ? records : [];
+}
+
+/** Maps a served history resource URI to its counter key. */
+function historyResourceKey(filePath: string): HistoryResourceKey {
+	if (filePath === USER_HISTORY_URI) return "user-inputs";
+	if (filePath === EVIDENCE_HISTORY_URI) return "evidence";
+	return "file-activity";
+}
+
+/** Notifies the session runtime so access counts persist with the manifest. */
+function notifyHistoryResourceAccess(
+	context: AgentToolContext,
+	resource: HistoryResourceKey,
+): void {
+	const notify = context.metadata?.onHistoryResourceAccess;
+	if (typeof notify === "function")
+		(notify as (resource: HistoryResourceKey) => void)(resource);
+}
 
 const IMAGE_MEDIA_TYPES = new Map<string, string>([
 	[".gif", "image/gif"],
@@ -257,18 +288,20 @@ export function createFileReadExecutor(
 		if (
 			filePath === USER_HISTORY_URI ||
 			filePath === EVIDENCE_HISTORY_URI ||
-			filePath === FILE_INVENTORY_URI
+			filePath === FILE_ACTIVITY_URI
 		) {
 			context.signal?.throwIfAborted();
 			const getter = context.metadata?.readCanonicalHistory;
 			if (typeof getter !== "function")
 				throw new Error("Canonical history is unavailable in this session.");
+			// Count the attempt per session; the counters persist with the manifest.
+			notifyHistoryResourceAccess(context, historyResourceKey(filePath));
 			return readTextWindow(
 				Readable.from([
 					filePath === USER_HISTORY_URI
 						? formatUserHistory(getter())
-						: filePath === FILE_INVENTORY_URI
-							? formatFileInventory(getter())
+						: filePath === FILE_ACTIVITY_URI
+							? formatFileInventory(getter(), readCompactedLedger(context))
 							: formatEvidenceHistory(getter()),
 				]),
 				includeLineNumbers,

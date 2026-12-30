@@ -24,7 +24,7 @@ describe("structured summary migration", () => {
 			outcomes: [],
 		};
 		const text = formatToolActivitySummary(executionState);
-		expect(text).toContain("klynt://history/files.txt");
+		expect(text).toContain("klynt://history/file-activity.txt");
 		expect(text).not.toContain("/earlier/");
 		expect(text).toContain("Saved the review");
 		expect(
@@ -122,14 +122,19 @@ describe("structured summary migration", () => {
 		});
 		const m = buildSummaryMessage({
 			summary: "- Review complete.",
-			fileOps: { readFiles: ["/read.md"], modifiedFiles: ["/write.md"] },
+			fileActivity: [
+				{ path: "/read.md", lastOp: "read", ops: ["read"] },
+				{ path: "/write.md", lastOp: "edit", ops: ["edit"] },
+			],
 			tokensBefore: 100,
 			userRunSpan: 1,
 		});
 		expect(JSON.stringify(m.content)).not.toContain("/read.md");
 		expect(m.metadata!.details).toEqual({
-			readFiles: ["/read.md"],
-			modifiedFiles: ["/write.md"],
+			fileActivity: [
+				{ path: "/read.md", lastOp: "read", ops: ["read"] },
+				{ path: "/write.md", lastOp: "edit", ops: ["edit"] },
+			],
 		});
 	});
 });

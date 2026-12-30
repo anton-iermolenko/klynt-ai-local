@@ -49,7 +49,7 @@ function input(signal = new AbortController().signal) {
 	const messages: MessageWithMetadata[] = [
 		buildSummaryMessage({
 			summary: "Old checkpoint evidence ".repeat(20),
-			fileOps: { readFiles: [], modifiedFiles: [] },
+			fileActivity: [],
 			tokensBefore: 100000,
 			userRunSpan: 2,
 		}),
@@ -142,7 +142,6 @@ function summaryInput(blocks: string[], quota: number) {
 	return {
 		providerConfig,
 		messages: [] as MessageWithMetadata[],
-		fileOps: { readFiles: [], modifiedFiles: [] },
 		summaryTokens: quota,
 		previousSummary: blocks
 			.map((text, i) => historyBlock(text, i + 1))
@@ -232,7 +231,6 @@ describe("measured summary checkpoints", () => {
 			messages: [
 				{ role: "assistant" as const, content: "evidence ".repeat(1000) },
 			],
-			fileOps: { readFiles: [], modifiedFiles: [] },
 			summaryTokens: 1000,
 			signal: new AbortController().signal,
 		};
@@ -570,7 +568,7 @@ describe("measured summary checkpoints", () => {
 			options.context.messages = [
 				buildSummaryMessage({
 					summary: previous,
-					fileOps: { readFiles: [], modifiedFiles: [] },
+					fileActivity: [],
 					tokensBefore: 10000,
 					userRunSpan: 1,
 				}),
@@ -610,7 +608,7 @@ describe("measured summary checkpoints", () => {
 		options.context.messages = [
 			buildSummaryMessage({
 				summary: old,
-				fileOps: { readFiles: [], modifiedFiles: [] },
+				fileActivity: [],
 				tokensBefore: 20000,
 				userRunSpan: 1,
 			}),
@@ -1010,7 +1008,7 @@ describe("measured summary checkpoints", () => {
 		options.context.messages = [
 			buildSummaryMessage({
 				summary: earlier,
-				fileOps: { readFiles: [], modifiedFiles: [] },
+				fileActivity: [],
 				tokensBefore: 20000,
 				userRunSpan: 1,
 			}),
@@ -1048,7 +1046,7 @@ describe("measured summary checkpoints", () => {
 		options.context.messages = [
 			buildSummaryMessage({
 				summary,
-				fileOps: { readFiles: [], modifiedFiles: [] },
+				fileActivity: [],
 				tokensBefore: 20000,
 				userRunSpan: 1,
 			}),
@@ -1292,7 +1290,7 @@ it("accepts a capped first reduction and meets the complete summary quota", asyn
 			)
 				.map((text, i) => historyBlock(text, i + 1))
 				.join("\n\n"),
-			fileOps: { readFiles: [], modifiedFiles: [] },
+			fileActivity: [],
 			tokensBefore: 20000,
 			userRunSpan: 1,
 		}),

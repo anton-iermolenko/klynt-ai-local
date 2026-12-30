@@ -25,10 +25,10 @@ import {
 import {
 	buildSummaryMessage,
 	buildSummaryRequest,
+	collectFileActivity,
 	DEFAULT_SUMMARY_MAX_OUTPUT_TOKENS,
 	type EstimateMessageTokens,
 	estimateTokens,
-	extractFileOps,
 	findCutIndex,
 	findLatestSummaryIndex,
 	getCompactionSummaryMetadata,
@@ -218,7 +218,7 @@ export async function runAgenticCompaction(options: {
 			const measured = await countRetained([
 				buildSummaryMessage({
 					summary: "",
-					fileOps: extractFileOps(folded),
+					fileActivity: collectFileActivity(folded),
 					tokensBefore: options.context.budget.request.inputTokens,
 					userRunSpan: countUserRunMessages(
 						folded.filter((message) => message !== latestPrompt),
@@ -279,7 +279,6 @@ export async function runAgenticCompaction(options: {
 		return undefined;
 	}
 
-	const preProjectionFileOps = extractFileOps(messagesToSummarize);
 	const summaryInfo =
 		summarizerProviderConfig.modelInfo ??
 		summarizerProviderConfig.knownModels?.[summarizerProviderConfig.modelId];
@@ -298,7 +297,7 @@ export async function runAgenticCompaction(options: {
 		)
 	) {
 		const folded = messagesToSummarize;
-		const fileOps = extractFileOps(folded);
+		const fileActivity = collectFileActivity(folded);
 		const checkpoint = await summarizeMeasuredChunks({
 			providerConfig: summarizerProviderConfig,
 			messages: newMessagesToFold,
@@ -311,7 +310,6 @@ export async function runAgenticCompaction(options: {
 			notesToMerge: options.notesToMerge,
 			inputEstimationFactor:
 				options.context.budget.request.inputEstimationFactor,
-			fileOps,
 			signal: options.context.abortSignal ?? new AbortController().signal,
 			logger: options.logger,
 		});
@@ -319,7 +317,7 @@ export async function runAgenticCompaction(options: {
 			messages: [
 				buildSummaryMessage({
 					summary: checkpoint,
-					fileOps,
+					fileActivity,
 					tokensBefore: options.context.budget.request.inputTokens,
 					userRunSpan: countUserRunMessages(
 						folded.filter((message) => message !== latestPrompt),
@@ -362,7 +360,6 @@ export async function runAgenticCompaction(options: {
 		buildSummaryRequest({
 			previousSummary,
 			conversationText: "",
-			fileOps: preProjectionFileOps,
 		}).length,
 		charsPerToken,
 	);
@@ -401,12 +398,10 @@ export async function runAgenticCompaction(options: {
 		);
 		return undefined;
 	}
-	const fileOps = extractFileOps(summaryInputBudget.messages);
 	const conversationText = serializeConversation(summaryInputBudget.messages);
 	const summaryRequest = buildSummaryRequest({
 		previousSummary,
 		conversationText,
-		fileOps,
 	});
 	options.logger?.debug("Agentic compaction summarizer diagnostics", {
 		messagesToSummarize: messagesToSummarize.length,
@@ -481,7 +476,9 @@ export async function runAgenticCompaction(options: {
 	const resultMessages = [
 		buildSummaryMessage({
 			summary,
-			fileOps,
+			// The ledger covers the whole folded range, not just the subset that
+			// fitted the summarizer's input budget.
+			fileActivity: collectFileActivity(messagesToSummarize),
 			tokensBefore,
 			userRunSpan: countUserRunMessages(
 				messagesToSummarize.filter((message) => message !== latestPrompt),

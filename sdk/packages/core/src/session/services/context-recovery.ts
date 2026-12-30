@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
 import type { ContentBlock, Message } from "@cline/shared";
 import {
+	compareFileActivityNewestFirst,
 	extractFileAccess,
 	extractFileOps,
+	FILE_ACTIVITY_LEDGER_LIMIT,
 	type FileAccessRecord,
+	mergeFileAccessRecord,
+	persistedFileActivity,
 	upgradeCompactionSummary,
 } from "../../extensions/context/compaction-shared";
 import {
 	escapeXml,
-	FILE_INVENTORY_URI,
+	FILE_ACTIVITY_URI,
 } from "../../extensions/context/summary-format";
 
 export const USER_HISTORY_URI = "klynt://history/user-inputs.txt";
@@ -398,16 +402,30 @@ export function formatEvidenceHistory(messages: readonly Message[]): string {
 	].join("\n");
 }
 
-/** Per-file access records for the compacted prefix, deduplicated by path. */
-function fileAccessRecords(messages: readonly Message[]): FileAccessRecord[] {
+/**
+ * Per-file access records for the compacted prefix, deduplicated by path.
+ * `extraSummaries` adds compaction-summary messages living outside `messages`
+ * (a live session's window summary, when the canonical history carries no
+ * marker) whose persisted ledger still describes the folded rounds.
+ */
+function fileAccessRecords(
+	messages: readonly Message[],
+	extraSummaries: readonly Message[] = [],
+): FileAccessRecord[] {
 	// Only activity folded into compaction is listed; rounds still verbatim in
 	// the model window need no retrieval index.
 	const scoped = compactedScope(messages);
-	const files = extractFileOps(scoped);
 	const access = new Map<string, FileAccessRecord>();
 	for (const record of extractFileAccess(scoped))
-		access.set(record.path, record);
-	// Summary metadata carries paths without access metadata; keep it as a floor.
+		mergeFileAccessRecord(access, record);
+	// The persisted ledger is the authoritative record of folded-round activity:
+	// it survives in the summary metadata even when the folded rounds are no
+	// longer in any scannable source, and carries forward across generations.
+	for (const record of persistedFileActivity([...scoped, ...extraSummaries]))
+		mergeFileAccessRecord(access, record);
+	// Legacy summaries and tool activity can carry paths without access
+	// metadata; keep them as a ts-less floor beneath timestamped records.
+	const files = extractFileOps(scoped);
 	for (const path of files.readFiles) {
 		if (!access.has(path))
 			access.set(path, { path, lastOp: "read", ops: ["read"] });
@@ -447,19 +465,32 @@ function renderFileActivity(records: readonly FileAccessRecord[]): string {
 	if (!recent.length) return "";
 	return [
 		"<fileActivity>",
-		`File operations within the compacted history recognized from file tools (read, edit, create, attach with last access time and kinds), most recent first. Full inventory: ${FILE_INVENTORY_URI}`,
+		`File operations within the compacted history recognized from file tools (read, edit, create, attach with last access time and kinds), most recent first. Full inventory of the compacted history: ${FILE_ACTIVITY_URI}`,
 		...recent.map(renderFileRecord),
 		"</fileActivity>",
 	].join("\n");
 }
 
-/** Full recognized file activity with per-file access metadata, retrieved only on explicit demand. */
-export function formatFileInventory(messages: readonly Message[]): string {
+/**
+ * Full recognized file activity of the compacted history with per-file access
+ * metadata, retrieved only on explicit demand. `persisted` adds ledger records
+ * from the current compaction summary when the scanned history carries no
+ * marker (a live session's canonical history is the marker-less transcript).
+ */
+export function formatFileInventory(
+	messages: readonly Message[],
+	persisted: readonly FileAccessRecord[] = [],
+): string {
+	const ledger = new Map<string, FileAccessRecord>();
+	for (const record of fileAccessRecords(messages))
+		mergeFileAccessRecord(ledger, record);
+	for (const record of persisted) mergeFileAccessRecord(ledger, record);
 	return [
 		"<fileInventory>",
-		"<inventoryNotice>Historical file activity recognized from file tools, with last access time and operation kinds (read, edit, create, attach); not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
-		...fileAccessRecords(messages)
-			.sort((a, b) => a.path.localeCompare(b.path))
+		"<inventoryNotice>File activity within the compacted history, recognized from file tools, newest first, with last access time and operation kinds (read, edit, create, attach); not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
+		...[...ledger.values()]
+			.sort(compareFileActivityNewestFirst)
+			.slice(0, FILE_ACTIVITY_LEDGER_LIMIT)
 			.map(renderFileRecord),
 		"</fileInventory>",
 	].join("\n");
@@ -535,8 +566,12 @@ export function withContextRecovery(
 	// The activity tasting follows the compacted history itself: the agent reads
 	// the history first, then the file operations closest to its end. The
 	// projection alone does not carry the folded rounds; canonical history does.
+	// The window summary persists the folded-round ledger, so pass it explicitly:
+	// a live session's canonical history carries no compaction marker.
 	const recordSource = canonical ?? clean;
-	let tailRecords = newestFirst(fileAccessRecords(recordSource));
+	let tailRecords = newestFirst(
+		fileAccessRecords(recordSource, [clean[index]]),
+	);
 	let tail = renderFileActivity(tailRecords);
 	let headLimit = limit - Buffer.byteLength(tail);
 	while (headLimit < 400 && tailRecords.length) {

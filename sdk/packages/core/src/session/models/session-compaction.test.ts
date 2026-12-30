@@ -331,7 +331,7 @@ describe("compaction state copy boundaries", () => {
 	];
 	const summary = buildSummaryMessage({
 		summary: "first task summary",
-		fileOps: { readFiles: [], modifiedFiles: [] },
+		fileActivity: [],
 		tokensBefore: 100,
 		userRunSpan: 1,
 	});

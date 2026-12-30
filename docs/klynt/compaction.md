@@ -213,16 +213,19 @@ ranges:
   answers.
 - `klynt://history/evidence.txt` — active index of every source consulted so
   far, including reads still in the current window: ranges and result hashes.
-- `klynt://history/files.txt` — recognized file inventory from the
-  canonical activity and saved summary metadata. Each entry carries the path,
-  the last access timestamp, the last operation kind (`read`, `edit`, `create`,
-  `attach`) and every observed operation kind. Only activity folded into
-  compaction is listed; rounds still verbatim in context are not. The five
-  newest entries are nested inside the compacted-history summary wrapper,
-  after the history itself. Entries cover only operations recognized from
-  file tools (`read_files`, `editor`, `apply_draft`, `create_from_draft`)
-  and attached files; changes made outside those tools are
-  not recorded per-path.
+- `klynt://history/file-activity.txt` — the recognized file-activity ledger
+  persisted in the compaction summary metadata: folded rounds are recorded at
+  compaction time and carried forward across compaction generations. Newest
+  first, up to 100 entries. Each entry carries the path, the last access
+  timestamp, the last operation kind (`read`, `edit`, `create`, `attach`) and
+  every observed operation kind. Only activity folded into compaction is
+  listed; rounds still verbatim in context are not. The five newest entries
+  are also nested inside the compacted-history summary wrapper, after the
+  history itself. Entries cover only operations recognized from file tools
+  (`read_files`, `editor`, `apply_draft`, `create_from_draft`) and attached
+  files; changes made outside those tools are not recorded per-path. Accesses
+  of all three resources are counted per session in the session manifest
+  metadata (`history_access_counts`) — purely local evaluation data.
 
 These resources aid targeted source checks; they are not a complete
 cross-session search service, and a recorded hash describes a past result

@@ -18,7 +18,6 @@ import {
 } from "../../services/plugin-token-counters";
 import type { ProviderConfig } from "../../types/provider-settings";
 import {
-	type FileOperationSummary,
 	formatSummaryContent,
 	resolveProviderMaxInputTokens,
 	resolveSummarizerConfig,
@@ -106,7 +105,6 @@ export function summaryUnits(messages: MessageWithMetadata[]): string[] {
 export async function summarizeMeasuredChunks(options: {
 	providerConfig: ProviderConfig;
 	messages: MessageWithMetadata[];
-	fileOps: FileOperationSummary;
 	summaryTokens: number;
 	chunkSizeTokens?: number;
 	notesToMerge?: number;

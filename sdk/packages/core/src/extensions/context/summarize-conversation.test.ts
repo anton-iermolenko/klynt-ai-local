@@ -133,7 +133,7 @@ describe("summarizeConversation", () => {
 			{ role: "user", content: "Obsolete history before compaction" },
 			buildSummaryMessage({
 				summary: "Goal: fix the parser. Preserve Unicode support.",
-				fileOps: { readFiles: ["parser.ts"], modifiedFiles: [] },
+				fileActivity: [{ path: "parser.ts", lastOp: "read", ops: ["read"] }],
 				tokensBefore: 100,
 				userRunSpan: 1,
 			}),
@@ -188,7 +188,7 @@ describe("summarizeConversation", () => {
 	it("preserves prior constraints when a large completed tool call must be dropped", async () => {
 		const prior = buildSummaryMessage({
 			summary: "Preserve the legacy delimiter.",
-			fileOps: { readFiles: [], modifiedFiles: [] },
+			fileActivity: [],
 			tokensBefore: 1000,
 			userRunSpan: 1,
 		});
@@ -220,7 +220,7 @@ describe("summarizeConversation", () => {
 		const start = compacted
 			? buildSummaryMessage({
 					summary: "Fix the parser; preserve Unicode support.",
-					fileOps: { readFiles: [], modifiedFiles: [] },
+					fileActivity: [],
 					tokensBefore: 1000,
 					userRunSpan: 1,
 				})

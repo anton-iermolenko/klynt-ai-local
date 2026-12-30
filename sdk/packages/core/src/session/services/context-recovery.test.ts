@@ -4,8 +4,11 @@ import type {
 	ToolResultContent,
 } from "@cline/shared";
 import { describe, expect, it } from "vitest";
-import { extractFileAccess } from "../../extensions/context/compaction-shared";
-import { FILE_INVENTORY_URI } from "../../extensions/context/summary-format";
+import {
+	collectFileActivity,
+	extractFileAccess,
+} from "../../extensions/context/compaction-shared";
+import { FILE_ACTIVITY_URI } from "../../extensions/context/summary-format";
 import { createFileReadExecutor } from "../../extensions/tools/executors/file-read";
 import {
 	createSessionCompactionState,
@@ -118,6 +121,13 @@ const noteText = (messages: Message[]) =>
 						.join("\n"),
 		)
 		.find((v) => v.includes("<contextContinuity>")) ?? "";
+const summaryText = (m: MessageWithMetadata) =>
+	typeof m.content === "string"
+		? m.content
+		: m.content
+				.filter((b) => b.type === "text")
+				.map((b) => (b as { text: string }).text)
+				.join("\n");
 
 describe("fresh evidence recovery", () => {
 	it("does not invent an original length for legacy inputs already shortened in storage", () => {
@@ -177,10 +187,10 @@ describe("fresh evidence recovery", () => {
 		const output = new MessageBuilder().buildForApi(
 			attachContextMemory([summary()], canonical),
 		);
-		expect(noteText(output)).toContain(FILE_INVENTORY_URI);
+		expect(noteText(output)).toContain(FILE_ACTIVITY_URI);
 		expect(noteText(output)).not.toContain("/input-0.md");
 		const result = await createFileReadExecutor()(
-			{ path: FILE_INVENTORY_URI, start_line: 1, end_line: 8 },
+			{ path: FILE_ACTIVITY_URI, start_line: 1, end_line: 8 },
 			{
 				agentId: "a",
 				iteration: 1,
@@ -188,8 +198,9 @@ describe("fresh evidence recovery", () => {
 			},
 		);
 		expect(String(result)).toContain("<fileInventory>");
-		expect(String(result)).toContain("/input-0.md");
-		expect(String(result)).not.toContain("/input-29.md");
+		// Newest first: the leading page starts with the most recent reads.
+		expect(String(result)).toContain("/input-29.md");
+		expect(String(result)).not.toContain("/input-0.md");
 	});
 	it("tastes the newest compacted file activity after the history", () => {
 		const canonical = [
@@ -227,6 +238,154 @@ describe("fresh evidence recovery", () => {
 		);
 		const twice = withContextRecovery(once, canonical);
 		expect(text(twice[0]).match(/<fileActivity>/g)).toHaveLength(1);
+	});
+
+	it("tastes the persisted ledger when canonical history carries no marker", () => {
+		// Live-session shape: the window summary carries the ledger persisted at
+		// compaction time; the canonical store is the marker-less full
+		// transcript, so nothing in it is scannable as a compacted prefix.
+		const ledger = Array.from({ length: 7 }, (_, i) => ({
+			path: "/old/" + i + ".ts",
+			ts: (i + 1) * 100,
+			lastOp: i === 6 ? "edit" : "read",
+			ops: i === 6 ? (["read", "edit"] as string[]) : ["read"],
+		}));
+		const windowSummary: MessageWithMetadata = {
+			...summaryWrapped(),
+			metadata: {
+				...summaryWrapped().metadata,
+				details: { fileActivity: ledger },
+			},
+		};
+		const canonical = [
+			human("u1", "Original request", 1),
+			...read("r1", "/old/6.ts", "x", undefined, 700),
+			human("u2", "Later", 800),
+		];
+		const once = withContextRecovery([windowSummary], canonical);
+		const first = summaryText(once[0]);
+		expect(first).toContain("<fileActivity>");
+		// Top five of the persisted ledger, newest first.
+		expect(first).toContain("/old/6.ts");
+		expect(first).toContain("/old/2.ts");
+		expect(first).not.toContain("/old/1.ts");
+		expect(first).not.toContain("/old/0.ts");
+		expect(first.indexOf("</fileActivity>")).toBeLessThan(
+			first.lastIndexOf("</contextSummary>"),
+		);
+		const twice = withContextRecovery(once, canonical);
+		expect(summaryText(twice[0]).match(/<fileActivity>/g)).toHaveLength(1);
+	});
+
+	it("serves the ledger from the in-band summary after restart", () => {
+		const ledger = Array.from({ length: 6 }, (_, i) => ({
+			path: "/old/" + i + ".ts",
+			ts: (i + 1) * 100,
+			lastOp: "read",
+			ops: ["read"],
+		}));
+		const resumedSummary: MessageWithMetadata = {
+			...summaryWrapped(),
+			metadata: {
+				...summaryWrapped().metadata,
+				details: { fileActivity: ledger },
+			},
+		};
+		// Resumed shape: the projected window leads with the summary, so the
+		// marker is in-band and the ledger is harvested from the scan scope.
+		const canonical = [resumedSummary, human("u", "Later", 900)];
+		const once = withContextRecovery(canonical, canonical);
+		expect(summaryText(once[0])).toContain("<fileActivity>");
+		expect(summaryText(once[0])).toContain("/old/5.ts");
+		const inventory = formatFileInventory(canonical);
+		expect(inventory).toContain("/old/0.ts");
+		expect(inventory).toContain('lastAccess="1970-01-01T00:00:00.100Z"');
+	});
+
+	it("serves the full persisted ledger for file-activity.txt without the marker", async () => {
+		const persisted = Array.from({ length: 120 }, (_, i) => ({
+			path: "/old/f" + String(i).padStart(3, "0") + ".ts",
+			ts: i + 1,
+			lastOp: "read",
+			ops: ["read"],
+		}));
+		const canonical = [human("u", "x", 1)];
+		const inventory = formatFileInventory(canonical, persisted);
+		// Newest first, bounded by the ledger cap; the oldest entries drop off.
+		expect(inventory.indexOf("/old/f119.ts")).toBeLessThan(
+			inventory.indexOf("/old/f118.ts"),
+		);
+		expect(inventory).toContain("/old/f020.ts");
+		expect(inventory).not.toContain("/old/f019.ts");
+		const result = await createFileReadExecutor()(
+			{ path: FILE_ACTIVITY_URI, start_line: 1, end_line: 3 },
+			{
+				agentId: "a",
+				iteration: 1,
+				metadata: {
+					readCanonicalHistory: () => canonical,
+					readCompactedFileActivity: () => persisted,
+				},
+			},
+		);
+		expect(String(result)).toContain("<fileInventory>");
+		expect(String(result)).toContain("/old/f119.ts");
+	});
+
+	it("keeps legacy ts-less ledger paths out of the tasting tail", () => {
+		const legacy: MessageWithMetadata = {
+			...summaryWrapped(),
+			metadata: {
+				...summaryWrapped().metadata,
+				details: {
+					readFiles: ["/legacy/a.ts"],
+					modifiedFiles: ["/legacy/b.ts"],
+				},
+			},
+		};
+		const once = withContextRecovery([legacy]);
+		expect(summaryText(once[0])).not.toContain("<fileActivity>");
+		const inventory = formatFileInventory([legacy]);
+		expect(inventory).toContain("/legacy/a.ts");
+		expect(inventory).toContain("/legacy/b.ts");
+		expect(inventory).not.toContain("lastAccess=");
+	});
+
+	it("carries the persisted ledger forward across compaction generations", () => {
+		const first: MessageWithMetadata = {
+			...summary(),
+			metadata: {
+				...summary().metadata,
+				details: {
+					fileActivity: [
+						{ path: "/old/a.ts", ts: 1000, lastOp: "read", ops: ["read"] },
+						{
+							path: "/old/b.ts",
+							ts: 2000,
+							lastOp: "edit",
+							ops: ["read", "edit"],
+						},
+					],
+				},
+			},
+		};
+		const second = collectFileActivity([
+			first,
+			...read("r1", "/old/c.ts", "c", undefined, 3000),
+			...read("r2", "/old/a.ts", "a again", undefined, 4000),
+		]);
+		expect(second.map((record) => record.path)).toEqual([
+			"/old/a.ts",
+			"/old/c.ts",
+			"/old/b.ts",
+		]);
+		expect(second[0]).toMatchObject({ ts: 4000, lastOp: "read" });
+		expect(second[1]).toMatchObject({ ts: 3000, lastOp: "read" });
+		expect(second[2]).toMatchObject({
+			ts: 2000,
+			lastOp: "edit",
+			ops: ["read", "edit"],
+		});
 	});
 
 	it("records per-file access time and operation kinds", () => {

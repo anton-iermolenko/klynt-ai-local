@@ -370,6 +370,85 @@ describe("LocalRuntimeHost", () => {
 		}
 	});
 
+	it("persists history resource access counts in the session manifest", async () => {
+		// Goal role sessions are real host sessions started through
+		// startResolvedSession, so their read_files accesses of
+		// klynt://history/* resources must land in each role's own manifest.
+		const runtimeBuilder = {
+			build: vi.fn().mockReturnValue({
+				tools: [],
+				shutdown: vi.fn().mockResolvedValue(undefined),
+			}),
+		};
+		let listener: ((resource: string) => void) | undefined;
+		const agent = {
+			run: vi.fn().mockResolvedValue(createResult()),
+			continue: vi.fn().mockResolvedValue(createResult()),
+			getMessages: vi.fn().mockReturnValue([]),
+			getAgentId: vi.fn().mockReturnValue("agent-counts"),
+			getConversationId: vi.fn().mockReturnValue("conv-counts"),
+			abort: vi.fn(),
+			subscribeEvents: vi.fn().mockReturnValue(() => {}),
+			canStartRun: vi.fn().mockReturnValue(true),
+			shutdown: vi.fn().mockResolvedValue(undefined),
+			setHistoryResourceAccessListener: vi.fn(
+				(next: (resource: string) => void) => {
+					listener = next;
+				},
+			),
+		};
+		const manager = new RuntimeHostUnderTest({
+			distinctId,
+			sessionService: new FileSessionService(
+				join(isolatedHomeDir, "sessions-access-counts"),
+			),
+			runtimeBuilder: runtimeBuilder as never,
+			createAgent: () => agent as never,
+		});
+		let chatWorkspace = "";
+		try {
+			const result = await manager.startSession({
+				config: {
+					providerId: "mock-provider",
+					modelId: "mock-model",
+					systemPrompt: "You are a test agent",
+					enableTools: false,
+					enableSpawnAgent: false,
+					enableAgentTeams: false,
+				},
+				// Seeded sessions persist immediately; production role workers
+				// materialize artifacts the same way once their first turn runs.
+				initialMessages: [{ role: "user", content: "seed for persistence" }],
+			});
+			chatWorkspace = result.manifest.cwd;
+			expect(typeof listener).toBe("function");
+			listener?.("evidence");
+			listener?.("file-activity");
+			listener?.("evidence");
+			let counts: Record<string, number> | undefined;
+			for (let attempt = 0; attempt < 100 && !counts; attempt++) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				try {
+					const manifest = JSON.parse(
+						readFileSync(result.manifestPath, "utf8"),
+					) as SessionManifest;
+					const stored = manifest.metadata?.["history_access_counts"];
+					if (stored && typeof stored === "object") {
+						counts = stored as Record<string, number>;
+					}
+				} catch {
+					// Manifest write still in flight.
+				}
+			}
+			expect(counts).toEqual({ evidence: 2, "file-activity": 1 });
+		} finally {
+			await manager.dispose();
+			if (chatWorkspace) {
+				rmSync(dirname(chatWorkspace), { recursive: true, force: true });
+			}
+		}
+	});
+
 	it("routes MCP Apps requests to the session runtime", async () => {
 		const mcpApps = {
 			resolveTool: vi.fn().mockResolvedValue({

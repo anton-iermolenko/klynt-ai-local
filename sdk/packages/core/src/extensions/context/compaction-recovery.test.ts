@@ -21,7 +21,7 @@ const total = (messages: MessageWithMetadata[]) =>
 const summary = () =>
 	buildSummaryMessage({
 		summary: "Keep the approved plan and validate the edited files.",
-		fileOps: { readFiles: [], modifiedFiles: [] },
+		fileActivity: [],
 		tokensBefore: 10000,
 		userRunSpan: 1,
 	});

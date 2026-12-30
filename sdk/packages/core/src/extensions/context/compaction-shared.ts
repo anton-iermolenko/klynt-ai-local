@@ -13,7 +13,7 @@ import {
 	usesNativeTokenBudget,
 } from "@cline/shared";
 import {
-	FILE_INVENTORY_URI,
+	FILE_ACTIVITY_URI,
 	normalizeSummary,
 	renderContextSummary,
 	splitLegacyInventory,
@@ -47,6 +47,9 @@ export const TOOL_RESULT_CHAR_LIMIT = 2_000;
 export const FILE_CONTENT_CHAR_LIMIT = 2_000;
 export const MIN_TRUNCATED_MESSAGE_TOKENS = 8;
 
+/** Cap on file-activity records held in the persisted compaction ledger. */
+export const FILE_ACTIVITY_LEDGER_LIMIT = 100;
+
 export interface FileOperationSummary {
 	readFiles: string[];
 	modifiedFiles: string[];
@@ -64,7 +67,11 @@ export interface CompactionSummaryMetadata {
 	displayRole: "system";
 	userRunSpan: number;
 	summary: string;
-	details: FileOperationSummary;
+	/**
+	 * Persisted file-activity ledger for the compacted history; supersedes the
+	 * legacy readFiles/modifiedFiles path lists (converted on read).
+	 */
+	details: { fileActivity: FileAccessRecord[] };
 	tokensBefore: number;
 	generatedAt: number;
 }
@@ -351,26 +358,7 @@ export function getCompactionSummaryMetadata(
 				? metadata.userRunSpan
 				: 1,
 		summary: normalizeSummary(String(metadata.summary ?? "")),
-		details: {
-			readFiles: mergeUnique(
-				legacy.readFiles,
-				Array.isArray(details?.readFiles)
-					? details.readFiles
-							.filter((value): value is string => typeof value === "string")
-							.map((value) => value.trim())
-							.filter((value) => value.length > 0)
-					: [],
-			),
-			modifiedFiles: mergeUnique(
-				legacy.modifiedFiles,
-				Array.isArray(details?.modifiedFiles)
-					? details.modifiedFiles
-							.filter((value): value is string => typeof value === "string")
-							.map((value) => value.trim())
-							.filter((value) => value.length > 0)
-					: [],
-			),
-		},
+		details: { fileActivity: legacyFileActivity(details, legacy) },
 		tokensBefore: Number(metadata.tokensBefore ?? 0),
 		generatedAt: Number(metadata.generatedAt ?? 0),
 	};
@@ -571,11 +559,13 @@ export function extractFileOps(
 	for (const message of messages) {
 		const summaryMetadata = getCompactionSummaryMetadata(message);
 		if (summaryMetadata) {
-			readFiles = mergeUnique(readFiles, summaryMetadata.details.readFiles);
-			modifiedFiles = mergeUnique(
-				modifiedFiles,
-				summaryMetadata.details.modifiedFiles,
-			);
+			// Folded summaries carry their persisted ledger forward.
+			for (const record of summaryMetadata.details.fileActivity) {
+				if (record.ops.includes("read") || record.ops.includes("attach"))
+					readFiles = mergeUnique(readFiles, [record.path]);
+				if (record.ops.includes("edit") || record.ops.includes("create"))
+					modifiedFiles = mergeUnique(modifiedFiles, [record.path]);
+			}
 			continue;
 		}
 		if (!Array.isArray(message.content)) {
@@ -654,6 +644,152 @@ export function extractFileAccess(
 			ops: [...value.ops].sort(),
 		}))
 		.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Merge a record into a per-path activity ledger: union the op kinds, keep the
+ * newest finite timestamp, and let `lastOp` follow that newest observation.
+ * Ts-less records contribute op kinds only (legacy floor entries).
+ */
+export function mergeFileAccessRecord(
+	ledger: Map<string, FileAccessRecord>,
+	record: FileAccessRecord,
+): void {
+	if (!record.path) return;
+	const existing = ledger.get(record.path);
+	if (!existing) {
+		ledger.set(record.path, {
+			path: record.path,
+			ts:
+				typeof record.ts === "number" && Number.isFinite(record.ts)
+					? record.ts
+					: undefined,
+			lastOp: record.lastOp,
+			ops: [...new Set(record.ops)],
+		});
+		return;
+	}
+	for (const op of record.ops)
+		if (!existing.ops.includes(op)) existing.ops.push(op);
+	const ts =
+		typeof record.ts === "number" && Number.isFinite(record.ts)
+			? record.ts
+			: undefined;
+	if (ts !== undefined && (existing.ts === undefined || ts >= existing.ts)) {
+		existing.ts = ts;
+		existing.lastOp = record.lastOp;
+	}
+}
+
+/** Newest-first ordering for activity records; ts-less records sort last by path. */
+export function compareFileActivityNewestFirst(
+	a: FileAccessRecord,
+	b: FileAccessRecord,
+): number {
+	const aTs =
+		typeof a.ts === "number" && Number.isFinite(a.ts) ? a.ts : undefined;
+	const bTs =
+		typeof b.ts === "number" && Number.isFinite(b.ts) ? b.ts : undefined;
+	if (aTs !== undefined && bTs !== undefined) {
+		if (aTs !== bTs) return bTs - aTs;
+		return a.path.localeCompare(b.path);
+	}
+	if (aTs !== undefined) return -1;
+	if (bTs !== undefined) return 1;
+	return a.path.localeCompare(b.path);
+}
+
+/** The file-activity records persisted in compaction-summary metadata within these messages. */
+export function persistedFileActivity(
+	messages: readonly MessageWithMetadata[],
+): FileAccessRecord[] {
+	const ledger = new Map<string, FileAccessRecord>();
+	for (const message of messages) {
+		const meta = getCompactionSummaryMetadata(message);
+		if (!meta) continue;
+		for (const record of meta.details.fileActivity)
+			mergeFileAccessRecord(ledger, record);
+	}
+	return [...ledger.values()];
+}
+
+/**
+ * Per-path file-activity ledger for a compaction source: the scanned folded
+ * tool rounds plus any ledger persisted in summaries being folded, so records
+ * carry forward across compaction generations. Newest first, bounded by
+ * {@link FILE_ACTIVITY_LEDGER_LIMIT}.
+ */
+export function collectFileActivity(
+	messages: MessageWithMetadata[],
+): FileAccessRecord[] {
+	const ledger = new Map<string, FileAccessRecord>();
+	for (const record of extractFileAccess(messages))
+		mergeFileAccessRecord(ledger, record);
+	for (const record of persistedFileActivity(messages))
+		mergeFileAccessRecord(ledger, record);
+	return [...ledger.values()]
+		.sort(compareFileActivityNewestFirst)
+		.slice(0, FILE_ACTIVITY_LEDGER_LIMIT);
+}
+
+/**
+ * Normalize the persisted file-activity ledger. Accepts the current
+ * `details.fileActivity` shape plus legacy `readFiles`/`modifiedFiles` path
+ * lists and generated "## Files" text inventories, downgraded to ts-less
+ * records (the same floor behavior as before, in the new shape).
+ */
+function legacyFileActivity(
+	details: Record<string, unknown> | undefined,
+	legacy: { readFiles: string[]; modifiedFiles: string[] },
+): FileAccessRecord[] {
+	const ledger = new Map<string, FileAccessRecord>();
+	const absorbPaths = (paths: unknown, op: string) => {
+		if (!Array.isArray(paths)) return;
+		for (const value of paths) {
+			if (typeof value !== "string") continue;
+			const path = value.trim();
+			if (!path) continue;
+			const existing = ledger.get(path);
+			if (existing) {
+				if (!existing.ops.includes(op)) existing.ops.push(op);
+				continue;
+			}
+			ledger.set(path, { path, lastOp: op, ops: [op] });
+		}
+	};
+	const fileActivity = details?.fileActivity;
+	if (Array.isArray(fileActivity)) {
+		for (const value of fileActivity) {
+			const record = value as Partial<FileAccessRecord> | null;
+			if (!record || typeof record.path !== "string" || !record.path.trim())
+				continue;
+			const ops = Array.isArray(record.ops)
+				? record.ops.filter(
+						(op): op is string => typeof op === "string" && op.length > 0,
+					)
+				: [];
+			const lastOp =
+				typeof record.lastOp === "string" && record.lastOp
+					? record.lastOp
+					: (ops[0] ?? "read");
+			mergeFileAccessRecord(ledger, {
+				path: record.path.trim(),
+				ts:
+					typeof record.ts === "number" && Number.isFinite(record.ts)
+						? record.ts
+						: undefined,
+				lastOp,
+				ops: ops.length ? [...new Set(ops)] : [lastOp],
+			});
+		}
+	}
+	// Legacy shapes carry no timestamps; they remain a path-only floor beneath
+	// any timestamped record for the same path.
+	absorbPaths(details?.readFiles, "read");
+	absorbPaths(details?.modifiedFiles, "edit");
+	absorbPaths(legacy.readFiles, "read");
+	absorbPaths(legacy.modifiedFiles, "edit");
+	return [...ledger.values()];
 }
 
 /** Commands longer than this are truncated in dropped-work summaries. */
@@ -900,7 +1036,7 @@ export function formatToolActivitySummary(
 	evidenceCharLimit = 8_000,
 ): string {
 	return [
-		`Full file inventory: ${FILE_INVENTORY_URI}. Retrieve only a needed reference.`,
+		`Full inventory of file activity: ${FILE_ACTIVITY_URI}. Retrieve only a needed reference.`,
 		`Commands ran:\n${summary.commands.join("\n")}`,
 		...(summary.changes?.length
 			? [
@@ -918,7 +1054,6 @@ export function formatToolActivitySummary(
 export function buildSummaryRequest(options: {
 	previousSummary?: string;
 	conversationText: string;
-	fileOps: FileOperationSummary;
 	append?: boolean;
 	assistantPrefill?: boolean;
 	summaryTokens?: number;
@@ -968,7 +1103,7 @@ Only actual unfinished work. If edits and relevant checks succeeded, delivery is
 Keep only references needed to continue, with their purpose and unfinished state.
 
 ## Separately maintained indexes
-User inputs, consulted sources (with ranges and result hashes) and file activity (reads, edits, creates, attaches with timestamps) are recorded separately and retrieved on demand via klynt://history/user-inputs.txt, klynt://history/evidence.txt and klynt://history/files.txt. The file inventory only covers operations recognized from file tools (read_files, editor, apply_draft, create_from_draft) and attached files; changes made outside those tools are not recorded per-path. Do not restate them or enumerate reads, edits or user turns. Mention a file, read or user turn only when it carries a fact the notes need: a decision, constraint, correction, or unfinished work.`,
+User inputs, consulted sources (with ranges and result hashes) and file activity (reads, edits, creates, attaches with timestamps) are recorded separately and retrieved on demand via klynt://history/user-inputs.txt, klynt://history/evidence.txt and klynt://history/file-activity.txt. The file inventory only covers operations recognized from file tools (read_files, editor, apply_draft, create_from_draft) and attached files; changes made outside those tools are not recorded per-path. Do not restate them or enumerate reads, edits or user turns. Mention a file, read or user turn only when it carries a fact the notes need: a decision, constraint, correction, or unfinished work.`,
 	];
 
 	if (options.previousSummary?.trim()) {
@@ -1121,7 +1256,7 @@ export function formatSummaryContent(summary: string): string {
 
 export function buildSummaryMessage(options: {
 	summary: string;
-	fileOps: FileOperationSummary;
+	fileActivity: FileAccessRecord[];
 	tokensBefore: number;
 	userRunSpan: number;
 }): MessageWithMetadata {
@@ -1138,7 +1273,7 @@ export function buildSummaryMessage(options: {
 			displayRole: "system",
 			userRunSpan: options.userRunSpan,
 			summary: normalizeSummary(options.summary),
-			details: options.fileOps,
+			details: { fileActivity: options.fileActivity },
 			tokensBefore: options.tokensBefore,
 			generatedAt: Date.now(),
 		} satisfies CompactionSummaryMetadata,
@@ -1161,13 +1296,9 @@ export function upgradeCompactionSummary<T extends MessageWithMetadata>(
 					.join("\n"));
 	const legacy = splitLegacyInventory(raw);
 	const summary = normalizeSummary(legacy.text);
-	const details = {
-		readFiles: mergeUnique(meta.details.readFiles, legacy.readFiles),
-		modifiedFiles: mergeUnique(
-			meta.details.modifiedFiles,
-			legacy.modifiedFiles,
-		),
-	};
+	// getCompactionSummaryMetadata already folds legacy inventories into the
+	// ledger as ts-less records, so nothing else needs merging here.
+	const details = { fileActivity: meta.details.fileActivity };
 	const text = formatSummaryContent(summary);
 	return {
 		...message,

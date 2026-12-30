@@ -244,7 +244,7 @@ describe("re-compaction with an existing checkpoint", () => {
 			displayRole: "system",
 			userRunSpan: 2,
 			summary: text,
-			details: { readFiles: [], modifiedFiles: [] },
+			details: { fileActivity: [] },
 			tokensBefore: 70000,
 			generatedAt: 1,
 		},

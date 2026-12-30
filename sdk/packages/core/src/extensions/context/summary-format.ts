@@ -6,7 +6,7 @@ export interface HistoryNotes {
 	mergeLevel: number;
 }
 
-export const FILE_INVENTORY_URI = "klynt://history/files.txt";
+export const FILE_ACTIVITY_URI = "klynt://history/file-activity.txt";
 const heading =
 	/^### Next chronological history section \(rounds? (\d+)(?:(?: & |–)(\d+))?\)$/gm;
 const level = /^<!-- compaction-merge-level: (\d+) -->$/m;
@@ -186,5 +186,5 @@ export function normalizeSummary(summary: string): string {
 }
 
 export function renderContextSummary(summary: string): string {
-	return `<contextSummary formatVersion="2" order="oldestFirst">\n<summaryNotice>Generated history from this conversation, oldest first. Later evidence and user corrections take precedence. Continue the remaining work; completed actions stay completed unless invalidated. The messages after this summary continue the conversation. Full file inventory is available on demand at ${FILE_INVENTORY_URI}; retrieve only what is needed.</summaryNotice>\n\n${normalizeSummary(summary)}\n</contextSummary>`;
+	return `<contextSummary formatVersion="2" order="oldestFirst">\n<summaryNotice>Generated history from this conversation, oldest first. Later evidence and user corrections take precedence. Continue the remaining work; completed actions stay completed unless invalidated. The messages after this summary continue the conversation. Full inventory of file activity is available on demand at ${FILE_ACTIVITY_URI}; retrieve only what is needed.</summaryNotice>\n\n${normalizeSummary(summary)}\n</contextSummary>`;
 }

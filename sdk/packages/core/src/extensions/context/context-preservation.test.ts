@@ -156,7 +156,7 @@ describe("task execution context survives compaction", () => {
 					compactedMessages: [
 						buildSummaryMessage({
 							summary: "- Earlier work completed.",
-							fileOps: { readFiles: [], modifiedFiles: [] },
+							fileActivity: [],
 							tokensBefore: 10000,
 							userRunSpan: 1,
 						}),

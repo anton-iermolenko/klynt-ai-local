@@ -240,7 +240,7 @@ export function createReadFilesTool(
 			"Text reads return complete preview-sized pages (up to " +
 			MAX_READ_LINES +
 			" lines). If the requested range does not fit, follow the explicit Next start_line cursor; omitted lines are not evidence you have read. " +
-			"For earlier user inputs (requests and clarification answers) in this same conversation, read klynt://history/user-inputs.txt with start_line/end_line. Internal summaries are not user inputs. The active index of every source consulted so far, including reads still in the current window, with line ranges and observed result hashes, is at klynt://history/evidence.txt; file operations within the compacted history recognized from file tools, with last access times and operation kinds, are at klynt://history/files.txt. Use line ranges to retrieve a needed reference, not every prior source. " +
+			"For earlier user inputs (requests and clarification answers) in this same conversation, read klynt://history/user-inputs.txt with start_line/end_line. Internal summaries are not user inputs. The active index of every source consulted so far, including reads still in the current window, with line ranges and observed result hashes, is at klynt://history/evidence.txt; file operations within the compacted history recognized from file tools, with last access times and operation kinds, are at klynt://history/file-activity.txt. Use line ranges to retrieve a needed reference, not every prior source. " +
 			"Binary files that are not image and large files are not supported. " +
 			"Returns file contents or error messages for each path. ",
 		inputSchema: zodToJsonSchema(ReadFilesInputSchema),

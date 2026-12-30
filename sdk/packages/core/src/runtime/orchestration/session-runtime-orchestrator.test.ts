@@ -518,6 +518,15 @@ describe("SessionRuntime message preparation", () => {
 		const history = configs[0]?.toolContextMetadata?.readCanonicalHistory;
 		expect(typeof history).toBe("function");
 		expect((history as () => unknown)()).toEqual(session.getMessages());
+		// History-resource access notifications reach the host-registered listener.
+		const notified: string[] = [];
+		session.setHistoryResourceAccessListener((resource) => {
+			notified.push(resource);
+		});
+		const onAccess = configs[0]?.toolContextMetadata?.onHistoryResourceAccess;
+		expect(typeof onAccess).toBe("function");
+		(onAccess as (resource: string) => void)("evidence");
+		expect(notified).toEqual(["evidence"]);
 		session.restore([
 			{ role: "user", content: "Restored branch request only." },
 		]);

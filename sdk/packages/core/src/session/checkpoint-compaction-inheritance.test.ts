@@ -54,7 +54,7 @@ const source: SessionRecord = {
 };
 const summary: MessageWithMetadata = buildSummaryMessage({
 	summary: "Summary of first run",
-	fileOps: { readFiles: [], modifiedFiles: [] },
+	fileActivity: [],
 	tokensBefore: 100,
 	userRunSpan: 1,
 });

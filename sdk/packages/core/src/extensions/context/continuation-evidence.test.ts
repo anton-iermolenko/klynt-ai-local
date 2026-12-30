@@ -32,7 +32,6 @@ describe("continuation evidence", () => {
 		const request = buildSummaryRequest({
 			conversationText: text,
 			previousSummary: "Move the block next",
-			fileOps: { readFiles: ["API.md"], modifiedFiles: ["API.md"] },
 		});
 		expect(request).toContain("Reconcile the old summary");
 		expect(request).toContain("delivery is next");
@@ -40,18 +39,16 @@ describe("continuation evidence", () => {
 	it("points the summarizer at the separately maintained history indexes", () => {
 		const request = buildSummaryRequest({
 			conversationText: "notes",
-			fileOps: { readFiles: [], modifiedFiles: [] },
 		});
 		expect(request).toContain("## Separately maintained indexes");
 		expect(request).toContain("klynt://history/user-inputs.txt");
 		expect(request).toContain("klynt://history/evidence.txt");
-		expect(request).toContain("klynt://history/files.txt");
+		expect(request).toContain("klynt://history/file-activity.txt");
 		expect(request).toContain("only when it carries a fact the notes need");
 		expect(request).toContain("recognized from file tools");
 		const appended = buildSummaryRequest({
 			conversationText: "notes",
 			previousSummary: "old notes",
-			fileOps: { readFiles: [], modifiedFiles: [] },
 			append: true,
 		});
 		expect(appended).toContain("maintained separately and retrieved on demand");
