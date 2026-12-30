@@ -109,12 +109,17 @@ Studio Marketplace is opt-in. Dispatch **Klynt Marketplace Publish**
 (`.github/workflows/klynt-marketplace-publish.yml`) with an existing annotated
 `fork/<version>` tag as `release_tag`. The run re-checks the same branch-CI gate,
 downloads that release's `klynt-ai-local-<version>.vsix` and `SHA256SUMS`,
-verifies the checksum, the Klynt identity and the version, then publishes the
-VSIX with `vsce`. `dry_run: true` performs every check without publishing.
-Publication needs the repository secret `KLYNT_VS_MARKETPLACE_TOKEN` (a
-Marketplace-scoped PAT owned by the `aiermolenko` publisher), so a run without
-that secret fails before uploading. Versions already on the Marketplace are not
-republished.
+verifies the checksum, the Klynt identity and the version, then uploads it with
+`vsce publish --packagePath … --oidc`. `dry_run: true` performs every check
+without publishing.
+
+Publication uses Marketplace **Trusted Publishing** (GitHub OIDC), so no
+Personal Access Token is stored in the repository. The publisher's Trusted
+Publishing policy must name this repository and the `klynt-marketplace-publish.yml`
+workflow, with an empty environment field because the publishing job runs in no
+GitHub environment. Trusted publishing needs `@vscode/vsce` 4.x, which the
+workflow installs in a temporary tool directory; release packaging keeps the
+workspace's 3.x CLI. Versions already on the Marketplace are not republished.
 
 Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
 

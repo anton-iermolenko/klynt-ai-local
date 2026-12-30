@@ -53,10 +53,14 @@ jobs:
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag, 'fork/')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Trusted publishing needs an OIDC token; the Marketplace policy for this
+    # workflow must name this repository and workflow file, and leave the
+    # environment field empty because this job runs in no GitHub environment.
+    permissions:
+      contents: read
+      id-token: write
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
-      # vsce reads VSCE_PAT, which keeps the token out of the command line.
-      VSCE_PAT: ${{ secrets.KLYNT_VS_MARKETPLACE_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,19 +100,23 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: python3 -B local/ci/verify_marketplace_vsix.py "$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix" --version "$VERSION"
-      - name: Install the pinned vsce CLI
-        run: bun install --frozen-lockfile
+      - name: Install the pinned vsce CLI (trusted publishing)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vsce"
+          cd "$RUNNER_TEMP/vsce"
+          printf '{"name":"klynt-marketplace-tool","private":true}\n' > package.json
+          # Trusted publishing needs @vscode/vsce >= 4.0.0. The workspace lockfile
+          # stays on the 3.x CLI that packages release VSIXes, so the publishing
+          # CLI is installed here instead. Its signing postinstall is deliberately
+          # left untrusted: this job uploads a prebuilt VSIX and never signs.
+          bun add @vscode/vsce@4.1.1
       - name: Publish the VSIX to the Visual Studio Marketplace
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if [ -z "$VSCE_PAT" ]; then
-            echo "::error::KLYNT_VS_MARKETPLACE_TOKEN is not available to this workflow"
-            exit 1
-          fi
           vsix="$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             echo "Dry run: verified $vsix without publishing to the Marketplace"
             exit 0
           fi
-          apps/vscode/node_modules/.bin/vsce publish --packagePath "$vsix"
+          node "$RUNNER_TEMP/vsce/node_modules/@vscode/vsce/vsce" publish --packagePath "$vsix" --oidc
