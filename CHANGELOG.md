@@ -1,5 +1,23 @@
 # Changelog
 
+## Klynt 2026.12.37
+
+### Added
+
+- The DeepSeek v4.1 tokenizer plugin is distributed as a standalone Homebrew tap plugin (`klynt-deepseek-tokenizer`) carrying the complete official tokenizer dictionary; its setup script installs the dictionary under `<KLYNT_DIR>/data/tokenizers/deepseek-v41/` and registers the plugin, replacing the retired bundled sample-plugins mechanism and its synthetic fixture.
+
+### Changed
+
+- Plugin token counting owns input-token measurement end to end: with plugin counting selected, the chosen plugin measures tokens for compaction triggers and every request preflight, not only during compaction estimation.
+- The DeepSeek v4.1 counting plugin runs the official BPE pipeline (Split pre-tokenization, ByteLevel encoding, merge ranks, added tokens) over the rendered chat template and requires the real Hugging Face tokenizer export.
+- Compaction is no longer a separate inference profile: its budgets, thinking-off format and output cap live on the selected execution profile's `compaction.*` settings and are projected onto summary requests at request time.
+
+### Fixed
+
+- VS Code sessions can read the canonical-history resources again: the workspace `read_files` override rewrote `klynt://history/...` handles into workspace-relative filesystem paths, so every read failed with ENOENT; the whole `klynt://` scheme now passes through to the SDK reader, which serves them from the session.
+- The CLI build no longer copies the retired sample-plugins directory or imports its deleted script, which had broken the build, and its string-built ASCII regex stays lint-clean.
+
+## Klynt 2026.12.36
 ## Klynt 2026.12.36
 
 ### Added
