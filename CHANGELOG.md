@@ -66,24 +66,6 @@
 ### Fixed
 
 - Unknown local capability flags no longer project an authoritative denial: with `supportsTools`/`supportsVision`/`supportsReasoning` left at the settings form's "Server default" state, headless openai-compatible sessions keep their tool definitions instead of silently rejecting every tool call, and vision and thinking behavior follow the descriptor matrix.
-## Klynt 2027.1.1
-
-### Added
-
-- Shared provider connection settings across providers and a simplified provider list: Azure parameters are removed and the LiteLLM and VS Code LM providers are dropped.
-- Reasoning transport controls for generic and known engines, custom retry-prompt deletion, raw 30% and summarized 7.5% history budgets with legacy target conversion, sampling and penalty gating by descriptor matrix, and thinking-off selection for generic OpenAI/Anthropic-compatible compaction.
-- Mascot fan animation and twin-SSD logo assets.
-
-### Changed
-
-- Storage roots moved to `.klynt` and legacy migrations were dropped.
-- The product pitch is a single concise copy synced across README, About, release manifests and the extension manifest; bootstrap rules and the goal-team example carry wait-interval guidance.
-
-### Fixed
-
-- Release notes generation no longer emits a duplicate version heading or blank separators.
-- Build and release surfaces are renamed from cline labels to Klynt, the pushNotifications setting namespace is fixed, and a stale runclinecore path was dropped.
-- Masked header focus no longer clears or autosaves empty values, effective per-provider timeout defaults are exposed with clear-to-default, saved removed-provider notices appear in API options, and VS Code unit and e2e fixtures were updated for `.klynt`.
 
 ## Klynt 2026.12.31
 
