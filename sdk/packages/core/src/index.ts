@@ -833,6 +833,7 @@ export {
 	DEFAULT_PLUGIN_ESTIMATE_CHARS_PER_TOKEN,
 	listPluginTokenCounters,
 	pluginTokenCountToMeasurement,
+	releasePluginTokenCounterHosts,
 } from "./services/plugin-token-counters";
 export type {
 	ListPluginToolsResult,

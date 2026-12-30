@@ -102,6 +102,13 @@ export interface AgentExtensionMcpServer {
 
 export interface AgentExtensionTokenCountInput {
 	model: string;
+	/**
+	 * Canonical transcript messages: `Message` objects whose `content` is a
+	 * string or an array of `ContentBlock`s (`text`, `thinking`, `tool_use`,
+	 * `tool_result`, ...). Hosts normalize model-request `AgentMessage` parts
+	 * (`reasoning`, `tool-call`, `tool-result`) to this shape before invoking
+	 * a counter.
+	 */
 	messages: unknown;
 	system?: string;
 	tools?: unknown;

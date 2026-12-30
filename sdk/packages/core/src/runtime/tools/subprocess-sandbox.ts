@@ -50,6 +50,11 @@ export interface SubprocessSandboxOptions {
 	 * The next call starts a fresh child transparently. Disabled when omitted.
 	 */
 	idleTimeoutMs?: number;
+	/**
+	 * Unreference the child while no call is in flight and reference it again
+	 * before a call is sent, so a pooled child does not keep the host alive.
+	 */
+	unrefWhenIdle?: boolean;
 	name?: string;
 	onEvent?: (event: { name: string; payload?: unknown }) => void;
 }
@@ -241,6 +246,17 @@ export class SubprocessSandbox {
 		return false;
 	}
 
+	private syncChildRef(child: ChildProcess): void {
+		if (!this.options.unrefWhenIdle || !isChildAvailable(child)) {
+			return;
+		}
+		if (this.hasPendingRequests(child)) {
+			child.ref();
+		} else {
+			child.unref();
+		}
+	}
+
 	/**
 	 * The parent is the sole idle-lifecycle authority. A matching child-side
 	 * deadline can fire just before this timer and drop a newly dispatched RPC.
@@ -250,6 +266,7 @@ export class SubprocessSandbox {
 		if (this.process !== child) {
 			return;
 		}
+		this.syncChildRef(child);
 		this.clearIdleTimer();
 		if (
 			this.idleTimeoutMs === undefined ||
@@ -399,6 +416,7 @@ export class SubprocessSandbox {
 				}, options.timeoutMs);
 			}
 			this.pending.set(id, pending);
+			this.syncChildRef(child);
 			try {
 				child.send(message, (error) => {
 					if (!error) {

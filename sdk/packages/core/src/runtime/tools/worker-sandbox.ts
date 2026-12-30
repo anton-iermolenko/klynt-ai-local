@@ -52,6 +52,12 @@ export interface WorkerSandboxOptions {
 	 */
 	disposeMethod?: string;
 	disposeTimeoutMs?: number;
+	/**
+	 * Unreference the worker while no call is in flight and reference it
+	 * again before a call is sent. Lets a pooled worker stay warm without
+	 * pinning the host process open after its work is done.
+	 */
+	unrefWhenIdle?: boolean;
 }
 
 type QueuedCall = { id: string; message: SandboxCallMessage };
@@ -155,10 +161,22 @@ export class WorkerSandbox {
 		return false;
 	}
 
+	private syncWorkerRef(worker: Worker): void {
+		if (!this.options.unrefWhenIdle || !this.isAvailable(worker)) {
+			return;
+		}
+		if (this.hasPendingRequests(worker)) {
+			worker.ref();
+		} else {
+			worker.unref();
+		}
+	}
+
 	private armIdleTimer(worker: Worker): void {
 		if (this.worker !== worker) {
 			return;
 		}
+		this.syncWorkerRef(worker);
 		this.clearIdleTimer();
 		if (
 			this.idleTimeoutMs === undefined ||
@@ -217,8 +235,11 @@ export class WorkerSandbox {
 
 		let stderrBuffer = "";
 		// Plugin stdout must not reach the host's stdout, which may carry a
-		// protocol (matches the subprocess sandbox, which ignores it).
-		worker.stdout?.resume();
+		// protocol (matches the subprocess sandbox, which ignores it). A
+		// drained stdio pipe keeps the host event loop referenced after
+		// `worker.unref()`; idle-unreferenced workers discard it instead.
+		if (this.options.unrefWhenIdle) worker.stdout?.destroy();
+		else worker.stdout?.resume();
 		worker.stderr?.setEncoding("utf8");
 		worker.stderr?.on("data", (chunk: string) => {
 			const next = stderrBuffer + chunk;
@@ -270,7 +291,11 @@ export class WorkerSandbox {
 		return {
 			eval: evalScript,
 			stdout: true,
-			stderr: true,
+			// A worker with both stdio pipes keeps the host event loop alive
+			// after `worker.unref()`. Pooled workers that are unreferenced
+			// while idle therefore skip the stderr pipe; stdout stays drained
+			// so plugin output cannot reach the host's protocol stream.
+			stderr: !this.options.unrefWhenIdle,
 			env: withResolvedClineBuildEnv(process.env),
 		};
 	}
@@ -340,6 +365,7 @@ export class WorkerSandbox {
 				}, options.timeoutMs);
 			}
 			this.pending.set(id, pending);
+			this.syncWorkerRef(worker);
 			try {
 				const message: SandboxCallMessage = { type: "call", id, method, args };
 				const outbox = this.outboxes.get(worker);

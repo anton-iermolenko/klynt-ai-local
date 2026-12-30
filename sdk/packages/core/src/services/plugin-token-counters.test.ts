@@ -211,7 +211,8 @@ describe("DeepSeek v4.1 token counting plugin", () => {
 		});
 		expect(withTools.inputTokens).toBeGreaterThan(withoutTools.inputTokens);
 		expect(withTools.exact).toBe(true);
-	});	it("rejects tokenizer exports with unsupported features", async () => {
+	});
+	it("rejects tokenizer exports with unsupported features", async () => {
 		writeDeepSeekTokenizerExport(
 			join(
 				workspace,
@@ -234,6 +235,108 @@ describe("DeepSeek v4.1 token counting plugin", () => {
 			}),
 		).rejects.toThrow(
 			/unsupported tokenizer format: normalizer is not supported/,
+		);
+	});
+
+	it("counts AgentMessage reasoning, tool-call and tool-result parts like canonical blocks", async () => {
+		writeDeepSeekTokenizerExport(
+			join(
+				workspace,
+				".klynt",
+				"data",
+				"tokenizers",
+				"deepseek-v41",
+				"tokenizer.json",
+			),
+		);
+		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH;
+		const request = {
+			pluginId: "deepseek-v41",
+			workspacePath: workspace,
+			model: "deepseek-v4.1",
+			engine: "anthropic-compatible",
+			system: "sys",
+		};
+		const reasoning = "Let me read the file before answering the question.";
+		const fileBody = [{ type: "text", text: "file body contents" }];
+		const canonical = [
+			{ role: "user", content: [{ type: "text", text: "read it" }] },
+			{
+				role: "assistant",
+				content: [
+					{ type: "thinking", thinking: reasoning },
+					{ type: "text", text: "Reading it." },
+					{
+						type: "tool_use",
+						id: "t1",
+						name: "read_files",
+						input: { files: [{ path: "a.txt" }] },
+					},
+				],
+			},
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: "t1",
+						name: "read_files",
+						content: fileBody,
+					},
+				],
+			},
+		];
+		const agentShaped = [
+			{ role: "user", content: [{ type: "text", text: "read it" }] },
+			{
+				role: "assistant",
+				content: [
+					{ type: "reasoning", text: reasoning },
+					{ type: "text", text: "Reading it." },
+					{
+						type: "tool-call",
+						toolCallId: "t1",
+						toolName: "read_files",
+						input: { files: [{ path: "a.txt" }] },
+					},
+				],
+			},
+			{
+				role: "tool",
+				content: [
+					{
+						type: "tool-result",
+						toolCallId: "t1",
+						toolName: "read_files",
+						output: fileBody,
+					},
+				],
+			},
+		];
+		const canonicalCount = await countWithPluginTokenCounter({
+			...request,
+			messages: canonical,
+		});
+		const agentCount = await countWithPluginTokenCounter({
+			...request,
+			messages: agentShaped,
+		});
+		const withoutReasoning = await countWithPluginTokenCounter({
+			...request,
+			messages: canonical.map((message) =>
+				message.role === "assistant"
+					? {
+							...message,
+							content: (message.content as { type: string }[]).filter(
+								(block) => block.type !== "thinking",
+							),
+						}
+					: message,
+			),
+		});
+		expect(agentCount.inputTokens).toBe(canonicalCount.inputTokens);
+		expect(agentCount.inputTokens).toBeGreaterThan(
+			withoutReasoning.inputTokens,
 		);
 	});
 });

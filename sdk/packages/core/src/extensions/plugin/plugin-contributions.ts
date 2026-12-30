@@ -50,6 +50,8 @@ export interface CollectPluginContributionsInput extends PluginTargeting {
 	registry?: PluginRegistry;
 	/** Defaults to the configured execution mode (`KLYNT_PLUGIN_MODE`). */
 	mode?: PluginExecutionMode;
+	/** Worker transport only: see WorkerSandboxOptions.unrefWhenIdle. */
+	unrefWhenIdle?: boolean;
 	/** Keep loaded plugins alive so callers can invoke contributions, then call `release`. */
 	keepAlive?: boolean;
 }
@@ -123,6 +125,7 @@ export async function collectPluginContributions(
 		providerId: input.providerId,
 		modelId: input.modelId,
 		cwd: input.cwd,
+		unrefWhenIdle: input.unrefWhenIdle,
 		setupContext: { workspaceInfo },
 		// Setup failures are reported to the copy that failed, so this listing
 		// knows about its own failure even when another session's setup of
@@ -201,6 +204,7 @@ async function collectSandboxedContributions(
 		providerId: input.providerId,
 		modelId: input.modelId,
 		workspaceInfo,
+		unrefWhenIdle: input.unrefWhenIdle,
 	});
 	const failures: PluginInitializationFailure[] = [...sandboxed.failures];
 	const plugins: CollectedPluginContributions[] = [];

@@ -71,6 +71,11 @@ export interface PluginSandboxOptions extends PluginTargeting {
 	 * `KLYNT_PLUGIN_IDLE_TIMEOUT_MS`.
 	 */
 	idleTimeoutMs?: number;
+	/**
+	 * Worker transport only: unref the worker while no call is in flight so a
+	 * warm pooled worker does not keep the host process alive.
+	 */
+	unrefWhenIdle?: boolean;
 	onEvent?: (event: { name: string; payload?: unknown }) => void;
 	/** Worker transport only: the worker ended on its own (crash, exit). */
 	onUnexpectedExit?: (error: Error) => void;
@@ -511,6 +516,7 @@ export async function loadSandboxedPlugins(
 					// Runs ctx.onDispose cleanup before an idle reclaim or shutdown.
 					disposeMethod: "dispose",
 					disposeTimeoutMs: hookTimeoutMs,
+					unrefWhenIdle: options.unrefWhenIdle,
 				})
 			: new SubprocessSandbox({
 					name: "plugin-sandbox",
@@ -520,6 +526,7 @@ export async function loadSandboxedPlugins(
 							: undefined,
 					...bootstrap,
 					idleTimeoutMs,
+					unrefWhenIdle: options.unrefWhenIdle,
 					onEvent,
 				});
 	const contributionTimeoutMs = withTimeoutFallback(

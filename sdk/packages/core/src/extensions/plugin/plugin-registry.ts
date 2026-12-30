@@ -151,6 +151,8 @@ export interface PluginSessionLoadInput extends PluginTargeting {
 	hookTimeoutMs?: number;
 	/** Tools (without their own `timeoutMs`), commands, rules, builders. */
 	callTimeoutMs?: number;
+	/** Worker transport only: unref the worker while idle (warm pooled hosts). */
+	unrefWhenIdle?: boolean;
 }
 
 export interface PluginSessionLoadResult {
@@ -577,6 +579,7 @@ export class PluginRegistry {
 				providerId: input.providerId,
 				modelId: input.modelId,
 				cwd: input.cwd,
+				unrefWhenIdle: input.unrefWhenIdle,
 				workspaceInfo: setup?.workspaceInfo,
 				session: setup?.session,
 				client: setup?.client,
