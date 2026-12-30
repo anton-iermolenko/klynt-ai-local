@@ -308,6 +308,49 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("klynt-synthetic-deepseek-v41", files)
         self.assertNotIn(b"klynt-synthetic-deepseek-v41", markers)
 
+    def test_rules_archive_is_repeatable_and_contains_only_release_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_text("fixture")
+            for relative, name in release.RULES_BUNDLE:
+                path = root / relative / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("# Rule\n\n" + name + "\n")
+            version = "2026.12.37.1"
+            archive = release.package_rules(root, root / "first", version, "2026.12.37", "fixture")
+            duplicate = release.package_rules(root, root / "second", version, "2026.12.37", "fixture")
+            self.assertEqual(archive.read_bytes(), duplicate.read_bytes())
+            prefix = f"klynt-ai-local-rules-{version}"
+            with tarfile.open(archive) as packaged:
+                self.assertEqual(set(packaged.getnames()), {
+                    f"{prefix}/LICENSE", f"{prefix}/source-provenance.json",
+                    f"{prefix}/bootstrap/rules/01-scope-and-communication.md",
+                    f"{prefix}/bootstrap/rules/02-workspace-and-evidence.md",
+                    f"{prefix}/bootstrap/rules/03-tools-and-edits.md",
+                    f"{prefix}/bootstrap/rules/04-recovery-and-continuity.md",
+                    f"{prefix}/bootstrap/rules/05-validation-and-delivery.md",
+                    f"{prefix}/bootstrap/rules/06-documentation-and-backups.md",
+                    f"{prefix}/bootstrap/goal-team-example/rules/07-goal-team-basics.md",
+                })
+                with packaged.extractfile(f"{prefix}/source-provenance.json") as provenance:
+                    self.assertEqual(json.load(provenance)["compatibleClineVersion"], "2026.12.37")
+                # The tap bundle step reads exactly this bootstrap layout.
+                with packaged.extractfile(f"{prefix}/bootstrap/rules/01-scope-and-communication.md") as rule:
+                    self.assertEqual(rule.read().decode(), "# Rule\n\n01-scope-and-communication.md\n")
+                with packaged.extractfile(f"{prefix}/bootstrap/goal-team-example/rules/07-goal-team-basics.md") as rule:
+                    self.assertEqual(rule.read().decode(), "# Rule\n\n07-goal-team-basics.md\n")
+
+    def test_rules_package_rejects_missing_or_empty_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_text("fixture")
+            for relative, name in release.RULES_BUNDLE:
+                path = root / relative / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("" if name == "04-recovery-and-continuity.md" else "# Rule\n")
+            with self.assertRaisesRegex(ValueError, "non-empty source rule"):
+                release.package_rules(root, root / "out", "2026.12.37.1", "2026.12.37", "fixture")
+
     def test_package_release_omits_plugins_and_checksums_cli_and_vsix_only(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -323,14 +366,15 @@ class ReleaseTests(unittest.TestCase):
             record = {"forkVersion": "2026.10.1", "sourceCommit": "fixture"}
             with patch.object(release, "package_searxng", side_effect=AssertionError("must not package searxng")):
                 with patch.object(release, "package_deepseek_tokenizer", side_effect=AssertionError("must not package deepseek")):
-                    output = release.package_release(root, record, package, vsix, "x64")
+                    with patch.object(release, "package_rules", side_effect=AssertionError("must not package rules")):
+                        output = release.package_release(root, record, package, vsix, "x64")
             self.assertEqual(
                 sorted(path.name for path in output.iterdir()),
                 sorted(["klynt-ai-local-2026.10.1-linux-amd64.tar.gz", vsix.name, "SHA256SUMS"]),
             )
             entries = (output / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(len(entries), 2)
-            self.assertTrue(all("searxng" not in entry and "deepseek" not in entry for entry in entries))
+            self.assertTrue(all(not any(plugin in entry for plugin in ("searxng", "deepseek", "rules")) for entry in entries))
 
     def test_release_workflow_omits_plugins_from_klynt_release_but_keeps_standalone_jobs(self):
         root = Path(__file__).resolve().parent.parent
@@ -338,6 +382,7 @@ class ReleaseTests(unittest.TestCase):
         release_job = workflow.split("  searxng:\n", 1)[0]
         self.assertNotIn("klynt-searxng-$VERSION.tar.gz", release_job)
         self.assertNotIn("klynt-deepseek-tokenizer-$VERSION.tar.gz", release_job)
+        self.assertNotIn("klynt-ai-local-rules-$VERSION.tar.gz", release_job)
         self.assertNotIn("Upload versioned CLI, VSIX and SearXNG plugin", release_job)
         self.assertIn("local/release.py notes --tag", release_job)
         self.assertIn('--title "Klynt $VERSION"', release_job)
@@ -349,6 +394,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("  deepseek-tokenizer:\n", workflow)
         self.assertIn("local/release.py deepseek-tokenizer --plugin-version", workflow)
         self.assertIn("klynt-deepseek-tokenizer-$version.tar.gz", workflow)
+        self.assertIn("  rules:\n", workflow)
+        self.assertIn("local/release.py rules --plugin-version", workflow)
+        self.assertIn("klynt-ai-local-rules-$version.tar.gz", workflow)
 
     def test_release_workflow_builds_macos_archive_in_parallel_without_gating_linux(self):
         root = Path(__file__).resolve().parent.parent

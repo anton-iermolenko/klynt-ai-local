@@ -168,6 +168,8 @@ def verify_release_identity(root, release):
             raise ValueError(f"{RELEASE_WORKFLOW} is missing {expected}")
     if "klynt-searxng-$VERSION.tar.gz" in workflow:
         raise ValueError(f"{RELEASE_WORKFLOW} must not attach the standalone SearXNG plugin to the Klynt release")
+    if "klynt-ai-local-rules-$VERSION.tar.gz" in workflow:
+        raise ValueError(f"{RELEASE_WORKFLOW} must not attach the standalone rules bundle to the Klynt release")
     return {
         "displayName": release["displayName"],
         "version": version,
@@ -558,6 +560,46 @@ await Bun.write(output, transpiler.transformSync(await Bun.file(input).text()));
     return destination
 
 
+# The seven portable operating rules bundled by the tap's klynt-ai-local-rules
+# formula. The archive preserves this bootstrap layout so the tap can run its
+# existing bundle step against the extracted source root.
+RULES_BUNDLE = (
+    ("bootstrap/rules", "01-scope-and-communication.md"),
+    ("bootstrap/rules", "02-workspace-and-evidence.md"),
+    ("bootstrap/rules", "03-tools-and-edits.md"),
+    ("bootstrap/rules", "04-recovery-and-continuity.md"),
+    ("bootstrap/rules", "05-validation-and-delivery.md"),
+    ("bootstrap/rules", "06-documentation-and-backups.md"),
+    ("bootstrap/goal-team-example/rules", "07-goal-team-basics.md"),
+)
+
+
+def package_rules(root, output, version, cli_version, source_commit):
+    name = f"klynt-ai-local-rules-{version}"
+    output.mkdir(parents=True, exist_ok=True)
+    destination = output / f"{name}.tar.gz"
+    with TemporaryDirectory() as directory:
+        provenance_file = Path(directory) / "source-provenance.json"
+        provenance_file.write_text(json.dumps({
+            "pluginVersion": version,
+            "compatibleClineVersion": cli_version,
+            "sourceCommit": source_commit,
+        }, indent=2) + "\n", encoding="utf-8")
+        members = [(root / relative / filename, f"{relative}/{filename}") for relative, filename in RULES_BUNDLE]
+        for path, _ in members:
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"Rules package requires a non-empty source rule: {path}")
+        files = [*members, (provenance_file, "source-provenance.json"), (root / "LICENSE", "LICENSE")]
+        with destination.open("wb") as stream, gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as archive:
+                for path, arcname in files:
+                    entry = tarfile.TarInfo(f"{name}/{arcname}")
+                    entry.size = path.stat().st_size
+                    with path.open("rb") as source:
+                        archive.addfile(entry, source)
+    return destination
+
+
 def package_release(root, record, package, vsix, arch):
     version = record["forkVersion"]
     platform_name = {"x64": "amd64", "arm64": "arm64"}[arch]
@@ -622,9 +664,9 @@ def build(root, *, development=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "build", "searxng", "deepseek-tokenizer", "notes"])
+    parser.add_argument("command", choices=["check", "build", "searxng", "deepseek-tokenizer", "rules", "notes"])
     parser.add_argument("--development", action="store_true", help="Build unpublished test artifacts at the current version without moving its release tag")
-    parser.add_argument("--plugin-version", help="Plugin-only version (searxng, deepseek-tokenizer), formed by appending a revision to the current fork version")
+    parser.add_argument("--plugin-version", help="Plugin-only version (searxng, deepseek-tokenizer, rules), formed by appending a revision to the current fork version")
     parser.add_argument("--tag", help="Release tag for notes (fork/<version>)")
     parser.add_argument("--previous", help="Previous release tag to diff from (defaults to nearest fork/* ancestor)")
     parser.add_argument("--output", help="Write generated release notes to this path instead of stdout")
@@ -663,6 +705,14 @@ def main():
                 raise ValueError("Build releases from a clean, committed local-main checkout")
             output = ROOT / "dist/klynt-release" / args.plugin_version
             print(package_deepseek_tokenizer(ROOT, output, args.plugin_version, cli_version, git(ROOT, "rev-parse", "HEAD")))
+        elif args.command == "rules":
+            cli_version = read_release(ROOT)["version"]
+            if not args.plugin_version or not re.fullmatch(re.escape(cli_version) + r"\.[1-9]\d*", args.plugin_version):
+                parser.error(f"rules requires --plugin-version {cli_version}.<revision>")
+            if git(ROOT, "branch", "--show-current") != "local-main" or git(ROOT, "status", "--porcelain"):
+                raise ValueError("Build releases from a clean, committed local-main checkout")
+            output = ROOT / "dist/klynt-release" / args.plugin_version
+            print(package_rules(ROOT, output, args.plugin_version, cli_version, git(ROOT, "rev-parse", "HEAD")))
         else:
             def interrupted(signum, _frame):
                 raise KeyboardInterrupt(f"Release interrupted by signal {signum}")

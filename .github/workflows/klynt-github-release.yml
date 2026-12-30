@@ -17,6 +17,7 @@ on:
       - 'fork/*'
       - 'searxng/*'
       - 'deepseek-tokenizer/*'
+      - 'rules/*'
 
 permissions:
   contents: write
@@ -279,3 +280,32 @@ jobs:
             --title "Klynt DeepSeek Tokenizer $version" \
             --notes "DeepSeek v4.1 token counting plugin for Klynt, shipped with the complete tokenizer dictionary. See the archive's source-provenance.json for its matching CLI version." \
             "klynt-deepseek-tokenizer-$version.tar.gz" SHA256SUMS
+
+  rules:
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(github.ref_name, 'rules/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          show-progress: false
+          persist-credentials: false
+      - name: Build and verify the rules archive
+        run: |
+          git fetch --quiet --no-tags --unshallow origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME" +refs/heads/local-main:refs/remotes/origin/local-main
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
+          git switch -C local-main
+          python3 -B -m unittest discover -s local -p test_release.py
+          python3 -B local/release.py rules --plugin-version "${GITHUB_REF_NAME#rules/}"
+      - name: Publish the rules release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#rules/}
+          cd "dist/klynt-release/$version"
+          sha256sum "klynt-ai-local-rules-$version.tar.gz" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Klynt Portable Rules $version" \
+            --notes "Seven portable operating rules for Klynt, including goal team cleanup. See the archive's source-provenance.json for its matching CLI version." \
+            "klynt-ai-local-rules-$version.tar.gz" SHA256SUMS

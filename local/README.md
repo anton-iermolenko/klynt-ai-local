@@ -57,6 +57,13 @@ annotated `searxng/<plugin-version>` tag. The fork's release workflow publishes
 that standalone plugin archive and its SHA-256 separately from Klynt releases
 for use in the tap and `klynt-searxng install-plugin`.
 
+The portable rules bundle is released the same way: append a plugin revision to
+the fork version, build from clean `local-main` and push an annotated
+`rules/<plugin-version>` tag. The workflow publishes
+`klynt-ai-local-rules-<plugin-version>.tar.gz` — the seven rule files in their
+bootstrap layout, provenance and license — separately from Klynt releases for
+the tap's `klynt-ai-local-rules` formula.
+
 Matching `source-provenance.json` files accompany both clients and are included inside the VSIX. They record the fork version and source/tree identity, the latest common ancestor with upstream `origin/main`, original upstream manifest versions, build time and Core runtime fingerprint. Provenance contains no workstation paths or credentials. Build artifacts and dependencies remain untracked.
 
 After source validation, tag the exact integrated commit for hosted packaging, for example:
