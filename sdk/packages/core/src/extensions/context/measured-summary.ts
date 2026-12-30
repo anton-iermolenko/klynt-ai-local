@@ -126,6 +126,13 @@ async function truncateUnitToBudget(
 		logger?: BasicLogger;
 	},
 ): Promise<SummaryUnit> {
+	// A byte-level BPE token covers at least one UTF-8 byte, so a unit that
+	// fits the budget in bytes fits it in tokens. Skip the measurement for
+	// those units: the measurement is a plugin round trip, and most units in
+	// a long transcript are small.
+	if (Buffer.byteLength(unit.text, "utf8") <= options.budgetTokens) {
+		return unit;
+	}
 	const beforeTokens = await options.tokens(unit.text);
 	let current = unit;
 	let currentTokens = beforeTokens;

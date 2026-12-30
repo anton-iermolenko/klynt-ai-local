@@ -5,7 +5,10 @@ import { countUserRunMessages } from "../../session/user-run-messages";
 import type { CoreCompactionContext } from "../../types/config";
 import { runAgenticCompaction } from "./agentic-compaction";
 import { buildSummaryMessage, createTokenEstimator } from "./compaction-shared";
-import { summarizeMeasuredChunks } from "./measured-summary";
+import {
+	summarizeMeasuredChunks,
+	truncateOversizedSummaryUnits,
+} from "./measured-summary";
 import { normalizeSummary, savedHistoryNotes } from "./summary-format";
 
 const mocks = vi.hoisted(() => ({
@@ -1302,4 +1305,34 @@ it("accepts a capped first reduction and meets the complete summary quota", asyn
 	expect(content.length).toBeLessThanOrEqual(4000);
 	expect(content).toContain("Verified field 13");
 	expect(content).toContain("</contextSummary>");
+});
+
+describe("summary unit truncation", () => {
+	it("measures only units that exceed the chunk budget in bytes", async () => {
+		const tokens = vi.fn(async (_text: string) => 10);
+		const small = { text: "s".repeat(100), messages: [] };
+		const large = {
+			text: "l".repeat(2000),
+			messages: [
+				{
+					role: "user" as const,
+					content: [
+						{
+							type: "tool_result" as const,
+							tool_use_id: "read-1",
+							name: "read_files",
+							content: [{ type: "text", text: "l".repeat(2000) }],
+						},
+					],
+				},
+			],
+		};
+		const result = await truncateOversizedSummaryUnits(
+			[small, large] as Parameters<typeof truncateOversizedSummaryUnits>[0],
+			{ budgetTokens: 1000, tokens },
+		);
+		expect(result).toEqual([small, large]);
+		expect(tokens).toHaveBeenCalledTimes(1);
+		expect(tokens.mock.calls[0]?.[0]).toBe(large.text);
+	});
 });
