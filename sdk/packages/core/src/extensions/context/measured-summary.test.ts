@@ -410,7 +410,49 @@ describe("measured summary checkpoints", () => {
 			countUserRunMessages(options.context.messages),
 		);
 	});
-	it("keeps a full oversized tool exchange intact, including middle evidence", async () => {
+	it("keeps a full tool exchange intact within the chunk budget, including middle evidence", async () => {
+		const options = input(),
+			output =
+				"BEGIN-TOOL " +
+				"a".repeat(3000) +
+				"CRITICAL-MIDDLE-CONTRACT" +
+				"z".repeat(3000) +
+				" END-TOOL";
+		options.context.messages.splice(
+			2,
+			0,
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "tool_use",
+						id: "read-1",
+						name: "read_files",
+						input: { path: "contract.ts" },
+					},
+				],
+			},
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: "read-1",
+						name: "read_files",
+						content: [{ type: "text", text: output }],
+					},
+				],
+			},
+		);
+		await runAgenticCompaction(options);
+		const requests = generationRequests().filter((r) =>
+			source(r)?.includes("BEGIN-TOOL"),
+		);
+		expect(requests).toHaveLength(1);
+		expect(requests[0]).toContain(output);
+		expect(requests[0]).toContain("[Bot tool calls]: read_files");
+	});
+	it("trims an oversized tool exchange unit to the chunk budget and keeps its edges", async () => {
 		const options = input(),
 			output =
 				"BEGIN-TOOL " +
@@ -449,8 +491,12 @@ describe("measured summary checkpoints", () => {
 			source(r)?.includes("BEGIN-TOOL"),
 		);
 		expect(requests).toHaveLength(1);
-		expect(requests[0]).toContain(output);
+		expect(requests[0]).toContain("BEGIN-TOOL");
+		expect(requests[0]).toContain("END-TOOL");
 		expect(requests[0]).toContain("[Bot tool calls]: read_files");
+		expect(requests[0]).toMatch(/\.\.\.\[truncated \d+ chars\]/);
+		expect(requests[0]).not.toContain("CRITICAL-MIDDLE-CONTRACT");
+		expect(source(requests[0])!.length).toBeLessThan(20000);
 	});
 	it("rejects an indivisible exchange above the real allowance without modifying history", async () => {
 		const options = input();
