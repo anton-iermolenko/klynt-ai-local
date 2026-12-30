@@ -8,17 +8,22 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, resolve as resolvePath } from "node:path";
+import { createAgentRuntime } from "@cline/agents";
 import type * as LlmsProviders from "@cline/llms";
-import type { AgentResult } from "@cline/shared";
+import type { AgentModel, AgentResult } from "@cline/shared";
 import { setHomeDir, setKlyntDir } from "@cline/shared/storage";
 import { nanoid } from "nanoid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createDefaultExecutors } from "../../extensions/tools/executors";
+import type { ToolExecutors } from "../../extensions/tools/types";
 import { deriveTitleFromPrompt } from "../../services/session-data";
 import type { SessionManifest } from "../../session/models/session-manifest";
 import type { SessionRow } from "../../session/models/session-row";
 import type { RootSessionArtifacts } from "../../session/services/session-service";
 import type { SessionSource, SessionStatus } from "../../types/common";
+import { DefaultRuntimeBuilder } from "../orchestration/runtime-builder";
+import { SessionRuntime } from "../orchestration/session-runtime-orchestrator";
 import { listSessionHistory } from "./history";
 import { LocalRuntimeHost as RuntimeHostUnderTest } from "./local-runtime-host";
 import { splitCoreSessionConfig } from "./runtime-host";
@@ -630,6 +635,116 @@ describe("LocalRuntimeHost e2e", () => {
 			cacheWriteTokens: 1,
 			cost: 0.13,
 		});
+	});
+
+	// Regression guard for the VS Code surface report: read_files of
+	// klynt://history/* resources succeeded but the per-session access
+	// counters never landed in the manifest, silently. This drives the whole
+	// chain with real components — host, SessionRuntime, AgentRuntime, tool
+	// construction, the VS Code-style executor override and the listener-to-
+	// manifest write — stubbing only the model stream.
+	it("counts real read_files accesses of klynt://history resources in the session manifest", async () => {
+		const sessionsDir = mkdtempSync(join(tmpdir(), "core-e2e-history-access-"));
+		tempDirs.push(sessionsDir);
+
+		const sessionService = new LocalFileSessionService(sessionsDir);
+		let calls = 0;
+		const model: AgentModel = {
+			async *stream() {
+				const call = calls++;
+				if (call === 0) {
+					yield {
+						type: "tool-call-delta" as const,
+						toolCallId: "history-read-1",
+						toolName: "read_files",
+						inputText: JSON.stringify({
+							files: [{ path: "klynt://history/user-inputs.txt" }],
+						}),
+					};
+					yield { type: "finish" as const, reason: "tool-calls" as const };
+				} else {
+					yield { type: "text-delta" as const, text: "done" };
+					yield { type: "finish" as const, reason: "stop" as const };
+				}
+			},
+		};
+
+		// Mirrors the VS Code workspace override: klynt:// handles and
+		// absolute paths pass through untouched; relative paths resolve
+		// against the workspace root.
+		const defaultReadFile = createDefaultExecutors().readFile;
+		if (!defaultReadFile) {
+			throw new Error(
+				"SDK default executors did not provide a readFile executor",
+			);
+		}
+		const workspaceReadFile: ToolExecutors["readFile"] = async (
+			request,
+			context,
+		) => {
+			if (request.path.startsWith("klynt://") || isAbsolute(request.path)) {
+				return defaultReadFile(request, context);
+			}
+			return defaultReadFile(
+				{ ...request, path: resolvePath(sessionsDir, request.path) },
+				context,
+			);
+		};
+
+		const manager = new RuntimeHostUnderTest({
+			distinctId: `test-${nanoid(5)}`,
+			sessionService: sessionService as never,
+			runtimeBuilder: new DefaultRuntimeBuilder(),
+			createAgent: (config) =>
+				new SessionRuntime(config, {
+					createAgentRuntimeImpl: (runtimeConfig) =>
+						createAgentRuntime({ ...runtimeConfig, model }),
+				}),
+		});
+
+		const started = await manager.startSession({
+			interactive: false,
+			...splitCoreSessionConfig({
+				providerId: "openai-compatible",
+				modelId: "test-model",
+				baseUrl: "http://127.0.0.1:9/v1",
+				knownModels: {
+					"test-model": { id: "test-model", contextWindow: 100_000 },
+				},
+				cwd: sessionsDir,
+				systemPrompt: "You are a test agent",
+				mode: "act",
+				enableTools: true,
+				enableSpawnAgent: false,
+				enableAgentTeams: false,
+			}),
+			capabilities: { toolExecutors: { readFile: workspaceReadFile } },
+		});
+
+		const result = await manager.runTurn({
+			sessionId: started.sessionId,
+			prompt: "Read the conversation history",
+		});
+		expect(result?.text).toBe("done");
+		expect(calls).toBe(2);
+
+		// The count persists asynchronously with the manifest.
+		let counts: Record<string, number> | undefined;
+		for (let attempt = 0; attempt < 100 && !counts; attempt++) {
+			await new Promise((done) => setTimeout(done, 20));
+			try {
+				const manifest = JSON.parse(
+					readFileSync(started.manifestPath, "utf8"),
+				) as SessionManifest;
+				const stored = manifest.metadata?.["history_access_counts"];
+				if (stored && typeof stored === "object") {
+					counts = stored as Record<string, number>;
+				}
+			} catch {
+				// Manifest write still in flight.
+			}
+		}
+		expect(counts).toEqual({ "user-inputs": 1 });
 	});
 
 	// Regression guard for the "cancel a turn, lose the whole conversation"

@@ -746,19 +746,17 @@ export class LocalRuntimeHost implements RuntimeHost {
 					providerId && providerId !== bootstrap.config.providerId
 						? this.providerSettingsManager.getProviderConfig(providerId)
 						: undefined;
-				return createContextCompactionPrepareTurn(
-					{
-						providerConfig: resolvedProviderConfig ?? bootstrap.providerConfig,
-						providerId: providerId || bootstrap.config.providerId,
-						modelId: modelId || bootstrap.config.modelId,
-						apiKey: bootstrap.config.apiKey,
-						baseUrl: bootstrap.config.baseUrl,
-						headers: bootstrap.config.headers,
-						compaction: bootstrap.config.compaction,
-						logger: bootstrap.config.logger,
-						sessionId: `${sessionId}:delegated:${agentId}`,
-					},
-				);
+				return createContextCompactionPrepareTurn({
+					providerConfig: resolvedProviderConfig ?? bootstrap.providerConfig,
+					providerId: providerId || bootstrap.config.providerId,
+					modelId: modelId || bootstrap.config.modelId,
+					apiKey: bootstrap.config.apiKey,
+					baseUrl: bootstrap.config.baseUrl,
+					headers: bootstrap.config.headers,
+					compaction: bootstrap.config.compaction,
+					logger: bootstrap.config.logger,
+					sessionId: `${sessionId}:delegated:${agentId}`,
+				});
 			};
 		let runtime: Awaited<ReturnType<typeof this.runtimeBuilder.build>>;
 		try {
@@ -1024,6 +1022,17 @@ export class LocalRuntimeHost implements RuntimeHost {
 			agent.setHistoryResourceAccessListener((resource) => {
 				this.recordHistoryResourceAccess(active, resource);
 			});
+		} else {
+			// Never happens for production hosts (the default SessionRuntime
+			// exposes the listener); if a custom agent ever drops it, history
+			// access counting would silently no-op, so make that visible.
+			active.config.logger?.log?.(
+				"History resource access counting is unavailable for this session's agent implementation",
+				{
+					severity: "warn",
+					sessionId,
+				},
+			);
 		}
 		if (
 			active.compactionState &&
@@ -1817,6 +1826,19 @@ export class LocalRuntimeHost implements RuntimeHost {
 		session: ActiveSession,
 		resource: HistoryResourceKey,
 	): void {
+		if (!session.artifacts) {
+			// Tools only run inside a turn, and turns materialize artifacts
+			// first; reaching this point without a handle means the count
+			// would be dropped silently. Surface it instead.
+			session.config.logger?.log?.(
+				"History resource access was not persisted: the session has no artifacts handle",
+				{
+					severity: "warn",
+					sessionId: session.sessionId,
+					resource,
+				},
+			);
+		}
 		this.mutateSessionManifest(session, (manifest) => {
 			manifest.metadata = incrementHistoryAccessCounts(
 				manifest.metadata,
