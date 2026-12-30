@@ -1,5 +1,18 @@
 # Changelog
 
+## Klynt 2026.12.36
+
+### Added
+
+- Compaction persists a per-file activity ledger in the summary metadata — path, last access time, last operation and every observed operation kind — recorded from the folded rounds and carried forward across compaction generations. The five newest entries are nested inside the compacted-history summary, and `klynt://history/file-activity.txt` serves the full ledger, newest first, up to 100 entries, in live and resumed sessions alike.
+- Per-session history resource counters: the session manifest records how often the model consults `file-activity.txt`, `evidence.txt` and `user-inputs.txt` (`metadata.history_access_counts`), as purely local evaluation data.
+
+### Changed
+
+- The historical file inventory resource is renamed from `klynt://history/files.txt` to `klynt://history/file-activity.txt`; prompts, summaries and tooling use the new spelling, with no backward-compatible alias.
+- Local inference token counting memoizes identical count requests: a bounded, fingerprint-keyed measurement cache lets the compaction preflight and request-time verification share one counter round-trip instead of two.
+- The CLI mascot fans spin while the pointer moves or the user types, the eyes follow the pointer only when idle, and the animation holds still without activity; blinking happens in every state.
+
 ## Klynt 2026.12.33
 
 ### Added
