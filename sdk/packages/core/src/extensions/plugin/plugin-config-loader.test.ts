@@ -18,7 +18,6 @@ describe("plugin-config-loader", () => {
 		HOME: process.env.HOME,
 		KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
 		KLYNT_PLUGIN_MODE: process.env.KLYNT_PLUGIN_MODE,
-		KLYNT_SAMPLE_PLUGINS_DIR: process.env.KLYNT_SAMPLE_PLUGINS_DIR,
 	};
 
 	afterEach(() => {
@@ -30,33 +29,7 @@ describe("plugin-config-loader", () => {
 		}
 		process.env.KLYNT_GLOBAL_SETTINGS_PATH =
 			envSnapshot.KLYNT_GLOBAL_SETTINGS_PATH;
-		if (envSnapshot.KLYNT_SAMPLE_PLUGINS_DIR === undefined) {
-			delete process.env.KLYNT_SAMPLE_PLUGINS_DIR;
-		} else {
-			process.env.KLYNT_SAMPLE_PLUGINS_DIR =
-				envSnapshot.KLYNT_SAMPLE_PLUGINS_DIR;
-		}
 		setHomeDir(envSnapshot.HOME ?? "~");
-	});
-
-	it("appends the packaged sample plugins directory to discovery paths", async () => {
-		const root = await mkdtemp(join(tmpdir(), "core-plugin-config-loader-"));
-		try {
-			process.env.HOME = root;
-			setHomeDir(root);
-			const bundled = join(root, "sample-plugins");
-			await mkdir(bundled, { recursive: true });
-			await writeFile(
-				join(bundled, "deepseek-v41-tokenizer.ts"),
-				"export default {}",
-			);
-			process.env.KLYNT_SAMPLE_PLUGINS_DIR = bundled;
-			const paths = resolvePluginConfigSearchPaths(join(root, "workspace"));
-			expect(paths.at(-1)).toBe(bundled);
-			expect(paths.filter((path) => path === bundled)).toHaveLength(1);
-		} finally {
-			await rm(root, { recursive: true, force: true });
-		}
 	});
 
 	it("discovers plugin modules recursively", async () => {

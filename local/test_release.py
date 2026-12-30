@@ -251,33 +251,64 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(record["extensionId"], "aiermolenko.klynt")
                 self.assertTrue(all(call.args[0][1:3] == ["rev-parse", "--verify"] for call in command.call_args_list))
 
-    def test_bundled_sample_plugins_are_verified_in_cli_bundle_vsix_and_binary(self):
-        self.assertNotIn("searxng-search.ts", release.BUNDLED_SAMPLE_PLUGIN_FILES)
-        self.assertNotIn(b"searxng-search", release.BUNDLED_SAMPLE_PLUGIN_MARKERS)
-        self.assertIn("deepseek-v41-tokenizer.ts", release.BUNDLED_SAMPLE_PLUGIN_FILES)
+    def test_deepseek_tokenizer_archive_is_repeatable_and_contains_only_release_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            vsix = root / "fixture.vsix"
-            package = root / "package"
-            (package / "bin").mkdir(parents=True)
-            (package / "bin/klynt").write_bytes(b"binary\n" + b"\n".join(release.BUNDLED_SAMPLE_PLUGIN_MARKERS))
-            with zipfile.ZipFile(vsix, "w") as archive:
-                for relative in release.BUNDLED_SAMPLE_PLUGIN_FILES:
-                    payload = ("sample:" + relative).encode()
-                    source = root / "sdk/examples/plugins" / relative
-                    source.parent.mkdir(parents=True, exist_ok=True)
-                    source.write_bytes(payload)
-                    bundled = root / "apps/cli/dist/sample-plugins" / relative
-                    bundled.parent.mkdir(parents=True, exist_ok=True)
-                    bundled.write_bytes(payload)
-                    archive.writestr(f"extension/dist/sample-plugins/{relative}", payload)
-            with zipfile.ZipFile(vsix) as archive:
-                release.verify_bundled_sample_plugins(root, archive=archive, package=package)
-                (root / "apps/cli/dist/sample-plugins/deepseek-v41-tokenizer.ts").unlink()
-                with self.assertRaisesRegex(ValueError, "CLI bundle is missing bundled sample plugin"):
-                    release.verify_bundled_sample_plugins(root, archive=archive, package=package)
+            (root / "local").mkdir()
+            (root / "local/setup-deepseek-tokenizer.py").write_text("fixture")
+            (root / "LICENSE").write_text("fixture")
+            dictionary_dir = root / "sdk/examples/plugins/deepseek-v41-tokenizer"
+            dictionary_dir.mkdir(parents=True)
+            (dictionary_dir / "tokenizer.json").write_text(json.dumps({
+                "model": {"type": "BPE", "vocab": {}, "merges": []},
+            }))
 
-    def test_package_release_omits_searxng_and_checksums_cli_and_vsix_only(self):
+            def build_plugin(_root, *args):
+                self.assertIn("Bun.Transpiler", args[2])
+                Path(args[-1]).write_text('import { createPlugin } from "@cline/core";')
+
+            version = "2026.11.2.1"
+            with patch.object(release, "run", side_effect=build_plugin):
+                archive = release.package_deepseek_tokenizer(root, root / "first", version, "2026.11.2", "fixture")
+                duplicate = release.package_deepseek_tokenizer(root, root / "second", version, "2026.11.2", "fixture")
+            self.assertEqual(archive.read_bytes(), duplicate.read_bytes())
+            with tarfile.open(archive) as packaged:
+                self.assertEqual({Path(path).name for path in packaged.getnames()}, {
+                    "LICENSE", "deepseek-v41-tokenizer.js", "tokenizer.json",
+                    "setup-deepseek-tokenizer.py", "source-provenance.json",
+                })
+                with packaged.extractfile(f"klynt-deepseek-tokenizer-{version}/source-provenance.json") as provenance:
+                    self.assertEqual(json.load(provenance)["compatibleClineVersion"], "2026.11.2")
+
+    def test_deepseek_tokenizer_package_rejects_the_retired_synthetic_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "local").mkdir()
+            (root / "local/setup-deepseek-tokenizer.py").write_text("fixture")
+            (root / "LICENSE").write_text("fixture")
+            dictionary_dir = root / "sdk/examples/plugins/deepseek-v41-tokenizer"
+            dictionary_dir.mkdir(parents=True)
+            (dictionary_dir / "tokenizer.json").write_text(json.dumps({
+                "format": "klynt-synthetic-deepseek-v41",
+            }))
+
+            def build_plugin(_root, *args):
+                Path(args[-1]).write_text("plugin")
+
+            with patch.object(release, "run", side_effect=build_plugin):
+                with self.assertRaisesRegex(ValueError, "must carry the real dictionary"):
+                    release.package_deepseek_tokenizer(root, root / "out", "2026.11.2.1", "2026.11.2", "fixture")
+
+    def test_release_constants_retire_the_bundled_sample_plugin(self):
+        self.assertFalse(hasattr(release, "verify_bundled_sample_plugins"))
+        files = release.DEEPSEEK_TOKENIZER_PLUGIN_FILES
+        markers = release.DEEPSEEK_TOKENIZER_PLUGIN_MARKERS
+        self.assertIn("deepseek-v41-tokenizer.ts", files)
+        self.assertIn(b"DeepSeek v4.1 Tokenizer", markers)
+        self.assertNotIn("klynt-synthetic-deepseek-v41", files)
+        self.assertNotIn(b"klynt-synthetic-deepseek-v41", markers)
+
+    def test_package_release_omits_plugins_and_checksums_cli_and_vsix_only(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             package = root / "apps/cli/dist/cli-linux-x64"
@@ -291,20 +322,22 @@ class ReleaseTests(unittest.TestCase):
             vsix.write_bytes(b"vsix")
             record = {"forkVersion": "2026.10.1", "sourceCommit": "fixture"}
             with patch.object(release, "package_searxng", side_effect=AssertionError("must not package searxng")):
-                output = release.package_release(root, record, package, vsix, "x64")
+                with patch.object(release, "package_deepseek_tokenizer", side_effect=AssertionError("must not package deepseek")):
+                    output = release.package_release(root, record, package, vsix, "x64")
             self.assertEqual(
                 sorted(path.name for path in output.iterdir()),
                 sorted(["klynt-ai-local-2026.10.1-linux-amd64.tar.gz", vsix.name, "SHA256SUMS"]),
             )
             entries = (output / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(len(entries), 2)
-            self.assertTrue(all("searxng" not in entry for entry in entries))
+            self.assertTrue(all("searxng" not in entry and "deepseek" not in entry for entry in entries))
 
-    def test_release_workflow_omits_searxng_from_klynt_release_but_keeps_standalone_job(self):
+    def test_release_workflow_omits_plugins_from_klynt_release_but_keeps_standalone_jobs(self):
         root = Path(__file__).resolve().parent.parent
         workflow = (root / release.RELEASE_WORKFLOW).read_text()
         release_job = workflow.split("  searxng:\n", 1)[0]
         self.assertNotIn("klynt-searxng-$VERSION.tar.gz", release_job)
+        self.assertNotIn("klynt-deepseek-tokenizer-$VERSION.tar.gz", release_job)
         self.assertNotIn("Upload versioned CLI, VSIX and SearXNG plugin", release_job)
         self.assertIn("local/release.py notes --tag", release_job)
         self.assertIn('--title "Klynt $VERSION"', release_job)
@@ -313,6 +346,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("  searxng:\n", workflow)
         self.assertIn("local/release.py searxng --plugin-version", workflow)
         self.assertIn("klynt-searxng-$version.tar.gz", workflow)
+        self.assertIn("  deepseek-tokenizer:\n", workflow)
+        self.assertIn("local/release.py deepseek-tokenizer --plugin-version", workflow)
+        self.assertIn("klynt-deepseek-tokenizer-$version.tar.gz", workflow)
 
     def test_release_workflow_builds_macos_archive_in_parallel_without_gating_linux(self):
         root = Path(__file__).resolve().parent.parent

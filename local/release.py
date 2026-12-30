@@ -84,13 +84,15 @@ RETIRED_PATHS = (
     "apps/vscode/tests/specs",
 )
 PINNED_PROTOBUFJS = "7.6.6"
-BUNDLED_SAMPLE_PLUGIN_FILES = (
+# The DeepSeek tokenizer plugin is distributed on its own (klynt-deepseek-tokenizer
+# on the repack tap) together with the real tokenizer dictionary; it is no longer
+# bundled into Klynt release artifacts.
+DEEPSEEK_TOKENIZER_PLUGIN_FILES = (
     "deepseek-v41-tokenizer.ts",
     "deepseek-v41-tokenizer/tokenizer.json",
 )
-BUNDLED_SAMPLE_PLUGIN_MARKERS = (
+DEEPSEEK_TOKENIZER_PLUGIN_MARKERS = (
     b"DeepSeek v4.1 Tokenizer",
-    b"klynt-synthetic-deepseek-v41",
 )
 
 
@@ -326,29 +328,6 @@ def write_provenance(root, record, package):
         target.write_text(json.dumps(record, indent=2) + "\n")
 
 
-def verify_bundled_sample_plugins(root, *, archive, package):
-    """Ensure release artifacts carry the sample plugins listed in Plugins."""
-    source_root = root / "sdk/examples/plugins"
-    bundle_root = root / "apps/cli/dist/sample-plugins"
-    for relative in BUNDLED_SAMPLE_PLUGIN_FILES:
-        expected = (source_root / relative).read_bytes()
-        bundled = bundle_root / relative
-        if not bundled.is_file() or bundled.read_bytes() != expected:
-            raise ValueError(f"CLI bundle is missing bundled sample plugin: {relative}")
-        archive_name = f"extension/dist/sample-plugins/{relative}"
-        try:
-            packaged = archive.read(archive_name)
-        except KeyError as error:
-            raise ValueError(f"VSIX is missing bundled sample plugin: {relative}") from error
-        if packaged != expected:
-            raise ValueError(f"VSIX bundled sample plugin does not match source: {relative}")
-    binary = package / "bin/klynt"
-    with binary.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
-        for marker in BUNDLED_SAMPLE_PLUGIN_MARKERS:
-            if content.find(marker) < 0:
-                raise ValueError("Compiled CLI is missing bundled sample plugins")
-
-
 def verify_artifacts(root, record, package, vsix):
     import zipfile
     expected = record["forkVersion"]
@@ -376,7 +355,6 @@ def verify_artifacts(root, record, package, vsix):
         runtime = record["coreRuntimeBuildId"].encode()
         if runtime not in archive.read("extension/dist/extension.js"):
             raise ValueError("Extension runtime identity does not match provenance")
-        verify_bundled_sample_plugins(root, archive=archive, package=package)
     bundle_version = subprocess.check_output(["bun", str(root / "apps/cli/dist/index.js"), "--version"], cwd=root, text=True).strip()
     if bundle_version != expected:
         raise ValueError("CLI bundle version does not match the fork release")
@@ -384,11 +362,6 @@ def verify_artifacts(root, record, package, vsix):
         with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
             if content.find(runtime) < 0:
                 raise ValueError("CLI runtime identity does not match provenance")
-        if path == package / "bin/klynt":
-            with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
-                for marker in BUNDLED_SAMPLE_PLUGIN_MARKERS:
-                    if content.find(marker) < 0:
-                        raise ValueError("Compiled CLI is missing bundled sample plugins")
     files = [package / "bin/klynt", root / "apps/cli/dist/index.js", vsix]
     artifacts = []
     for path in files:
@@ -545,6 +518,46 @@ await Bun.write(output, transpiler.transformSync(await Bun.file(input).text()));
     return destination
 
 
+def package_deepseek_tokenizer(root, output, version, cli_version, source_commit):
+    name = f"klynt-deepseek-tokenizer-{version}"
+    output.mkdir(parents=True, exist_ok=True)
+    destination = output / f"{name}.tar.gz"
+    with TemporaryDirectory() as directory:
+        plugin = Path(directory) / "deepseek-v41-tokenizer.js"
+        # Preserve the @cline/core import so the packaged CLI supplies its own SDK.
+        run(root, "bun", "--eval", """
+const [input, output] = Bun.argv.slice(-2);
+const transpiler = new Bun.Transpiler({ loader: "ts", target: "node" });
+await Bun.write(output, transpiler.transformSync(await Bun.file(input).text()));
+""", "--", "sdk/examples/plugins/deepseek-v41-tokenizer.ts", str(plugin))
+        # The plugin ships with the complete DeepSeek tokenizer dictionary so a
+        # tap install works without any extra download step.
+        dictionary = Path(directory) / "tokenizer.json"
+        dictionary_bytes = (root / "sdk/examples/plugins/deepseek-v41-tokenizer/tokenizer.json").read_bytes()
+        if b"klynt-synthetic-deepseek-v41" in dictionary_bytes:
+            raise ValueError("DeepSeek tokenizer package must carry the real dictionary, not the retired synthetic fixture")
+        dictionary_json = json.loads(dictionary_bytes)
+        if not isinstance(dictionary_json.get("model"), dict) or dictionary_json["model"].get("type") != "BPE":
+            raise ValueError("DeepSeek tokenizer package is missing the real tokenizer dictionary")
+        dictionary.write_bytes(dictionary_bytes)
+        provenance_file = Path(directory) / "source-provenance.json"
+        provenance_file.write_text(json.dumps({
+            "pluginVersion": version,
+            "compatibleClineVersion": cli_version,
+            "sourceCommit": source_commit,
+        }, indent=2) + "\n", encoding="utf-8")
+        files = [plugin, dictionary, root / "local/setup-deepseek-tokenizer.py",
+                 provenance_file, root / "LICENSE"]
+        with destination.open("wb") as stream, gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as archive:
+                for path in files:
+                    entry = tarfile.TarInfo(f"{name}/{path.name}")
+                    entry.size = path.stat().st_size
+                    with path.open("rb") as source:
+                        archive.addfile(entry, source)
+    return destination
+
+
 def package_release(root, record, package, vsix, arch):
     version = record["forkVersion"]
     platform_name = {"x64": "amd64", "arm64": "arm64"}[arch]
@@ -609,9 +622,9 @@ def build(root, *, development=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "build", "searxng", "notes"])
+    parser.add_argument("command", choices=["check", "build", "searxng", "deepseek-tokenizer", "notes"])
     parser.add_argument("--development", action="store_true", help="Build unpublished test artifacts at the current version without moving its release tag")
-    parser.add_argument("--plugin-version", help="SearXNG-only version, formed by appending a revision to the current fork version")
+    parser.add_argument("--plugin-version", help="Plugin-only version (searxng, deepseek-tokenizer), formed by appending a revision to the current fork version")
     parser.add_argument("--tag", help="Release tag for notes (fork/<version>)")
     parser.add_argument("--previous", help="Previous release tag to diff from (defaults to nearest fork/* ancestor)")
     parser.add_argument("--output", help="Write generated release notes to this path instead of stdout")
@@ -642,6 +655,14 @@ def main():
                 raise ValueError("Build releases from a clean, committed local-main checkout")
             output = ROOT / "dist/klynt-release" / args.plugin_version
             print(package_searxng(ROOT, output, args.plugin_version, cli_version, git(ROOT, "rev-parse", "HEAD")))
+        elif args.command == "deepseek-tokenizer":
+            cli_version = read_release(ROOT)["version"]
+            if not args.plugin_version or not re.fullmatch(re.escape(cli_version) + r"\.[1-9]\d*", args.plugin_version):
+                parser.error(f"deepseek-tokenizer requires --plugin-version {cli_version}.<revision>")
+            if git(ROOT, "branch", "--show-current") != "local-main" or git(ROOT, "status", "--porcelain"):
+                raise ValueError("Build releases from a clean, committed local-main checkout")
+            output = ROOT / "dist/klynt-release" / args.plugin_version
+            print(package_deepseek_tokenizer(ROOT, output, args.plugin_version, cli_version, git(ROOT, "rev-parse", "HEAD")))
         else:
             def interrupted(signum, _frame):
                 raise KeyboardInterrupt(f"Release interrupted by signal {signum}")

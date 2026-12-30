@@ -21,7 +21,6 @@ import {
 	type PluginHookErrorMode,
 	type PluginRegistry,
 } from "./plugin-registry";
-import { resolveBundledSamplePluginsDirectory } from "./plugin-runtime";
 import { loadSandboxedPlugins } from "./plugin-sandbox";
 import type { PluginTargeting } from "./plugin-targeting";
 
@@ -36,10 +35,6 @@ export function resolvePluginConfigSearchPaths(
 	workspacePath?: string,
 ): string[] {
 	const paths = [...resolvePluginConfigSearchPathsFromShared(workspacePath)];
-	const bundledSamples = resolveBundledSamplePluginsDirectory();
-	if (bundledSamples) {
-		paths.push(bundledSamples);
-	}
 	return dedupePaths(paths);
 }
 

@@ -453,7 +453,6 @@ export {
 	resolvePluginConfigSearchPaths,
 } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-config-loader"
 export type { PluginInitializationFailure } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-load-report"
-export { resolveBundledSamplePluginsDirectory } from "../../../../sdk/packages/core/src/extensions/plugin/plugin-runtime"
 export type {
 	FileEditorExecutor,
 	FileEditorPreview,

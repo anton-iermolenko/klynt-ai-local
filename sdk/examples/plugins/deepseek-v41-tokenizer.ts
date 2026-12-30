@@ -5,44 +5,28 @@
  * renders the request the way DeepSeek v4.1 expects it, and reports the token
  * count for the rendered prompt.
  *
- * Two tokenizer definitions are understood:
+ * The tokenizer definition is DeepSeek's official tokenizer export
+ * (`deepseek_v4_tokenizer.zip`, linked from
+ * https://api-docs.deepseek.com/quick_start/token_usage/): a Hugging Face
+ * `tokenizers` BPE `tokenizer.json`. Place it at
+ * `<KLYNT_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or point
+ * `DEEPSEEK_V41_TOKENIZER_PATH` at it, or put it in the
+ * `deepseek-v41-tokenizer/` folder beside this file). The plugin then runs
+ * the same BPE pipeline as DeepSeek's tokenizer (Rust-regex Split
+ * pre-tokenization, ByteLevel encoding, merge ranks, added tokens) over the
+ * DeepSeek v4.1 chat template and returns the token count of the rendered
+ * prompt.
  *
- * - DeepSeek's official tokenizer export (`deepseek_v4_tokenizer.zip`, linked
- *   from https://api-docs.deepseek.com/quick_start/token_usage/): a Hugging
- *   Face `tokenizers` BPE `tokenizer.json`. Place it at
- *   `<KLYNT_DIR>/data/tokenizers/deepseek-v41/tokenizer.json` (or point
- *   `DEEPSEEK_V41_TOKENIZER_PATH` at it). The plugin then runs the same BPE
- *   pipeline as DeepSeek's tokenizer (Rust-regex Split pre-tokenization,
- *   ByteLevel encoding, merge ranks, added tokens) over the DeepSeek v4.1
- *   chat template and returns the token count of the rendered prompt.
- * - The bundled `klynt-synthetic-deepseek-v41` fixture: a tiny 3 characters
- *   per token stand-in used by the sample tests. Not a real DeepSeek
- *   vocabulary.
- *
- * Install: published CLI/VSIX builds list this sample automatically from their
- * bundled `sample-plugins` folder, where the tokenizer fixture sits beside it.
- * In a source checkout, copy this file to
- * `<KLYNT_DIR>/plugins/deepseek-v41-tokenizer.ts` and copy the tokenizer
- * export to `<KLYNT_DIR>/data/tokenizers/deepseek-v41/tokenizer.json`.
+ * Install: `brew install anton-iermolenko/repack/klynt-deepseek-tokenizer`
+ * installs this plugin together with the tokenizer dictionary. From a source
+ * checkout, copy this file and the `deepseek-v41-tokenizer/` folder beside it
+ * to `<KLYNT_DIR>/plugins/`.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-const SYNTHETIC_FORMAT = "klynt-synthetic-deepseek-v41";
-
-type SyntheticMarkers = Record<
-	| "system"
-	| "user"
-	| "assistant"
-	| "tool"
-	| "tools_open"
-	| "tools_close"
-	| "end",
-	string
->;
 
 type TranscriptInput = {
 	model: string;
@@ -102,14 +86,7 @@ function tokenizerPath(): string {
 	return userPath;
 }
 
-type LoadedTokenizer =
-	| {
-			kind: "synthetic";
-			raw: Buffer;
-			charsPerToken: number;
-			markers: SyntheticMarkers;
-	  }
-	| { kind: "bpe"; raw: Buffer; tokenizer: DeepSeekBpeTokenizer };
+type LoadedTokenizer = { raw: Buffer; tokenizer: DeepSeekBpeTokenizer };
 
 let cachedTokenizer:
 	| { path: string; size: number; mtimeMs: number; loaded: LoadedTokenizer }
@@ -131,7 +108,7 @@ function loadTokenizer(): LoadedTokenizer {
 		stats = { size: stat.size, mtimeMs: stat.mtimeMs };
 	} catch {
 		throw new Error(
-			`DeepSeek v4.1 tokenizer needs tokenizer data at ${path}. Copy DeepSeek's tokenizer.json export (or the bundled fixture) there, or choose Fixed estimate.`,
+			`DeepSeek v4.1 tokenizer needs tokenizer data at ${path}. Install DeepSeek's tokenizer.json export there (the klynt-deepseek-tokenizer Homebrew formula does this), or choose Fixed estimate.`,
 		);
 	}
 	if (
@@ -151,40 +128,17 @@ function loadTokenizer(): LoadedTokenizer {
 			`DeepSeek v4.1 tokenizer data at ${path} is not valid JSON.`,
 		);
 	}
-	const loaded = parseTokenizer(parsed, path, raw);
-	cachedTokenizer = { path, size: stats.size, mtimeMs: stats.mtimeMs, loaded };
-	return loaded;
-}
-
-function parseTokenizer(
-	parsed: unknown,
-	path: string,
-	raw: Buffer,
-): LoadedTokenizer {
-	if (isRecord(parsed) && parsed.format === SYNTHETIC_FORMAT) {
-		if (
-			!Number.isSafeInteger(parsed.charsPerToken) ||
-			(parsed.charsPerToken as number) < 1 ||
-			!isRecord(parsed.markers)
-		) {
-			throw new Error(
-				`DeepSeek v4.1 tokenizer data at ${path} has an unsupported tokenizer format.`,
-			);
-		}
-		return {
-			kind: "synthetic",
-			raw,
-			charsPerToken: parsed.charsPerToken as number,
-			markers: parsed.markers as unknown as SyntheticMarkers,
-		};
-	}
+	let tokenizer: DeepSeekBpeTokenizer;
 	try {
-		return { kind: "bpe", raw, tokenizer: createDeepSeekBpeTokenizer(parsed) };
+		tokenizer = createDeepSeekBpeTokenizer(parsed);
 	} catch (error) {
 		throw new Error(
 			`DeepSeek v4.1 tokenizer data at ${path} has an unsupported tokenizer format: ${errorMessage(error)}`,
 		);
 	}
+	const loaded: LoadedTokenizer = { raw, tokenizer };
+	cachedTokenizer = { path, size: stats.size, mtimeMs: stats.mtimeMs, loaded };
+	return loaded;
 }
 
 function roleContent(content: unknown): string {
@@ -199,47 +153,6 @@ function roleContent(content: unknown): string {
 		if (Array.isArray(content.content)) return roleContent(content.content);
 	}
 	return JSON.stringify(content);
-}
-
-function renderSyntheticTranscript(
-	input: TranscriptInput,
-	markers: SyntheticMarkers,
-): string {
-	const parts: string[] = [`<｜model｜>${input.model}`];
-	if (input.system) {
-		parts.push(`${markers.system}${input.system}${markers.end}`);
-	}
-	if (input.tools !== undefined && input.tools !== null) {
-		parts.push(
-			`${markers.tools_open}${JSON.stringify(input.tools)}${markers.tools_close}`,
-		);
-	}
-	const messages = Array.isArray(input.messages) ? input.messages : [];
-	for (const entry of messages) {
-		if (!isRecord(entry)) continue;
-		const role =
-			entry.role === "assistant"
-				? markers.assistant
-				: entry.role === "tool"
-					? markers.tool
-					: markers.user;
-		parts.push(
-			`${role}${roleContent(entry.content)}${
-				entry.tool_calls !== undefined ? JSON.stringify(entry.tool_calls) : ""
-			}${markers.end}`,
-		);
-	}
-	return parts.join("");
-}
-
-function countSyntheticText(text: string, charsPerToken: number): number {
-	const special = text.match(/<[｜/][^>]*>/g)?.length ?? 0;
-	const withoutSpecials = text.replace(/<[｜/][^>]*>/g, "");
-	const regular = Math.max(
-		withoutSpecials.length === 0 ? 0 : 1,
-		Math.ceil(withoutSpecials.length / charsPerToken),
-	);
-	return Math.max(0, regular + special);
 }
 
 type DeepSeekBpeTokenizer = {
@@ -801,7 +714,7 @@ export function renderDeepSeekTranscript(input: {
 const plugin = {
 	name: "DeepSeek v4.1 Tokenizer",
 	description:
-		"Token counting plugin for DeepSeek v4.1 models using DeepSeek's tokenizer export (or the bundled synthetic fixture).",
+		"Token counting plugin for DeepSeek v4.1 models using DeepSeek's tokenizer export.",
 	manifest: {
 		capabilities: ["tokenCounter"] as const,
 	},
@@ -837,14 +750,9 @@ const plugin = {
 					system: typeof input.system === "string" ? input.system : undefined,
 					tools: input.tools,
 				};
-				const inputTokens =
-					loaded.kind === "synthetic"
-						? countSyntheticText(
-								renderSyntheticTranscript(transcriptInput, loaded.markers),
-								loaded.charsPerToken,
-							)
-						: loaded.tokenizer.encode(renderDeepSeekTranscript(transcriptInput))
-								.length;
+				const inputTokens = loaded.tokenizer.encode(
+					renderDeepSeekTranscript(transcriptInput),
+				).length;
 				return {
 					inputTokens,
 					exact: true,

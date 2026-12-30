@@ -73,8 +73,15 @@ SearXNG is not bundled with Klynt. The standalone `searxng/*` GitHub release,
 Homebrew formula `klynt-searxng`, and `klynt-searxng install-plugin` installer
 are planned names and are not published yet. Until then, copy
 `sdk/examples/plugins/searxng-search.ts` into your plugin directory so it
-appears in **Plugins**; see [web research](docs/sdk/web-research.mdx). The
-bundled DeepSeek v4.1 tokenizer sample ships with Klynt.
+appears in **Plugins**; see [web research](docs/sdk/web-research.mdx).
+
+### Optional DeepSeek v4.1 token counting
+
+The DeepSeek v4.1 tokenizer plugin is not bundled with Klynt. Install it with
+`brew install anton-iermolenko/repack/klynt-deepseek-tokenizer` — the formula
+delivers the plugin together with the complete DeepSeek tokenizer dictionary —
+then run `klynt-deepseek-tokenizer install-plugin` and select the counting
+plugin in the local inference settings of a DeepSeek model.
 
 ## Documentation
 

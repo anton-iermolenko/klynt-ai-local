@@ -25,7 +25,7 @@ message PluginInfo {
   string name = 2;
   string display_name = 3;
   string path = 4;
-  // workspace | global | installed | bundled
+  // workspace | global | installed
   string source = 5;
   // cline | agent
   string kind = 6;
@@ -37,7 +37,6 @@ message PluginInfo {
   repeated PluginToolInfo tools = 11;
   repeated string token_counters = 12;
   bool uninstallable = 13;
-  bool is_sample = 14;
 }
 
 message PluginListResponse {

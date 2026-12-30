@@ -50,10 +50,7 @@ function PluginRow({
 							data-testid={`plugin-state-${plugin.id}`}>
 							{stateLabel(plugin)}
 						</span>
-						<span className="text-[10px] text-description">
-							{plugin.source}
-							{plugin.isSample ? " · sample" : ""}
-						</span>
+						<span className="text-[10px] text-description">{plugin.source}</span>
 					</div>
 					<div className="mt-0.5 break-all font-mono text-[11px] text-description">{plugin.path}</div>
 				</div>

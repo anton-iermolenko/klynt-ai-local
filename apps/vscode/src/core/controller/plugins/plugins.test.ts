@@ -51,16 +51,12 @@ describe("Plugins Customize RPCs", () => {
 			KLYNT_DATA_DIR: process.env.KLYNT_DATA_DIR,
 			KLYNT_GLOBAL_SETTINGS_PATH: process.env.KLYNT_GLOBAL_SETTINGS_PATH,
 			KLYNT_SEARXNG_CONFIG: process.env.KLYNT_SEARXNG_CONFIG,
-			KLYNT_SAMPLE_PLUGINS_DIR: process.env.KLYNT_SAMPLE_PLUGINS_DIR,
-			DEEPSEEK_V41_TOKENIZER_PATH: process.env.DEEPSEEK_V41_TOKENIZER_PATH,
 		}
 		process.env.HOME = home
 		process.env.KLYNT_DIR = klyntDir
 		process.env.KLYNT_DATA_DIR = join(klyntDir, "data")
 		process.env.KLYNT_GLOBAL_SETTINGS_PATH = join(klyntDir, "data", "settings", "global-settings.json")
 		delete process.env.KLYNT_SEARXNG_CONFIG
-		delete process.env.KLYNT_SAMPLE_PLUGINS_DIR
-		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH
 		setHomeDir(home)
 		setKlyntDir(klyntDir)
 	})
@@ -112,38 +108,17 @@ describe("Plugins Customize RPCs", () => {
 		expect(response.discoveryPaths.some((path) => path.includes(join(".klynt", "plugins")))).toBe(true)
 	})
 
-	it("lists bundled sample plugins from the packaged samples directory", async () => {
-		const bundled = join(root, "sample-plugins")
-		mkdirSync(join(bundled, "deepseek-v41-tokenizer"), { recursive: true })
-		writeMockPlugin(join(bundled, "deepseek-v41-tokenizer.ts"), "deepseek-v41-tokenizer", "token_counter_probe")
-		writeFileSync(join(bundled, "deepseek-v41-tokenizer", "tokenizer.json"), "{}")
-		process.env.KLYNT_SAMPLE_PLUGINS_DIR = bundled
-
-		const { controller } = makeController(workspace)
-		const response = await listPlugins(controller, {} as never)
-		const byName = new Map(response.plugins.map((plugin) => [plugin.name, plugin]))
-
-		expect(byName.has("searxng-search")).toBe(false)
-		expect(byName.get("deepseek-v41-tokenizer")).toMatchObject({
-			state: "ready",
-			source: "bundled",
-			isSample: true,
-			uninstallable: false,
-		})
-		expect(response.discoveryPaths).toContain(bundled)
-	})
-
-	it("treats separately installed SearXNG as a global plugin, not a bundled sample", async () => {
+	it("treats separately installed SearXNG as a global plugin", async () => {
 		writeMockPlugin(join(pluginDir, "searxng-search.js"), "searxng-search", "web_search")
 
 		const { controller } = makeController(workspace)
 		const response = await listPlugins(controller, {} as never)
+
 		const searxng = response.plugins.find((plugin) => plugin.name === "searxng-search")
 
 		expect(searxng).toMatchObject({
 			state: "needs_config",
 			source: "global",
-			isSample: false,
 			uninstallable: false,
 		})
 	})

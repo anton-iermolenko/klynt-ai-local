@@ -8,6 +8,7 @@ import type {
 } from "@cline/shared";
 import { setHomeDir } from "@cline/shared/storage";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { writeDeepSeekTokenizerExport } from "./deepseek-tokenizer.fixtures";
 import {
 	resolvePluginTokenCountConfig,
 	withPluginTokenCounting,
@@ -19,13 +20,11 @@ const sampleRoot = resolve(__dirname, "../../../../../examples/plugins");
 const previousHome = process.env.HOME;
 const previousKlyntDir = process.env.KLYNT_DIR;
 const previousTokenizerPath = process.env.DEEPSEEK_V41_TOKENIZER_PATH;
-const previousSamplePluginsDir = process.env.KLYNT_SAMPLE_PLUGINS_DIR;
 beforeEach(() => {
 	workspace = mkdtempSync(join(tmpdir(), "klynt-plugin-model-"));
 	process.env.HOME = workspace;
 	process.env.KLYNT_DIR = join(workspace, ".klynt");
 	delete process.env.DEEPSEEK_V41_TOKENIZER_PATH;
-	delete process.env.KLYNT_SAMPLE_PLUGINS_DIR;
 	setHomeDir(workspace);
 	const pluginsDir = join(workspace, ".klynt", "plugins");
 	mkdirSync(pluginsDir, { recursive: true });
@@ -33,19 +32,17 @@ beforeEach(() => {
 		join(sampleRoot, "deepseek-v41-tokenizer.ts"),
 		join(pluginsDir, "deepseek-v41-tokenizer.ts"),
 	);
-	// The sample plugin reads its tokenizer from <KLYNT_DIR>/data/tokenizers;
-	// the bundled synthetic fixture keeps counts deterministic (3 chars/token).
-	const tokenizerDir = join(
-		workspace,
-		".klynt",
-		"data",
-		"tokenizers",
-		"deepseek-v41",
-	);
-	mkdirSync(tokenizerDir, { recursive: true });
-	copyFileSync(
-		join(sampleRoot, "deepseek-v41-tokenizer", "tokenizer.json"),
-		join(tokenizerDir, "tokenizer.json"),
+	// The plugin reads its tokenizer from <KLYNT_DIR>/data/tokenizers; a
+	// minimal BPE export keeps the counts deterministic.
+	writeDeepSeekTokenizerExport(
+		join(
+			workspace,
+			".klynt",
+			"data",
+			"tokenizers",
+			"deepseek-v41",
+			"tokenizer.json",
+		),
 	);
 });
 
@@ -57,9 +54,6 @@ afterEach(() => {
 	if (previousTokenizerPath === undefined)
 		delete process.env.DEEPSEEK_V41_TOKENIZER_PATH;
 	else process.env.DEEPSEEK_V41_TOKENIZER_PATH = previousTokenizerPath;
-	if (previousSamplePluginsDir === undefined)
-		delete process.env.KLYNT_SAMPLE_PLUGINS_DIR;
-	else process.env.KLYNT_SAMPLE_PLUGINS_DIR = previousSamplePluginsDir;
 	setHomeDir(previousHome ?? "~");
 	rmSync(workspace, { recursive: true, force: true });
 });
@@ -211,7 +205,7 @@ describe("plugin token counting model", () => {
 	it("rejects an over-allowance request before contacting the server", async () => {
 		const seen = { streams: 0 };
 		// 1000-token window minus a 100-token output leaves 899 input tokens;
-		// the synthetic fixture counts ~3 chars per token, so 3000 chars overflow.
+		// the fixture export counts one token per byte, so 3000 chars overflow.
 		const model = withPluginTokenCounting(
 			recordingInnerModel(seen),
 			pluginConfig({ contextWindow: 1000, maxOutputTokens: 100 }),

@@ -29,7 +29,6 @@ function plugin(input: Partial<PluginInfo> & { id: string; name: string }): Plug
 		tools: input.tools ?? [],
 		tokenCounters: input.tokenCounters ?? [],
 		uninstallable: input.uninstallable ?? false,
-		isSample: input.isSample ?? false,
 		...input,
 	})
 }
@@ -49,7 +48,6 @@ describe("PluginSettingsList", () => {
 			error: "Set baseUrl in searxng.json",
 			capabilities: ["tools"],
 			tools: [{ name: "web_search", enabled: true }],
-			isSample: true,
 		})
 		const tokenizer = plugin({
 			id: "deepseek",

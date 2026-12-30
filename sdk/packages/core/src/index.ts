@@ -350,8 +350,6 @@ export {
 } from "./extensions/mcp";
 export {
 	KLYNT_PLUGIN_RUNTIME_DIR_ENV,
-	KLYNT_SAMPLE_PLUGINS_DIR_ENV,
-	resolveBundledSamplePluginsDirectory,
 	resolvePluginRuntimeDirectory,
 	setPluginSandboxLauncher,
 } from "./extensions/plugin/plugin-runtime";
