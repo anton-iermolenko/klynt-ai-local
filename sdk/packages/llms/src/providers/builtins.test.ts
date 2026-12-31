@@ -1,3 +1,4 @@
+import type { GatewayProviderContext } from "@cline/shared";
 import { describe, expect, it } from "vitest";
 import {
 	BUILTIN_PROVIDER_MANIFESTS_BY_ID,
@@ -8,6 +9,7 @@ import {
 } from "./builtins";
 import { getModelsForProvider, getProvider } from "./model-registry";
 import { GENERATED_PROVIDER_SPECS } from "./providers.generated";
+import { resolvePromptCacheRoute } from "./routing/anthropic-compatible";
 
 const KEPT_PROVIDER_IDS = [
 	"anthropic-compatible",
@@ -112,6 +114,49 @@ describe("kept builtin provider metadata", () => {
 				metadata: { apiKeyOptional: true, localInferenceEngine: engine },
 			});
 		}
+	});
+
+	it("routes Claude prompt caching for Anthropic-compatible endpoints", () => {
+		const manifest = BUILTIN_PROVIDER_MANIFESTS_BY_ID["anthropic-compatible"];
+		expect(manifest.metadata?.routing?.promptCache).toMatchObject({
+			format: "anthropic-cache-control",
+			routes: [{ matcher: "anthropic-compatible" }],
+		});
+		const context: GatewayProviderContext = {
+			provider: manifest,
+			model: {
+				id: "claude-sonnet-5-6",
+				name: "Claude Sonnet 5.6",
+				providerId: "anthropic-compatible",
+				capabilities: ["text"],
+			},
+			config: { providerId: "anthropic-compatible" },
+		};
+		expect(
+			resolvePromptCacheRoute(
+				{
+					providerId: "anthropic-compatible",
+					modelId: "claude-sonnet-5-6",
+					messages: [],
+				},
+				context,
+			)?.matcher,
+		).toBe("anthropic-compatible");
+		// Non-Claude models on the same endpoint must not get anthropic
+		// cache markers; they keep whatever shape their own route declares.
+		expect(
+			resolvePromptCacheRoute(
+				{
+					providerId: "anthropic-compatible",
+					modelId: "some-local-model",
+					messages: [],
+				},
+				{
+					...context,
+					model: { ...context.model, id: "some-local-model" },
+				},
+			),
+		).toBeUndefined();
 	});
 
 	it("models native Anthropic-compatible local servers through the Anthropic client", async () => {
