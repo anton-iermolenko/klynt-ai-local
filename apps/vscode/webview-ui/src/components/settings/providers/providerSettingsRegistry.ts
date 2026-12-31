@@ -3,7 +3,10 @@ import type { GenericProviderSettingsProps } from "./GenericProviderSettings"
 
 type GenericProviderSettingsConfig = Omit<GenericProviderSettingsProps, "currentMode" | "isPopup" | "showModelOptions">
 
-type GenericProviderPresentationOverride = Pick<GenericProviderSettingsConfig, "signupUrl" | "baseUrlField"> &
+type GenericProviderPresentationOverride = Pick<
+	GenericProviderSettingsConfig,
+	"signupUrl" | "baseUrlField" | "supportsPromptCache"
+> &
 	Partial<Pick<GenericProviderSettingsConfig, "allowsCustomIds">>
 
 // Providers with dedicated settings components. Generic catalog-backed providers
@@ -16,6 +19,8 @@ const GENERIC_PROVIDER_PRESENTATION_OVERRIDES: Record<string, GenericProviderPre
 	"anthropic-compatible": {
 		allowsCustomIds: true,
 		baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1", defaultValue: "http://localhost:8080/v1" },
+		// Anthropic `cache_control` endpoints: expose the prompt-cache opt-out.
+		supportsPromptCache: true,
 	},
 	"ninfer-all": {
 		allowsCustomIds: true,

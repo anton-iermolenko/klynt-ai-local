@@ -282,6 +282,28 @@ describe("createProviderConfigStore", () => {
 		expect(mocks.getSaveProviderSettingsMock().mock.calls.at(-1)?.[1]?.tokenSource).toBeUndefined()
 	})
 
+	it("round-trips the provider-level promptCache flag and clears it with null", async () => {
+		const { createProviderConfigStore } = await import("./store")
+		mocks.setProviderSettings({
+			"anthropic-compatible": { provider: "anthropic-compatible", baseUrl: "http://localhost:8080/v1" },
+		})
+		const store = createProviderConfigStore()
+		const providerId = parseProviderId("anthropic-compatible")
+
+		store.write(providerId, { promptCache: false })
+		expect(mocks.getSavedProviderSettings("anthropic-compatible")).toMatchObject({ promptCache: false })
+		expect(store.read(providerId).promptCache).toBe(false)
+
+		store.write(providerId, { promptCache: true })
+		expect(mocks.getSavedProviderSettings("anthropic-compatible")).toMatchObject({ promptCache: true })
+		expect(store.read(providerId).promptCache).toBe(true)
+
+		// Clearing removes the stored value; reads fall back to the enabled default.
+		store.write(providerId, { promptCache: null })
+		expect(mocks.getSavedProviderSettings("anthropic-compatible")).not.toHaveProperty("promptCache")
+		expect(store.read(providerId).promptCache).toBeUndefined()
+	})
+
 	it("round-trips commitSelection then readSelection for provider-specific model info", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		const store = createProviderConfigStore()

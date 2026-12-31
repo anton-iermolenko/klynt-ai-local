@@ -35,4 +35,26 @@ describe("provider settings", () => {
 			baseUrl: "https://proxy.example.com/v4",
 		});
 	});
+
+	it("round-trips the provider-level promptCache policy", () => {
+		const disabled = safeParseSettings({
+			provider: "anthropic-compatible",
+			model: "claude-sonnet-5-6",
+			baseUrl: "http://localhost:8080/v1",
+			promptCache: false,
+		});
+		expect(disabled.success).toBe(true);
+		if (!disabled.success) {
+			throw new Error("expected promptCache settings to parse");
+		}
+		expect(toProviderConfig(disabled.data).promptCache).toBe(false);
+
+		// Absent stays undefined: caching defaults to enabled.
+		expect(
+			toProviderConfig({
+				provider: "anthropic-compatible",
+				model: "claude-sonnet-5-6",
+			}).promptCache,
+		).toBeUndefined();
+	});
 });

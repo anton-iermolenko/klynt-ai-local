@@ -111,6 +111,13 @@ export interface EffectiveProviderConfig {
 	 */
 	readonly contextWindow?: number
 	/**
+	 * Prompt-cache policy for Anthropic `cache_control` endpoints. Absent or
+	 * true keeps caching enabled (the default); false suppresses cache
+	 * markers for endpoints that reject them or gain nothing from cache
+	 * writes.
+	 */
+	readonly promptCache?: boolean
+	/**
 	 * OAuth-style auth bundle (e.g. cline provider's WorkOS token).
 	 * Compatible with `apiKey`; some providers populate both.
 	 */
@@ -158,6 +165,8 @@ export interface ProviderConfigPatch {
 	readonly aws?: AwsProviderConfig | null
 	readonly gcp?: GcpProviderConfig | null
 	readonly contextWindow?: number | null
+	/** Absent leaves the stored value unchanged; `null` clears it (enabling the default). */
+	readonly promptCache?: boolean | null
 	readonly auth?: {
 		readonly accessToken?: string
 		readonly refreshToken?: string

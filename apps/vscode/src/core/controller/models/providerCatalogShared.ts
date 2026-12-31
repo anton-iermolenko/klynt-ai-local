@@ -287,6 +287,7 @@ export function toRedactedProviderConfigResponse(
 		localInferenceP2MigrationNotice: config.localInferenceP2MigrationNotice,
 		timeoutMs: config.timeoutMs,
 		defaultTimeoutMs: resolveProviderDefaultTimeoutMs(config.providerId),
+		promptCache: config.promptCache,
 	})
 }
 
@@ -333,6 +334,7 @@ export function toProviderConfigPatch(protoPatch: WriteProviderConfigPatch | und
 				: {}),
 		...(protoPatch.region !== undefined ? { region: protoPatch.region } : {}),
 		...(protoPatch.apiLine !== undefined ? { apiLine: protoPatch.apiLine } : {}),
+		...(protoPatch.promptCache !== undefined ? { promptCache: protoPatch.promptCache } : {}),
 		...(protoPatch.aws !== undefined ? { aws: toAwsProviderConfigPatch(protoPatch) } : {}),
 		...(protoPatch.gcp !== undefined ? { gcp: toGcpProviderConfigPatch(protoPatch) } : {}),
 		// A zero context window over the wire means "clear the setting".

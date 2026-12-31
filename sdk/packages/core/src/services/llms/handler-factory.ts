@@ -45,6 +45,7 @@ function buildGatewayProviderOptions(
 		openRouterProviderSorting: config.openRouterProviderSorting,
 		modelCatalog: config.modelCatalog,
 		localInference: config.localInference,
+		promptCache: config.promptCache,
 		...(config.continueAssistantMessage !== undefined
 			? { continueAssistantMessage: config.continueAssistantMessage }
 			: {}),

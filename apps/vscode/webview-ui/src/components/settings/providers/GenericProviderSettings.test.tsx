@@ -660,4 +660,95 @@ describe("GenericProviderSettings", () => {
 		expect(screen.getByLabelText("Maximum context size")).toBeEnabled()
 		expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(8000)
 	})
+	it("toggles provider-level prompt caching for Anthropic Compatible", async () => {
+		const modelId = "claude-local"
+		const info = { supportsPromptCache: false, contextWindow: 150000 }
+		const write = vi.fn(async () => undefined)
+		const commitSelection = vi.fn(async () => undefined)
+		vi.mocked(useProviderModels).mockReturnValue({
+			models: { [modelId]: info },
+			defaultModelId: modelId,
+			isLoading: false,
+			isStale: false,
+			error: undefined,
+			refresh: vi.fn(),
+			fingerprint: "fixture",
+		})
+		const mockConfig = (promptCache?: boolean) =>
+			vi.mocked(useProviderConfig).mockReturnValue({
+				config: providerConfig({
+					providerId: "anthropic-compatible",
+					localInferenceModelId: modelId,
+					localInferenceScope: "scope",
+					localInferenceJson: JSON.stringify({
+						contextWindow: 150000,
+						maxOutputTokens: 8000,
+						serverDefaults: { contextWindow: 150000, maxOutputTokens: 8000 },
+					}),
+					promptCache,
+					actSelection: { providerId: "anthropic-compatible", modelId, modelInfo: toProtobufModelInfo(info) },
+				}),
+				write,
+				commitSelection,
+			})
+		const form = () => (
+			<GenericProviderSettings
+				allowsCustomIds
+				baseUrlField={{
+					defaultValue: "http://localhost:8080/v1",
+					label: "Server URL",
+					placeholder: "http://localhost:8080/v1",
+				}}
+				currentMode="act"
+				providerId="anthropic-compatible"
+				providerName="Anthropic Compatible"
+				showModelOptions
+				supportsPromptCache
+			/>
+		)
+		// An absent stored value renders the switch enabled (the default).
+		mockConfig()
+		const { rerender } = render(form())
+		const toggle = screen.getByRole("switch", { name: "Prompt caching" })
+		expect(toggle).toHaveAttribute("aria-checked", "true")
+
+		fireEvent.click(toggle)
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ promptCache: false }))
+
+		// A stored false renders disabled; re-enabling writes true.
+		mockConfig(false)
+		rerender(form())
+		const disabled = screen.getByRole("switch", { name: "Prompt caching" })
+		expect(disabled).toHaveAttribute("aria-checked", "false")
+		fireEvent.click(disabled)
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ promptCache: true }))
+	})
+
+	it("hides the prompt caching switch for providers without the flag", () => {
+		const write = vi.fn(async () => undefined)
+		vi.mocked(useProviderModels).mockReturnValue({
+			models: {},
+			defaultModelId: undefined,
+			isLoading: false,
+			isStale: false,
+			error: undefined,
+			refresh: vi.fn(),
+			fingerprint: "fixture",
+		})
+		vi.mocked(useProviderConfig).mockReturnValue({
+			config: providerConfig({ providerId: "gemini" }),
+			write,
+			commitSelection: vi.fn(async () => undefined),
+		})
+		render(
+			<GenericProviderSettings
+				allowsCustomIds
+				currentMode="act"
+				providerId="gemini"
+				providerName="Gemini"
+				showModelOptions={false}
+			/>,
+		)
+		expect(screen.queryByRole("switch", { name: "Prompt caching" })).not.toBeInTheDocument()
+	})
 })
