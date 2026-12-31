@@ -9,7 +9,10 @@ import {
 } from "./builtins";
 import { getModelsForProvider, getProvider } from "./model-registry";
 import { GENERATED_PROVIDER_SPECS } from "./providers.generated";
-import { resolvePromptCacheRoute } from "./routing/anthropic-compatible";
+import {
+	resolvePromptCacheRoute,
+	resolveReasoningRoute,
+} from "./routing/anthropic-compatible";
 
 const KEPT_PROVIDER_IDS = [
 	"anthropic-compatible",
@@ -146,6 +149,48 @@ describe("kept builtin provider metadata", () => {
 		// cache markers; they keep whatever shape their own route declares.
 		expect(
 			resolvePromptCacheRoute(
+				{
+					providerId: "anthropic-compatible",
+					modelId: "some-local-model",
+					messages: [],
+				},
+				{
+					...context,
+					model: { ...context.model, id: "some-local-model" },
+				},
+			),
+		).toBeUndefined();
+	});
+
+	it("keeps thinking routing for Claude models once routing metadata is declared", () => {
+		// Declaring routing metadata disables the unrouted fallback in
+		// resolveReasoningRoute, so the built-in entry must declare the
+		// reasoning route explicitly. Pin that it matches exactly the
+		// models the fallback used to route: thinking behavior is
+		// unchanged by the prompt-cache routing addition.
+		const manifest = BUILTIN_PROVIDER_MANIFESTS_BY_ID["anthropic-compatible"];
+		const context: GatewayProviderContext = {
+			provider: manifest,
+			model: {
+				id: "claude-sonnet-5-6",
+				name: "Claude Sonnet 5.6",
+				providerId: "anthropic-compatible",
+				capabilities: ["text"],
+			},
+			config: { providerId: "anthropic-compatible" },
+		};
+		expect(
+			resolveReasoningRoute(
+				{
+					providerId: "anthropic-compatible",
+					modelId: "claude-sonnet-5-6",
+					messages: [],
+				},
+				context,
+			)?.matcher,
+		).toBe("anthropic-compatible");
+		expect(
+			resolveReasoningRoute(
 				{
 					providerId: "anthropic-compatible",
 					modelId: "some-local-model",
