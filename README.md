@@ -13,11 +13,11 @@ Qwen, to larger models via platforms like OpenRouter.
 
 ## What Klynt provides
 
-- **Long execution, done right.** Background commands outlast a single tool call, edits apply as stable tracked diffs without taking over an editor tab, and checkpoints and undo keep long sessions recoverable.
 - **Polished lossy hierarchical compaction.** Always-on agentic compaction folds older exchanges into chronological notes, verifies each candidate against the live budget, and keeps the canonical transcript intact.
 - **Selective reads into context.** Klynt brings in the ranges, symbols, search hits and files a task needs instead of flooding the model with whole repositories.
 - **Goal-oriented multi-role workflows.** Goals turn Epic/Feature-level requirements into a self-coordinated team with a coordinator, specialist workers, isolated worktrees and acceptance criteria; run them from the CLI with `/goal`.
 - **Local AI first.** Use the local model server you already run — oMLX, llama.cpp, QEngine, ninfer, vLLM, HyperQwen or any OpenAI- or Anthropic-compatible endpoint — from single-GPU RTX 3090 models like Qwen3.8 27B and Qwen4 35B MoE to multi-GPU setups like Muse Ember 1.1 and DeepSeek v4.1 1214.
+- **No hidden outbound traffic.** No accounts or sign-in, no telemetry, analytics, crash or usage reporting, and no subscription or license checks. The model endpoint you run is the only service Klynt requires, so the whole chain — editor, agent, storage and model — stays on hardware you control and can be audited end to end.
 
 The CLI config view and VS Code **Customize → Tools** share the same `disabledTools` setting.
 
