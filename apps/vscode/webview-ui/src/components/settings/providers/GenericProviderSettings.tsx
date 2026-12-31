@@ -28,7 +28,7 @@ export interface GenericProviderSettingsProps {
 	providerName: string
 	signupUrl?: string
 	baseUrlField?: GenericProviderBaseUrlFieldConfig
-	/** Show the provider-level prompt-cache (Anthropic `cache_control`) toggle. */
+	/** Show the provider-level "Force prompt caching" toggle (opt-in Anthropic `cache_control` markers). */
 	supportsPromptCache?: boolean
 	allowsCustomIds: boolean
 	showModelOptions: boolean
@@ -109,34 +109,6 @@ export const GenericProviderSettings = ({
 				/>
 			)}
 
-			{supportsPromptCache && (
-				<div
-					style={{
-						alignItems: "center",
-						display: "flex",
-						gap: 12,
-						justifyContent: "space-between",
-						marginTop: 12,
-					}}>
-					<span style={{ display: "grid", gap: 2 }}>
-						<span>Prompt caching</span>
-						<span style={{ color: "var(--vscode-descriptionForeground)", fontSize: 11 }}>
-							Send Anthropic cache_control markers so repeated prompt prefixes are billed as cache reads. Turn off
-							for endpoints that reject them or gain nothing from cache writes.
-						</span>
-					</span>
-					<Switch
-						aria-label="Prompt caching"
-						checked={config?.promptCache !== false}
-						onCheckedChange={(checked) => {
-							void writeConnection({ promptCache: checked }).catch((err) =>
-								console.error(`Failed to update ${providerName} prompt caching:`, err),
-							)
-						}}
-						title={config?.promptCache !== false ? "Disable prompt caching" : "Enable prompt caching"}
-					/>
-				</div>
-			)}
 			<ProviderConnectionSettings config={nativeConfig ?? config} providerId={providerId} write={write} />
 			{(showModelOptions || isLocalInference) && (
 				<>
@@ -152,6 +124,28 @@ export const GenericProviderSettings = ({
 							isLocalInference && nativeModelIsActive && nativeConfig?.localInferenceProfile === "p1" ? " (P1)" : ""
 						}
 					/>
+
+					{supportsPromptCache && (
+						<div
+							style={{
+								alignItems: "center",
+								display: "flex",
+								gap: 12,
+								justifyContent: "space-between",
+								marginTop: 12,
+							}}>
+							<span>Force prompt caching</span>
+							<Switch
+								aria-label="Force prompt caching"
+								checked={config?.promptCache === true}
+								onCheckedChange={(checked) => {
+									void writeConnection({ promptCache: checked }).catch((err) =>
+										console.error(`Failed to update ${providerName} prompt caching:`, err),
+									)
+								}}
+							/>
+						</div>
+					)}
 
 					{isLocalInference && (
 						<LocalInferenceSettingsForm

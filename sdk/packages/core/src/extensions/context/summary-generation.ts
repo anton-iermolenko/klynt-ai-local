@@ -34,6 +34,10 @@ export async function generateSummary(
 	options.signal?.throwIfAborted();
 	const handler = await createHandlerAsync({
 		...options.providerConfig,
+		// Compaction summaries are one-shot, unique inputs: never spend
+		// prompt-cache writes on them, even when the provider forces
+		// caching on for normal requests.
+		promptCache: false,
 		...(options.signal ? { abortSignal: options.signal } : {}),
 		...(options.assistantPrefill && !options.followUp
 			? { continueAssistantMessage: true }

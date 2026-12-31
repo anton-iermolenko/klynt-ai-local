@@ -167,6 +167,7 @@ Each entry in `providers`:
 | `region` | string | Optional region. |
 | `apiLine` | enum | Optional: `"china"` or `"international"`. |
 | `capabilities` | array | Optional subset of `"reasoning"`, `"prompt-cache"`, `"streaming"`, `"tools"`, `"vision"`, `"computer-use"`, `"oauth"`, `"popular"`. |
+| `promptCache` | boolean | Optional "Force prompt caching" policy for Anthropic-lineage models on `anthropic-compatible` endpoints. `true` enables Anthropic `cache_control` prompt-cache markers; `false` suppresses all cache markers; when absent, no markers are sent. Compaction summaries never use prompt caching. |
 | `localInference` | object | Optional strict per-model local inference controls (details below). |
 | `aws` | object | Optional compatibility block: `accessKey`, `secretKey`, `sessionToken`, `region`, `profile`, `authentication` (`"iam"`, `"api-key"`, `"apikey"`, `"profile"`), `usePromptCache`, `useCrossRegionInference`, `useGlobalInference`, `endpoint` (URL), `customModelBaseId`. |
 | `gcp` | object | Optional compatibility block: `projectId`, `region`. |

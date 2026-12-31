@@ -60,6 +60,24 @@ describe("bedrock cache-point routing", () => {
 		expect(shouldApplyBedrockCachePoint(request, makeContext())).toBe(false);
 	});
 
+	it("honors the provider-level promptCache hard off", () => {
+		const request = makeRequest("global.anthropic.claude-sonnet-4-6");
+		const base = makeContext();
+		const context: GatewayProviderContext = {
+			...base,
+			config: { ...base.config, options: { promptCache: false } },
+		};
+		expect(resolveBedrockCachePointRoute(request, context)).toBeUndefined();
+		expect(shouldApplyBedrockCachePoint(request, context)).toBe(false);
+		// An explicit true keeps the declared Bedrock default.
+		expect(
+			shouldApplyBedrockCachePoint(request, {
+				...base,
+				config: { ...base.config, options: { promptCache: true } },
+			}),
+		).toBe(true);
+	});
+
 	it("does not resolve for anthropic-cache-control metadata", () => {
 		const request = makeRequest("anthropic.claude-sonnet-4-6");
 		const context = makeContext({

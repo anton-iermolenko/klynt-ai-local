@@ -806,3 +806,26 @@ describe("buildGatewayModels", () => {
 		).toBeUndefined();
 	});
 });
+
+describe("buildGatewayConfig prompt-cache policy", () => {
+	const { buildGatewayConfig } = _testing;
+
+	it("passes the provider-level promptCache option through to gateway options", () => {
+		expect(
+			buildGatewayConfig({
+				providerId: "anthropic-compatible",
+				promptCache: true,
+			}),
+		).toMatchObject({ options: { promptCache: true } });
+		expect(
+			buildGatewayConfig({
+				providerId: "anthropic-compatible",
+				promptCache: false,
+			}),
+		).toMatchObject({ options: { promptCache: false } });
+		// An absent policy stays absent so provider defaults apply.
+		expect(
+			"promptCache" in buildGatewayConfig({ providerId: "ollama" }).options,
+		).toBe(false);
+	});
+});

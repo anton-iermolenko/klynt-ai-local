@@ -14,6 +14,7 @@ import {
 } from "../model-facts";
 import {
 	applyPromptCacheToLastTextPart,
+	applyPromptCacheToTailMessage,
 	resolveAnthropicReasoningRequestPolicy,
 	resolvePromptCacheRoute,
 	shouldApplyPromptCache,
@@ -149,6 +150,56 @@ describe("anthropic-compatible routing helpers", () => {
 			}),
 		).toBeDefined();
 		// An explicit false suppresses markers even when routing matches.
+		expect(
+			resolvePromptCacheRoute(request, {
+				...context,
+				config: { ...context.config, options: { promptCache: false } },
+			}),
+		).toBeUndefined();
+	});
+
+	it("keeps Anthropic-lineage markers opt-in without declared routing", () => {
+		const request = {
+			providerId: "anthropic-compatible",
+			modelId: "claude-sonnet-5-6",
+			messages: [],
+		} as const;
+		// Built-in shape: no prompt-cache routing declared (the manifest
+		// carries reasoning routing only). The default wire stays free of
+		// cache breakpoints even for Claude models.
+		const context = makeContext();
+		expect(resolvePromptCacheRoute(request, context)).toBeUndefined();
+		// The force toggle opts Anthropic-lineage models in.
+		expect(
+			resolvePromptCacheRoute(request, {
+				...context,
+				config: { ...context.config, options: { promptCache: true } },
+			}),
+		).toMatchObject({ matcher: "anthropic-compatible" });
+		// Non-Anthropic model ids are not opted in by the toggle.
+		expect(
+			resolvePromptCacheRoute(
+				{ ...request, modelId: "some-local-model" },
+				{
+					...context,
+					config: { ...context.config, options: { promptCache: true } },
+				},
+			),
+		).toBeUndefined();
+	});
+
+	it("suppresses the legacy promptCacheStrategy on explicit false", () => {
+		const context = makeContext(undefined, {
+			promptCacheStrategy: "anthropic-automatic",
+		});
+		const request = {
+			providerId: "custom-provider",
+			modelId: "claude-sonnet-5-6",
+			messages: [],
+		} as const;
+		// The legacy custom-provider strategy stays default-on...
+		expect(resolvePromptCacheRoute(request, context)).toBeDefined();
+		// ...but the provider-level hard off wins over it.
 		expect(
 			resolvePromptCacheRoute(request, {
 				...context,
@@ -680,5 +731,101 @@ describe("anthropic-compatible routing helpers", () => {
 				openrouter: { cache_control: { type: "ephemeral" } },
 			},
 		});
+	});
+
+	it("marks the conversation tail for the Anthropic dialect", () => {
+		const messages: Array<Record<string, unknown>> = [
+			{ role: "user", content: [{ type: "text", text: "Fix the parser." }] },
+			{
+				role: "assistant",
+				content: [
+					{ type: "tool-call", toolCallId: "t1", toolName: "read_file" },
+				],
+			},
+			{
+				role: "tool",
+				content: [
+					{
+						type: "tool-result",
+						toolCallId: "t1",
+						toolName: "read_file",
+						output: { type: "text", value: "ok" },
+					},
+				],
+			},
+		];
+
+		applyPromptCacheToTailMessage(messages, "anthropic-compatible");
+
+		// The first user message keeps its shape; the breakpoint pins to the
+		// tail tool result so the whole append-only prefix stays cacheable
+		// across agent-loop iterations.
+		expect(messages[0]?.content).toEqual([
+			{ type: "text", text: "Fix the parser." },
+		]);
+		expect(messages[2]?.content).toMatchObject([
+			{
+				type: "tool-result",
+				providerOptions: {
+					anthropic: { cache_control: { type: "ephemeral" } },
+				},
+			},
+		]);
+	});
+
+	it("skips reasoning parts and preserves existing part options", () => {
+		const messages: Array<Record<string, unknown>> = [
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "text",
+						text: "done thinking",
+						providerOptions: { google: { thoughtSignature: "sig" } },
+					},
+					{ type: "reasoning", text: "hmm" },
+				],
+			},
+		];
+
+		applyPromptCacheToTailMessage(messages, "test-provider");
+
+		const content = messages[0]?.content as Array<Record<string, unknown>>;
+		// Thinking blocks cannot carry cache_control; the text part does and
+		// keeps its pre-existing provider options.
+		expect(content[1]).toEqual({ type: "reasoning", text: "hmm" });
+		expect(content[0]).toMatchObject({
+			type: "text",
+			providerOptions: {
+				google: { thoughtSignature: "sig" },
+				anthropic: { cache_control: { type: "ephemeral" } },
+			},
+		});
+	});
+
+	it("skips empty tails and converts non-empty string content", () => {
+		const empty: Array<Record<string, unknown>> = [
+			{ role: "user", content: "" },
+			{ role: "assistant", content: [] },
+		];
+		applyPromptCacheToTailMessage(empty, "test-provider");
+		expect(empty).toEqual([
+			{ role: "user", content: "" },
+			{ role: "assistant", content: [] },
+		]);
+
+		const strings: Array<Record<string, unknown>> = [
+			{ role: "user", content: "hello" },
+		];
+		applyPromptCacheToTailMessage(strings, "test-provider");
+		expect(strings[0]?.content).toMatchObject([
+			{
+				type: "text",
+				text: "hello",
+				providerOptions: {
+					anthropic: { cache_control: { type: "ephemeral" } },
+				},
+			},
+		]);
 	});
 });

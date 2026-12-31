@@ -81,6 +81,14 @@ function createAnthropicRoutingMetadata(options?: {
 
 export const ANTHROPIC_ROUTING_METADATA = createAnthropicRoutingMetadata();
 
+// Cache routing is opt-in per request through the provider-level
+// `promptCache` option (see resolvePromptCacheRoute), so built-ins that
+// serve Claude models declare reasoning routing only. Declaring
+// prompt-cache routing here would re-enable the default-on cache writes
+// that the force toggle exists to gate.
+export const ANTHROPIC_REASONING_ROUTING_METADATA =
+	createAnthropicRoutingMetadata({ promptCacheRoutes: [] });
+
 export const QWEN_CACHE_ROUTING_METADATA = createAnthropicRoutingMetadata({
 	promptCacheRoutes: [QWEN_PROMPT_CACHE_ROUTE],
 	reasoningRoutes: [],
@@ -171,6 +179,62 @@ export function applyPromptCacheToLastTextPart(
 			if (needsFiller) {
 				content.push({ type: "text", text: " " });
 			}
+			return;
+		}
+	}
+}
+
+/**
+ * Attach the Anthropic cache breakpoint to the conversation tail: the last
+ * cacheable part of the last message that has content. Anthropic hashes the
+ * prefix (tools, system, messages) up to the breakpoint, so a tail marker
+ * caches the whole append-only history — each agent-loop iteration then
+ * reads the previous prefix back instead of reprocessing everything after
+ * the first user message at full input price. Reasoning parts are skipped:
+ * the Anthropic wire format forbids cache_control on thinking blocks.
+ */
+export function applyPromptCacheToTailMessage(
+	messages: Array<Record<string, unknown>>,
+	providerId: string,
+): void {
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i];
+		if (!message) {
+			continue;
+		}
+		const content = message.content;
+		if (typeof content === "string") {
+			if (!content) {
+				continue;
+			}
+			message.content = [
+				{
+					type: "text",
+					text: content,
+					providerOptions: createPromptCacheProviderOptions(providerId, true),
+				},
+			];
+			return;
+		}
+		if (!Array.isArray(content)) {
+			continue;
+		}
+		for (let j = content.length - 1; j >= 0; j--) {
+			const part = content[j];
+			if (!part || typeof part !== "object") {
+				continue;
+			}
+			if ((part as { type?: unknown }).type === "reasoning") {
+				continue;
+			}
+			content[j] = {
+				...(part as Record<string, unknown>),
+				providerOptions: {
+					...(part as { providerOptions?: Record<string, unknown> })
+						.providerOptions,
+					...createPromptCacheProviderOptions(providerId, true),
+				},
+			};
 			return;
 		}
 	}
@@ -274,11 +338,23 @@ export function resolvePromptCacheRoute(
 	request: GatewayStreamRequest,
 	context: GatewayProviderContext,
 ): GatewayModelRoute | undefined {
-	// Provider-level opt-out: endpoints that reject `cache_control` or gain
-	// nothing from cache writes suppress markers entirely. Absent or true
-	// keeps the routing defaults.
-	if (context.config.options?.promptCache === false) {
+	const configured = context.config.options?.promptCache;
+	// Provider-level hard off: endpoints that reject `cache_control` or gain
+	// nothing from cache writes suppress every declared cache dialect.
+	if (configured === false) {
 		return undefined;
+	}
+	// "Force prompt caching" is an explicit opt-in: the provider-level toggle
+	// is the trigger for Anthropic-lineage markers. Without it the wire stays
+	// free of cache breakpoints even for Claude models — cache writes cost
+	// more than plain input, and one-shot calls never read their own writes
+	// back. Declared routing metadata (Qwen-style capability routes) and the
+	// legacy `promptCacheStrategy` keep their provider-declared behavior.
+	if (configured === true) {
+		const family = resolveModelFamily(context);
+		if (isAnthropicCompatibleModel({ modelId: request.modelId, family })) {
+			return { matcher: "anthropic-compatible" };
+		}
 	}
 	const promptCache = context.provider.metadata?.routing?.promptCache;
 	if (promptCache) {

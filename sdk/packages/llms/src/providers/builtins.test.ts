@@ -119,10 +119,15 @@ describe("kept builtin provider metadata", () => {
 		}
 	});
 
-	it("routes Claude prompt caching for Anthropic-compatible endpoints", () => {
+	it("keeps Claude prompt caching opt-in for Anthropic-compatible endpoints", () => {
 		const manifest = BUILTIN_PROVIDER_MANIFESTS_BY_ID["anthropic-compatible"];
-		expect(manifest.metadata?.routing?.promptCache).toMatchObject({
-			format: "anthropic-cache-control",
+		// The built-in declares reasoning routing but NOT prompt-cache
+		// routing: cache markers are an explicit opt-in through the
+		// provider-level "Force prompt caching" option, so the default wire
+		// stays free of cache_control breakpoints.
+		expect(manifest.metadata?.routing?.promptCache).toBeUndefined();
+		expect(manifest.metadata?.routing?.reasoning).toMatchObject({
+			format: "anthropic-thinking",
 			routes: [{ matcher: "anthropic-compatible" }],
 		});
 		const context: GatewayProviderContext = {
@@ -135,30 +140,37 @@ describe("kept builtin provider metadata", () => {
 			},
 			config: { providerId: "anthropic-compatible" },
 		};
+		const request = {
+			providerId: "anthropic-compatible",
+			modelId: "claude-sonnet-5-6",
+			messages: [],
+		};
+		// Absent option: nothing on the wire, even for Claude models.
+		expect(resolvePromptCacheRoute(request, context)).toBeUndefined();
+		// Forced: Claude models get the anthropic matcher route.
 		expect(
-			resolvePromptCacheRoute(
-				{
-					providerId: "anthropic-compatible",
-					modelId: "claude-sonnet-5-6",
-					messages: [],
-				},
-				context,
-			)?.matcher,
+			resolvePromptCacheRoute(request, {
+				...context,
+				config: { ...context.config, options: { promptCache: true } },
+			})?.matcher,
 		).toBe("anthropic-compatible");
-		// Non-Claude models on the same endpoint must not get anthropic
-		// cache markers; they keep whatever shape their own route declares.
+		// Non-Claude models on the same endpoint never get anthropic cache
+		// markers, forced or not.
 		expect(
 			resolvePromptCacheRoute(
-				{
-					providerId: "anthropic-compatible",
-					modelId: "some-local-model",
-					messages: [],
-				},
+				{ ...request, modelId: "some-local-model" },
 				{
 					...context,
-					model: { ...context.model, id: "some-local-model" },
+					config: { ...context.config, options: { promptCache: true } },
 				},
 			),
+		).toBeUndefined();
+		// Hard off suppresses everything.
+		expect(
+			resolvePromptCacheRoute(request, {
+				...context,
+				config: { ...context.config, options: { promptCache: false } },
+			}),
 		).toBeUndefined();
 	});
 

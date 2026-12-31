@@ -458,6 +458,12 @@ function buildGatewayConfig(config: ProviderConfig) {
 		models: buildGatewayModels(providerId, config),
 		options: {
 			localInference: config.localInference,
+			// The provider-level prompt-cache policy must survive this
+			// bridge: compaction summaries force it off, and forced-on
+			// providers need it here too.
+			...(config.promptCache !== undefined
+				? { promptCache: config.promptCache }
+				: {}),
 			...(config.continueAssistantMessage !== undefined
 				? { continueAssistantMessage: config.continueAssistantMessage }
 				: {}),
