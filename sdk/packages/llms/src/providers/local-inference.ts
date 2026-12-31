@@ -159,7 +159,13 @@ const modelListingCache = new Map<
 >();
 
 function modelListingCacheKey(url: string, headers: Headers): string {
-	const entries = [...headers.entries()].sort(([a], [b]) => a.localeCompare(b));
+	// Some DOM lib versions compiled against by the webview typecheck lack
+	// Headers iterator methods; forEach exists on every Headers typing.
+	const entries: [string, string][] = [];
+	headers.forEach((value, name) => {
+		entries.push([name, value]);
+	});
+	entries.sort(([a], [b]) => a.localeCompare(b));
 	return `${url}\u0000${JSON.stringify(entries)}`;
 }
 
