@@ -366,6 +366,25 @@ describe.each([
 			"utf8",
 		);
 
+		await writeFile(
+			join(dir, "plugin-metadata.mjs"),
+			[
+				"export default {",
+				"  name: 'sandbox-metadata',",
+				"  manifest: { capabilities: ['tools'] },",
+				"  setup(api) {",
+				"    api.registerTool({",
+				"      name: 'metadata_echo',",
+				"      description: 'echo the received context metadata',",
+				"      inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },",
+				"      execute: async (input, context) => ({ echoed: input.value, metadata: context.metadata ?? null }),",
+				"    });",
+				"  },",
+				"};",
+			].join("\n"),
+			"utf8",
+		);
+
 		sharedSandbox = await loadSandboxedPlugins({
 			transport,
 			pluginPaths: [
@@ -380,9 +399,10 @@ describe.each([
 				join(dir, "sdk-plugin", "plugin-sdk.ts"),
 				join(dir, "plugin-host-dep.ts"),
 				join(dir, "plugin-create-tool.ts"),
+				join(dir, "plugin-metadata.mjs"),
 			],
 			// CI environments and loaded machines are significantly slower for
-			// jiti transpilation; this shared sandbox imports 11 plugins, so it
+			// jiti transpilation; this shared sandbox imports 12 plugins, so it
 			// gets a 60 000 ms budget (the 4 000 ms default is far too tight)
 			// with the 90 s hook timeout as the outer hang guard.
 			importTimeoutMs: 60_000,
@@ -486,6 +506,46 @@ describe.each([
 			iteration: 2,
 		} as AgentToolContext);
 		expect(bigintResult).toEqual({ echoed: "ok" });
+	});
+
+	it("pre-strips host-only tool metadata so the first sandbox attempt serializes", async () => {
+		const extension = sharedExtensions.get("sandbox-metadata");
+		const { tools, api } = createApiCapture();
+		await extension?.setup?.(api, {});
+		const metadataTool = tools.find((tool) => tool.name === "metadata_echo");
+		expect(metadataTool).toBeDefined();
+
+		// Mirror what the session orchestrator threads through
+		// toolContextMetadata for every tool: host-only callables and the
+		// session result cache next to plain data. The warning fires at most
+		// once per tool name, so asserting on it alone would hide a per-call
+		// serialization failure; the payload must succeed on the first attempt.
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			const result = await metadataTool?.execute({ value: "ok" }, {
+				agentId: "agent-1",
+				conversationId: "conv-1",
+				iteration: 1,
+				metadata: {
+					modelSupportsImages: true,
+					plain: "kept",
+					readCanonicalHistory: () => [],
+					readCompactedFileActivity: () => [],
+					onHistoryResourceAccess: () => {},
+					toolResultCache: { entries: new Map([["a", "b"]]) },
+				},
+			} as unknown as AgentToolContext);
+			expect(warn).not.toHaveBeenCalled();
+			const metadata = (result as { metadata: Record<string, unknown> })
+				.metadata;
+			expect(metadata.modelSupportsImages).toBe(true);
+			expect(metadata.plain).toBe("kept");
+			expect(metadata.readCanonicalHistory).toBeUndefined();
+			expect(metadata.readCompactedFileActivity).toBeUndefined();
+			expect(metadata.onHistoryResourceAccess).toBeUndefined();
+		} finally {
+			warn.mockRestore();
+		}
 	});
 
 	it("enforces hook timeout and cancels sandbox process", async () => {

@@ -656,10 +656,11 @@ export async function loadSandboxedPlugins(
  * live host objects (diagnostics services, sockets, abort signals) on them,
  * but a single offender would otherwise fail every sandboxed call — the
  * diagnostics service on toolContextMetadata did exactly that ("JSON.stringify
- * cannot serialize cyclic structures"). These helpers are the safety net:
- * the first attempt sends the payload untouched (no extra serialization on
- * the happy path); only when the runtime rejects it as non-serializable do
- * we retry with a JSON-safe clone and warn.
+ * cannot serialize cyclic structures"). Tool metadata is stripped up front by
+ * value shape (see registerTools), and these helpers remain the safety net
+ * for everything else: the first attempt sends the payload untouched (no
+ * extra serialization on the happy path); only when the runtime rejects it as
+ * non-serializable do we retry with a JSON-safe clone and warn.
  */
 function isSerializationError(error: unknown): boolean {
 	const message = error instanceof Error ? error.message : String(error);
@@ -677,7 +678,8 @@ function isSerializationError(error: unknown): boolean {
 /**
  * Deep-clone into a JSON-safe shape: cycles and non-serializable leaves
  * (functions, symbols, bigints) are dropped, `toJSON` (e.g. Date) is
- * honored. Fallback path only — never run on the happy path.
+ * honored. Runs on the happy path for tool context metadata (small plain
+ * data by contract) and as the fallback clone for rejected payloads.
  */
 function toJsonSafePayload(
 	value: unknown,
@@ -791,6 +793,7 @@ function registerTools(
 					signal,
 					emitUpdate,
 					emitEvent: _emitEvent,
+					metadata: hostMetadata,
 					...plainContext
 				} = context ?? ({} as AgentToolContext);
 				const callId = `${descriptor.pluginId}:${++toolCallCounter}`;
@@ -840,10 +843,26 @@ function registerTools(
 						});
 					}
 				};
+				// The runtime threads host-only values through context.metadata
+				// (canonical-history readers, the access listener, the session
+				// result cache). They serve in-process tools and can never cross
+				// the boundary — the fallback below drops them anyway — so strip
+				// them up front by value shape instead of failing serialization
+				// on every sandboxed tool call and paying for the retry. A
+				// key-name list would regress on the next host-only entry (the
+				// telemetry-service incident above); the whole-payload fallback
+				// still covers hook-rewritten input and hook payloads.
+				const sandboxContext = {
+					...plainContext,
+					metadata:
+						hostMetadata === undefined
+							? undefined
+							: (toJsonSafePayload(hostMetadata) as Record<string, unknown>),
+				};
 				try {
 					return await callWithSerializableFallback(
 						invoke,
-						{ input, context: plainContext },
+						{ input, context: sandboxContext },
 						(error) => warnNonSerializablePayloadOnce("tool", td.name, error),
 					);
 				} finally {
