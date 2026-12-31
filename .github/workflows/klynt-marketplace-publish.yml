@@ -68,6 +68,15 @@ jobs:
           fetch-depth: 1
           show-progress: false
           persist-credentials: false
+      # The release tag can predate the publishing tooling, so the checks run
+      # from the workflow's own source instead of the tagged tree.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .marketplace-tools
+          fetch-depth: 1
+          show-progress: false
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -99,7 +108,7 @@ jobs:
       - name: Verify the VSIX identity and version
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python3 -B local/ci/verify_marketplace_vsix.py "$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix" --version "$VERSION"
+        run: python3 -B .marketplace-tools/local/ci/verify_marketplace_vsix.py "$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix" --version "$VERSION"
       - name: Install the pinned vsce CLI (trusted publishing)
         run: |
           mkdir -p "$RUNNER_TEMP/vsce"
