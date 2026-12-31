@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.40",
+  "version": "2026.12.41",
   "displayName": "Klynt",
   "repository": "https://github.com/anton-iermolenko/klynt-ai-local",
   "description": "Klynt delivers polished context and compaction control for Local AI. It pairs lossy hierarchical compaction, selective reads, and chunked editing with goal-oriented, self-coordinated multi-role workflows on Epic/Feature requirements. Executes on 32K to 1M configured context, from RTX 3090 GPU + Qwen, to larger models via platforms like OpenRouter."
