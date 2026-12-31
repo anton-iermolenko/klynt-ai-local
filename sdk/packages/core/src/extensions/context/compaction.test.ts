@@ -432,6 +432,59 @@ describe("createContextCompactionPrepareTurn", () => {
 		});
 	});
 
+	it("keeps signed thinking away from compactors, which rewrite history", async () => {
+		const unsigned = { type: "thinking" as const, thinking: "local" };
+		const messages: MessageWithMetadata[] = [
+			{ role: "user", content: "hi" },
+			{
+				role: "assistant",
+				content: [
+					{ type: "thinking", thinking: "", signature: "bound" },
+					{ type: "redacted_thinking", data: "bound" },
+					unsigned,
+					{ type: "text", text: "hello" },
+				],
+			},
+			{
+				role: "assistant",
+				content: [{ type: "thinking", thinking: "", signature: "bound" }],
+			},
+		];
+		const compact = vi.fn((context: CoreCompactionContext) => ({
+			messages: context.messages.slice(-1),
+		}));
+		const prepareTurn = createContextCompactionPrepareTurn(
+			{
+				providerId: "openai-compatible",
+				modelId: "custom-model",
+				compaction: { enabled: true, compact },
+			},
+			{ mode: "manual" },
+		);
+		await prepareTurn?.({
+			agentId: "agent-1",
+			conversationId: "conv-1",
+			parentAgentId: null,
+			iteration: 1,
+			abortSignal: new AbortController().signal,
+			systemPrompt: "You are helpful.",
+			tools: [],
+			messages,
+			apiMessages: messages,
+			model: { id: "custom-model", provider: "openai-compatible" },
+		});
+
+		expect(compact.mock.calls[0]?.[0].messages).toEqual([
+			{ role: "user", content: "hi" },
+			{
+				role: "assistant",
+				content: [unsigned, { type: "text", text: "hello" }],
+			},
+		]);
+		// The stored history keeps its blocks; only the compactor's copy changes.
+		expect(messages[1]?.content).toHaveLength(4);
+	});
+
 	it.each([
 		{ maxInputTokens: 1_000 },
 		{ contextWindow: 1_000 },

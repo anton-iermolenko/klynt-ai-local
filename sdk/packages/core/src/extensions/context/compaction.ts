@@ -49,6 +49,7 @@ import {
 	COMPACTION_TRIGGER_RATIO,
 	createTokenEstimator,
 	DEFAULT_MAX_INPUT_TOKENS,
+	dropSignedThinking,
 	findLatestSummaryIndex,
 	isTurnStartMessage,
 	MAX_INPUT_UNDERESTIMATE_FACTOR,
@@ -782,7 +783,8 @@ export function createContextCompactionPrepareTurn(
 			conversationId: context.conversationId,
 			parentAgentId: context.parentAgentId,
 			iteration: context.iteration,
-			messages: context.messages,
+			// Every compactor rewrites history, so none may see signed thinking.
+			messages: dropSignedThinking(context.messages),
 			model: context.model,
 			mode: effectiveMode,
 			abortSignal: context.abortSignal,

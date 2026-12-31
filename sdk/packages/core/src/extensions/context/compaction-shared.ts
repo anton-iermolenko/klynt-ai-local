@@ -49,6 +49,28 @@ export const MIN_TRUNCATED_MESSAGE_TOKENS = 8;
 /** Cap on file-activity records held in the persisted compaction ledger. */
 export const FILE_ACTIVITY_LEDGER_LIMIT = 100;
 
+/**
+ * Claude signs each thinking block against the history before it, and rejects a
+ * replayed block once that history is rewritten, so compaction must not keep
+ * them. Unsigned reasoning, as local models return it, is left alone.
+ */
+export function dropSignedThinking<T extends MessageWithMetadata>(
+	messages: readonly T[],
+): T[] {
+	return messages.flatMap((message) => {
+		if (message.role !== "assistant" || !Array.isArray(message.content)) {
+			return [message];
+		}
+		const content = message.content.filter(
+			(block) =>
+				block.type !== "redacted_thinking" &&
+				!(block.type === "thinking" && block.signature),
+		);
+		if (content.length === message.content.length) return [message];
+		return content.length > 0 ? [{ ...message, content }] : [];
+	});
+}
+
 export interface FileOperationSummary {
 	readFiles: string[];
 	modifiedFiles: string[];
