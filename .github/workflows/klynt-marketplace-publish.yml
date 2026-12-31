@@ -1,9 +1,10 @@
 name: Klynt Marketplace Publish
 
 # Manual, opt-in publication of an already-built release VSIX to the Visual
-# Studio Marketplace. Nothing publishes automatically: the tag-push release
-# workflow only produces GitHub Release assets, so this run must be dispatched
-# explicitly for one selected `fork/<version>` tag.
+# Studio Marketplace and the Eclipse Open VSX registry. Nothing publishes
+# automatically: the tag-push release workflow only produces GitHub Release
+# assets, so this run must be dispatched explicitly for one selected
+# `fork/<version>` tag and one selected registry target.
 on:
   workflow_dispatch:
     inputs:
@@ -11,8 +12,17 @@ on:
         description: 'Existing annotated fork/<version> release tag whose VSIX should be published'
         required: true
         type: string
+      targets:
+        description: 'Registries to publish to'
+        required: false
+        type: choice
+        options:
+          - both
+          - marketplace
+          - open-vsx
+        default: both
       dry_run:
-        description: 'Run the gate and verify the release VSIX without publishing to the Marketplace'
+        description: 'Run the gate and verify the release VSIX without publishing to either registry'
         required: false
         type: boolean
         default: false
@@ -53,9 +63,11 @@ jobs:
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag, 'fork/')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Trusted publishing needs an OIDC token; the Marketplace policy for this
+    # Marketplace trusted publishing needs an OIDC token; its policy for this
     # workflow must name this repository and workflow file, and leave the
     # environment field empty because this job runs in no GitHub environment.
+    # Open VSX has no OIDC policy here: it authenticates with the
+    # KLYNT_OVSX_MARKETPLACE_TOKEN repository secret instead.
     permissions:
       contents: read
       id-token: write
@@ -110,6 +122,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: python3 -B .marketplace-tools/local/ci/verify_marketplace_vsix.py "$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix" --version "$VERSION"
       - name: Install the pinned vsce CLI (trusted publishing)
+        if: inputs.targets != 'open-vsx'
         run: |
           mkdir -p "$RUNNER_TEMP/vsce"
           cd "$RUNNER_TEMP/vsce"
@@ -120,6 +133,7 @@ jobs:
           # left untrusted: this job uploads a prebuilt VSIX and never signs.
           bun add @vscode/vsce@4.1.1
       - name: Publish the VSIX to the Visual Studio Marketplace
+        if: inputs.targets != 'open-vsx'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -129,3 +143,26 @@ jobs:
             exit 0
           fi
           node "$RUNNER_TEMP/vsce/node_modules/@vscode/vsce/vsce" publish --packagePath "$vsix" --oidc
+      - name: Install the pinned ovsx CLI
+        if: inputs.targets != 'marketplace'
+        run: |
+          mkdir -p "$RUNNER_TEMP/ovsx"
+          cd "$RUNNER_TEMP/ovsx"
+          printf '{"name":"klynt-marketplace-tool","private":true}\n' > package.json
+          # Open VSX authenticates with the KLYNT_OVSX_MARKETPLACE_TOKEN personal
+          # access token instead of OIDC. Install it in its own tool directory so
+          # the workspace lockfile stays untouched; the job only ever uploads the
+          # prebuilt release VSIX and never repackages it.
+          bun add ovsx@1.5.0
+      - name: Publish the VSIX to Open VSX
+        if: inputs.targets != 'marketplace'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          OVSX_PAT: ${{ secrets.KLYNT_OVSX_MARKETPLACE_TOKEN }}
+        run: |
+          vsix="$RUNNER_TEMP/marketplace/klynt-ai-local-$VERSION.vsix"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Dry run: verified $vsix without publishing to Open VSX"
+            exit 0
+          fi
+          node "$RUNNER_TEMP/ovsx/node_modules/ovsx/bin/ovsx" publish "$vsix"

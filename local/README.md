@@ -102,24 +102,35 @@ Release attempts for the same tag are serialized; pushing newer branch work does
 
 If publication fails before a release is created, retry **Klynt GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication generates the release notes file with `local/release.py notes --tag` so the GitHub CLI can use it with an explicit repository.
 
-### Publish the extension to the VS Code Marketplace (manual)
+### Publish the extension to the marketplaces (manual)
 
 GitHub Release publication is automatic on the tag; publishing to the Visual
-Studio Marketplace is opt-in. Dispatch **Klynt Marketplace Publish**
+Studio Marketplace and the Eclipse Open VSX registry is opt-in. Dispatch
+**Klynt Marketplace Publish**
 (`.github/workflows/klynt-marketplace-publish.yml`) with an existing annotated
-`fork/<version>` tag as `release_tag`. The run re-checks the same branch-CI gate,
+`fork/<version>` tag as `release_tag` and `targets` as `both` (the default),
+`marketplace` or `open-vsx`. The run re-checks the same branch-CI gate,
 downloads that release's `klynt-ai-local-<version>.vsix` and `SHA256SUMS`,
-verifies the checksum, the Klynt identity and the version, then uploads it with
-`vsce publish --packagePath … --oidc`. `dry_run: true` performs every check
+verifies the checksum, the Klynt identity and the version, then uploads that
+same VSIX to each selected registry. `dry_run: true` performs every check
 without publishing.
 
-Publication uses Marketplace **Trusted Publishing** (GitHub OIDC), so no
+Marketplace publication uses **Trusted Publishing** (GitHub OIDC), so no
 Personal Access Token is stored in the repository. The publisher's Trusted
 Publishing policy must name this repository and the `klynt-marketplace-publish.yml`
 workflow, with an empty environment field because the publishing job runs in no
 GitHub environment. Trusted publishing needs `@vscode/vsce` 4.x, which the
 workflow installs in a temporary tool directory; release packaging keeps the
 workspace's 3.x CLI. Versions already on the Marketplace are not republished.
+
+Open VSX publication has no OIDC policy for this workflow: it authenticates
+with the `KLYNT_OVSX_MARKETPLACE_TOKEN` repository secret, a personal access
+token for the `aiermolenko` namespace, and uploads with `ovsx publish`. The
+namespace must exist before the first publish (`ovsx create-namespace
+aiermolenko`); ownership is claimed separately through the Open VSX
+namespace-claim process. This is also what makes the extension installable
+from code-server and VSCodium, which read Open VSX rather than the Microsoft
+Marketplace.
 
 Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
 
@@ -145,10 +156,11 @@ Install the matching VSIX into the intended editor host, keep marketplace update
 
 ## Retired upstream packaging (R12)
 
-The Klynt fork is local-only: it no longer publishes to npm, Open VSX, JetBrains
-or desktop app stores, and the VS Code Marketplace is no longer published
-automatically from a tag. The following upstream publish/test build steps were
-retired in R12 and are checked absent by `python3 local/release.py check`:
+The Klynt fork is local-only: it no longer publishes to npm, JetBrains or
+desktop app stores, and neither the VS Code Marketplace nor Open VSX is
+published automatically from a tag — both are explicit dispatches of the manual
+`klynt-marketplace-publish.yml`. The following upstream publish/test build
+steps were retired in R12 and are checked absent by `python3 local/release.py check`:
 
 - Workflows: `cli-publish.yml`, `sdk-publish.yml`, `desktop-publish.yml`,
   `ext-jb-test-integration.yml`, `ext-vscode-ab-package.yml`,
