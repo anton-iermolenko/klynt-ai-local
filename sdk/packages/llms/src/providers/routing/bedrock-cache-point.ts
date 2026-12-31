@@ -30,6 +30,10 @@ export function resolveBedrockCachePointRoute(
 	request: GatewayStreamRequest,
 	context: GatewayProviderContext,
 ): GatewayModelRoute | undefined {
+	// The provider-level hard off suppresses Bedrock cache points too.
+	if (context.config.options?.promptCache === false) {
+		return undefined;
+	}
 	const promptCache = context.provider.metadata?.routing?.promptCache;
 	if (promptCache?.format !== "bedrock-cache-point") {
 		return undefined;

@@ -73,6 +73,7 @@ import {
 } from "./response-request-id";
 import {
 	applyPromptCacheToLastTextPart,
+	applyPromptCacheToTailMessage,
 	shouldApplyPromptCache,
 } from "./routing/anthropic-compatible";
 import {
@@ -426,13 +427,21 @@ function buildAiSdkRequestMessages(
 		family: resolveModelFamily(context),
 	});
 
+	if (includeAnthropic) {
+		// Anthropic dialect: one rolling breakpoint on the conversation tail
+		// caches the entire append-only prefix (tools, system, history), so
+		// each agent-loop iteration reads the previous prefix back instead of
+		// reprocessing everything after the first user message. Marking only
+		// the newest user message (the historical behavior) pins the
+		// breakpoint at messages[0] inside a tool loop and caches almost
+		// nothing.
+		applyPromptCacheToTailMessage(aiMessages, request.providerId);
+		return aiMessages;
+	}
+
 	for (let i = aiMessages.length - 1; i >= 0; i--) {
 		if (aiMessages[i]?.role === "user") {
-			applyPromptCacheToLastTextPart(
-				aiMessages[i],
-				request.providerId,
-				includeAnthropic,
-			);
+			applyPromptCacheToLastTextPart(aiMessages[i], request.providerId, false);
 			break;
 		}
 	}

@@ -660,7 +660,7 @@ describe("GenericProviderSettings", () => {
 		expect(screen.getByLabelText("Maximum context size")).toBeEnabled()
 		expect(screen.getByLabelText("Maximum output tokens")).toHaveValue(8000)
 	})
-	it("toggles provider-level prompt caching for Anthropic Compatible", async () => {
+	it("toggles provider-level forced prompt caching for Anthropic Compatible", async () => {
 		const modelId = "claude-local"
 		const info = { supportsPromptCache: false, contextWindow: 150000 }
 		const write = vi.fn(async () => undefined)
@@ -706,22 +706,28 @@ describe("GenericProviderSettings", () => {
 				supportsPromptCache
 			/>
 		)
-		// An absent stored value renders the switch enabled (the default).
+		// An absent stored value renders the switch disabled: forcing cache
+		// markers is an explicit opt-in and the default wire is clean.
 		mockConfig()
 		const { rerender } = render(form())
-		const toggle = screen.getByRole("switch", { name: "Prompt caching" })
-		expect(toggle).toHaveAttribute("aria-checked", "true")
+		const toggle = screen.getByRole("switch", { name: "Force prompt caching" })
+		expect(toggle).toHaveAttribute("aria-checked", "false")
 
 		fireEvent.click(toggle)
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ promptCache: true }))
+
+		// A stored true renders enabled; turning it off writes false.
+		mockConfig(true)
+		rerender(form())
+		const enabled = screen.getByRole("switch", { name: "Force prompt caching" })
+		expect(enabled).toHaveAttribute("aria-checked", "true")
+		fireEvent.click(enabled)
 		await waitFor(() => expect(write).toHaveBeenCalledWith({ promptCache: false }))
 
-		// A stored false renders disabled; re-enabling writes true.
+		// A stored false renders disabled, like the absent default.
 		mockConfig(false)
 		rerender(form())
-		const disabled = screen.getByRole("switch", { name: "Prompt caching" })
-		expect(disabled).toHaveAttribute("aria-checked", "false")
-		fireEvent.click(disabled)
-		await waitFor(() => expect(write).toHaveBeenCalledWith({ promptCache: true }))
+		expect(screen.getByRole("switch", { name: "Force prompt caching" })).toHaveAttribute("aria-checked", "false")
 	})
 
 	it("hides the prompt caching switch for providers without the flag", () => {
@@ -749,6 +755,6 @@ describe("GenericProviderSettings", () => {
 				showModelOptions={false}
 			/>,
 		)
-		expect(screen.queryByRole("switch", { name: "Prompt caching" })).not.toBeInTheDocument()
+		expect(screen.queryByRole("switch", { name: "Force prompt caching" })).not.toBeInTheDocument()
 	})
 })
