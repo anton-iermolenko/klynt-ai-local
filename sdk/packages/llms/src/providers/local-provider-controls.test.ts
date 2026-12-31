@@ -66,6 +66,91 @@ describe("local provider controls", () => {
 			nativeCountingEnabled({ engine, baseUrl: "http://fixture/v1", settings }),
 		).toBe(false);
 	});
+	it("keeps the max_completion_tokens spelling for OpenAI reasoning-era models", () => {
+		// The vendor wire transform renames max_tokens for o-series/gpt-5 ids;
+		// the local codec must not collapse it back on the OpenAI gateway path.
+		const renamed = normalizeLocalInferenceRequest(
+			{
+				model: "gpt-5.1",
+				messages: [{ role: "user", content: "hello" }],
+				max_completion_tokens: 4000,
+			},
+			"openai-compatible",
+			settings,
+		);
+		expect(renamed.max_completion_tokens).toBe(4000);
+		expect(renamed).not.toHaveProperty("max_tokens");
+
+		// A raw max_tokens allowance for a reasoning-era id is re-spelled too,
+		// and the configured output cap still applies.
+		const respelled = normalizeLocalInferenceRequest(
+			{
+				model: "o3-mini",
+				messages: [{ role: "user", content: "hello" }],
+				max_tokens: 20_000,
+			},
+			"openai-compatible",
+			settings,
+		);
+		expect(respelled.max_completion_tokens).toBe(8000);
+		expect(respelled).not.toHaveProperty("max_tokens");
+
+		// Classic model ids keep the historical max_tokens wire format.
+		const classic = normalizeLocalInferenceRequest(
+			{
+				model: "llama-3.1-8b",
+				messages: [{ role: "user", content: "hello" }],
+				max_completion_tokens: 4000,
+			},
+			"openai-compatible",
+			settings,
+		);
+		expect(classic.max_tokens).toBe(4000);
+		expect(classic).not.toHaveProperty("max_completion_tokens");
+	});
+	it("omits sampling parameters for OpenAI reasoning-era models unless effort is none", () => {
+		const sampling = { ...settings, temperature: 0.2, topP: 0.9 };
+		const messages = [{ role: "user", content: "hello" }];
+
+		// Default (no explicit effort): OpenAI rejects sampling on these ids.
+		const stripped = normalizeLocalInferenceRequest(
+			{ model: "gpt-5.1", messages, max_tokens: 1000, logprobs: true },
+			"openai-compatible",
+			sampling,
+		);
+		expect(stripped).not.toHaveProperty("temperature");
+		expect(stripped).not.toHaveProperty("top_p");
+		expect(stripped).not.toHaveProperty("logprobs");
+		expect(stripped.max_completion_tokens).toBe(1000);
+
+		// A non-none effort keeps OpenAI rejecting sampling, so still strip.
+		const highEffort = normalizeLocalInferenceRequest(
+			{ model: "gpt-5.1", messages, max_tokens: 1000 },
+			"openai-compatible",
+			{ ...sampling, reasoningEffort: "high" },
+		);
+		expect(highEffort).not.toHaveProperty("temperature");
+		expect(highEffort.reasoning_effort).toBe("high");
+
+		// Effort none is the one setting where OpenAI accepts sampling.
+		const kept = normalizeLocalInferenceRequest(
+			{ model: "gpt-5.1", messages, max_tokens: 1000 },
+			"openai-compatible",
+			{ ...sampling, reasoningEffort: "none" },
+		);
+		expect(kept.temperature).toBe(0.2);
+		expect(kept.top_p).toBe(0.9);
+		expect(kept.reasoning_effort).toBe("none");
+
+		// Classic model ids keep sampling untouched.
+		const classic = normalizeLocalInferenceRequest(
+			{ model: "llama-3.1-8b", messages, max_tokens: 1000 },
+			"openai-compatible",
+			sampling,
+		);
+		expect(classic.temperature).toBe(0.2);
+		expect(classic.top_p).toBe(0.9);
+	});
 	it("maps Ollama profiles at the real native API boundary", async () => {
 		const delegate = vi.fn(async (request: RequestInfo | URL) => {
 			const sent = await (request as Request).json();
