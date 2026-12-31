@@ -339,6 +339,26 @@ describe("local provider controls", () => {
 		expect(compact.thinking).toEqual({ type: "disabled" });
 		expect(compact.output_config).not.toHaveProperty("effort");
 	});
+	it.each([
+		["claude-sonnet-5-6", "low"],
+		["claude-opus-5-5", "low"],
+		["claude-fable-5-2", "low"],
+		["claude-sonnet-5", undefined],
+		["claude-opus-4-8", undefined],
+		["claude-haiku-5-5", undefined],
+		["qwen3-coder", undefined],
+	])("asks %s for the least thinking its API accepts", (model, effort) => {
+		const result = normalizeLocalInferenceRequest(
+			{ ...body, model },
+			"anthropic-compatible",
+			applyCompactionSummaryProjection(
+				{ ...settings, thinking: true },
+				"anthropic-compatible",
+			),
+		);
+		expect(result.thinking).toEqual(effort ? undefined : { type: "disabled" });
+		expect(result.output_config).toEqual(effort ? { effort } : undefined);
+	});
 	it("counts ninfer Messages with media/tools unchanged and verifies live context", async () => {
 		const nativeBody = {
 			...body,

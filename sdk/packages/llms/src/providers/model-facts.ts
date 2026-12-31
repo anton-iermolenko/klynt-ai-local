@@ -234,6 +234,23 @@ export function resolveClaudeThinkingEra(
 	return "unknown-claude";
 }
 
+/**
+ * Claude Opus and Sonnet from 5.5, and every Fable and Mythos, answer
+ * `thinking: {type: "disabled"}` with a 400. Unrecognized Claude ids are
+ * treated as newer, matching resolveClaudeThinkingEra.
+ */
+export function claudeRejectsDisabledThinking(
+	modelId: string | undefined,
+): boolean {
+	const normalized = normalizeRoutingValue(modelId);
+	const era = resolveClaudeThinkingEra(modelId);
+	if (!normalized || era === "not-claude" || era === "legacy") return false;
+	const match = CLAUDE_NAME_FIRST_VERSION_PATTERN.exec(normalized);
+	if (!match) return true;
+	const version = Number(match[1]) + Number(match[2] ?? 0) / 100;
+	return !normalized.includes("claude-haiku") && version >= 5.05;
+}
+
 export function isQwenModel(options: {
 	modelId?: string;
 	family?: string;

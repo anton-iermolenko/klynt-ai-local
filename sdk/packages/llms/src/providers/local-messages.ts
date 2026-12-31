@@ -4,6 +4,7 @@ import {
 	resolveReasoningTransportFormat,
 } from "@cline/shared";
 import { applyOpenAiStyleControls } from "./local-openai";
+import { claudeRejectsDisabledThinking } from "./model-facts";
 
 /** Shared Anthropic Messages codec, driven by the engine descriptor. */
 export function normalizeAnthropicMessagesRequest(
@@ -66,6 +67,10 @@ function normalizeTypedMessagesRequest(
 	delete out.chat_template_kwargs;
 
 	const locked = settings.compactionSummary === true;
+	// These models cannot turn thinking off; low effort is the closest request.
+	const alwaysThinks = claudeRejectsDisabledThinking(
+		typeof out.model === "string" ? out.model : undefined,
+	);
 	const effort = settings.reasoningEffort;
 	const enabled = locked
 		? false
@@ -88,7 +93,7 @@ function normalizeTypedMessagesRequest(
 		)
 			out.output_config = {
 				...((out.output_config as Record<string, unknown> | undefined) ?? {}),
-				effort: "none",
+				effort: alwaysThinks ? "low" : "none",
 			};
 	} else if (
 		format !== "none" &&
@@ -115,7 +120,12 @@ function normalizeTypedMessagesRequest(
 			throw new Error(
 				"Thinking budget must leave room within the total output allowance",
 			);
-		if (enabled === false) out.thinking = { type: "disabled" };
+		if (enabled === false && alwaysThinks)
+			out.output_config = {
+				...((out.output_config as object) ?? {}),
+				effort: "low",
+			};
+		else if (enabled === false) out.thinking = { type: "disabled" };
 		else if (budget) out.thinking = { type: "enabled", budget_tokens: budget };
 		else if (enabled === true) out.thinking = { type: "adaptive" };
 		if (enabled !== false && effort && !["none", "off"].includes(effort)) {
