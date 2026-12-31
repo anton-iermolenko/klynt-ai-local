@@ -299,6 +299,7 @@ function App(props: TuiProps) {
 		openModelSelector,
 		openMcpManager,
 		openThemePicker,
+		onModelSettingsChanged: handleModelChange,
 		refocusTextarea: () => refocusTextareaRef.current(),
 	});
 
