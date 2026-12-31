@@ -255,6 +255,40 @@ test("queues owned work and persists coordinator dependency edits without allowi
 	expect(resumed.snapshot().tasks).toHaveLength(2);
 });
 
+test("exposes flat Claude-compatible tool schemas without top-level composition keywords", async () => {
+	const { board } = await fixture();
+	const tools = board.tools("coordinator");
+	expect(tools.map((t) => t.name)).toEqual(["goal_task", "goal_mission_log"]);
+	for (const tool of tools) {
+		const schema = tool.inputSchema as Record<string, unknown>;
+		// Claude-compatible endpoints reject tool input_schema with a top-level
+		// oneOf/anyOf/allOf; every exposed board schema must be a flat object.
+		expect(schema).not.toHaveProperty("oneOf");
+		expect(schema).not.toHaveProperty("anyOf");
+		expect(schema).not.toHaveProperty("allOf");
+		expect(schema).toHaveProperty("type", "object");
+	}
+	const goalTask = tools.find((t) => t.name === "goal_task")!;
+	const properties = (goalTask.inputSchema as any).properties;
+	expect(properties.action.enum).toEqual([
+		"create",
+		"list",
+		"claim",
+		"complete",
+		"block",
+		"update",
+	]);
+	expect((goalTask.inputSchema as any).required).toEqual(["action"]);
+	// Per-action rules remain enforced by the union at execution time.
+	await expect(
+		call(board, "coordinator", "goal_task", {
+			action: "create",
+			title: "[FEATURE] Checkout",
+			description: "Requirement: FEATURE-1",
+		}),
+	).rejects.toThrow(/dependsOn/);
+});
+
 test("exposes only board tools and preserves a damaged snapshot for repair", async () => {
 	const { root, board } = await fixture();
 	expect(board.tools("frontend").map((t) => t.name)).toEqual([

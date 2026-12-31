@@ -106,6 +106,27 @@ describe("SearXNG provider adapter", () => {
 		).rejects.toThrow("no fallback");
 		expect(transport).toHaveBeenCalledTimes(1);
 	});
+	it("surfaces transport failure causes such as untrusted-certificate errors", async () => {
+		// fetch rejects with a generic "fetch failed" TypeError; the CA problem
+		// only appears on error.cause. The tool error must name it.
+		const failure = new TypeError("fetch failed");
+		(failure as Error & { cause?: unknown }).cause = Object.assign(
+			new Error("unable to verify the first certificate"),
+			{ code: "DEPTH_ZERO_SELF_SIGNED_CERT" },
+		);
+		const transport = vi.fn<typeof fetch>().mockRejectedValue(failure);
+		await expect(
+			searchSearxng({ query: "documentation" }, settings, undefined, transport),
+		).rejects.toThrow(
+			/SearXNG request to https:\/\/search\.example\.com failed: fetch failed unable to verify the first certificate \(DEPTH_ZERO_SELF_SIGNED_CERT\)/,
+		);
+		const plain = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+		await expect(
+			searchSearxng({ query: "documentation" }, settings, undefined, plain),
+		).rejects.toThrow(
+			"SearXNG request to https://search.example.com failed: offline",
+		);
+	});
 	it("rejects model-injected settings and engine operators", async () => {
 		await expect(
 			searchSearxng({ query: "!google documentation" }, settings),

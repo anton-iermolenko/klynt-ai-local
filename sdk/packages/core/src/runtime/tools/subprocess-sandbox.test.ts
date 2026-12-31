@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	buildSubprocessSandboxCommand,
 	KLYNT_JS_RUNTIME_PATH_ENV,
+	nodeVersionSupportsSystemCa,
 	resolveSubprocessRuntimeExecutable,
+	runtimeSupportsSystemCa,
 	SubprocessSandbox,
 } from "./subprocess-sandbox";
 
@@ -135,16 +137,18 @@ describe("SubprocessSandbox runtime resolution", () => {
 	});
 
 	it("builds plugin sandbox commands with the resolved runtime", () => {
+		const systemCa = runtimeSupportsSystemCa("node") ? ["--use-system-ca"] : [];
 		expect(
 			buildSubprocessSandboxCommand(["-e", "console.log('ok')"], {
 				execPath: "/usr/local/bin/cline",
 				env: { KLYNT_BUILD_ENV: "production" },
 				name: "plugin-sandbox",
 			}),
-		).toEqual(["node", "-e", "console.log('ok')"]);
+		).toEqual(["node", ...systemCa, "-e", "console.log('ok')"]);
 	});
 
 	it("preserves development debugging flags for resolved runtimes", () => {
+		const systemCa = runtimeSupportsSystemCa("node") ? ["--use-system-ca"] : [];
 		expect(
 			buildSubprocessSandboxCommand(["bootstrap.js"], {
 				execPath: "/usr/local/bin/cline",
@@ -155,8 +159,44 @@ describe("SubprocessSandbox runtime resolution", () => {
 			"node",
 			"--inspect=127.0.0.1:0",
 			"--enable-source-maps",
+			...systemCa,
 			"bootstrap.js",
 		]);
+	});
+
+	it("recognizes Node versions that support --use-system-ca", () => {
+		expect(nodeVersionSupportsSystemCa("20.19.0")).toBe(false);
+		expect(nodeVersionSupportsSystemCa("22.14.1")).toBe(false);
+		expect(nodeVersionSupportsSystemCa("22.15.0")).toBe(true);
+		expect(nodeVersionSupportsSystemCa("22.24.0")).toBe(true);
+		expect(nodeVersionSupportsSystemCa("23.7.0")).toBe(false);
+		expect(nodeVersionSupportsSystemCa("23.8.0")).toBe(true);
+		expect(nodeVersionSupportsSystemCa("24.0.0")).toBe(true);
+		expect(nodeVersionSupportsSystemCa("25.1.0")).toBe(true);
+	});
+
+	it("adds --use-system-ca when the host's own Node runtime supports it", () => {
+		// The host process is the authoritative version source when the
+		// resolved runtime executable is the host itself.
+		expect(
+			nodeVersionSupportsSystemCa(process.versions.node),
+			`test host Node ${process.versions.node} should support the flag for this assertion`,
+		).toBe(true);
+		vi.stubEnv("KLYNT_BUILD_ENV", "production");
+		try {
+			expect(
+				buildSubprocessSandboxCommand(["bootstrap.js"], {
+					execPath: process.execPath,
+					env: {},
+					// Vitest workers carry --conditions=development in execArgv;
+					// pin an empty argv so debug augmentation stays out.
+					execArgv: [],
+					name: "plugin-sandbox",
+				}),
+			).toEqual([process.execPath, "--use-system-ca", "bootstrap.js"]);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });
 

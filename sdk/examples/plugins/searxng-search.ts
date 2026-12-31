@@ -110,6 +110,25 @@ export async function readSearxngSettings(): Promise<SearxngSettings> {
 	}
 }
 
+/**
+ * fetch rejects transport failures with a generic "fetch failed" TypeError;
+ * the actionable detail (for example an untrusted custom CA surfacing as
+ * DEPTH_ZERO_SELF_SIGNED_CERT) lives on error.cause. Fold the cause's message
+ * and code into the error text so certificate and network problems are
+ * diagnosable from the tool error alone.
+ */
+function describeRequestFailure(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	const cause = (error as Error & { cause?: unknown }).cause;
+	if (!(cause instanceof Error)) return error.message;
+	const code = (cause as NodeJS.ErrnoException).code;
+	const detail =
+		cause.message && cause.message !== error.message ? cause.message : "";
+	return [error.message, detail, typeof code === "string" ? `(${code})` : ""]
+		.filter(Boolean)
+		.join(" ");
+}
+
 export async function searchSearxng(
 	input: SearxngInput,
 	settings: SearxngSettings,
@@ -153,18 +172,26 @@ export async function searchSearxng(
 		safesearch: String(settings.safeSearch ?? 1),
 	});
 	if (engines?.length) body.set("engines", engines.join(","));
-	const response = await transport(url, {
-		method: "POST",
-		redirect: "error",
-		headers: {
-			...settings.headers,
-			"Content-Type": "application/x-www-form-urlencoded",
-		},
-		body,
-		signal: signal
-			? AbortSignal.any([signal, AbortSignal.timeout(25_000)])
-			: AbortSignal.timeout(25_000),
-	});
+	let response: Response;
+	try {
+		response = await transport(url, {
+			method: "POST",
+			redirect: "error",
+			headers: {
+				...settings.headers,
+				"Content-Type": "application/x-www-form-urlencoded",
+			},
+			body,
+			signal: signal
+				? AbortSignal.any([signal, AbortSignal.timeout(25_000)])
+				: AbortSignal.timeout(25_000),
+		});
+	} catch (error) {
+		throw new Error(
+			`SearXNG request to ${url.origin} failed: ${describeRequestFailure(error)}`,
+			{ cause: error },
+		);
+	}
 	if (!response.ok) {
 		await response.body?.cancel();
 		throw new Error(
