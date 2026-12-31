@@ -3,6 +3,7 @@ import {
 	type LocalInferenceSettings,
 	resolveReasoningTransportFormat,
 } from "@cline/shared";
+import { isOpenAIReasoningEraModelId } from "./model-facts";
 import { encodeCompatibleNestedReasoning } from "./routing/reasoning-codecs";
 
 /** Shared OpenAI-compatible request codec, driven only by the engine descriptor. */
@@ -62,9 +63,27 @@ export function applyOpenAiStyleControls(
 	}
 	const supplied =
 		out.max_completion_tokens ?? out.max_tokens ?? settings.maxOutputTokens;
-	if (typeof supplied === "number")
-		out.max_tokens = Math.min(supplied, settings.maxOutputTokens ?? supplied);
-	delete out.max_completion_tokens;
+	if (typeof supplied === "number") {
+		// OpenAI's reasoning-era models reject `max_tokens` and require
+		// `max_completion_tokens`; the vendor wire transform already renamed
+		// the allowance for matching model ids. Keep the completion-token
+		// spelling for those ids instead of collapsing back, so an
+		// OpenAI-compatible gateway does not receive a body it must reject.
+		// Every other engine keeps its historical `max_tokens` wire format.
+		if (
+			typeof out.model === "string" &&
+			isOpenAIReasoningEraModelId(out.model)
+		) {
+			out.max_completion_tokens = Math.min(
+				supplied,
+				settings.maxOutputTokens ?? supplied,
+			);
+			delete out.max_tokens;
+		} else {
+			out.max_tokens = Math.min(supplied, settings.maxOutputTokens ?? supplied);
+			delete out.max_completion_tokens;
+		}
+	}
 
 	const compatible = descriptor.thinking.transport === "generic-compatible";
 	const selectableOffFormat =
@@ -219,6 +238,22 @@ export function applyOpenAiStyleControls(
 		(!compatible || format === "chat-template")
 	)
 		kwargs.enable_thinking = false;
+	// OpenAI rejects sampling parameters on reasoning-era models unless the
+	// wire effort is explicitly "none" (GPT-5.1+/GPT-6 Sol/Luna accept them
+	// only there; gpt-5, gpt-5-mini/nano and GPT-6 Astra reject them at any
+	// setting). Omit the fields rather than substituting the default — some
+	// models reject the parameter at any value. Local engines never serve
+	// these model ids, so this only affects OpenAI-compatible gateways.
+	if (
+		typeof out.model === "string" &&
+		isOpenAIReasoningEraModelId(out.model) &&
+		out.reasoning_effort !== "none"
+	) {
+		delete out.temperature;
+		delete out.top_p;
+		delete out.logprobs;
+		delete out.top_logprobs;
+	}
 	if (Object.keys(kwargs).length) out.chat_template_kwargs = kwargs;
 	else delete out.chat_template_kwargs;
 	if (
