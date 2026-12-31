@@ -95,6 +95,50 @@ describe("createTool", () => {
 		expect(tool.inputSchema).toHaveProperty("type", "object");
 	});
 
+	it("flattens a top-level oneOf of object branches into a single object schema", () => {
+		// Claude-compatible endpoints reject tool input_schema with a top-level
+		// oneOf/anyOf even when every branch is an object (z.discriminatedUnion
+		// emits exactly this shape). The branches must merge into one flat
+		// object: properties union across branches, required is the
+		// intersection so no branch's required fields leak into the others.
+		const tool = createTool({
+			name: "discriminated_union_tool",
+			description: "Tool with a discriminated-union-style oneOf schema",
+			inputSchema: {
+				oneOf: [
+					{
+						type: "object",
+						properties: {
+							action: { const: "create" },
+							title: { type: "string" },
+						},
+						required: ["action", "title"],
+					},
+					{
+						type: "object",
+						properties: {
+							action: { const: "list" },
+							status: { type: "string" },
+						},
+						required: ["action"],
+					},
+				],
+			},
+			execute: async () => ({ ok: true }),
+		});
+
+		expect(tool.inputSchema).not.toHaveProperty("oneOf");
+		expect(tool.inputSchema).toEqual({
+			type: "object",
+			properties: {
+				action: { const: "list" },
+				title: { type: "string" },
+				status: { type: "string" },
+			},
+			required: ["action"],
+		});
+	});
+
 	it("throws when inputSchema has a top-level anyOf with non-object branches", () => {
 		// A mixed-type union (objects + strings) is not a valid tool input_schema
 		// for any major LLM provider.  createTool must reject it at registration

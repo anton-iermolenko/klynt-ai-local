@@ -76,6 +76,31 @@ const taskInput = z.discriminatedUnion("action", [
 ]);
 
 /**
+ * Model-facing goal_task schema. Claude-compatible endpoints reject tool
+ * input_schema with a top-level oneOf/anyOf/allOf (z.discriminatedUnion
+ * becomes a top-level oneOf), so the union is presented as one flat object:
+ * `action` carries the enum and every other field is optional. Per-action
+ * requirements stay enforced — execute() still parses each call against the
+ * strict `taskInput` union above and rejects invalid combinations.
+ */
+const taskToolInput = z.strictObject({
+	action: z.enum(["create", "list", "claim", "complete", "block", "update"]),
+	title: z.string().min(1).optional(),
+	description: z.string().min(1).optional(),
+	taskId: z.string().min(1).optional(),
+	assignee: z.string().min(1).nullable().optional(),
+	dependsOn: dependencies.optional(),
+	status: z
+		.enum(["pending", "in_progress", "blocked", "completed"])
+		.nullable()
+		.optional(),
+	summary: z.string().min(1).optional(),
+	reason: z.string().min(1).optional(),
+});
+
+const { $schema: _ignored, ...taskToolSchema } = zodToJsonSchema(taskToolInput);
+
+/**
  * Models habitually send `summary` where update/block require `reason`
  * (complete already uses `summary`). Accept the alias so a misnamed field
  * does not fail an otherwise valid board call; `reason` wins when both are
@@ -307,9 +332,7 @@ export class GoalBoard {
 				...tool,
 				name: tool.name === "team_task" ? "goal_task" : "goal_mission_log",
 				inputSchema:
-					tool.name === "team_task"
-						? zodToJsonSchema(taskInput)
-						: tool.inputSchema,
+					tool.name === "team_task" ? taskToolSchema : tool.inputSchema,
 				description:
 					tool.name === "team_task"
 						? "Manage goal board items with create/list/claim/block/complete, or coordinator-only update. Create requires title, description and dependsOn (explicit [] for independent work); optional assignee sets ownership, leaving status pending. Coordinator update requires taskId and reason; change assignee (null clears), replace dependsOn, or return status to pending. Use real IDs in dependsOn; prose cannot enforce dependencies. claim requires taskId; block requires taskId/reason; complete requires taskId/summary; update and block accept summary as an alias for reason. Pass taskId to goal_assign to start assigned work; unresolved dependencies block claim, dispatch and completion. Use [FEATURE], [BUG], [FIX] or [REVIEW] titles and linked Git evidence. Only coordinator may complete defects after verification or explicit disposition."

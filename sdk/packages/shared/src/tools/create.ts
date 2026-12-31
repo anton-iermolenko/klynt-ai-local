@@ -66,7 +66,52 @@ function normalizeToolInputSchema(
 				(branch as Record<string, unknown>).type === "object",
 		);
 		if (allObjectBranches) {
-			return { type: "object", ...schema };
+			// Even when every branch is an object, Claude-compatible endpoints
+			// reject a top-level oneOf/anyOf in tool input_schema. Merge the
+			// object branches into one flat object so the schema survives
+			// strict validators: properties union across branches and required
+			// is the intersection (each branch only requires its own fields).
+			// The merged schema is a best-effort description for the model —
+			// per-branch precision is still enforced inside execute(), which
+			// should parse against the original union.
+			const { [key]: _branches, ...rest } = schema;
+			const properties: Record<string, unknown> = {};
+			let required: string[] | undefined;
+			for (const branch of branches) {
+				const branchSchema = branch as Record<string, unknown>;
+				if (
+					branchSchema.properties &&
+					typeof branchSchema.properties === "object"
+				) {
+					Object.assign(
+						properties,
+						branchSchema.properties as Record<string, unknown>,
+					);
+				}
+				const branchRequired = Array.isArray(branchSchema.required)
+					? (branchSchema.required as unknown[]).filter(
+							(name): name is string => typeof name === "string",
+						)
+					: [];
+				required =
+					required === undefined
+						? branchRequired
+						: required.filter((name) => branchRequired.includes(name));
+			}
+			const flattened: Record<string, unknown> = { type: "object", ...rest };
+			const existingProperties = rest.properties;
+			if (Object.keys(properties).length > 0) {
+				flattened.properties = {
+					...(existingProperties && typeof existingProperties === "object"
+						? (existingProperties as Record<string, unknown>)
+						: {}),
+					...properties,
+				};
+			}
+			if (required && required.length > 0) {
+				flattened.required = required;
+			}
+			return flattened;
 		}
 		throw new Error(
 			`Tool inputSchema must describe an object at the top level, but ` +

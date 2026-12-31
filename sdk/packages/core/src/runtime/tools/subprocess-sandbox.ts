@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { basename } from "node:path";
 import {
 	augmentNodeCommandForDebug,
@@ -160,6 +160,53 @@ export function resolveSubprocessRuntimeExecutable(
 	return "node";
 }
 
+/**
+ * Node added `--use-system-ca` in v23.8.0 and backported it to v22.15.0;
+ * every later major (24+) has it. Bun supports the flag natively.
+ */
+export function nodeVersionSupportsSystemCa(version: string): boolean {
+	const [major, minor] = version
+		.split(".")
+		.map((part) => Number.parseInt(part, 10));
+	if (!Number.isFinite(major)) return false;
+	if (major >= 24) return true;
+	if (major === 23) return (minor ?? 0) >= 8;
+	return major === 22 && (minor ?? 0) >= 15;
+}
+
+const systemCaSupportByExecutable = new Map<string, boolean>();
+
+/**
+ * Whether the runtime executable accepts `--use-system-ca`. When the resolved
+ * runtime is the host's own Node process, its running version is checked
+ * directly; other runtimes (for example the `node` on PATH used by the VS Code
+ * extension, whose execPath is Electron) are probed once and cached. A failed
+ * probe means the flag is omitted, preserving the pre-flag behavior
+ * (bundled CA plus the NODE_EXTRA_CA_CERTS wrapper in apps/cli/bin).
+ */
+export function runtimeSupportsSystemCa(executable: string): boolean {
+	const hostIsNode =
+		typeof (globalThis as { Bun?: unknown }).Bun === "undefined";
+	if (hostIsNode && executable === process.execPath) {
+		return nodeVersionSupportsSystemCa(process.versions.node);
+	}
+	const cached = systemCaSupportByExecutable.get(executable);
+	if (cached !== undefined) return cached;
+	let supported = false;
+	try {
+		execFileSync(executable, ["--use-system-ca", "-e", ""], {
+			stdio: "ignore",
+			timeout: 10_000,
+			windowsHide: true,
+		});
+		supported = true;
+	} catch {
+		supported = false;
+	}
+	systemCaSupportByExecutable.set(executable, supported);
+	return supported;
+}
+
 export function buildSubprocessSandboxCommand(
 	args: string[],
 	options: {
@@ -179,10 +226,13 @@ export function buildSubprocessSandboxCommand(
 		execPath: options.execPath,
 		runtimeExecutable: options.runtimeExecutable,
 	});
-	// Plain Bun mode does not retain compiled execArgv.
-	const runtimeArgs = isCompiledBunExecutable(runtimeExecutable)
-		? ["--use-system-ca", ...args]
-		: args;
+	// Plain Bun mode does not retain compiled execArgv. Node runtimes from
+	// v22.15/v23.8 accept the same flag, so sandboxed fetches trust custom
+	// system CAs without NODE_USE_SYSTEM_CA or launchctl workarounds.
+	const useSystemCa =
+		isCompiledBunExecutable(runtimeExecutable) ||
+		runtimeSupportsSystemCa(runtimeExecutable);
+	const runtimeArgs = useSystemCa ? ["--use-system-ca", ...args] : args;
 	return augmentNodeCommandForDebug([runtimeExecutable, ...runtimeArgs], {
 		env: options.env,
 		execArgv: options.execArgv,
