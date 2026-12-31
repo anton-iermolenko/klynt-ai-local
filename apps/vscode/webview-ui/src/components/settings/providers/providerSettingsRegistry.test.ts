@@ -60,6 +60,7 @@ describe("providerSettingsRegistry", () => {
 			},
 			providerId: "anthropic-compatible",
 			providerName: "Anthropic Compatible",
+			supportsPromptCache: true,
 		})
 	})
 })
