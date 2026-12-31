@@ -1,7 +1,14 @@
 import type { GatewayStreamRequest } from "@cline/shared";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createGateway } from "./gateway";
 import { resolveProviderRequestTimeoutMs, withResponseTimeout } from "./http";
+import { clearModelListingCache } from "./local-inference";
+
+// The model-listing cache in local-inference.ts is module state; drop it
+// between cases so the counter's catalog consultation is exercised per test.
+beforeEach(() => {
+	clearModelListingCache();
+});
 
 async function captureRequestHeaders(
 	providerId: "openai-compatible" | "anthropic-compatible",

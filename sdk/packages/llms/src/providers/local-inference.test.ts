@@ -3,11 +3,12 @@ import {
 	type GatewayStreamRequest,
 	type LocalInferenceSettings,
 } from "@cline/shared";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createGatewayApiHandler } from "./compat";
 import { createGateway } from "./gateway";
 import { createInputTokenCountFetch } from "./input-token-count";
 import {
+	clearModelListingCache,
 	countLocalInferenceRequest,
 	normalizeLocalInferenceRequest,
 } from "./local-inference";
@@ -59,6 +60,10 @@ const nativeCount = (count = 40) => ({
 });
 
 describe("native local inference", () => {
+	beforeEach(() => {
+		clearModelListingCache();
+	});
+
 	it("normalizes native fields without changing messages, tools or image bytes", () => {
 		const result = normalizeLocalInferenceRequest(
 			{ ...body, reasoning_effort: "xhigh" },
@@ -203,6 +208,152 @@ describe("native local inference", () => {
 			source: "tokenized",
 		});
 	});
+
+	it("reuses the model listing across repeated counts within the cache window", async () => {
+		const anthropicOptions = {
+			engine: "anthropic-compatible" as const,
+			baseUrl: "http://server/cache-reuse/v1",
+			settings: { ...settings, contextWindow: 200 },
+		};
+		let countFetches = 0;
+		let modelFetches = 0;
+		const fetcher = vi.fn(async (url) => {
+			if (String(url).endsWith("/v1/models")) {
+				modelFetches += 1;
+				return response({
+					data: [{ id: "claude-sonnet-5-6", max_input_tokens: 200 }],
+				});
+			}
+			countFetches += 1;
+			return response({ input_tokens: 12 });
+		}) as unknown as typeof fetch;
+		const countBody = {
+			model: "claude-sonnet-5-6",
+			messages: [{ role: "user", content: "hi" }],
+			max_tokens: 20,
+		};
+		for (let i = 0; i < 4; i++) {
+			await countLocalInferenceRequest(
+				fetcher,
+				countBody,
+				new Headers(),
+				signal(),
+				anthropicOptions,
+			);
+		}
+		// Each count still posts its count request, but the capacity
+		// listing — which Anthropic's count reply never carries — is
+		// fetched once and reused instead of on every call.
+		expect(countFetches).toBe(4);
+		expect(modelFetches).toBe(1);
+	});
+
+	it("refreshes the model listing after the cache window elapses", async () => {
+		const anthropicOptions = {
+			engine: "anthropic-compatible" as const,
+			baseUrl: "http://server/cache-window/v1",
+			settings: { ...settings, contextWindow: 200 },
+		};
+		let modelFetches = 0;
+		const fetcher = vi.fn(async (url) => {
+			if (String(url).endsWith("/v1/models")) {
+				modelFetches += 1;
+				return response({
+					data: [{ id: "claude-sonnet-5-6", max_input_tokens: 200 }],
+				});
+			}
+			return response({ input_tokens: 12 });
+		}) as unknown as typeof fetch;
+		const countBody = {
+			model: "claude-sonnet-5-6",
+			messages: [{ role: "user", content: "hi" }],
+			max_tokens: 20,
+		};
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+			await countLocalInferenceRequest(
+				fetcher,
+				countBody,
+				new Headers(),
+				signal(),
+				anthropicOptions,
+			);
+			expect(modelFetches).toBe(1);
+			// Still fresh inside the window: no second listing fetch.
+			vi.setSystemTime(new Date("2026-01-01T00:00:30Z"));
+			await countLocalInferenceRequest(
+				fetcher,
+				countBody,
+				new Headers(),
+				signal(),
+				anthropicOptions,
+			);
+			expect(modelFetches).toBe(1);
+			// Past the window the listing is fetched again.
+			vi.setSystemTime(new Date("2026-01-01T00:01:01Z"));
+			await countLocalInferenceRequest(
+				fetcher,
+				countBody,
+				new Headers(),
+				signal(),
+				anthropicOptions,
+			);
+			expect(modelFetches).toBe(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("retries the model listing when the previous fetch failed", async () => {
+		const anthropicOptions = {
+			engine: "anthropic-compatible" as const,
+			baseUrl: "http://server/cache-failure/v1",
+			settings: { ...settings, contextWindow: 200 },
+		};
+		let modelFetches = 0;
+		let catalogFails = true;
+		const fetcher = vi.fn(async (url) => {
+			if (String(url).endsWith("/v1/models")) {
+				modelFetches += 1;
+				if (catalogFails)
+					return new Response(JSON.stringify({ error: "nope" }), {
+						status: 500,
+						headers: { "Content-Type": "application/json" },
+					});
+				return response({
+					data: [{ id: "claude-sonnet-5-6", max_input_tokens: 200 }],
+				});
+			}
+			return response({ input_tokens: 12 });
+		}) as unknown as typeof fetch;
+		const countBody = {
+			model: "claude-sonnet-5-6",
+			messages: [{ role: "user", content: "hi" }],
+			max_tokens: 20,
+		};
+		await expect(
+			countLocalInferenceRequest(
+				fetcher,
+				countBody,
+				new Headers(),
+				signal(),
+				anthropicOptions,
+			),
+		).rejects.toThrow("Cannot verify native model context capacity");
+		// The failed listing is not cached: the next count fetches again.
+		catalogFails = false;
+		const count = await countLocalInferenceRequest(
+			fetcher,
+			countBody,
+			new Headers(),
+			signal(),
+			anthropicOptions,
+		);
+		expect(modelFetches).toBe(2);
+		expect(count).toMatchObject({ inputTokens: 12, contextWindow: 200 });
+	});
+
 	it("count-only mode never submits inference and an identical request reuses the measured count", async () => {
 		const sent: { url: string; body: Record<string, unknown> }[] = [];
 		const delegate = vi.fn(

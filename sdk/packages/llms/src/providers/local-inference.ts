@@ -142,6 +142,61 @@ function pickCountFields(
 		: body;
 }
 
+type ModelListing = { data?: Record<string, unknown>[] };
+
+/**
+ * The model listing behind context-capacity discovery answers repeat
+ * verbatim within a session, but every count that falls back to it would
+ * otherwise re-fetch on each call: Anthropic's count reply carries no
+ * capacity, so the fallback fires every time — and compaction counts run
+ * back to back. Successful listings are cached briefly, keyed by the
+ * resolved URL and request headers; failures are never cached.
+ */
+const MODEL_LISTING_CACHE_TTL_MS = 60_000;
+const modelListingCache = new Map<
+	string,
+	{ expiresAt: number; listing: ModelListing }
+>();
+
+function modelListingCacheKey(url: string, headers: Headers): string {
+	const entries = [...headers.entries()].sort(([a], [b]) => a.localeCompare(b));
+	return `${url}\u0000${JSON.stringify(entries)}`;
+}
+
+/** Exposed for tests: drop cached model listings between cases. */
+export function clearModelListingCache(): void {
+	modelListingCache.clear();
+}
+
+async function readModelListing(
+	fetcher: typeof fetch,
+	url: string,
+	headers: Headers,
+	signal: AbortSignal,
+): Promise<ModelListing> {
+	const cacheKey = modelListingCacheKey(url, headers);
+	const cached = modelListingCache.get(cacheKey);
+	if (cached && cached.expiresAt > Date.now()) return cached.listing;
+	const catalog = await fetcher(url, { headers, signal });
+	if (!catalog.ok)
+		throw Object.assign(
+			new Error("Cannot verify native model context capacity"),
+			{
+				status: catalog.status,
+			},
+		);
+	const catalogText = await catalog.text();
+	signal.throwIfAborted();
+	if (catalogText.length > 8 * 1024 * 1024)
+		throw new Error("Model catalog is too large");
+	const listing = JSON.parse(catalogText) as ModelListing;
+	modelListingCache.set(cacheKey, {
+		expiresAt: Date.now() + MODEL_LISTING_CACHE_TTL_MS,
+		listing,
+	});
+	return listing;
+}
+
 export async function countLocalInferenceRequest(
 	fetcher: typeof fetch,
 	body: Record<string, unknown>,
@@ -229,27 +284,15 @@ export async function countLocalInferenceRequest(
 		raw.contextWindow;
 	let serverInputLimit: number | undefined;
 	if (tokenCount.contextSource === "models" && liveContext === undefined) {
-		const catalog = await fetcher(
+		const listing = await readModelListing(
+			fetcher,
 			localInferenceUrl(
 				options.baseUrl,
 				descriptor.discovery?.modelsPath ?? "/v1/models",
 			),
-			{ headers, signal },
+			headers,
+			signal,
 		);
-		if (!catalog.ok)
-			throw Object.assign(
-				new Error("Cannot verify native model context capacity"),
-				{
-					status: catalog.status,
-				},
-			);
-		const catalogText = await catalog.text();
-		signal.throwIfAborted();
-		if (catalogText.length > 8 * 1024 * 1024)
-			throw new Error("Model catalog is too large");
-		const listing = JSON.parse(catalogText) as {
-			data?: Record<string, unknown>[];
-		};
 		const model = listing.data?.find((m) => m.id === body.model);
 		if (descriptor.apiStyle === "anthropic-messages") {
 			// Anthropic's own model list reports the model size as

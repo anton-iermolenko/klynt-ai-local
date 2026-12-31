@@ -459,8 +459,8 @@ function buildGatewayConfig(config: ProviderConfig) {
 		options: {
 			localInference: config.localInference,
 			// The provider-level prompt-cache policy must survive this
-			// bridge: compaction summaries force it off, and forced-on
-			// providers need it here too.
+			// bridge: compaction's off policy and a forced-on provider's
+			// policy both have to reach the gateway routing layer.
 			...(config.promptCache !== undefined
 				? { promptCache: config.promptCache }
 				: {}),

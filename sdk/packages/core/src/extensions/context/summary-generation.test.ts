@@ -31,16 +31,16 @@ describe("generateSummary", () => {
 		});
 	});
 
-	it("never spends prompt-cache writes on compaction summaries", async () => {
+	it("overrides the forced prompt-cache toggle with the off policy", async () => {
 		await generateSummary({
 			providerConfig: { ...config, promptCache: true },
 			request: "summarize this conversation",
 			systemPrompt: "system prompt",
 		});
 
-		// The provider-level force toggle must not leak into compaction:
-		// summary calls are one-shot unique inputs that never read their
-		// cache writes back.
+		// The "Force prompt caching" toggle never applies to compaction:
+		// summary calls carry the off policy so no cache markers or cache
+		// writes are spent on one-shot unique inputs.
 		expect(createHandlerMock).toHaveBeenCalledWith(
 			expect.objectContaining({ promptCache: false }),
 		);
@@ -50,20 +50,21 @@ describe("generateSummary", () => {
 		);
 	});
 
-	it("keeps the provider config otherwise intact", async () => {
+	it("sends the off policy even when the provider config omits it", async () => {
 		await generateSummary({
-			providerConfig: { ...config, modelId: "claude-opus-5" },
+			providerConfig: { ...config },
 			request: "summarize",
 			systemPrompt: "system prompt",
 		});
 
-		expect(createHandlerMock).toHaveBeenCalledWith(
-			expect.objectContaining({
-				providerId: "anthropic-compatible",
-				modelId: "claude-opus-5",
-				apiKey: "fresh-token",
-				promptCache: false,
-			}),
-		);
+		const handlerConfig = createHandlerMock.mock.calls[0]?.[0] as
+			| Record<string, unknown>
+			| undefined;
+		expect(handlerConfig).toMatchObject({
+			providerId: "anthropic-compatible",
+			modelId: "claude-sonnet-5-6",
+			apiKey: "fresh-token",
+			promptCache: false,
+		});
 	});
 });
