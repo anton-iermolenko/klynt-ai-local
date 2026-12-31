@@ -582,6 +582,16 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 		}
 	}
 
+	if ("promptCache" in patch) {
+		const promptCache = patch.promptCache
+		if (typeof promptCache === "boolean") {
+			next.promptCache = promptCache
+		} else {
+			// Cleared: fall back to the default (enabled).
+			delete next.promptCache
+		}
+	}
+
 	if ("timeoutMs" in patch) {
 		const timeoutMs = patch.timeoutMs
 		if (timeoutMs === null || timeoutMs === undefined) {

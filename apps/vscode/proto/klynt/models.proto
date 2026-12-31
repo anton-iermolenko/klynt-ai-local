@@ -234,6 +234,9 @@ message ProviderConfigResponse {
   optional int64 timeout_ms = 21;
   // Effective default request timeout in milliseconds for this provider.
   optional int64 default_timeout_ms = 22;
+  // Prompt-cache policy for Anthropic `cache_control` endpoints. Absent
+  // means enabled (the default); false means cache markers are suppressed.
+  optional bool prompt_cache = 23;
 }
 
 message CommittedModelSelection {
@@ -270,6 +273,9 @@ message WriteProviderConfigPatch {
   optional string local_inference_profile = 17;
   // Per-provider request timeout in ms; 0 clears the setting.
   optional int64 timeout_ms = 18;
+  // Prompt-cache policy for Anthropic `cache_control` endpoints. Absent
+  // leaves the stored value unchanged; false disables cache markers.
+  optional bool prompt_cache = 19;
 }
 
 message WriteProviderConfigRequest {

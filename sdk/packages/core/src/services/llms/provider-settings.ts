@@ -145,6 +145,12 @@ export const ProviderSettingsSchema = z.object({
 	routingProviderId: ProviderIdSchema.optional(),
 	maxTokens: z.number().int().positive().optional(),
 	contextWindow: z.number().int().positive().optional(),
+	/**
+	 * Prompt-cache policy for Anthropic `cache_control` endpoints. Absent or
+	 * true keeps caching enabled (default); false suppresses markers for
+	 * endpoints that reject them or gain nothing from cache writes.
+	 */
+	promptCache: z.boolean().optional(),
 	baseUrl: z.string().url().optional(),
 	headers: z.record(z.string(), z.string()).optional(),
 	timeout: z.number().int().positive().optional(),
@@ -243,6 +249,7 @@ export function toProviderConfig(
 		baseUrl: resolvedBaseUrl,
 		headers: settings.headers,
 		timeoutMs: settings.timeout,
+		promptCache: settings.promptCache,
 		maxOutputTokens: local?.maxOutputTokens ?? settings.maxTokens,
 		maxInputTokens: local
 			? resolveLocalInferenceInputTokens({

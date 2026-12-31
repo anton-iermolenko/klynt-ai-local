@@ -250,6 +250,13 @@ export interface ProviderOptions {
 	openRouterProviderSorting?: string;
 	/** Runtime model catalog refresh configuration */
 	modelCatalog?: ModelCatalogConfig;
+	/**
+	 * Prompt-cache policy for endpoints that understand Anthropic
+	 * `cache_control` markers. Absent or `true` keeps caching enabled
+	 * (the default); `false` suppresses `cache_control` markers for
+	 * endpoints that reject them or gain nothing from cache writes.
+	 */
+	promptCache?: boolean;
 }
 
 /**

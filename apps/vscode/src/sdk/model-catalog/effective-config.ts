@@ -26,6 +26,7 @@ type ProviderSettingsLike = {
 	readonly aws?: AwsProviderConfig
 	readonly gcp?: GcpProviderConfig
 	readonly contextWindow?: number
+	readonly promptCache?: boolean
 	readonly auth?: AuthConfig
 	readonly extras?: ExtrasConfig
 }
@@ -156,6 +157,7 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 			aws: readAws(settings),
 			gcp: readGcp(settings),
 			contextWindow: readPositiveInteger(settings.contextWindow),
+			promptCache: readBoolean(settings, "promptCache"),
 			auth: readAuth(settings),
 			extras: isPlainRecord(settings.extras) ? settings.extras : undefined,
 		} satisfies ProviderSettingsLike
@@ -219,6 +221,7 @@ export function buildEffectiveProviderConfig(providerId: ProviderId): EffectiveP
 	assignIfDefined(merged, "aws", providerSettings.aws)
 	assignIfDefined(merged, "gcp", providerSettings.gcp)
 	assignIfDefined(merged, "contextWindow", providerSettings.contextWindow ?? stateConfig.contextWindow)
+	assignIfDefined(merged, "promptCache", providerSettings.promptCache)
 	assignIfDefined(merged, "auth", providerSettings.auth)
 	assignIfDefined(merged, "extras", mergeExtras(providerSettings.extras, stateConfig.extras))
 	return { providerId, ...merged }

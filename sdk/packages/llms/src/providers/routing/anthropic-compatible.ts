@@ -274,6 +274,12 @@ export function resolvePromptCacheRoute(
 	request: GatewayStreamRequest,
 	context: GatewayProviderContext,
 ): GatewayModelRoute | undefined {
+	// Provider-level opt-out: endpoints that reject `cache_control` or gain
+	// nothing from cache writes suppress markers entirely. Absent or true
+	// keeps the routing defaults.
+	if (context.config.options?.promptCache === false) {
+		return undefined;
+	}
 	const promptCache = context.provider.metadata?.routing?.promptCache;
 	if (promptCache) {
 		if (promptCache.format !== "anthropic-cache-control") {

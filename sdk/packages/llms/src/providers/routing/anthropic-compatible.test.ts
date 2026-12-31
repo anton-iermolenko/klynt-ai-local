@@ -127,6 +127,36 @@ describe("anthropic-compatible routing helpers", () => {
 		);
 	});
 
+	it("honors the provider-level promptCache opt-out", () => {
+		const request = {
+			providerId: "test-provider",
+			modelId: "claude-sonnet-5-6",
+			messages: [],
+		} as const;
+		const context = makeContext(
+			"claude-sonnet",
+			metadataWithRouting({
+				promptCacheRoutes: [{ matcher: "anthropic-compatible" }],
+			}),
+		);
+		// Routing declared and the model matches: markers stay on by default.
+		expect(resolvePromptCacheRoute(request, context)).toBeDefined();
+		// An explicit true keeps the default.
+		expect(
+			resolvePromptCacheRoute(request, {
+				...context,
+				config: { ...context.config, options: { promptCache: true } },
+			}),
+		).toBeDefined();
+		// An explicit false suppresses markers even when routing matches.
+		expect(
+			resolvePromptCacheRoute(request, {
+				...context,
+				config: { ...context.config, options: { promptCache: false } },
+			}),
+		).toBeUndefined();
+	});
+
 	it("keeps Qwen outside Anthropic compatibility and routes cache by provider metadata", () => {
 		expect(isAnthropicCompatibleModelId("qwen/qwen3.6-plus")).toBe(false);
 		expect(isQwenModel({ modelId: "qwen/qwen3.6-plus" })).toBe(true);
