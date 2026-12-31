@@ -2,8 +2,15 @@ import {
 	type AgentModelRequest,
 	applyCompactionSummaryProjection,
 } from "@cline/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGateway } from "./gateway";
+import { clearModelListingCache } from "./local-inference";
+
+// The model-listing cache in local-inference.ts is module state; drop it
+// between cases so per-test fetch-order assertions see fresh catalog calls.
+beforeEach(() => {
+	clearModelListingCache();
+});
 
 const baseUrl = "http://qengine-fixture/mount/v1";
 const settings = {

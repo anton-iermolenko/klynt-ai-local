@@ -1,11 +1,18 @@
 import { applyCompactionSummaryProjection } from "@cline/shared";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	clearModelListingCache,
 	countLocalInferenceRequest,
 	createLocalInferenceFetch,
 	nativeCountingEnabled,
 	normalizeLocalInferenceRequest,
 } from "./local-inference";
+
+// The model-listing cache in local-inference.ts is module state; drop it
+// between cases so URL-order assertions see fresh catalog fetches.
+beforeEach(() => {
+	clearModelListingCache();
+});
 
 const settings = { contextWindow: 40000, maxOutputTokens: 8000 };
 const body = {
