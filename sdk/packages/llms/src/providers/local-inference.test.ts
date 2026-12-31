@@ -148,6 +148,61 @@ describe("native local inference", () => {
 			source: "tokenized",
 		});
 	});
+
+	it("counts Anthropic prompts with only the fields count_tokens accepts and reads capacity from max_input_tokens", async () => {
+		const anthropicOptions = {
+			engine: "anthropic-compatible" as const,
+			baseUrl: "http://server/mount/v1",
+			settings: { ...settings, contextWindow: 200 },
+		};
+		let countBody: Record<string, unknown> | undefined;
+		const fetcher = vi.fn(async (url, init) => {
+			if (String(url).endsWith("/v1/models")) {
+				// Anthropic's own model list reports the model size only
+				// as max_input_tokens.
+				return response({
+					data: [{ id: "claude-sonnet-5-6", max_input_tokens: 200 }],
+				});
+			}
+			countBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+			return response({ input_tokens: 12 });
+		}) as unknown as typeof fetch;
+		const count = await countLocalInferenceRequest(
+			fetcher,
+			{
+				model: "claude-sonnet-5-6",
+				messages: [{ role: "user", content: "hi" }],
+				system: "sys",
+				tools: [{ name: "fixture", input_schema: { type: "object" } }],
+				max_tokens: 20,
+				temperature: 0.5,
+				stream: true,
+				metadata: { user: "fixture" },
+			},
+			new Headers(),
+			signal(),
+			anthropicOptions,
+		);
+		// Strict gateways reject inference-only fields on count_tokens
+		// ("max_tokens: Extra inputs are not permitted"), so the counter
+		// sends only the input-side subset.
+		expect(countBody).toEqual({
+			model: "claude-sonnet-5-6",
+			messages: [{ role: "user", content: "hi" }],
+			system: "sys",
+			tools: [{ name: "fixture", input_schema: { type: "object" } }],
+		});
+		expect(count).toMatchObject({
+			inputTokens: 12,
+			// max_input_tokens is the capacity fallback; the configured
+			// contextWindow still caps it. The output allowance comes from
+			// the original body, not the filtered count body.
+			contextWindow: 200,
+			maxInputTokens: 179,
+			maxOutputTokens: 20,
+			source: "tokenized",
+		});
+	});
 	it("count-only mode never submits inference and an identical request reuses the measured count", async () => {
 		const sent: { url: string; body: Record<string, unknown> }[] = [];
 		const delegate = vi.fn(

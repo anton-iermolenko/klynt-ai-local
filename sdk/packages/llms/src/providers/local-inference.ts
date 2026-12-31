@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
 	DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
+	type EngineTokenCountDescriptor,
 	engineInferenceSuffix,
 	getEngineDescriptor,
 	hasLocalInferenceTokenCounter,
@@ -105,6 +106,42 @@ function integer(value: unknown, name: string, minimum = 1): number {
 	return value as number;
 }
 
+/**
+ * Count endpoints accept only the input-side subset of the inference body;
+ * strict gateways reject the rest with HTTP 400 ("Extra inputs are not
+ * permitted"). Engines declare their accepted subset via the descriptor
+ * (`countBodyFields`); the vLLM tokenize adapter keeps its historical list.
+ * Everything else sends the body untouched.
+ */
+const VLLM_TOKENIZE_COUNT_FIELDS = [
+	"model",
+	"messages",
+	"tools",
+	"add_generation_prompt",
+	"continue_final_message",
+	"add_special_tokens",
+	"chat_template",
+	"chat_template_kwargs",
+	"media_io_kwargs",
+	"mm_processor_kwargs",
+] as const;
+
+function pickCountFields(
+	body: Record<string, unknown>,
+	tokenCount: EngineTokenCountDescriptor,
+): Record<string, unknown> {
+	const fields: readonly string[] | undefined =
+		tokenCount.countBodyFields ??
+		(tokenCount.adapter === "vllm-tokenize"
+			? VLLM_TOKENIZE_COUNT_FIELDS
+			: undefined);
+	return fields
+		? Object.fromEntries(
+				Object.entries(body).filter(([key]) => fields.includes(key)),
+			)
+		: body;
+}
+
 export async function countLocalInferenceRequest(
 	fetcher: typeof fetch,
 	body: Record<string, unknown>,
@@ -127,25 +164,7 @@ export async function countLocalInferenceRequest(
 		);
 	const settings = resolveLocalInferenceSettings(options.settings);
 	resolveLocalModelLimits(settings);
-	const countBody =
-		tokenCount.adapter === "vllm-tokenize"
-			? Object.fromEntries(
-					Object.entries(body).filter(([key]) =>
-						[
-							"model",
-							"messages",
-							"tools",
-							"add_generation_prompt",
-							"continue_final_message",
-							"add_special_tokens",
-							"chat_template",
-							"chat_template_kwargs",
-							"media_io_kwargs",
-							"mm_processor_kwargs",
-						].includes(key),
-					),
-				)
-			: body;
+	const countBody = pickCountFields(body, tokenCount);
 	if (tokenCount.adapter === "vllm-tokenize")
 		countBody.messages = (body.messages as Record<string, unknown>[]).map(
 			(message) => {
@@ -233,7 +252,10 @@ export async function countLocalInferenceRequest(
 		};
 		const model = listing.data?.find((m) => m.id === body.model);
 		if (descriptor.apiStyle === "anthropic-messages") {
-			liveContext = model?.max_model_len;
+			// Anthropic's own model list reports the model size as
+			// max_input_tokens; accept it as the context capacity fallback
+			// (the configured contextWindow still caps it below).
+			liveContext = model?.max_model_len ?? model?.max_input_tokens;
 			if (model?.max_prompt_tokens != null)
 				serverInputLimit = integer(model.max_prompt_tokens, "prompt capacity");
 		}

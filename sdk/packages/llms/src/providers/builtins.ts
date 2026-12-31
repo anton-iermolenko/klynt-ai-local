@@ -26,6 +26,7 @@ import {
 } from "./model-operations";
 import { resolveProviderModelCatalogKeys } from "./provider-keys";
 import { GENERATED_PROVIDER_SPECS } from "./providers.generated";
+import { ANTHROPIC_ROUTING_METADATA } from "./routing/anthropic-compatible";
 
 export const OLLAMA_DEFAULT_CONTEXT_WINDOW = 32768;
 
@@ -364,6 +365,13 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 		metadata: {
 			apiKeyOptional: true,
 			localInferenceEngine: "anthropic-compatible",
+			// Claude requests through self-hosted Anthropic-compatible
+			// endpoints get the same prompt-cache routing as the
+			// pre-configured anthropic-messages engines. The declared
+			// reasoning route uses the same isAnthropicCompatibleModel
+			// predicate as the unrouted fallback it replaces, so thinking
+			// behavior is unchanged; only cache_control was missing.
+			routing: ANTHROPIC_ROUTING_METADATA.routing,
 		},
 	},
 	{

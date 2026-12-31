@@ -60,6 +60,14 @@ export interface EngineTokenCountDescriptor {
 	responseField?: "input_tokens" | "count" | "total_tokens";
 	contextSource?: EngineTokenCountContextSource;
 	bufferTokens: 128 | 2048;
+	/**
+	 * When set, count requests send only these body fields. Strict
+	 * Anthropic-spec gateways reject inference-only fields on
+	 * count_tokens with HTTP 400 ("Extra inputs are not permitted");
+	 * engines whose own servers accept the full inference body leave this
+	 * unset.
+	 */
+	countBodyFields?: readonly string[];
 }
 
 export interface EngineThinkingDescriptor {
@@ -150,6 +158,23 @@ const NO_COUNT_ESTIMATE = {
 	contextSource: "settings",
 	bufferTokens: 2048,
 } as const satisfies EngineTokenCountDescriptor;
+
+// Anthropic Messages count_tokens reads the prompt and tool definitions,
+// never the output allowance or sampling controls. output_config,
+// context_management, mcp_servers and cache_control are newer gateway fields
+// that participate in the prompt and must survive the filter.
+const ANTHROPIC_COUNT_BODY_FIELDS = [
+	"model",
+	"messages",
+	"system",
+	"tools",
+	"tool_choice",
+	"thinking",
+	"output_config",
+	"context_management",
+	"mcp_servers",
+	"cache_control",
+] as const;
 
 /** One descriptor per frozen local-first provider (D2). Pure and serializable. */
 export const ENGINE_DESCRIPTORS = [
@@ -277,8 +302,13 @@ export const ENGINE_DESCRIPTORS = [
 		// The Messages API spec defines POST /v1/messages/count_tokens, and
 		// Anthropic-style servers (Anthropic itself, ninfer, gateways) expose
 		// it, so native counting is the declared default — matching the
-		// pre-configured anthropic-messages engines.
-		tokenCount: MESSAGES_COUNT,
+		// pre-configured anthropic-messages engines. User-selected
+		// Anthropic-compatible endpoints are the strictest about extra body
+		// fields, so this engine declares the count body subset.
+		tokenCount: {
+			...MESSAGES_COUNT,
+			countBodyFields: ANTHROPIC_COUNT_BODY_FIELDS,
+		},
 		thinking: {
 			offMode: "anthropic-thinking-object",
 			transport: "typed-messages",
