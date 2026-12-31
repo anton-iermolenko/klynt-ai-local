@@ -19,7 +19,7 @@ Qwen, to larger models via platforms like OpenRouter.
 - **Local AI first.** Use the local model server you already run — oMLX, llama.cpp, QEngine, ninfer, vLLM, HyperQwen or any OpenAI- or Anthropic-compatible endpoint — from single-GPU RTX 3090 models like Qwen3.8 27B and Qwen4 35B MoE to multi-GPU setups like Muse Ember 1.1 and DeepSeek v4.1 1214.
 - **No hidden outbound traffic.** No accounts or sign-in, no telemetry, analytics, crash or usage reporting, and no subscription or license checks. The model endpoint you run is the only service Klynt requires, so the whole chain — editor, agent, storage and model — stays on hardware you control and can be audited end to end.
 
-The CLI config view and VS Code **Customize → Tools** share the same `disabledTools` setting.
+The CLI config view and VS Code share the same JSON settings storage. Ask Klynt for help, or use the VS Code extension for convenient editing.
 
 ## Long execution, done right
 
@@ -57,15 +57,16 @@ brew install anton-iermolenko/repack/klynt
 
 ### VS Code Extension
 
-Install the Klynt VS Code extension from the GitHub release VSIX
-(`klynt-ai-local-<version>.vsix`):
+Install the Klynt VS Code extension from the [Visual Studio
+Marketplace](https://marketplace.visualstudio.com/items?itemName=aiermolenko.klynt),
+or search for **Klynt** in the VS Code Extensions view. Open the Klynt icon in
+the Activity Bar and connect your model endpoint.
 
-1. Open the [Klynt releases page](https://github.com/anton-iermolenko/klynt-ai-local/releases) and download `klynt-ai-local-<version>.vsix` from the latest release.
-2. In VS Code, open the Extensions view, choose the `...` menu, and select **Install from VSIX…** (or run `code --install-extension klynt-ai-local-<version>.vsix`).
-3. Open the Klynt icon in the Activity Bar and connect your model endpoint.
-
-The extension is published through GitHub releases rather than the VS Code
-Marketplace.
+Every [GitHub release](https://github.com/anton-iermolenko/klynt-ai-local/releases)
+also attaches the same VSIX (`klynt-ai-local-<version>.vsix`) for offline
+installs: download it, open the Extensions view, choose the `...` menu and
+select **Install from VSIX…** (or run
+`code --install-extension klynt-ai-local-<version>.vsix`).
 
 ### Optional SearXNG web search
 
