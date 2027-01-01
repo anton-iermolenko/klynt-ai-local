@@ -175,7 +175,7 @@ export function OnboardingProviderConfigScreen(props: {
 					placeholder:
 						requirement.placeholder ??
 						(key === "baseUrl" && requirement.defaultValue
-							? requirement.defaultValue
+							? `Default: ${requirement.defaultValue}`
 							: (DEFAULT_FIELD_PLACEHOLDERS[key] ?? "")),
 					value: props.values[key] ?? "",
 				},

@@ -176,12 +176,33 @@ const EDITABLE_BASE_URL_PROVIDER_IDS = new Set([
 	"openai-compatible",
 ]);
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether the catalog's own metadata declares a `baseUrl` config field for
+ * the provider. Every built-in local inference engine declares one; the
+ * hardcoded id list below is only a legacy fallback for system providers
+ * without metadata.
+ */
+function collectionDeclaresBaseUrlField(
+	collection: LlmsModels.ModelCollection | undefined,
+): boolean {
+	const fields = collection?.provider.metadata?.configFields;
+	if (!Array.isArray(fields)) return false;
+	return fields.some(
+		(field) => isPlainRecord(field) && field.path === "baseUrl",
+	);
+}
+
 function shouldExposeBaseUrlField(
 	providerId: string,
 	collection: LlmsModels.ModelCollection | undefined,
 ): boolean {
 	if (!collection?.provider.baseUrl) return false;
 	if (collection.provider.source !== "system") return true;
+	if (collectionDeclaresBaseUrlField(collection)) return true;
 	return EDITABLE_BASE_URL_PROVIDER_IDS.has(providerId);
 }
 

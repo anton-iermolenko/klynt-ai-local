@@ -24,6 +24,7 @@ import {
 import { getProviderSection } from "../../utils/provider-sections";
 import {
 	buildHeadersPatch,
+	firstFieldNeedingInput,
 	formatCustomHeaders,
 	formatTimeoutSeconds,
 	parseCustomHeaders,
@@ -232,14 +233,15 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			setByoFields(config.fields);
 			setByoDescription(config.description);
 
-			// Build initial values from existing settings
+			// Build initial values from existing settings. Catalog defaults
+			// are deliberately NOT seeded into the inputs — they render as
+			// placeholders instead, so a pre-filled field never silently
+			// absorbs keystrokes meant for another field (an API key typed
+			// into a prefilled Base URL used to corrupt the saved endpoint).
 			const existing = providerSettingsManager.getProviderSettings(provider.id);
 			const initialValues: ProviderConfigValues = {};
 			if (config.fields.baseUrl) {
-				initialValues.baseUrl =
-					existing?.baseUrl?.trim() ??
-					config.fields.baseUrl?.defaultValue ??
-					"";
+				initialValues.baseUrl = existing?.baseUrl?.trim() ?? "";
 			}
 			if (config.fields.apiKey) {
 				initialValues.apiKey = existing?.apiKey?.trim() ?? "";
@@ -250,11 +252,16 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			setByoTimeout(formatTimeoutSeconds(existing?.timeout));
 			setProviderSaveError("");
 
-			// Focus the first visible field
-			const firstField = FIELD_ORDER.find(
+			// Focus the first field that still needs input; fall back to the
+			// first visible field when everything is pre-filled.
+			const visibleCatalogFields = FIELD_ORDER.filter(
 				(k) => config.fields[k] !== undefined,
 			);
-			setByoFocusedField(firstField ?? "apiKey");
+			setByoFocusedField(
+				firstFieldNeedingInput(visibleCatalogFields, initialValues) ??
+					visibleCatalogFields[0] ??
+					"apiKey",
+			);
 			setStep("byo_apikey");
 		},
 		[providers, providerSettingsManager],

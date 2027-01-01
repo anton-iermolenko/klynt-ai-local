@@ -83,6 +83,22 @@ export function parseTimeoutSeconds(raw: string): {
 	return { timeoutMs };
 }
 
+/**
+ * The first field in render order that still needs input (empty or
+ * whitespace-only). `undefined` means every visible field is pre-filled and
+ * the caller should fall back to the first one.
+ *
+ * Focus must never land on a pre-filled field by accident: typing an API
+ * key into a prefilled Base URL appends to it and silently corrupts the
+ * saved endpoint.
+ */
+export function firstFieldNeedingInput<K extends string>(
+	visibleFields: readonly K[],
+	values: Partial<Record<K, string>>,
+): K | undefined {
+	return visibleFields.find((field) => !(values[field] ?? "").trim());
+}
+
 /** Format the stored millisecond timeout for the input (seconds). */
 export function formatTimeoutSeconds(timeoutMs: number | undefined): string {
 	if (timeoutMs === undefined) return "";

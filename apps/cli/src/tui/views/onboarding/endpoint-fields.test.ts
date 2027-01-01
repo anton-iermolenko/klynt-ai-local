@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildHeadersPatch,
+	firstFieldNeedingInput,
 	formatCustomHeaders,
 	formatTimeoutSeconds,
 	parseCustomHeaders,
@@ -104,5 +105,33 @@ describe("timeout input", () => {
 		expect(parseTimeoutSeconds(formatTimeoutSeconds(90_000))).toEqual({
 			timeoutMs: 90_000,
 		});
+	});
+});
+describe("firstFieldNeedingInput", () => {
+	it("skips pre-filled fields so keystrokes never append to them", () => {
+		expect(
+			firstFieldNeedingInput(["baseUrl", "apiKey"], {
+				baseUrl: "http://localhost:8000/v1",
+			}),
+		).toBe("apiKey");
+	});
+
+	it("prefers the first field when none are filled", () => {
+		expect(firstFieldNeedingInput(["baseUrl", "apiKey"], {})).toBe("baseUrl");
+	});
+
+	it("treats whitespace-only values as needing input", () => {
+		expect(
+			firstFieldNeedingInput(["baseUrl", "apiKey"], { baseUrl: "  " }),
+		).toBe("baseUrl");
+	});
+
+	it("returns undefined when every field is pre-filled", () => {
+		expect(
+			firstFieldNeedingInput(["baseUrl", "apiKey"], {
+				baseUrl: "http://x/v1",
+				apiKey: "sk-1",
+			}),
+		).toBeUndefined();
 	});
 });
