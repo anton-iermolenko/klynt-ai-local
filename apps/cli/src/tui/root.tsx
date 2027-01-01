@@ -17,6 +17,7 @@ import {
 } from "@opentui-ui/dialog/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readLocalModelProfiles } from "../utils/local-model-profiles";
+import { readLocalModelSettingsSnapshot } from "../utils/local-model-settings";
 import {
 	isSameRepoStatus,
 	type RepoStatus,
@@ -46,6 +47,7 @@ import {
 	HubUpdateRequiredContent,
 } from "./components/dialogs/hub-update-required";
 import { shouldWatchManagedHubBuild } from "./components/dialogs/hub-update-required-helpers";
+import { LocalModelSettingsContent } from "./components/dialogs/local-model-settings-dialog";
 import {
 	SKILLS_MARKETPLACE_ACTION,
 	SKILLS_MARKETPLACE_URL,
@@ -227,6 +229,39 @@ function App(props: TuiProps) {
 		)?.[props.config.modelId];
 		await props.onModelChange();
 	}, [props]);
+
+	// Onboarding confirmation: for native local providers, open the same
+	// tabbed model-settings dialog the config panel offers so the user can
+	// review context/output/compaction budgets before setup completes.
+	const openOnboardingModelSettings = useCallback(
+		async (info: { providerId: string; modelId: string }) => {
+			// Point the live config at the provider/model being confirmed so the
+			// dialog title and post-save sync target the right slot; the
+			// onboarding onComplete applies these fields again afterwards.
+			props.config.providerId = info.providerId;
+			props.config.modelId = info.modelId;
+			const providerSettingsManager = new ProviderSettingsManager();
+			const snapshot = readLocalModelSettingsSnapshot(
+				providerSettingsManager,
+				info.providerId,
+				info.modelId,
+			);
+			if (!snapshot) return;
+			await dialog.choice<boolean>({
+				style: { maxHeight: termHeight - 2 },
+				closeOnEscape: true,
+				content: (ctx: ChoiceContext<boolean>) => (
+					<LocalModelSettingsContent
+						{...ctx}
+						config={props.config}
+						snapshot={snapshot}
+						providerSettingsManager={providerSettingsManager}
+					/>
+				),
+			});
+		},
+		[dialog, props, termHeight],
+	);
 
 	const openModelSelector = useModelSelector({
 		dialog,
@@ -1011,6 +1046,7 @@ function App(props: TuiProps) {
 	if (appView === "onboarding") {
 		content = (
 			<OnboardingView
+				onConfirmModelSettings={openOnboardingModelSettings}
 				onComplete={(result: OnboardingResult) => {
 					props.config.providerId = result.providerId;
 					props.config.modelId = result.modelId;

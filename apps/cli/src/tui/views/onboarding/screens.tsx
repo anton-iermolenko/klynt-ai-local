@@ -16,7 +16,12 @@ import {
 } from "../../components/tracked-robot";
 import { useTheme } from "../../hooks/use-theme";
 import { getInputRuleColor, getUserMessageBackground } from "../../palette";
-import { FIELD_ORDER } from "./fields";
+import {
+	type EndpointExtraField,
+	type EndpointFieldId,
+	EXTRA_FIELD_ORDER,
+	FIELD_ORDER,
+} from "./fields";
 import { type MenuOption, THINKING_LEVELS } from "./model";
 
 type MouseTrackerState = ReturnType<typeof useMouseTracker>;
@@ -113,6 +118,22 @@ const DEFAULT_FIELD_PLACEHOLDERS: Partial<
 	baseUrl: "",
 };
 
+/** Metadata for the endpoint-level fields rendered after the catalog ones. */
+const EXTRA_FIELD_META: Record<
+	EndpointExtraField,
+	{ label: string; note?: string; placeholder: string }
+> = {
+	headers: {
+		label: "Custom headers",
+		note: "Optional. Semicolon-separated Name: Value pairs.",
+		placeholder: "X-Api-Key: ...; X-Team: ...",
+	},
+	timeout: {
+		label: "Request timeout (seconds)",
+		placeholder: "Server default",
+	},
+};
+
 export function OnboardingProviderConfigScreen(props: {
 	activeProviderName: string;
 	saveError?: string;
@@ -122,10 +143,10 @@ export function OnboardingProviderConfigScreen(props: {
 	fields: Partial<
 		Record<ProviderConfigFieldKey, ProviderConfigFieldRequirement>
 	>;
-	focusedField: ProviderConfigFieldKey;
+	focusedField: EndpointFieldId;
 	mouse: MouseTrackerState;
-	values: Partial<Record<ProviderConfigFieldKey, string>>;
-	onFieldInput: (field: ProviderConfigFieldKey, value: string) => void;
+	values: Partial<Record<EndpointFieldId, string>>;
+	onFieldInput: (field: EndpointFieldId, value: string) => void;
 	onSubmit: () => void;
 }) {
 	const defaultFg = useDefaultFg();
@@ -138,8 +159,36 @@ export function OnboardingProviderConfigScreen(props: {
 		(key) => props.fields[key] !== undefined,
 	);
 	const helperCopy = visibleFields.includes("baseUrl")
-		? "Enter the base URL and API key for your provider. Keys stay on this machine."
-		: "Enter the credentials for your provider. Keys stay on this machine.";
+		? "Enter the base URL and API key for your provider. Headers and timeout are optional. Keys stay on this machine."
+		: "Enter the credentials for your provider. Headers and timeout are optional. Keys stay on this machine.";
+
+	// Catalog credential fields first, then the endpoint-level extras.
+	const rows = [
+		...visibleFields.flatMap((key) => {
+			const requirement = props.fields[key];
+			if (!requirement) return [];
+			return [
+				{
+					id: key as EndpointFieldId,
+					label: requirement.label ?? DEFAULT_FIELD_LABELS[key] ?? key,
+					note: requirement.note,
+					placeholder:
+						requirement.placeholder ??
+						(key === "baseUrl" && requirement.defaultValue
+							? requirement.defaultValue
+							: (DEFAULT_FIELD_PLACEHOLDERS[key] ?? "")),
+					value: props.values[key] ?? "",
+				},
+			];
+		}),
+		...EXTRA_FIELD_ORDER.map((key) => ({
+			id: key as EndpointFieldId,
+			label: EXTRA_FIELD_META[key].label,
+			note: EXTRA_FIELD_META[key].note,
+			placeholder: EXTRA_FIELD_META[key].placeholder,
+			value: props.values[key] ?? "",
+		})),
+	];
 
 	return (
 		<OnboardingFrame
@@ -158,26 +207,17 @@ export function OnboardingProviderConfigScreen(props: {
 
 				{props.description && <text fg="gray">{props.description}</text>}
 
-				{visibleFields.map((key) => {
-					const requirement = props.fields[key];
-					if (!requirement) return null;
-					const label = requirement.label ?? DEFAULT_FIELD_LABELS[key] ?? key;
-					const placeholder =
-						requirement.placeholder ??
-						(key === "baseUrl" && requirement.defaultValue
-							? requirement.defaultValue
-							: (DEFAULT_FIELD_PLACEHOLDERS[key] ?? ""));
-					const value = props.values[key] ?? "";
-					const isFocused = props.focusedField === key;
+				{rows.map((row) => {
+					const isFocused = props.focusedField === row.id;
 					return (
 						<box
-							key={key}
+							key={row.id}
 							flexDirection="column"
 							gap={0}
 							width={props.contentWidth}
 						>
-							<text fg="gray">{label}</text>
-							{requirement.note && <text fg="gray">{requirement.note}</text>}
+							<text fg="gray">{row.label}</text>
+							{row.note && <text fg="gray">{row.note}</text>}
 							<box
 								border
 								borderStyle="rounded"
@@ -185,10 +225,10 @@ export function OnboardingProviderConfigScreen(props: {
 								paddingX={1}
 							>
 								<input
-									value={value}
-									onInput={(v: string) => props.onFieldInput(key, v)}
+									value={row.value}
+									onInput={(v: string) => props.onFieldInput(row.id, v)}
 									onSubmit={props.onSubmit}
-									placeholder={placeholder}
+									placeholder={row.placeholder}
 									textColor={defaultFg}
 									focusedTextColor={defaultFg}
 									cursorColor={defaultFg}
@@ -202,7 +242,7 @@ export function OnboardingProviderConfigScreen(props: {
 
 				<text fg="gray">
 					<em>
-						{visibleFields.length > 1
+						{rows.length > 1
 							? "Tab to switch fields, Enter to save, Esc to go back, Ctrl+C to exit"
 							: "Enter to save, Esc to go back, Ctrl+C to exit"}
 					</em>
