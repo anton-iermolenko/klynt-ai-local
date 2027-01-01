@@ -73,6 +73,7 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"supportsVision",
 	"supportsTools",
 	"supportsReasoning",
+	"maxImageEdgePx",
 	"contextWindow",
 	"maxInputTokens",
 	"maxOutputTokens",
@@ -138,6 +139,12 @@ export const LocalInferenceSettingsSchema = z
 		supportsVision: z.boolean().optional(),
 		supportsTools: z.boolean().optional(),
 		supportsReasoning: z.boolean().optional(),
+		/**
+		 * Longest-edge pixel cap for images sent to the model. Images larger
+		 * than this are downscaled (PNG/JPEG/WebP) before the byte-size media
+		 * budgets apply. Absent keeps byte-size limits only.
+		 */
+		maxImageEdgePx: z.number().int().positive().optional(),
 		contextWindow: z.number().int().positive().optional(),
 		maxInputTokens: z.number().int().positive().optional(),
 		maxOutputTokens: z.number().int().positive().optional(),

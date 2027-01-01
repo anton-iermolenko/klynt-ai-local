@@ -50,6 +50,12 @@ export interface CoreModelConfig {
 	 * Sampling temperature per API call.
 	 */
 	temperature?: number;
+	/**
+	 * Longest-edge pixel cap for images sent to the model. Images larger than
+	 * this are downscaled before the byte-size media budgets apply. When
+	 * undefined, only the byte-size media limits are enforced.
+	 */
+	maxImageEdgePx?: number;
 }
 
 export interface CoreRuntimeFeatures {

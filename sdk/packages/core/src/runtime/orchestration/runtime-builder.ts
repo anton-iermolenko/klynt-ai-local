@@ -685,6 +685,7 @@ export class DefaultRuntimeBuilder implements RuntimeBuilder {
 			thinkingBudgetTokens: config.thinkingBudgetTokens,
 			maxTokensPerTurn: config.maxTokensPerTurn,
 			temperature: config.temperature,
+			maxImageEdgePx: config.maxImageEdgePx,
 			maxIterations: config.maxIterations,
 			hooks,
 			extensions: runtimeExtensions,

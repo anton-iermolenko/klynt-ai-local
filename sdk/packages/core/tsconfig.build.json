@@ -13,6 +13,7 @@
 		"src/index.ts",
 		"src/hub/index.ts",
 		"src/cloud/index.ts",
-		"src/hub/daemon/entry.ts"
+		"src/hub/daemon/entry.ts",
+		"src/types/webassembly.d.ts"
 	]
 }

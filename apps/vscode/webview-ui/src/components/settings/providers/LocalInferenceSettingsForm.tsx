@@ -1088,6 +1088,12 @@ export function LocalInferenceSettingsForm({
 							<h4 style={{ marginTop: 16 }}>Model capabilities</h4>
 							<div style={grid}>
 								{select("supportsVision", "Image inputs")}
+								{numeric(
+									"maxImageEdgePx",
+									"Max image edge (px)",
+									effective.maxImageEdgePx,
+									"Downscale PNG/JPEG/WebP images whose longest edge exceeds this before sending. Leave empty for byte-size limits only.",
+								)}
 								{select("supportsTools", "Tool calling")}
 								{select("supportsReasoning", "Reasoning support")}
 							</div>

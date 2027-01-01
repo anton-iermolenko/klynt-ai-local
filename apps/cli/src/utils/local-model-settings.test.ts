@@ -102,6 +102,25 @@ describe("applyLocalModelSettingsEdits", () => {
 			),
 		).toBeUndefined();
 	});
+
+	it("stores and fully removes the max image edge override", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		const withEdge = applyLocalModelSettingsEdits(snapshot.settings, [
+			{ key: "maxImageEdgePx", value: 2048 },
+		]);
+		expect(withEdge.maxImageEdgePx).toBe(2048);
+		expect(withEdge.userOverrides).toContain("maxImageEdgePx");
+
+		// Unlike contextWindow/maxOutputTokens there is no server default to
+		// restore, so clearing removes the stored value entirely.
+		const cleared = applyLocalModelSettingsEdits(withEdge, [
+			{ key: "maxImageEdgePx", value: undefined },
+		]);
+		expect(cleared.maxImageEdgePx).toBeUndefined();
+		expect(cleared.userOverrides).not.toContain("maxImageEdgePx");
+		expect(cleared.disabledOverrides).not.toContain("maxImageEdgePx");
+	});
 });
 
 describe("readLocalModelSettingsSnapshot", () => {
@@ -235,5 +254,19 @@ describe("syncConfigWithProviderSettings", () => {
 		expect(config.providerConfig?.localInference?.temperature).toBe(0.9);
 		expect(config.providerConfig?.modelId).toBe("A");
 		expect(config.apiKey).toBe("");
+	});
+
+	it("syncs the max image edge cap from persisted local inference settings", () => {
+		const { manager, config } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		saveLocalModelSettings({
+			manager,
+			providerId: "vllm",
+			snapshot,
+			edits: [{ key: "maxImageEdgePx", value: 2048 }],
+		});
+		syncConfigWithProviderSettings(config, manager, "vllm");
+		expect(config.maxImageEdgePx).toBe(2048);
+		expect(config.providerConfig?.localInference?.maxImageEdgePx).toBe(2048);
 	});
 });

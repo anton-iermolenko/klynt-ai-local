@@ -43,6 +43,12 @@ export const LOCAL_MODEL_SETTINGS_FIELDS = [
 		caption: "Tokens reserved for reasoning; must fit inside normal output.",
 	},
 	{
+		key: "maxImageEdgePx",
+		label: "Max image edge (px)",
+		caption:
+			"Downscale PNG/JPEG/WebP images whose longest edge exceeds this before sending. Leave empty for byte-size limits only.",
+	},
+	{
 		key: "compaction.bufferTokens",
 		label: "Counting margin (buffer tokens)",
 		caption: "Safety margin subtracted from the input cap.",
@@ -347,4 +353,5 @@ export function syncConfigWithProviderSettings(
 	config.thinking = resolved.thinking;
 	config.thinkingBudgetTokens = resolved.thinkingBudgetTokens;
 	config.reasoningEffort = resolved.reasoningEffort;
+	config.maxImageEdgePx = resolved.localInference?.maxImageEdgePx;
 }

@@ -946,6 +946,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 					temperature: nativeSettings?.temperature,
 					thinking: nativeSettings?.thinking,
 					thinkingBudgetTokens: nativeSettings?.thinkingBudgetTokens,
+					maxImageEdgePx: nativeSettings?.maxImageEdgePx,
 					reasoningEffort: undefined,
 					providerConfig: {
 						...providerConfig,
