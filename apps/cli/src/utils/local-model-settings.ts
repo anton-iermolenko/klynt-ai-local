@@ -6,7 +6,6 @@ import {
 	type LocalInferenceSettings,
 	localInferenceUserOverrides,
 	resolveExecutionModelProfile,
-	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
 } from "@cline/shared";
 import type { Config } from "./types";
@@ -756,19 +755,24 @@ export interface LocalModelSettingsDraftParse {
 /**
  * Convert dialog drafts into settings edits, validating each field against
  * its descriptor constraints (integer/bounds/decimals for numbers, the option
- * list for enums). Returns the first error encountered so the dialog can
- * block the save; edits collected so far are returned alongside it.
+ * list for enums). Drafts are diffed against STORED values: server-resolved
+ * defaults (e.g. serverDefaults context/max-output) surface as placeholders
+ * in the dialog and must never turn into phantom edits. Returns the first
+ * error encountered so the dialog can block the save; edits collected so far
+ * are returned alongside it.
  */
 export function parseLocalModelSettingsDrafts(
 	snapshot: LocalModelSettingsSnapshot,
 	drafts: LocalModelSettingsDrafts,
 ): LocalModelSettingsDraftParse {
 	const edits: LocalModelSettingsEdit[] = [];
-	const effective = resolveLocalInferenceSettings(snapshot.settings);
 	for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
 		const draft = drafts[field.key];
 		if (draft === undefined) continue;
-		const current = readLocalModelSettingsFieldValue(effective, field.key);
+		const current = readLocalModelSettingsFieldValue(
+			snapshot.settings,
+			field.key,
+		);
 		const trimmed = draft.trim();
 		if (field.type === "boolean") {
 			if (trimmed === "") {

@@ -11,6 +11,7 @@ import {
 	applyLocalModelSettingsEdits,
 	buildInitialLocalModelSettingsDrafts,
 	cycleLocalModelSettingsDraft,
+	formatLocalModelSettingsFieldValue,
 	LOCAL_MODEL_SETTINGS_FIELDS,
 	LOCAL_MODEL_SETTINGS_TABS,
 	type LocalModelSettingsDrafts,
@@ -18,6 +19,7 @@ import {
 	type LocalModelSettingsSnapshot,
 	type LocalModelSettingsTabId,
 	parseLocalModelSettingsDrafts,
+	readLocalModelSettingsFieldValue,
 	saveLocalModelSettings,
 	syncConfigWithProviderSettings,
 } from "../../../utils/local-model-settings";
@@ -42,7 +44,15 @@ function getVisibleWindow<T>(
 	return { items: items.slice(start, end), startIndex: start };
 }
 
-function placeholderFor(fieldKey: LocalModelSettingsFieldKey): string {
+function placeholderFor(
+	fieldKey: LocalModelSettingsFieldKey,
+	effectiveValue: number | boolean | string | undefined,
+): string {
+	// Unstored fields show the resolved default (e.g. a server-discovered
+	// context window) as a placeholder instead of a phantom set value.
+	if (effectiveValue !== undefined) {
+		return `Default: ${formatLocalModelSettingsFieldValue(effectiveValue)}`;
+	}
 	if (fieldKey === "contextWindow") return "Required";
 	if (fieldKey === "tokenCounterPlugin") return "Plugin id";
 	return "Server default";
@@ -66,11 +76,15 @@ export function LocalModelSettingsContent(
 	const palette = useDialogPalette();
 	const { height } = useTerminalDimensions();
 	const [saveError, setSaveError] = useState("");
+	// Drafts seed from STORED values only; server-resolved defaults surface as
+	// placeholders so they are never mistaken for (or saved as) user values.
 	const [drafts, setDrafts] = useState<LocalModelSettingsDrafts>(() =>
-		buildInitialLocalModelSettingsDrafts(
-			resolveLocalInferenceSettings(snapshot.settings),
-		),
+		buildInitialLocalModelSettingsDrafts(snapshot.settings),
 	);
+	// Two-mode rows: navigate mode leaves text inputs unfocused so ←/→ and
+	// Space reach the dialog; Space opens the editor for one field, and the
+	// input then consumes keys (arrows move the cursor) until Enter/Esc/Tab.
+	const [editing, setEditing] = useState(false);
 	const [activeTab, setActiveTab] =
 		useState<LocalModelSettingsTabId>("context");
 	const [focusedField, setFocusedField] = useState<LocalModelSettingsFieldKey>(
@@ -87,10 +101,22 @@ export function LocalModelSettingsContent(
 		tabFields.findIndex((field) => field.key === focusedField),
 	);
 	const focusedFieldDef = tabFields[focusedIdx];
-	// Arrow keys and Space only drive tab/section/value navigation on rows
-	// without a text input; on input rows they belong to the editor.
 	const canCycleValue =
 		focusedFieldDef?.type === "boolean" || focusedFieldDef?.type === "enum";
+	const canEditValue =
+		focusedFieldDef?.type === "number" || focusedFieldDef?.type === "text";
+
+	// Resolved defaults per field, used for placeholders only.
+	const effectiveDefaults = useMemo(() => {
+		const resolved = resolveLocalInferenceSettings(snapshot.settings);
+		const map: Partial<
+			Record<LocalModelSettingsFieldKey, number | boolean | string | undefined>
+		> = {};
+		for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
+			map[field.key] = readLocalModelSettingsFieldValue(resolved, field.key);
+		}
+		return map;
+	}, [snapshot]);
 
 	const preview = useMemo(() => {
 		const parsed = parseLocalModelSettingsDrafts(snapshot, drafts);
@@ -141,6 +167,7 @@ export function LocalModelSettingsContent(
 	};
 
 	const moveTab = (direction: -1 | 1) => {
+		setEditing(false);
 		const idx = LOCAL_MODEL_SETTINGS_TABS.findIndex(
 			(tab) => tab.id === activeTab,
 		);
@@ -158,6 +185,7 @@ export function LocalModelSettingsContent(
 	};
 
 	const moveField = (direction: -1 | 1) => {
+		setEditing(false);
 		if (tabFields.length === 0) return;
 		const nextIdx =
 			(focusedIdx + direction + tabFields.length) % tabFields.length;
@@ -177,32 +205,34 @@ export function LocalModelSettingsContent(
 
 	useDialogKeyboard((key) => {
 		if (key.name === "escape") {
-			dismiss();
+			// Esc leaves the text editor first, then closes the dialog.
+			if (editing) setEditing(false);
+			else dismiss();
 			return;
 		}
 		if (key.name === "return") {
-			submit();
+			// Enter commits the text editor first, then saves the dialog.
+			if (editing) setEditing(false);
+			else submit();
 			return;
 		}
-		if (key.name === "tab") {
-			moveField(key.shift ? -1 : 1);
-			return;
-		}
-		if (key.name === "up") {
-			moveField(-1);
-			return;
-		}
-		if (key.name === "down") {
-			moveField(1);
+		if (key.name === "tab" || key.name === "up" || key.name === "down") {
+			const direction =
+				key.name === "up" || (key.name === "tab" && key.shift) ? -1 : 1;
+			moveField(direction);
 			return;
 		}
 		if (key.name === "left" || key.name === "right") {
-			if (!canCycleValue) return;
+			// In navigate mode no input is focused, so section switching always
+			// works here; while editing, the input consumes the arrows instead.
+			if (editing) return;
 			moveTab(key.name === "left" ? -1 : 1);
 			return;
 		}
-		if (key.name === "space" && canCycleValue) {
-			cycleValue();
+		if (key.name === "space") {
+			if (editing) return;
+			if (canCycleValue) cycleValue();
+			else if (canEditValue) setEditing(true);
 		}
 	}, dialogId);
 
@@ -279,8 +309,11 @@ export function LocalModelSettingsContent(
 									onInput={(v: string) =>
 										setDrafts((prev) => ({ ...prev, [field.key]: v }))
 									}
-									placeholder={placeholderFor(field.key)}
-									focused={focused}
+									placeholder={placeholderFor(
+										field.key,
+										effectiveDefaults[field.key],
+									)}
+									focused={focused && editing}
 								/>
 							) : (
 								<text
@@ -290,7 +323,13 @@ export function LocalModelSettingsContent(
 								</text>
 							)}
 						</box>
-						{focused && <text fg="gray">{field.caption}</text>}
+						{focused && (
+							<text fg="gray">
+								{editing
+									? "Type a value · Enter or Esc to finish editing."
+									: field.caption}
+							</text>
+						)}
 					</box>
 				);
 			})}
@@ -299,8 +338,8 @@ export function LocalModelSettingsContent(
 
 			<text fg="gray">
 				<em>
-					Tab or ↑↓ field · ←/→ section · Space on/off or next option · Enter
-					save · Esc back. Clear a field to reset it.
+					Tab or ↑↓ field · ←/→ section · Space edit or cycle · Enter save · Esc
+					back
 				</em>
 			</text>
 		</box>

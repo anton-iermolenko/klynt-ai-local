@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProviderSettingsManager } from "@cline/core";
+import { resolveLocalInferenceSettings } from "@cline/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	applyLocalModelSettingsEdits,
@@ -450,5 +451,41 @@ describe("saveLocalModelSettings with non-numeric fields", () => {
 				"tokenCounterPlugin",
 			]),
 		);
+	});
+});
+describe("server defaults are placeholders, not phantom edits", () => {
+	it("leaves unstored fields empty when the server provides defaults", () => {
+		const root = mkdtempSync(join(tmpdir(), "cline-cli-model-defaults-"));
+		roots.push(root);
+		const manager = new ProviderSettingsManager({
+			filePath: join(root, "providers.json"),
+		});
+		manager.saveProviderSettings({
+			provider: "vllm",
+			model: "A",
+			baseUrl: "http://fixture/v1",
+			localInference: {
+				serverDefaults: { contextWindow: 220000, maxOutputTokens: 11000 },
+			},
+		});
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+
+		// Drafts seed empty for unstored fields; the resolved defaults surface
+		// as placeholders instead of phantom set values.
+		const drafts = buildInitialLocalModelSettingsDrafts(snapshot.settings);
+		expect(drafts.contextWindow).toBe("");
+		expect(drafts.maxOutputTokens).toBe("");
+
+		// Opening and saving untouched drafts must produce no edits, in
+		// particular no clears against server-resolved defaults.
+		const parsed = parseLocalModelSettingsDrafts(snapshot, drafts);
+		expect(parsed.error).toBeUndefined();
+		expect(parsed.edits).toEqual([]);
+
+		// The effective settings still carry the defaults for the budget
+		// preview and the runtime.
+		const resolved = resolveLocalInferenceSettings(snapshot.settings);
+		expect(resolved.contextWindow).toBe(220000);
+		expect(resolved.maxOutputTokens).toBe(11000);
 	});
 });
