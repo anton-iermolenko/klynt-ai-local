@@ -5,6 +5,11 @@ import { ProviderSettingsManager } from "@cline/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	applyLocalModelSettingsEdits,
+	buildInitialLocalModelSettingsDrafts,
+	cycleLocalModelSettingsDraft,
+	formatLocalModelSettingsFieldValue,
+	LOCAL_MODEL_SETTINGS_FIELDS,
+	parseLocalModelSettingsDrafts,
 	readLocalModelSettingsFieldValue,
 	readLocalModelSettingsSnapshot,
 	saveLocalModelSettings,
@@ -268,5 +273,182 @@ describe("syncConfigWithProviderSettings", () => {
 		syncConfigWithProviderSettings(config, manager, "vllm");
 		expect(config.maxImageEdgePx).toBe(2048);
 		expect(config.providerConfig?.localInference?.maxImageEdgePx).toBe(2048);
+	});
+});
+describe("cycleLocalModelSettingsDraft", () => {
+	it("cycles booleans through default, on and off", () => {
+		const field = LOCAL_MODEL_SETTINGS_FIELDS.find(
+			(candidate) => candidate.key === "supportsVision",
+		)!;
+		expect(cycleLocalModelSettingsDraft(field, "")).toBe("true");
+		expect(cycleLocalModelSettingsDraft(field, "true")).toBe("false");
+		expect(cycleLocalModelSettingsDraft(field, "false")).toBe("");
+	});
+
+	it("cycles enums through their options and wraps back to default", () => {
+		const field = LOCAL_MODEL_SETTINGS_FIELDS.find(
+			(candidate) => candidate.key === "reasoningFormat",
+		)!;
+		const options =
+			field.type === "enum" && "options" in field ? field.options : [];
+		expect(options.length).toBeGreaterThan(1);
+		let draft = "";
+		for (const option of options) {
+			draft = cycleLocalModelSettingsDraft(field, draft)!;
+			expect(draft).toBe(option);
+		}
+		expect(cycleLocalModelSettingsDraft(field, draft)).toBe("");
+	});
+
+	it("does not cycle numeric or text fields", () => {
+		const numeric = LOCAL_MODEL_SETTINGS_FIELDS.find(
+			(candidate) => candidate.key === "temperature",
+		)!;
+		expect(cycleLocalModelSettingsDraft(numeric, "1")).toBeUndefined();
+		const text = LOCAL_MODEL_SETTINGS_FIELDS.find(
+			(candidate) => candidate.key === "tokenCounterPlugin",
+		)!;
+		expect(cycleLocalModelSettingsDraft(text, "abc")).toBeUndefined();
+	});
+});
+
+describe("buildInitialLocalModelSettingsDrafts", () => {
+	it("formats stored values for every field type", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		const seeded = applyLocalModelSettingsEdits(snapshot.settings, [
+			{ key: "supportsVision", value: false },
+			{ key: "reasoningFormat", value: "none" },
+		]);
+		const drafts = buildInitialLocalModelSettingsDrafts(seeded);
+		expect(drafts.contextWindow).toBe("150000");
+		expect(drafts.temperature).toBe("0.4");
+		expect(drafts.supportsVision).toBe("false");
+		expect(drafts.reasoningFormat).toBe("none");
+		expect(drafts.thinking).toBe("");
+		expect(drafts.tokenCounterPlugin).toBe("");
+		expect(formatLocalModelSettingsFieldValue(true)).toBe("true");
+		expect(formatLocalModelSettingsFieldValue(false)).toBe("false");
+		expect(formatLocalModelSettingsFieldValue(undefined)).toBe("");
+		expect(formatLocalModelSettingsFieldValue(12)).toBe("12");
+	});
+});
+
+describe("parseLocalModelSettingsDrafts", () => {
+	it("parses boolean, enum and text drafts into typed edits", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		const parsed = parseLocalModelSettingsDrafts(snapshot, {
+			supportsVision: "true",
+			thinking: "false",
+			reasoningFormat: "thinking",
+			tokenCounterPlugin: "  my-plugin  ",
+		});
+		expect(parsed.error).toBeUndefined();
+		// Edits follow field order: thinking tab before capabilities.
+		expect(parsed.edits).toEqual([
+			{ key: "thinking", value: false },
+			{ key: "reasoningFormat", value: "thinking" },
+			{ key: "supportsVision", value: true },
+			{ key: "tokenCounterPlugin", value: "my-plugin" },
+		]);
+	});
+
+	it("clears seeded fields and ignores empty drafts on unset fields", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		const seeded = applyLocalModelSettingsEdits(snapshot.settings, [
+			{ key: "supportsVision", value: true },
+			{ key: "reasoningFormat", value: "thinking" },
+		]);
+		const parsed = parseLocalModelSettingsDrafts(
+			{ ...snapshot, settings: seeded },
+			{
+				supportsVision: "",
+				reasoningFormat: "",
+				minP: "",
+			},
+		);
+		expect(parsed.error).toBeUndefined();
+		expect(parsed.edits).toEqual([
+			{ key: "reasoningFormat", value: undefined },
+			{ key: "supportsVision", value: undefined },
+		]);
+	});
+
+	it("rejects malformed numbers with field-specific messages", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, { contextWindow: "abc" }),
+		).toEqual({ edits: [], error: "Maximum context size must be a number." });
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, { contextWindow: "1.5" }),
+		).toEqual({
+			edits: [],
+			error: "Maximum context size must be a whole number.",
+		});
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, { temperature: "3" }),
+		).toEqual({
+			edits: [],
+			error: "Temperature must be at most 2.",
+		});
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, {
+				tokenEstimateCharsPerToken: "3.141",
+			}),
+		).toEqual({
+			edits: [],
+			error: "Estimate chars per token allows at most 2 decimals.",
+		});
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, {
+				tokenEstimateCharsPerToken: "4.5",
+			}),
+		).toEqual({ edits: [{ key: "tokenEstimateCharsPerToken", value: 4.5 }] });
+	});
+
+	it("rejects unknown enum options and malformed booleans", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, { reasoningFormat: "bogus" }),
+		).toEqual({ edits: [], error: "Reasoning format has an unknown option." });
+		expect(
+			parseLocalModelSettingsDrafts(snapshot, { supportsVision: "yes" }),
+		).toEqual({ edits: [], error: "Vision support must be on or off." });
+	});
+});
+
+describe("saveLocalModelSettings with non-numeric fields", () => {
+	it("persists boolean, enum and text edits through the settings manager", () => {
+		const { manager } = fixture();
+		const snapshot = readLocalModelSettingsSnapshot(manager, "vllm", "A")!;
+		const result = saveLocalModelSettings({
+			manager,
+			providerId: "vllm",
+			snapshot,
+			edits: [
+				{ key: "supportsVision", value: true },
+				{ key: "reasoningFormat", value: "thinking" },
+				{ key: "tokenCounterPlugin", value: "my-plugin" },
+			],
+		});
+		expect(result).toEqual({ providerId: "vllm", modelId: "A" });
+		const fresh = new ProviderSettingsManager({
+			filePath: manager.getFilePath(),
+		});
+		const stored = fresh.getLocalModelSettings("vllm", "A");
+		expect(stored?.supportsVision).toBe(true);
+		expect(stored?.reasoningFormat).toBe("thinking");
+		expect(stored?.tokenCounterPlugin).toBe("my-plugin");
+		expect(stored?.userOverrides).toEqual(
+			expect.arrayContaining([
+				"supportsVision",
+				"reasoningFormat",
+				"tokenCounterPlugin",
+			]),
+		);
 	});
 });

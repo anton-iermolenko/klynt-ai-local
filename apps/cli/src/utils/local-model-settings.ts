@@ -6,86 +6,418 @@ import {
 	type LocalInferenceSettings,
 	localInferenceUserOverrides,
 	resolveExecutionModelProfile,
+	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
 } from "@cline/shared";
 import type { Config } from "./types";
 
 /**
- * Numeric model controls the CLI editor exposes, mirroring the fields the VS
- * Code local inference form edits. Each entry pairs the override field path
- * with the label shown in the dialog and whether an empty input restores the
- * server default instead of deleting the value.
+ * Dialog tabs grouping the model controls the CLI editor exposes, mirroring
+ * the sections of the VS Code local inference form.
+ */
+export const LOCAL_MODEL_SETTINGS_TABS = [
+	{ id: "context", label: "Context" },
+	{ id: "sampling", label: "Sampling" },
+	{ id: "thinking", label: "Thinking" },
+	{ id: "compaction", label: "Compaction" },
+	{ id: "capabilities", label: "Capabilities" },
+] as const;
+
+export type LocalModelSettingsTabId =
+	(typeof LOCAL_MODEL_SETTINGS_TABS)[number]["id"];
+
+export type LocalModelSettingsFieldType =
+	| "number"
+	| "boolean"
+	| "enum"
+	| "text";
+
+/**
+ * Model controls the CLI editor exposes. Each entry pairs the override field
+ * path with its dialog tab, editor type, label and caption. Number fields may
+ * carry validation bounds matching LocalInferenceSettingsSchema; enum fields
+ * list their selectable options.
  */
 export const LOCAL_MODEL_SETTINGS_FIELDS = [
+	// Context & limits
 	{
 		key: "contextWindow",
+		tab: "context",
+		type: "number",
+		integer: true,
+		min: 1,
 		label: "Maximum context size",
 		caption: "Required: discover it from the server or enter it manually.",
 	},
 	{
 		key: "maxOutputTokens",
+		tab: "context",
+		type: "number",
+		integer: true,
+		min: 1,
 		label: "Normal output tokens",
 		caption: "Leave empty to use the server default.",
 	},
 	{
+		key: "maxInputTokens",
+		tab: "context",
+		type: "number",
+		integer: true,
+		min: 1,
+		label: "Max input tokens",
+		caption:
+			"Hard cap on prompt tokens; empty derives it from the context size.",
+	},
+	{
+		key: "maxImageEdgePx",
+		tab: "context",
+		type: "number",
+		integer: true,
+		min: 1,
+		label: "Max image edge (px)",
+		caption:
+			"Downscale PNG/JPEG/WebP images whose longest edge exceeds this before sending. Leave empty for byte-size limits only.",
+	},
+	// Sampling
+	{
 		key: "temperature",
+		tab: "sampling",
+		type: "number",
+		min: 0,
+		max: 2,
 		label: "Temperature",
 		caption: "Sampling temperature from 0 to 2.",
 	},
 	{
 		key: "topP",
+		tab: "sampling",
+		type: "number",
+		min: 0,
+		max: 1,
 		label: "Top P",
 		caption: "Nucleus sampling from 0 to 1.",
 	},
 	{
+		key: "topK",
+		tab: "sampling",
+		type: "number",
+		integer: true,
+		min: 0,
+		label: "Top K",
+		caption: "Vocabulary cap for sampling; 0 disables it.",
+	},
+	{
+		key: "minP",
+		tab: "sampling",
+		type: "number",
+		min: 0,
+		max: 1,
+		label: "Min P",
+		caption: "Minimum probability threshold for nucleus sampling.",
+	},
+	{
+		key: "presencePenalty",
+		tab: "sampling",
+		type: "number",
+		min: -2,
+		max: 2,
+		label: "Presence penalty",
+		caption: "Penalty for mentioning tokens, from -2 to 2.",
+	},
+	{
+		key: "frequencyPenalty",
+		tab: "sampling",
+		type: "number",
+		min: -2,
+		max: 2,
+		label: "Frequency penalty",
+		caption: "Penalty scaled by token frequency, from -2 to 2.",
+	},
+	{
+		key: "repeatPenalty",
+		tab: "sampling",
+		type: "number",
+		min: 0,
+		label: "Repeat penalty",
+		caption: "Multiplier discouraging repeated tokens; must be positive.",
+	},
+	// Thinking
+	{
+		key: "thinking",
+		tab: "thinking",
+		type: "boolean",
+		label: "Thinking",
+		caption:
+			"Ask the model for reasoning output. Space cycles default, on, off.",
+	},
+	{
+		key: "preserveThinking",
+		tab: "thinking",
+		type: "boolean",
+		label: "Preserve thinking",
+		caption: "Keep reasoning content across turns instead of dropping it.",
+	},
+	{
 		key: "thinkingBudgetTokens",
+		tab: "thinking",
+		type: "number",
+		integer: true,
+		min: 0,
 		label: "Thinking token budget",
 		caption: "Tokens reserved for reasoning; must fit inside normal output.",
 	},
 	{
-		key: "maxImageEdgePx",
-		label: "Max image edge (px)",
+		key: "reasoningFormat",
+		tab: "thinking",
+		type: "enum",
+		options: [
+			"chat-template",
+			"thinking",
+			"reasoning-effort",
+			"reasoning-max-tokens",
+			"none",
+		],
+		label: "Reasoning format",
 		caption:
-			"Downscale PNG/JPEG/WebP images whose longest edge exceeds this before sending. Leave empty for byte-size limits only.",
+			"Wire shape used for reasoning output. Space picks the next option.",
 	},
 	{
+		key: "thinkingBudgetField",
+		tab: "thinking",
+		type: "enum",
+		options: [
+			"thinking_budget",
+			"thinking_token_budget",
+			"reasoning_budget_tokens",
+			"none",
+		],
+		label: "Thinking budget field",
+		caption: "Chat template field that receives the thinking budget.",
+	},
+	// Compaction
+	{
 		key: "compaction.bufferTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 0,
 		label: "Counting margin (buffer tokens)",
 		caption: "Safety margin subtracted from the input cap.",
 	},
 	{
 		key: "compaction.rawHistoryTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 0,
 		label: "Raw history budget",
 		caption: "Recent turns kept verbatim during compaction.",
 	},
 	{
 		key: "compaction.summaryTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 1,
 		label: "Summarized history budget",
 		caption: "Budget for the compacted summary of older turns.",
 	},
 	{
+		key: "compaction.maxTargetTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 1,
+		label: "Max summary target",
+		caption: "Upper bound for the compacted summary target.",
+	},
+	{
+		key: "compaction.preserveRecentTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 0,
+		label: "Preserve recent tokens",
+		caption: "Recent tokens always kept out of compaction.",
+	},
+	{
 		key: "compaction.chunkSizeTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 1,
 		label: "Compaction chunk size",
 		caption: "Maximum tokens summarized per compaction chunk.",
 	},
 	{
 		key: "compaction.notesToMerge",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 2,
+		max: 8,
 		label: "Notes to merge",
 		caption: "Compacted notes merged together, from 2 to 8.",
 	},
+	{
+		key: "compaction.maxOutputTokens",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 1,
+		label: "Summary output cap",
+		caption: "Upper bound on a single compacted summary.",
+	},
+	{
+		key: "compaction.thinkingOffFormat",
+		tab: "compaction",
+		type: "enum",
+		options: [
+			"chat-template",
+			"thinking",
+			"reasoning-effort",
+			"reasoning-max-tokens",
+			"none",
+		],
+		label: "Thinking-off format",
+		caption: "Wire shape used to disable thinking for compaction summaries.",
+	},
+	{
+		key: "compaction.samplingTemperature",
+		tab: "compaction",
+		type: "number",
+		min: 0,
+		max: 2,
+		label: "Compaction temperature",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	{
+		key: "compaction.samplingTopP",
+		tab: "compaction",
+		type: "number",
+		min: 0,
+		max: 1,
+		label: "Compaction top P",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	{
+		key: "compaction.samplingTopK",
+		tab: "compaction",
+		type: "number",
+		integer: true,
+		min: 0,
+		label: "Compaction top K",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	{
+		key: "compaction.samplingMinP",
+		tab: "compaction",
+		type: "number",
+		min: 0,
+		max: 1,
+		label: "Compaction min P",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	{
+		key: "compaction.samplingPresencePenalty",
+		tab: "compaction",
+		type: "number",
+		min: -2,
+		max: 2,
+		label: "Compaction presence penalty",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	{
+		key: "compaction.samplingFrequencyPenalty",
+		tab: "compaction",
+		type: "number",
+		min: -2,
+		max: 2,
+		label: "Compaction frequency penalty",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	{
+		key: "compaction.samplingRepeatPenalty",
+		tab: "compaction",
+		type: "number",
+		min: 0,
+		label: "Compaction repeat penalty",
+		caption: "Summary requests only; empty reuses the profile value.",
+	},
+	// Capabilities
+	{
+		key: "supportsVision",
+		tab: "capabilities",
+		type: "boolean",
+		label: "Vision support",
+		caption: "Model accepts image inputs. Space cycles default, on, off.",
+	},
+	{
+		key: "supportsTools",
+		tab: "capabilities",
+		type: "boolean",
+		label: "Tool support",
+		caption: "Model accepts tool calls. Space cycles default, on, off.",
+	},
+	{
+		key: "supportsReasoning",
+		tab: "capabilities",
+		type: "boolean",
+		label: "Reasoning support",
+		caption: "Model emits reasoning content. Space cycles default, on, off.",
+	},
+	{
+		key: "useServerTokenCounter",
+		tab: "capabilities",
+		type: "boolean",
+		label: "Server token counter",
+		caption: "Use the server's token counter when the runtime exposes one.",
+	},
+	{
+		key: "tokenCountMode",
+		tab: "capabilities",
+		type: "enum",
+		options: ["auto", "native", "estimate", "plugin"],
+		label: "Token counting mode",
+		caption: "Counting strategy; plugin mode needs a plugin id below.",
+	},
+	{
+		key: "tokenEstimateCharsPerToken",
+		tab: "capabilities",
+		type: "number",
+		min: 1,
+		max: 16,
+		decimals: 2,
+		label: "Estimate chars per token",
+		caption: "Fixed-estimate density from 1 to 16, at most two decimals.",
+	},
+	{
+		key: "tokenCounterPlugin",
+		tab: "capabilities",
+		type: "text",
+		label: "Token counter plugin",
+		caption: "Plugin id used when the token counting mode is plugin.",
+	},
 ] as const satisfies ReadonlyArray<{
 	key: LocalInferenceOverrideField;
+	tab: LocalModelSettingsTabId;
+	type: LocalModelSettingsFieldType;
 	label: string;
 	caption: string;
+	options?: readonly string[];
+	integer?: boolean;
+	min?: number;
+	max?: number;
+	decimals?: number;
 }>;
 
 export type LocalModelSettingsFieldKey =
 	(typeof LOCAL_MODEL_SETTINGS_FIELDS)[number]["key"];
 
-/** A single field edit: a number to store, or undefined to clear it. */
+/** A single field edit: a value to store, or undefined to clear it. */
 export interface LocalModelSettingsEdit {
 	key: LocalModelSettingsFieldKey;
-	value: number | undefined;
+	value: number | boolean | string | undefined;
 }
 
 export interface LocalModelSettingsSnapshot {
@@ -103,11 +435,11 @@ export interface LocalModelSettingsSaveResult {
 	modelId: string;
 }
 
-/** Read a numeric field's stored value from a settings object. */
+/** Read a field's stored value from a settings object. */
 export function readLocalModelSettingsFieldValue(
 	settings: LocalInferenceSettings,
 	key: LocalModelSettingsFieldKey,
-): number | undefined {
+): number | boolean | string | undefined {
 	if (key.startsWith("compaction.")) {
 		const compaction = settings.compaction;
 		if (!compaction) return undefined;
@@ -115,20 +447,20 @@ export function readLocalModelSettingsFieldValue(
 			key.slice("compaction.".length) as keyof NonNullable<
 				LocalInferenceSettings["compaction"]
 			>
-		] as number | undefined;
+		] as number | boolean | string | undefined;
 	}
 	return settings[
 		key as keyof Omit<
 			LocalInferenceSettings,
 			"compaction" | "userOverrides" | "disabledOverrides" | "serverDefaults"
 		>
-	] as number | undefined;
+	] as number | boolean | string | undefined;
 }
 
 function writeStoredValue(
 	settings: LocalInferenceSettings,
 	key: LocalModelSettingsFieldKey,
-	value: number | undefined,
+	value: number | boolean | string | undefined,
 ): LocalInferenceSettings {
 	if (key.startsWith("compaction.")) {
 		const compactionField = key.slice(
@@ -173,7 +505,8 @@ function markOverride(
 }
 
 /**
- * Apply numeric edits to a settings snapshot. Mirrors the VS Code form:
+ * Apply field edits (numbers, booleans, enums, text) to a settings snapshot.
+ * Mirrors the VS Code form:
  * - A number stores the value and marks it as a user override.
  * - Clearing contextWindow/maxOutputTokens/compaction.* keeps the stored
  *   number but disables the override so the server default projects again.
@@ -197,6 +530,9 @@ export function applyLocalModelSettingsEdits(
 			key === "compaction.rawHistoryTokens" ||
 			key === "compaction.summaryTokens"
 		) {
+			if (value !== undefined && typeof value !== "number") {
+				throw new Error("Compaction history budgets must be numeric.");
+			}
 			// Legacy targetTokens conversion: pin both budgets from the
 			// currently resolved budget so the split preserves effective
 			// behavior, then drop the legacy field.
@@ -354,4 +690,151 @@ export function syncConfigWithProviderSettings(
 	config.thinkingBudgetTokens = resolved.thinkingBudgetTokens;
 	config.reasoningEffort = resolved.reasoningEffort;
 	config.maxImageEdgePx = resolved.localInference?.maxImageEdgePx;
+}
+/**
+ * Dialog draft state: one string per field. Number/text fields hold the raw
+ * input; boolean fields hold "", "true" or "false"; enum fields hold "" (use
+ * the engine default) or the selected option.
+ */
+export type LocalModelSettingsDrafts = Partial<
+	Record<LocalModelSettingsFieldKey, string>
+>;
+
+/** Format a stored/effective value for draft initialization. */
+export function formatLocalModelSettingsFieldValue(
+	value: number | boolean | string | undefined,
+): string {
+	if (value === undefined) return "";
+	if (typeof value === "boolean") return value ? "true" : "false";
+	return String(value);
+}
+
+/** Seed every field's draft from a (resolved) settings object. */
+export function buildInitialLocalModelSettingsDrafts(
+	settings: LocalInferenceSettings,
+): LocalModelSettingsDrafts {
+	const drafts: LocalModelSettingsDrafts = {};
+	for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
+		drafts[field.key] = formatLocalModelSettingsFieldValue(
+			readLocalModelSettingsFieldValue(settings, field.key),
+		);
+	}
+	return drafts;
+}
+
+/**
+ * Cycle the draft of a boolean or enum field for the Space key: booleans walk
+ * "" → "true" → "false" → "", enums walk "" → first option → … → last option
+ * → "". Returns undefined for other field types.
+ */
+export function cycleLocalModelSettingsDraft(
+	field: (typeof LOCAL_MODEL_SETTINGS_FIELDS)[number],
+	draft: string,
+): string | undefined {
+	if (field.type === "boolean") {
+		if (draft === "") return "true";
+		if (draft === "true") return "false";
+		return "";
+	}
+	if (field.type === "enum") {
+		const rawOptions = "options" in field ? field.options : undefined;
+		if (!rawOptions) return undefined;
+		// Widen the literal tuple so arbitrary draft strings can be cycled.
+		const options: readonly string[] = rawOptions;
+		const idx = options.indexOf(draft);
+		if (idx === options.length - 1) return "";
+		return options[idx + 1] ?? options[0] ?? "";
+	}
+	return undefined;
+}
+
+export interface LocalModelSettingsDraftParse {
+	edits: LocalModelSettingsEdit[];
+	error?: string;
+}
+
+/**
+ * Convert dialog drafts into settings edits, validating each field against
+ * its descriptor constraints (integer/bounds/decimals for numbers, the option
+ * list for enums). Returns the first error encountered so the dialog can
+ * block the save; edits collected so far are returned alongside it.
+ */
+export function parseLocalModelSettingsDrafts(
+	snapshot: LocalModelSettingsSnapshot,
+	drafts: LocalModelSettingsDrafts,
+): LocalModelSettingsDraftParse {
+	const edits: LocalModelSettingsEdit[] = [];
+	const effective = resolveLocalInferenceSettings(snapshot.settings);
+	for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
+		const draft = drafts[field.key];
+		if (draft === undefined) continue;
+		const current = readLocalModelSettingsFieldValue(effective, field.key);
+		const trimmed = draft.trim();
+		if (field.type === "boolean") {
+			if (trimmed === "") {
+				if (current !== undefined)
+					edits.push({ key: field.key, value: undefined });
+				continue;
+			}
+			if (trimmed !== "true" && trimmed !== "false") {
+				return { edits, error: `${field.label} must be on or off.` };
+			}
+			const value = trimmed === "true";
+			if (value !== current) edits.push({ key: field.key, value });
+			continue;
+		}
+		if (field.type === "enum") {
+			if (trimmed === "") {
+				if (current !== undefined)
+					edits.push({ key: field.key, value: undefined });
+				continue;
+			}
+			const rawOptions = "options" in field ? field.options : undefined;
+			const options: readonly string[] | undefined = rawOptions;
+			if (!options?.includes(trimmed)) {
+				return { edits, error: `${field.label} has an unknown option.` };
+			}
+			if (trimmed !== current) edits.push({ key: field.key, value: trimmed });
+			continue;
+		}
+		if (field.type === "text") {
+			if (trimmed === "") {
+				if (current !== undefined)
+					edits.push({ key: field.key, value: undefined });
+				continue;
+			}
+			if (trimmed !== current) edits.push({ key: field.key, value: trimmed });
+			continue;
+		}
+		// Number fields.
+		if (trimmed === "") {
+			if (current !== undefined)
+				edits.push({ key: field.key, value: undefined });
+			continue;
+		}
+		const value = Number(trimmed);
+		if (!Number.isFinite(value)) {
+			return { edits, error: `${field.label} must be a number.` };
+		}
+		if ("integer" in field && field.integer && !Number.isInteger(value)) {
+			return { edits, error: `${field.label} must be a whole number.` };
+		}
+		if ("min" in field && field.min !== undefined && value < field.min) {
+			return { edits, error: `${field.label} must be at least ${field.min}.` };
+		}
+		if ("max" in field && field.max !== undefined && value > field.max) {
+			return { edits, error: `${field.label} must be at most ${field.max}.` };
+		}
+		if ("decimals" in field && field.decimals !== undefined) {
+			const factor = 10 ** field.decimals;
+			if (Math.abs(value * factor - Math.round(value * factor)) > 1e-6) {
+				return {
+					edits,
+					error: `${field.label} allows at most ${field.decimals} decimals.`,
+				};
+			}
+		}
+		if (value !== current) edits.push({ key: field.key, value });
+	}
+	return { edits };
 }
