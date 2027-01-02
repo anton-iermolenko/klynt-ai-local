@@ -402,25 +402,103 @@ class ReleaseTests(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         workflow = (root / release.RELEASE_WORKFLOW).read_text()
         self.assertIn("  macos:\n", workflow)
-        macos_job = workflow.split("  macos:\n", 1)[1].split("\n  searxng:\n", 1)[0]
+        macos_job = workflow.split("  macos:\n", 1)[1].split("\n  windows-build:\n", 1)[0]
         # The macOS job queues first: without needs it never waits behind the
         # Linux validation and release jobs.
         self.assertNotIn("needs:", macos_job)
-        self.assertIn("runs-on: ${{ inputs.macos_runner || 'macos-latest' }}", macos_job)
-        # A manual dispatch can redirect the darwin build to a paid larger
-        # runner; the input defaults to the hosted label and tag pushes have
-        # no inputs, so the automatic pipeline is unchanged.
-        self.assertIn("macos_runner:", workflow)
-        self.assertIn("default: 'macos-latest'", workflow)
+        self.assertIn("runs-on: macos-latest", macos_job)
+        # Hosted macOS is the only runner: the dispatch input that could
+        # redirect the build to a paid larger runner never worked and is gone.
+        self.assertNotIn("macos_runner", workflow)
         # The Linux release must not depend on the macOS archive.
         release_job = workflow.split("  release:\n", 1)[1].split("  macos:\n", 1)[0]
         self.assertIn("needs: validate", release_job)
         self.assertNotIn("macos", release_job)
         # The archive is attached to the already-published release rather than
         # published as a separate one, and the checksums stay authoritative.
-        self.assertIn("gh release upload", macos_job)
+        self.assertIn("local/attach-release-asset.sh", macos_job)
         self.assertIn("klynt-ai-local-$VERSION-darwin-arm64.tar.gz", macos_job)
         self.assertNotIn("gh release create", macos_job)
+
+    def test_release_workflow_cross_compiles_windows_cli_and_tests_it_on_windows(self):
+        root = Path(__file__).resolve().parent.parent
+        workflow = (root / release.RELEASE_WORKFLOW).read_text()
+        self.assertIn("  windows-build:\n", workflow)
+        build_job = workflow.split("  windows-build:\n", 1)[1].split("\n  windows-test:\n", 1)[0]
+        # The Windows CLI is cross-compiled on the Linux runner from the tag.
+        self.assertIn("runs-on: ubuntu-24.04", build_job)
+        self.assertIn("needs: validate", build_job)
+        self.assertIn("local/release.py windows", build_job)
+        self.assertIn("actions/upload-artifact@", build_job)
+        self.assertNotIn("gh release create", build_job)
+        self.assertIn("  windows-test:\n", workflow)
+        test_job = workflow.split("  windows-test:\n", 1)[1].split("\n  searxng:\n", 1)[0]
+        # The cross-compiled binary is exercised on a real Windows runner
+        # before the archive reaches the release.
+        self.assertIn("runs-on: windows-latest", test_job)
+        self.assertIn("needs: windows-build", test_job)
+        self.assertIn("actions/download-artifact@", test_job)
+        self.assertIn("& $exe --version", test_job)
+        self.assertIn("hub status", test_job)
+        self.assertIn("local/attach-release-asset.sh", test_job)
+        self.assertIn("klynt-ai-local-$VERSION-windows-amd64.zip", test_job)
+        self.assertNotIn("gh release create", test_job)
+        # Neither Windows job gates the Linux release publish.
+        release_job = workflow.split("  release:\n", 1)[1].split("  macos:\n", 1)[0]
+        self.assertNotIn("windows", release_job)
+
+    def test_attach_release_asset_script_retries_concurrent_checksum_updates(self):
+        root = Path(__file__).resolve().parent.parent
+        script = (root / "local/attach-release-asset.sh").read_text()
+        self.assertIn("gh release upload", script)
+        self.assertIn('grep -q "  $archive\\$" SHA256SUMS || sha256sum "$archive" >> SHA256SUMS', script)
+        # The macOS and Windows jobs rewrite SHA256SUMS; each re-reads its own
+        # line after the upload and retries when a concurrent update dropped it.
+        self.assertIn('for attempt in $(seq 1 "$attempts")', script)
+        self.assertIn("did not survive in SHA256SUMS", script)
+
+    def test_verify_windows_archive_rejects_wrong_package_or_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_text("license")
+            record = {"forkVersion": "2026.10.1", "sourceCommit": "fixture"}
+            archive = root / "klynt-ai-local-2026.10.1-windows-amd64.zip"
+            prefix = "klynt-ai-local-2026.10.1-windows-amd64/"
+
+            def write(entries):
+                with zipfile.ZipFile(archive, "w") as packaged:
+                    for name, data in entries.items():
+                        packaged.writestr(prefix + name, data)
+
+            good = {
+                "bin/klynt.exe": b"MZ binary",
+                "package.json": json.dumps({"name": "@cline/cli-windows-x64", "version": "2026.10.1"}),
+                release.THIRD_PARTY_NOTICES: "notices",
+                "LICENSE": "license",
+                "source-provenance.json": json.dumps(record),
+            }
+            write(good)
+            release.verify_windows_archive(root, record, archive)
+
+            write({**good, "bin/klynt.exe": b"not-a-windows-exe"})
+            with self.assertRaisesRegex(ValueError, "Windows executable"):
+                release.verify_windows_archive(root, record, archive)
+
+            write({**good, "package.json": json.dumps({"name": "@cline/cli-windows-x64", "version": "2026.10.2"})})
+            with self.assertRaisesRegex(ValueError, "does not match the fork release"):
+                release.verify_windows_archive(root, record, archive)
+
+            write({**good, "extra.txt": "unexpected"})
+            with self.assertRaisesRegex(ValueError, "differ from the release file set"):
+                release.verify_windows_archive(root, record, archive)
+
+            write({**good, "source-provenance.json": json.dumps({**record, "sourceCommit": "other"})})
+            with self.assertRaisesRegex(ValueError, "provenance does not match"):
+                release.verify_windows_archive(root, record, archive)
+
+    def test_artifact_names_include_the_windows_cli_zip(self):
+        names = release.artifact_names("2026.10.1")
+        self.assertEqual(names["cliArchiveWindowsAmd64"], "klynt-ai-local-2026.10.1-windows-amd64.zip")
 
     def _git_fixture(self, root):
         env = dict(
@@ -475,6 +553,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertNotIn("chore: refresh fixture noise", notes)
             self.assertNotIn("Fix hotfix only branch", notes)
             self.assertIn("brew install anton-iermolenko/repack/klynt", notes)
+            self.assertIn("klynt-ai-local-<version>-windows-amd64.zip", notes)
             self.assertIn("klynt-ai-local-2026.10.2.vsix", notes)
             with self.assertRaisesRegex(ValueError, "not an ancestor"):
                 release.generate_release_notes(root, "fork/2026.10.2", previous="fork/2026.10.3")

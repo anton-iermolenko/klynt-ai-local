@@ -188,6 +188,43 @@ root overrides. `release.py check` fails if any
 `package-lock.json`/`npm-shrinkwrap.json` is tracked or a removed desktop,
 menubar or standalone path returns.
 
+## Windows CLI build
+
+The Windows CLI compiles natively on Windows (`--single`, x64) and cross-compiles
+from the Linux release runner with `--target windows-x64`
+(`--install-native-variants` supplies the target's OpenTUI FFI package); the
+packaging step is [`package-cli-windows.ts`](package-cli-windows.ts), which
+writes the Scoop-shaped release archive:
+
+```powershell
+bun run build:sdk
+bun apps/cli/script/build.ts --single --skip-install --skip-sdk-build
+bun local/package-cli-windows.ts --version 3.0.74-dev.1
+```
+
+`python3 local/release.py windows` runs that pipeline for a release — stamping,
+provenance, cross-compile, packaging and archive verification — and writes
+`dist/klynt-release/<version>/klynt-ai-local-<version>-windows-amd64.zip` holding
+the same file set as the Linux tarball (`bin/klynt.exe`, `package.json`,
+`THIRD_PARTY_NOTICES.txt`, `LICENSE` and `source-provenance.json`). Entries are
+sorted and stamped with a fixed DOS timestamp, so identical inputs give the same
+SHA-256 on Windows and Linux.
+
+In the release workflow, `windows-build` cross-compiles and packages on the
+Linux runner, `windows-test` unpacks the uploaded archive on `windows-latest` and
+runs `klynt.exe --version`, `--help`, the launch-directory isolation check and a
+hub `start/status/stop` cycle against an isolated `KLYNT_DIR`; only then does
+[`attach-release-asset.sh`](attach-release-asset.sh) attach the zip and add its
+line to `SHA256SUMS`. The macOS job attaches through the same script, and both
+re-read `SHA256SUMS` after uploading because they run concurrently. A manual
+workflow dispatch retries a published tag; the macOS build always uses the
+hosted `macos-latest` runner.
+
+Owners install it from a local-only Scoop bucket kept beside this checkout
+(`../scoop-repack`), which regenerates `bucket/klynt.json` from the archive
+hash. `build.ts --single` runs its own smoke tests on Windows: `--version`, the
+launch-directory `.env`/`bunfig.toml` isolation check and `hub start/status/stop`.
+
 ## Local improvements
 
 The fork retains native local providers and measured counting, per-model settings, bounded compaction and overflow recovery, resumed sessions and stable compacted prefixes, paged web evidence, a native editor, checkpoint/Undo lineage, reasoning previews, verified waits, shutdown logging guards and response-completion notification preferences. Feature branches remain available for review and upstream preparation; equivalent upstream changes can replace local patches as they arrive.
