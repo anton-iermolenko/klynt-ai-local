@@ -9,6 +9,7 @@ import {
 	type LocalInferenceSettings,
 	localInferenceUserOverrides,
 	resolveDefaultCompactionChunkSizeTokens,
+	resolveDefaultThinkingBudgetTokens,
 	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
@@ -481,10 +482,12 @@ export interface LocalModelSettingsDefault {
  * summary allowances, the hard cap behind maxTargetTokens, the chunk size and
  * notes-merge defaults, and the recent-token window the compaction cut uses
  * when unset), engine-descriptor metadata (thinking-off format, reasoning
- * format, budget field), counting defaults, then engine discovery defaults.
- * Entries that stay undefined fall back to the dialog's neutral label. Fields
- * the engine manages without a product default (thinking budget, image edge,
- * server counter) intentionally stay absent. Never seed drafts with these.
+ * format, budget field), counting defaults, the derived thinking budget
+ * (65% of the normal output allowance, matching the VS Code form), then
+ * engine discovery defaults. Entries that stay undefined fall back to the
+ * dialog's neutral label. Fields the engine manages without a product
+ * default (image edge, server counter) intentionally stay absent. Never
+ * seed drafts with these.
  */
 export function resolveLocalModelSettingsDefaults(
 	settings: LocalInferenceSettings,
@@ -565,6 +568,16 @@ export function resolveLocalModelSettingsDefaults(
 		}
 		if (value === undefined && field.key === "tokenEstimateCharsPerToken") {
 			value = DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN;
+		}
+		if (
+			value === undefined &&
+			field.key === "thinkingBudgetTokens" &&
+			resolved.thinking !== false
+		) {
+			// Same derivation the VS Code settings form applies: 65% of the
+			// effective normal output allowance. With thinking off the budget
+			// is inert, so the row stays on the neutral label.
+			value = resolveDefaultThinkingBudgetTokens(resolved.maxOutputTokens);
 		}
 		if (value === undefined && engineDefaults) {
 			const engineValue = engineDefaults[field.key];

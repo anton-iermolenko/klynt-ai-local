@@ -545,6 +545,19 @@ describe("effective defaults expose calculated values for placeholders", () => {
 			value: "chat-template",
 			source: "default",
 		});
+		// Thinking budget derives from the output allowance: 65% of 11000.
+		expect(defaults.thinkingBudgetTokens).toEqual({
+			value: 7150,
+			source: "default",
+		});
+	});
+
+	it("leaves the thinking budget neutral when thinking is off", () => {
+		const defaults = resolveLocalModelSettingsDefaults(
+			{ contextWindow: 220000, thinking: false },
+			"ninfer-all",
+		);
+		expect(defaults.thinkingBudgetTokens).toBeUndefined();
 	});
 
 	it("keeps stored values ahead of calculated defaults", () => {
