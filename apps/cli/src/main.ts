@@ -15,10 +15,7 @@ import {
 	commanderToParsedArgs,
 	createProgram,
 } from "./commands/program";
-import {
-	autoUpdateOnStartup,
-	getPreferredKanbanInstaller,
-} from "./commands/update";
+import { getPreferredKanbanInstaller } from "./commands/update";
 import {
 	CLI_DEFAULT_CHECKPOINT_CONFIG,
 	CLI_DEFAULT_MAX_CONSECUTIVE_MISTAKES,
@@ -137,7 +134,6 @@ function writePromptArgError(args: string[]): void {
 export async function runCli(): Promise<void> {
 	registerClineClientIdentity("klynt-cli");
 	installStreamErrorGuards();
-	autoUpdateOnStartup();
 
 	const cliArgs = process.argv.slice(2);
 	const isFullTTY =
