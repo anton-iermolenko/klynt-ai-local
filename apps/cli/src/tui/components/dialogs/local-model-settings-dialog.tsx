@@ -25,7 +25,7 @@ import { useDialogPalette } from "../../hooks/use-theme";
 
 /** Fixed columns keep labels and controls aligned across every row. */
 const LABEL_WIDTH = 32;
-const INPUT_WIDTH = 22;
+const INPUT_WIDTH = 24;
 
 /** Center the focused row in the visible window, mirroring the config view. */
 function getVisibleWindow<T>(
@@ -337,6 +337,7 @@ export function LocalModelSettingsContent(
 								/>
 							) : (
 								<text
+									width={INPUT_WIDTH}
 									fg={draft === "" ? "gray" : focused ? palette.act : "white"}
 								>
 									{display}
