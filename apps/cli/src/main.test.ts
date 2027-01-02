@@ -88,7 +88,6 @@ const connectMocks = vi.hoisted(() => ({
 }));
 
 const updateMocks = vi.hoisted(() => ({
-	autoUpdateOnStartup: vi.fn(),
 	checkForUpdates: vi.fn(async () => 0),
 	getPreferredKanbanInstaller: vi.fn(() => undefined),
 }));
@@ -339,7 +338,6 @@ describe("runCli lightweight command dispatch", () => {
 		connectMocks.runStopAllConnectors.mockResolvedValue(0);
 		connectMocks.runStopConnector.mockReset();
 		connectMocks.runStopConnector.mockResolvedValue(0);
-		updateMocks.autoUpdateOnStartup.mockReset();
 		updateMocks.checkForUpdates.mockReset();
 		updateMocks.checkForUpdates.mockResolvedValue(0);
 		updateMocks.getPreferredKanbanInstaller.mockReset();
