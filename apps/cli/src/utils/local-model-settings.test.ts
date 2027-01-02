@@ -560,6 +560,19 @@ describe("effective defaults expose calculated values for placeholders", () => {
 		expect(defaults.thinkingBudgetTokens).toBeUndefined();
 	});
 
+	it("shows the per-image byte budget while image resizing is off", () => {
+		const defaults = resolveLocalModelSettingsDefaults(
+			{ contextWindow: 220000 },
+			"ninfer-all",
+		);
+		// The runtime's real per-image cap: resolveMediaBudget() with no
+		// overrides reads DEFAULT_MAX_IMAGE_ENCODED_BYTES (5 MB base64).
+		expect(defaults.maxImageEdgePx).toEqual({
+			value: "<= 5MB base64",
+			source: "default",
+		});
+	});
+
 	it("keeps stored values ahead of calculated defaults", () => {
 		const settings = {
 			contextWindow: 128000,

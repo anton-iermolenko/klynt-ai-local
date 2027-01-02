@@ -13,6 +13,7 @@ import {
 	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolveMediaBudget,
 	resolveThinkingOffFormat,
 	resolveTokenCountMode,
 } from "@cline/shared";
@@ -474,6 +475,12 @@ export interface LocalModelSettingsDefault {
 	source: "server" | "default";
 }
 
+function formatImageByteLimit(bytes: number): string {
+	const megabytes = bytes / (1024 * 1024);
+	if (Number.isInteger(megabytes)) return `${megabytes}MB`;
+	return `${Math.round(bytes / 1024)}KB`;
+}
+
 /**
  * Effective defaults per field, for placeholder display only. Layers, in
  * order: stored/resolved settings (whose provenance is then checked against
@@ -483,11 +490,12 @@ export interface LocalModelSettingsDefault {
  * notes-merge defaults, and the recent-token window the compaction cut uses
  * when unset), engine-descriptor metadata (thinking-off format, reasoning
  * format, budget field), counting defaults, the derived thinking budget
- * (65% of the normal output allowance, matching the VS Code form), then
- * engine discovery defaults. Entries that stay undefined fall back to the
- * dialog's neutral label. Fields the engine manages without a product
- * default (image edge, server counter) intentionally stay absent. Never
- * seed drafts with these.
+ * (65% of the normal output allowance, matching the VS Code form), the
+ * per-image byte budget the runtime enforces while image resizing is off,
+ * then engine discovery defaults. Entries that stay undefined fall back to
+ * the dialog's neutral label. Fields the engine manages without a product
+ * default (server counter) intentionally stay absent. Never seed drafts
+ * with these.
  */
 export function resolveLocalModelSettingsDefaults(
 	settings: LocalInferenceSettings,
@@ -578,6 +586,15 @@ export function resolveLocalModelSettingsDefaults(
 			// effective normal output allowance. With thinking off the budget
 			// is inert, so the row stays on the neutral label.
 			value = resolveDefaultThinkingBudgetTokens(resolved.maxOutputTokens);
+		}
+		if (value === undefined && field.key === "maxImageEdgePx") {
+			// Unset means the runtime does not resize; images fall back to the
+			// per-image byte budget, so surface the cap it actually enforces
+			// (resolveMediaBudget with no overrides reads the shared defaults).
+			const mediaBudget = resolveMediaBudget();
+			if (Number.isFinite(mediaBudget.maxImageEncodedBytes)) {
+				value = `<= ${formatImageByteLimit(mediaBudget.maxImageEncodedBytes)} base64`;
+			}
 		}
 		if (value === undefined && engineDefaults) {
 			const engineValue = engineDefaults[field.key];
