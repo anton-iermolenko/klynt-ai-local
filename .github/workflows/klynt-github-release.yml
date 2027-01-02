@@ -277,7 +277,7 @@ jobs:
           $archive = Get-ChildItem -Path dist -Recurse -Filter "klynt-ai-local-$version-windows-amd64.zip" | Select-Object -First 1
           if (-not $archive) { throw "klynt-ai-local-$version-windows-amd64.zip is missing from the uploaded artifact" }
           Expand-Archive -LiteralPath $archive.FullName -DestinationPath dist/extracted -Force
-          $exe = "dist/extracted/klynt-ai-local-$version-windows-amd64/bin/klynt.exe"
+          $exe = (Resolve-Path -LiteralPath "dist/extracted/klynt-ai-local-$version-windows-amd64/bin/klynt.exe").Path
           $reported = (& $exe --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or $reported -ne $version) { throw "klynt.exe --version reported '$reported', expected '$version'" }
           & $exe --help | Out-Null
