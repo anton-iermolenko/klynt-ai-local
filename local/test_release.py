@@ -461,6 +461,8 @@ class ReleaseTests(unittest.TestCase):
         # Windows job locates the archive instead of assuming a flat layout.
         test_job = workflow.split("  windows-test:\n", 1)[1].split("\n  searxng:\n", 1)[0]
         self.assertIn('Get-ChildItem -Path dist -Recurse -Filter "klynt-ai-local-$version-windows-amd64.zip"', test_job)
+        # The launch-directory check changes directory, so the binary must be absolute.
+        self.assertIn('$exe = (Resolve-Path -LiteralPath "dist/extracted/klynt-ai-local-$version-windows-amd64/bin/klynt.exe").Path', test_job)
         self.assertNotIn("dist/klynt-release/*/", workflow)
 
     def test_attach_release_asset_script_retries_concurrent_checksum_updates(self):
