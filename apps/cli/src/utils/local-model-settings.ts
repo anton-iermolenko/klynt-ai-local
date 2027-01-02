@@ -1,12 +1,16 @@
 import type { ProviderSettingsManager } from "@cline/core";
 import {
+	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
 	type ExecutionModelProfileId,
+	getEngineDescriptor,
 	isLocalHostingProvider,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	localInferenceUserOverrides,
 	resolveExecutionModelProfile,
+	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolveTokenCountMode,
 } from "@cline/shared";
 import type { Config } from "./types";
 
@@ -454,6 +458,74 @@ export function readLocalModelSettingsFieldValue(
 			"compaction" | "userOverrides" | "disabledOverrides" | "serverDefaults"
 		>
 	] as number | boolean | string | undefined;
+}
+
+/**
+ * Effective defaults per field, for placeholder display only. Layers, in
+ * order: stored/resolved settings, calculated compaction-budget values
+ * (counting margin, raw-history and summary allowances, and the hard cap the
+ * compaction turn applies behind maxTargetTokens), counting defaults, then
+ * the engine's default settings. Entries that stay undefined fall back to
+ * the dialog's neutral label. Never seed drafts with these values.
+ */
+export function resolveLocalModelSettingsDefaults(
+	settings: LocalInferenceSettings,
+	providerId: string,
+): Partial<
+	Record<LocalModelSettingsFieldKey, number | boolean | string | undefined>
+> {
+	const resolved = resolveLocalInferenceSettings(settings);
+	let budget: ReturnType<typeof resolveLocalModelBudget> | undefined;
+	try {
+		budget = resolveLocalModelBudget(resolved);
+	} catch {
+		// Missing context window or inconsistent overrides: no calculated
+		// defaults, the neutral labels apply instead.
+	}
+	// Dynamic per-field lookup over a plain settings bag; dotted compaction
+	// paths can never match engine keys, so a miss is simply undefined.
+	const engineDefaults = getEngineDescriptor(providerId)?.discovery
+		?.defaultSettings as Record<string, unknown> | undefined;
+	const map: Partial<
+		Record<LocalModelSettingsFieldKey, number | boolean | string | undefined>
+	> = {};
+	for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
+		let value = readLocalModelSettingsFieldValue(resolved, field.key);
+		if (value === undefined && budget) {
+			switch (field.key) {
+				case "compaction.bufferTokens":
+					value = budget.marginTokens;
+					break;
+				case "compaction.rawHistoryTokens":
+					value = budget.rawHistoryTokens;
+					break;
+				case "compaction.summaryTokens":
+					value = budget.summaryTokens;
+					break;
+				case "compaction.maxTargetTokens":
+					value = budget.hardCapTokens;
+					break;
+			}
+		}
+		if (value === undefined && field.key === "tokenCountMode") {
+			value = resolveTokenCountMode(resolved);
+		}
+		if (value === undefined && field.key === "tokenEstimateCharsPerToken") {
+			value = DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN;
+		}
+		if (value === undefined && engineDefaults) {
+			const engineValue = engineDefaults[field.key];
+			if (
+				typeof engineValue === "number" ||
+				typeof engineValue === "boolean" ||
+				typeof engineValue === "string"
+			) {
+				value = engineValue;
+			}
+		}
+		map[field.key] = value;
+	}
+	return map;
 }
 
 function writeStoredValue(

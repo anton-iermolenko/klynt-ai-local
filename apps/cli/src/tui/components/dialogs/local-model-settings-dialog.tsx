@@ -1,8 +1,5 @@
 import type { ProviderSettingsManager } from "@cline/core";
-import {
-	resolveLocalInferenceSettings,
-	resolveLocalModelBudget,
-} from "@cline/shared";
+import { resolveLocalModelBudget } from "@cline/shared";
 import { useTerminalDimensions } from "@opentui/react";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialogKeyboard } from "@opentui-ui/dialog/react";
@@ -11,7 +8,6 @@ import {
 	applyLocalModelSettingsEdits,
 	buildInitialLocalModelSettingsDrafts,
 	cycleLocalModelSettingsDraft,
-	formatLocalModelSettingsFieldValue,
 	LOCAL_MODEL_SETTINGS_FIELDS,
 	LOCAL_MODEL_SETTINGS_TABS,
 	type LocalModelSettingsDrafts,
@@ -19,7 +15,7 @@ import {
 	type LocalModelSettingsSnapshot,
 	type LocalModelSettingsTabId,
 	parseLocalModelSettingsDrafts,
-	readLocalModelSettingsFieldValue,
+	resolveLocalModelSettingsDefaults,
 	saveLocalModelSettings,
 	syncConfigWithProviderSettings,
 } from "../../../utils/local-model-settings";
@@ -44,14 +40,21 @@ function getVisibleWindow<T>(
 	return { items: items.slice(start, end), startIndex: start };
 }
 
+/** Human-readable default value; booleans follow the rows' on/off convention. */
+function formatDefaultDisplay(value: number | boolean | string): string {
+	if (typeof value === "boolean") return value ? "on" : "off";
+	return String(value);
+}
+
 function placeholderFor(
 	fieldKey: LocalModelSettingsFieldKey,
 	effectiveValue: number | boolean | string | undefined,
 ): string {
-	// Unstored fields show the resolved default (e.g. a server-discovered
-	// context window) as a placeholder instead of a phantom set value.
+	// Unstored fields show their effective default — stored, server-discovered
+	// or calculated (budget-derived allowances, counting defaults) — as a
+	// placeholder instead of a phantom set value.
 	if (effectiveValue !== undefined) {
-		return `Default: ${formatLocalModelSettingsFieldValue(effectiveValue)}`;
+		return `Default (${formatDefaultDisplay(effectiveValue)})`;
 	}
 	if (fieldKey === "contextWindow") return "Required";
 	if (fieldKey === "tokenCounterPlugin") return "Plugin id";
@@ -106,36 +109,43 @@ export function LocalModelSettingsContent(
 	const canEditValue =
 		focusedFieldDef?.type === "number" || focusedFieldDef?.type === "text";
 
-	// Resolved defaults per field, used for placeholders only.
-	const effectiveDefaults = useMemo(() => {
-		const resolved = resolveLocalInferenceSettings(snapshot.settings);
-		const map: Partial<
-			Record<LocalModelSettingsFieldKey, number | boolean | string | undefined>
-		> = {};
-		for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
-			map[field.key] = readLocalModelSettingsFieldValue(resolved, field.key);
-		}
-		return map;
-	}, [snapshot]);
-
+	// Live view of the draft edits: the settings object the runtime would see
+	// right now, plus the validation errors surfaced in the chrome rows.
 	const preview = useMemo(() => {
 		const parsed = parseLocalModelSettingsDrafts(snapshot, drafts);
 		if (parsed.error) {
-			return { error: parsed.error, budget: undefined, budgetError: undefined };
+			return {
+				error: parsed.error,
+				settings: snapshot.settings,
+				budget: undefined,
+				budgetError: undefined,
+			};
 		}
+		const settings = applyLocalModelSettingsEdits(
+			snapshot.settings,
+			parsed.edits,
+		);
 		try {
-			const budget = resolveLocalModelBudget(
-				applyLocalModelSettingsEdits(snapshot.settings, parsed.edits),
-			);
-			return { error: undefined, budget, budgetError: undefined };
+			const budget = resolveLocalModelBudget(settings);
+			return { error: undefined, settings, budget, budgetError: undefined };
 		} catch (error) {
 			return {
 				error: undefined,
+				settings,
 				budget: undefined,
 				budgetError: error instanceof Error ? error.message : String(error),
 			};
 		}
 	}, [snapshot, drafts]);
+
+	// Effective defaults per field for placeholders, recomputed from the live
+	// edits so calculated values (budget allowances, counting defaults) track
+	// the fields the user is editing.
+	const effectiveDefaults = useMemo(
+		() =>
+			resolveLocalModelSettingsDefaults(preview.settings, snapshot.providerId),
+		[preview.settings, snapshot.providerId],
+	);
 
 	const submit = () => {
 		setSaveError("");
@@ -236,13 +246,11 @@ export function LocalModelSettingsContent(
 		}
 	}, dialogId);
 
-	const budgetLine = preview.budget
-		? `context ${preview.budget.contextWindow.toLocaleString("en-US")} · input cap ${preview.budget.inputCapTokens.toLocaleString("en-US")} · raw history ${preview.budget.rawHistoryTokens.toLocaleString("en-US")} · summary ${preview.budget.summaryTokens.toLocaleString("en-US")}`
-		: undefined;
-
-	// Chrome rows: title, tab bar, budget line, scroll hints, caption, footer
-	// and dialog padding. A conservative estimate keeps fields from clipping.
-	const maxFieldRows = Math.max(3, height - 16);
+	// Chrome rows: title, tab bar, scroll hints, caption, footer and dialog
+	// padding. A conservative estimate keeps fields from clipping. The former
+	// budget summary line is gone: every budget-derived value now shows as its
+	// field's own `Default (...)` placeholder while the user browses.
+	const maxFieldRows = Math.max(3, height - 15);
 	const win = getVisibleWindow(tabFields, focusedIdx, maxFieldRows);
 	const aboveCount = win.startIndex;
 	const belowCount = tabFields.length - win.startIndex - win.items.length;
@@ -273,7 +281,6 @@ export function LocalModelSettingsContent(
 			{saveError && <text fg="red">{saveError}</text>}
 			{preview.error && <text fg="red">{preview.error}</text>}
 			{preview.budgetError && <text fg="yellow">{preview.budgetError}</text>}
-			{budgetLine && <text fg="gray">{budgetLine}</text>}
 
 			{aboveCount > 0 && (
 				<text fg="gray">
@@ -285,9 +292,12 @@ export function LocalModelSettingsContent(
 			{win.items.map((field) => {
 				const focused = focusedField === field.key;
 				const draft = drafts[field.key] ?? "";
+				const defaultValue = effectiveDefaults[field.key];
 				const display =
 					draft === ""
-						? "server default"
+						? defaultValue !== undefined
+							? `Default (${formatDefaultDisplay(defaultValue)})`
+							: "server default"
 						: draft === "true"
 							? "on"
 							: draft === "false"

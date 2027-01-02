@@ -2,7 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProviderSettingsManager } from "@cline/core";
-import { resolveLocalInferenceSettings } from "@cline/shared";
+import {
+	resolveLocalInferenceSettings,
+	resolveLocalModelBudget,
+} from "@cline/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	applyLocalModelSettingsEdits,
@@ -13,6 +16,7 @@ import {
 	parseLocalModelSettingsDrafts,
 	readLocalModelSettingsFieldValue,
 	readLocalModelSettingsSnapshot,
+	resolveLocalModelSettingsDefaults,
 	saveLocalModelSettings,
 	syncConfigWithProviderSettings,
 } from "./local-model-settings";
@@ -487,5 +491,65 @@ describe("server defaults are placeholders, not phantom edits", () => {
 		const resolved = resolveLocalInferenceSettings(snapshot.settings);
 		expect(resolved.contextWindow).toBe(220000);
 		expect(resolved.maxOutputTokens).toBe(11000);
+	});
+});
+
+describe("effective defaults expose calculated values for placeholders", () => {
+	it("derives compaction budget defaults when the fields are unstored", () => {
+		const settings = { contextWindow: 220000 };
+		const budget = resolveLocalModelBudget(settings);
+		const defaults = resolveLocalModelSettingsDefaults(settings, "ninfer-all");
+		expect(defaults.maxOutputTokens).toBe(budget.maxOutputTokens);
+		expect(defaults["compaction.bufferTokens"]).toBe(budget.marginTokens);
+		expect(defaults["compaction.rawHistoryTokens"]).toBe(
+			budget.rawHistoryTokens,
+		);
+		expect(defaults["compaction.summaryTokens"]).toBe(budget.summaryTokens);
+		expect(defaults["compaction.maxTargetTokens"]).toBe(budget.hardCapTokens);
+		// Calculated, not server-provided: the 5% output default tracks the
+		// context window.
+		expect(defaults.maxOutputTokens).toBe(11000);
+	});
+
+	it("keeps stored values ahead of calculated defaults", () => {
+		const settings = {
+			contextWindow: 128000,
+			compaction: { summaryTokens: 5000, bufferTokens: 321 },
+		};
+		const defaults = resolveLocalModelSettingsDefaults(settings, "vllm");
+		expect(defaults["compaction.summaryTokens"]).toBe(5000);
+		expect(defaults["compaction.bufferTokens"]).toBe(321);
+	});
+
+	it("exposes counting defaults for the capabilities fields", () => {
+		const defaults = resolveLocalModelSettingsDefaults(
+			{ contextWindow: 100000 },
+			"vllm",
+		);
+		expect(defaults.tokenCountMode).toBe("auto");
+		expect(defaults.tokenEstimateCharsPerToken).toBe(3);
+	});
+
+	it("merges engine default settings (qengine exposes tools)", () => {
+		const defaults = resolveLocalModelSettingsDefaults(
+			{ contextWindow: 220000 },
+			"qengine",
+		);
+		expect(defaults.supportsTools).toBe(true);
+		// Engines without discovery defaults stay on the neutral label.
+		const ninferDefaults = resolveLocalModelSettingsDefaults(
+			{ contextWindow: 220000 },
+			"ninfer-all",
+		);
+		expect(ninferDefaults.supportsTools).toBeUndefined();
+	});
+
+	it("degrades gracefully without a context window", () => {
+		const defaults = resolveLocalModelSettingsDefaults({}, "vllm");
+		expect(defaults.contextWindow).toBeUndefined();
+		expect(defaults["compaction.bufferTokens"]).toBeUndefined();
+		expect(defaults["compaction.summaryTokens"]).toBeUndefined();
+		// Counting defaults do not depend on the budget resolver.
+		expect(defaults.tokenCountMode).toBe("auto");
 	});
 });
