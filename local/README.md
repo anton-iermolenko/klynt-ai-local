@@ -188,6 +188,30 @@ root overrides. `release.py check` fails if any
 `package-lock.json`/`npm-shrinkwrap.json` is tracked or a removed desktop,
 menubar or standalone path returns.
 
+## Windows CLI build (local prototype)
+
+The Windows CLI compiles natively on Windows and cross-compiles from the Linux
+release runner; the packaging step is [`package-cli-windows.ts`](package-cli-windows.ts),
+which writes the Scoop-shaped release archive:
+
+```powershell
+bun run build:sdk
+bun apps/cli/script/build.ts --single --skip-install --skip-sdk-build
+bun local/package-cli-windows.ts --version 3.0.74-dev.1
+```
+
+That produces `dist/klynt-release/<version>/klynt-ai-local-<version>-windows-amd64.zip`
+holding the same file set as the Linux tarball (`bin/klynt.exe`, `package.json`,
+`THIRD_PARTY_NOTICES.txt`, `LICENSE` and, for release builds,
+`source-provenance.json`). Entries are sorted and stamped with a fixed DOS
+timestamp, so identical inputs give the same SHA-256 on Windows and Linux.
+
+Owners install it from a local-only Scoop bucket kept beside this checkout
+(`../scoop-repack`), which regenerates `bucket/klynt.json` from the archive
+hash. `build.ts --single` runs its own smoke tests on Windows: `--version`, the
+launch-directory `.env`/`bunfig.toml` isolation check and `hub start/status/stop`.
+Publishing the Windows target from the release workflow is not wired yet.
+
 ## Local improvements
 
 The fork retains native local providers and measured counting, per-model settings, bounded compaction and overflow recovery, resumed sessions and stable compacted prefixes, paged web evidence, a native editor, checkpoint/Undo lineage, reasoning previews, verified waits, shutdown logging guards and response-completion notification preferences. Feature branches remain available for review and upstream preparation; equivalent upstream changes can replace local patches as they arrive.
