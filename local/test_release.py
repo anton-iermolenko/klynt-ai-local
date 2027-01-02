@@ -469,7 +469,9 @@ class ReleaseTests(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         script = (root / "local/attach-release-asset.sh").read_text()
         self.assertIn("gh release upload", script)
-        self.assertIn('grep -q "  $archive\\$" SHA256SUMS || sha256sum "$archive" >> SHA256SUMS', script)
+        self.assertIn('grep -q "  $archive\\$" SHA256SUMS || printf \'%s\\n\' "$checksum" >> SHA256SUMS', script)
+        # Git for Windows prints the OpenSSL-style `hash *name` marker.
+        self.assertIn("""checksum=$(sha256sum "$archive" | sed 's/ \\*/  /')""", script)
         # The macOS and Windows jobs rewrite SHA256SUMS; each re-reads its own
         # line after the upload and retries when a concurrent update dropped it.
         self.assertIn('for attempt in $(seq 1 "$attempts")', script)

@@ -27,8 +27,10 @@ for attempt in $(seq 1 "$attempts"); do
     fi
     sleep 30
   done
-  # Idempotent, so a job retry cannot duplicate lines.
-  grep -q "  $archive\$" SHA256SUMS || sha256sum "$archive" >> SHA256SUMS
+  # Idempotent, so a job retry cannot duplicate lines. Git for Windows prints an
+  # OpenSSL-style marker (`<hash> *<name>`) while SHA256SUMS uses `<hash>  <name>`.
+  checksum=$(sha256sum "$archive" | sed 's/ \*/  /')
+  grep -q "  $archive\$" SHA256SUMS || printf '%s\n' "$checksum" >> SHA256SUMS
   grep "  $archive\$" SHA256SUMS | sha256sum -c -
   gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$archive" SHA256SUMS
   rm -f SHA256SUMS
