@@ -54,4 +54,57 @@ describe("CLI build options", () => {
 			}),
 		).toBeUndefined();
 	});
+
+	it("parses explicit --target selections in both argument forms", () => {
+		expect(parseBuildOptions(["--target", "windows-x64"]).targets).toEqual([
+			"windows-x64",
+		]);
+		expect(parseBuildOptions(["--target=windows-x64"]).targets).toEqual([
+			"windows-x64",
+		]);
+		expect(() => parseBuildOptions(["--target"])).toThrow(
+			"--target needs a value",
+		);
+	});
+
+	it("rejects unknown targets and --target combined with --single", () => {
+		const knownTargets = ["linux-x64", "windows-x64"];
+		expect(
+			validateBuildOptions({
+				options: parseBuildOptions(["--target", "windows-arm64"]),
+				opentuiVersion: "0.1.102",
+				targetCount: 0,
+				knownTargets,
+			}),
+		).toContain("Unknown --target windows-arm64");
+		expect(
+			validateBuildOptions({
+				options: parseBuildOptions(["--single", "--target", "windows-x64"]),
+				opentuiVersion: "0.1.102",
+				targetCount: 1,
+				knownTargets,
+			}),
+		).toContain("drop --single");
+	});
+
+	it("accepts one cross target when native variants are installed", () => {
+		const options = parseBuildOptions([
+			"--target",
+			"windows-x64",
+			"--install-native-variants",
+			"--skip-sdk-build",
+		]);
+
+		expect(
+			shouldInstallNativeVariants({ options, opentuiVersion: "0.1.102" }),
+		).toBe(true);
+		expect(
+			validateBuildOptions({
+				options,
+				opentuiVersion: "0.1.102",
+				targetCount: 1,
+				knownTargets: ["windows-x64"],
+			}),
+		).toBeUndefined();
+	});
 });

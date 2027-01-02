@@ -7,11 +7,6 @@ on:
         description: 'Existing annotated fork release tag to publish or retry'
         required: true
         type: string
-      macos_runner:
-        description: 'macOS runner label for the darwin build; leave the default for hosted macOS, or set a paid larger-runner label (e.g. macos-26-xlarge)'
-        required: false
-        type: string
-        default: 'macos-latest'
   push:
     tags:
       - 'fork/*'
@@ -109,10 +104,7 @@ jobs:
     # skips a queued macOS job; if no runner ever materializes, the run fails
     # visibly and the release simply ships without the darwin archive.
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
-    # The label is overridable only through workflow_dispatch so a manual
-    # retry can build the darwin archive on a paid larger macOS runner; tag
-    # pushes always resolve to the hosted default.
-    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
+    runs-on: macos-latest
     timeout-minutes: 300
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
@@ -197,25 +189,115 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.source.outputs.version }}
+        run: bash local/attach-release-asset.sh "dist/klynt-release/$VERSION/klynt-ai-local-$VERSION-darwin-arm64.tar.gz"
+
+  windows-build:
+    # Cross-compiles the Windows CLI on the Linux runner and packages the
+    # Scoop-shaped zip. The archive reaches the release only after the
+    # windows-test job has run the binary unpacked from this artifact.
+    needs: validate
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+          fetch-depth: 1
+          show-progress: false
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.2'
+      - name: Verify release tag and source
+        id: version
         run: |
-          # The Linux release job publishes in parallel. Wait (bounded) until
-          # the release and its checksums exist — a release can briefly lack
-          # its assets while they upload — then attach the darwin archive and
-          # refresh the checksums. Idempotent, so a job retry cannot duplicate
-          # lines.
-          archive="klynt-ai-local-$VERSION-darwin-arm64.tar.gz"
-          cd "dist/klynt-release/$VERSION"
-          deadline=$((SECONDS + 7200))
-          until gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -O SHA256SUMS 2>/dev/null; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::Release $RELEASE_TAG (or its SHA256SUMS) was not published within the wait window; the darwin archive was built but not attached."
-              exit 1
-            fi
-            sleep 30
-          done
-          grep -q "  $archive\$" SHA256SUMS || sha256sum "$archive" >> SHA256SUMS
-          grep "  $archive\$" SHA256SUMS | sha256sum -c -
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$archive" SHA256SUMS
+          # Fetch only release ancestry and local-main, never every fork branch.
+          git fetch --quiet --no-tags --unshallow origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG" +refs/heads/local-main:refs/remotes/origin/local-main
+          version=$(python3 -c 'import json; print(json.load(open("local/release.json"))["version"])')
+          test "$RELEASE_TAG" = "fork/$version"
+          test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
+          git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
+          git fetch --quiet --no-tags https://github.com/cline/cline.git +refs/heads/main:refs/remotes/origin/main
+          git switch -C local-main
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cross-compile and package the Windows CLI
+        run: python3 -B local/release.py windows
+      - name: Upload the Windows archive for the Windows runner
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: klynt-windows-cli
+          path: dist/klynt-release/*/klynt-ai-local-*-windows-amd64.zip
+          if-no-files-found: error
+
+  windows-test:
+    # Runs the cross-compiled klynt.exe on a real Windows runner before the
+    # archive is attached to the release.
+    needs: windows-build
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+          fetch-depth: 1
+          show-progress: false
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: klynt-windows-cli
+          path: dist
+      - name: Light-test the Windows archive
+        id: test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content local/release.json -Raw | ConvertFrom-Json).version
+          if ("fork/$version" -ne $env:RELEASE_TAG) { throw "Release tag $env:RELEASE_TAG does not match version $version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Expand-Archive -LiteralPath "dist/klynt-ai-local-$version-windows-amd64.zip" -DestinationPath dist/extracted -Force
+          $exe = "dist/extracted/klynt-ai-local-$version-windows-amd64/bin/klynt.exe"
+          $reported = (& $exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $reported -ne $version) { throw "klynt.exe --version reported '$reported', expected '$version'" }
+          & $exe --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "klynt.exe --help exited with $LASTEXITCODE" }
+          # The launch directory must never configure the binary.
+          $launch = Join-Path $env:RUNNER_TEMP "klynt-launch-dir"
+          New-Item -ItemType Directory -Force -Path $launch | Out-Null
+          Set-Content -Path (Join-Path $launch "bunfig.toml") -Value 'preload = ["./preload.js"]'
+          Set-Content -Path (Join-Path $launch "preload.js") -Value 'require("fs").writeFileSync("preload-ran", "1")'
+          Push-Location $launch
+          try { & $exe --version | Out-Null } finally { Pop-Location }
+          if (Test-Path (Join-Path $launch "preload-ran")) { throw "klynt.exe ran a bunfig.toml preload from its launch directory" }
+          # Boot the hub daemon in an isolated data dir and require a health answer.
+          $smoke = Join-Path $env:RUNNER_TEMP "klynt-smoke"
+          $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = $listener.LocalEndpoint.Port
+          $listener.Stop()
+          $env:KLYNT_DIR = Join-Path $smoke ".klynt"
+          $env:KLYNT_DATA_DIR = Join-Path $smoke "data"
+          $env:KLYNT_HUB_DISCOVERY_PATH = Join-Path $smoke "hub-discovery.json"
+          $env:KLYNT_HUB_PORT = "$port"
+          & $exe hub start
+          $status = & $exe hub status | ConvertFrom-Json
+          if (-not $status.running -or -not $status.coreVersion) { throw "unhealthy hub: $($status | ConvertTo-Json -Compress)" }
+          & $exe hub stop
+          Write-Output "klynt.exe $version started a hub (core $($status.coreVersion))"
+      - name: Attach the archive to the published release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.test.outputs.version }}
+        run: bash local/attach-release-asset.sh "dist/klynt-ai-local-$VERSION-windows-amd64.zip"
 
   searxng:
     if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(github.ref_name, 'searxng/')

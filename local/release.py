@@ -118,6 +118,7 @@ def artifact_names(version):
     return {
         "cliArchiveAmd64": f"klynt-ai-local-{version}-linux-amd64.tar.gz",
         "cliArchiveArm64": f"klynt-ai-local-{version}-linux-arm64.tar.gz",
+        "cliArchiveWindowsAmd64": f"klynt-ai-local-{version}-windows-amd64.zip",
         "vsix": f"klynt-ai-local-{version}.vsix",
         "checksums": "SHA256SUMS",
     }
@@ -159,6 +160,8 @@ def verify_release_identity(root, release):
     for expected in (
         f"github.repository == '{repo_slug}'",
         "klynt-ai-local-$VERSION-linux-amd64.tar.gz",
+        "klynt-ai-local-$VERSION-windows-amd64.zip",
+        "local/release.py windows",
         "klynt-ai-local-$VERSION.vsix",
         "refs/tags/fork/*:refs/tags/fork/*",
         "local/release.py notes --tag",
@@ -485,6 +488,7 @@ def generate_release_notes(root, tag, *, previous=None):
         "## Install",
         "",
         "- CLI: `brew install anton-iermolenko/repack/klynt`",
+        "- CLI (Windows): unzip the release's `klynt-ai-local-<version>-windows-amd64.zip` asset and add `bin\\klynt.exe` to your PATH.",
         f"- VS Code: install `klynt-ai-local-{version}.vsix` from this release.",
     ]))
     return "\n\n".join(block.strip() for block in blocks if block.strip()) + "\n"
@@ -662,9 +666,79 @@ def build(root, *, development=False):
     print(json.dumps(receipt, indent=2))
 
 
+WINDOWS_CLI_DIR = "apps/cli/dist/cli-windows-x64"
+
+
+def verify_windows_archive(root, record, archive):
+    """Verify the packaged Windows CLI zip before it is attached to a release."""
+    import zipfile
+    version = record["forkVersion"]
+    prefix = f"klynt-ai-local-{version}-windows-amd64/"
+    expected = {prefix + name for name in ("bin/klynt.exe", "package.json", "source-provenance.json",
+                                           THIRD_PARTY_NOTICES, "LICENSE")}
+    with zipfile.ZipFile(archive) as packaged:
+        entries = set(packaged.namelist())
+        if entries != expected:
+            raise ValueError("Windows archive entries differ from the release file set: "
+                             + ", ".join(sorted(entries ^ expected)))
+        if packaged.read(prefix + "bin/klynt.exe")[:2] != b"MZ":
+            raise ValueError("Windows archive does not contain a Windows executable")
+        manifest = json.loads(packaged.read(prefix + "package.json"))
+        if manifest.get("name") != "@cline/cli-windows-x64" or manifest.get("version") != version:
+            raise ValueError("Windows archive package.json does not match the fork release")
+        if not packaged.read(prefix + THIRD_PARTY_NOTICES).strip():
+            raise ValueError("Windows archive third-party notices are empty")
+        if packaged.read(prefix + "LICENSE") != (root / "LICENSE").read_bytes():
+            raise ValueError("Windows archive LICENSE does not match the repository license")
+        if json.loads(packaged.read(prefix + "source-provenance.json")) != record:
+            raise ValueError("Windows archive provenance does not match the release")
+
+
+def build_windows(root, *, development=False):
+    """Cross-compile the Windows CLI and package the Scoop-shaped release zip."""
+    release = read_release(root)
+    record = provenance(root, development=development)
+    verify_release_identity(root, release)
+    verify_packaging_surface(root)
+    if development:
+        record["developmentBuild"] = True
+    if git(root, "status", "--porcelain"):
+        raise ValueError("Build the Windows CLI from a clean checkout")
+    if subprocess.check_output(["bun", "--version"], text=True).strip() != "1.4.2":
+        raise ValueError("Bun 1.4.2 required")
+    package = root / WINDOWS_CLI_DIR
+    # Install against upstream manifests before applying transient fork versions.
+    run(root, "bun", "install", "--frozen-lockfile")
+    with stamped_manifests(root, read_release(root)):
+        run(root, "bun", "run", "build:sdk")
+        # The Linux release runner cross-compiles windows-x64 and needs every
+        # OpenTUI native variant for the target's FFI layer. On Windows the
+        # same target is the host build, so build.ts smoke-tests the binary.
+        run(root, "bun", "apps/cli/script/build.ts", "--target", "windows-x64",
+            "--install-native-variants", "--skip-sdk-build")
+        record["coreRuntimeBuildId"] = subprocess.check_output(
+            ["bun", "--eval",
+             "import {resolveSdkRuntimeBuildId} from './sdk/packages/core/scripts/runtime-build-id'; console.log(resolveSdkRuntimeBuildId(process.cwd()))"],
+            cwd=root, text=True).strip()
+        record["builtAtUtc"] = datetime.now(timezone.utc).isoformat()
+        write_provenance(root, record, package)
+        run(root, "bun", "local/package-cli-windows.ts", "--version", record["forkVersion"],
+            "--dir", str(package), "--out", str(root / "dist/klynt-release"))
+    if git(root, "status", "--porcelain"):
+        raise ValueError("Build changed tracked source; review before deployment")
+    archive = (root / "dist/klynt-release" / record["forkVersion"]
+               / artifact_names(record["forkVersion"])["cliArchiveWindowsAmd64"])
+    verify_windows_archive(root, record, archive)
+    with archive.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    print(f"ARCHIVE={archive}")
+    print(f"SHA256={digest}  {archive.name}")
+    return archive
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "build", "searxng", "deepseek-tokenizer", "rules", "notes"])
+    parser.add_argument("command", choices=["check", "build", "windows", "searxng", "deepseek-tokenizer", "rules", "notes"])
     parser.add_argument("--development", action="store_true", help="Build unpublished test artifacts at the current version without moving its release tag")
     parser.add_argument("--plugin-version", help="Plugin-only version (searxng, deepseek-tokenizer, rules), formed by appending a revision to the current fork version")
     parser.add_argument("--tag", help="Release tag for notes (fork/<version>)")
@@ -718,7 +792,10 @@ def main():
                 raise KeyboardInterrupt(f"Release interrupted by signal {signum}")
             for signum in [signal.SIGTERM, signal.SIGHUP]:
                 signal.signal(signum, interrupted)
-            build(ROOT, development=args.development)
+            if args.command == "windows":
+                build_windows(ROOT, development=args.development)
+            else:
+                build(ROOT, development=args.development)
 
 
 if __name__ == "__main__":

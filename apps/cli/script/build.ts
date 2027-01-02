@@ -47,17 +47,23 @@ const allTargets: {
 	{ os: "win32", arch: "arm64" },
 ];
 
-const targets = buildOptions.single
-	? allTargets.filter(
-			(item) => item.os === process.platform && item.arch === process.arch,
-		)
-	: allTargets;
+const targetName = (item: { os: string; arch: string }): string =>
+	`${item.os === "win32" ? "windows" : item.os}-${item.arch}`;
+
+const targets = buildOptions.targets.length
+	? allTargets.filter((item) => buildOptions.targets.includes(targetName(item)))
+	: buildOptions.single
+		? allTargets.filter(
+				(item) => item.os === process.platform && item.arch === process.arch,
+			)
+		: allTargets;
 
 const opentuiVersion = pkg.dependencies["@opentui/core"];
 const optionsError = validateBuildOptions({
 	options: buildOptions,
 	opentuiVersion,
 	targetCount: targets.length,
+	knownTargets: allTargets.map(targetName),
 });
 if (optionsError) {
 	console.error(optionsError);
