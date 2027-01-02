@@ -92,10 +92,21 @@ jobs:
           test -s "$RUNNER_TEMP/klynt-release-notes.md"
           cd "dist/klynt-release/$VERSION"
           sha256sum -c SHA256SUMS
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Klynt $VERSION" \
-            --notes-file "$RUNNER_TEMP/klynt-release-notes.md" \
-            "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" SHA256SUMS
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # A retry after a partial publication: keep the checksum lines the
+            # platform jobs already appended and refresh the Linux pair.
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -O "$RUNNER_TEMP/SHA256SUMS.published"
+            grep -v -e "  klynt-ai-local-$VERSION-linux-amd64.tar.gz\$" -e "  klynt-ai-local-$VERSION.vsix\$" "$RUNNER_TEMP/SHA256SUMS.published" > "$RUNNER_TEMP/SHA256SUMS" || true
+            cat SHA256SUMS >> "$RUNNER_TEMP/SHA256SUMS"
+            mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" SHA256SUMS
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Klynt $VERSION" \
+              --notes-file "$RUNNER_TEMP/klynt-release-notes.md" \
+              "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" SHA256SUMS
+          fi
 
   macos:
     # Queues first, in parallel with validation and the Linux release build:
@@ -232,7 +243,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: klynt-windows-cli
-          path: dist/klynt-release/*/klynt-ai-local-*-windows-amd64.zip
+          path: dist/klynt-release/${{ steps.version.outputs.version }}/klynt-ai-local-${{ steps.version.outputs.version }}-windows-amd64.zip
           if-no-files-found: error
 
   windows-test:
@@ -263,7 +274,9 @@ jobs:
           $version = (Get-Content local/release.json -Raw | ConvertFrom-Json).version
           if ("fork/$version" -ne $env:RELEASE_TAG) { throw "Release tag $env:RELEASE_TAG does not match version $version" }
           "version=$version" >> $env:GITHUB_OUTPUT
-          Expand-Archive -LiteralPath "dist/klynt-ai-local-$version-windows-amd64.zip" -DestinationPath dist/extracted -Force
+          $archive = Get-ChildItem -Path dist -Recurse -Filter "klynt-ai-local-$version-windows-amd64.zip" | Select-Object -First 1
+          if (-not $archive) { throw "klynt-ai-local-$version-windows-amd64.zip is missing from the uploaded artifact" }
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath dist/extracted -Force
           $exe = "dist/extracted/klynt-ai-local-$version-windows-amd64/bin/klynt.exe"
           $reported = (& $exe --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or $reported -ne $version) { throw "klynt.exe --version reported '$reported', expected '$version'" }
