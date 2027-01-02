@@ -499,16 +499,52 @@ describe("effective defaults expose calculated values for placeholders", () => {
 		const settings = { contextWindow: 220000 };
 		const budget = resolveLocalModelBudget(settings);
 		const defaults = resolveLocalModelSettingsDefaults(settings, "ninfer-all");
-		expect(defaults.maxOutputTokens).toBe(budget.maxOutputTokens);
-		expect(defaults["compaction.bufferTokens"]).toBe(budget.marginTokens);
-		expect(defaults["compaction.rawHistoryTokens"]).toBe(
-			budget.rawHistoryTokens,
-		);
-		expect(defaults["compaction.summaryTokens"]).toBe(budget.summaryTokens);
-		expect(defaults["compaction.maxTargetTokens"]).toBe(budget.hardCapTokens);
 		// Calculated, not server-provided: the 5% output default tracks the
 		// context window.
-		expect(defaults.maxOutputTokens).toBe(11000);
+		expect(defaults.maxOutputTokens).toEqual({
+			value: budget.maxOutputTokens,
+			source: "default",
+		});
+		expect(defaults.maxOutputTokens?.value).toBe(11000);
+		expect(defaults.maxInputTokens?.value).toBe(budget.inputTokens);
+		expect(defaults["compaction.bufferTokens"]?.value).toBe(
+			budget.marginTokens,
+		);
+		expect(defaults["compaction.rawHistoryTokens"]?.value).toBe(
+			budget.rawHistoryTokens,
+		);
+		expect(defaults["compaction.summaryTokens"]?.value).toBe(
+			budget.summaryTokens,
+		);
+		expect(defaults["compaction.maxTargetTokens"]?.value).toBe(
+			budget.hardCapTokens,
+		);
+		// The summarizer generation allowance defaults to the summary budget.
+		expect(defaults["compaction.maxOutputTokens"]?.value).toBe(
+			budget.summaryTokens,
+		);
+		// Unset, the compaction cut keeps the target minus the summary reserve.
+		expect(defaults["compaction.preserveRecentTokens"]?.value).toBe(
+			budget.targetTokens - budget.summaryTokens,
+		);
+		// The chunk default scales with the window: max(12000, 10% of context).
+		expect(defaults["compaction.chunkSizeTokens"]).toEqual({
+			value: 22000,
+			source: "default",
+		});
+		expect(defaults["compaction.notesToMerge"]).toEqual({
+			value: 3,
+			source: "default",
+		});
+		// Engine-catalog metadata defaults for ninfer (chat-template transport).
+		expect(defaults["compaction.thinkingOffFormat"]).toEqual({
+			value: "chat-template",
+			source: "default",
+		});
+		expect(defaults.reasoningFormat).toEqual({
+			value: "chat-template",
+			source: "default",
+		});
 	});
 
 	it("keeps stored values ahead of calculated defaults", () => {
@@ -517,8 +553,8 @@ describe("effective defaults expose calculated values for placeholders", () => {
 			compaction: { summaryTokens: 5000, bufferTokens: 321 },
 		};
 		const defaults = resolveLocalModelSettingsDefaults(settings, "vllm");
-		expect(defaults["compaction.summaryTokens"]).toBe(5000);
-		expect(defaults["compaction.bufferTokens"]).toBe(321);
+		expect(defaults["compaction.summaryTokens"]?.value).toBe(5000);
+		expect(defaults["compaction.bufferTokens"]?.value).toBe(321);
 	});
 
 	it("exposes counting defaults for the capabilities fields", () => {
@@ -526,8 +562,14 @@ describe("effective defaults expose calculated values for placeholders", () => {
 			{ contextWindow: 100000 },
 			"vllm",
 		);
-		expect(defaults.tokenCountMode).toBe("auto");
-		expect(defaults.tokenEstimateCharsPerToken).toBe(3);
+		expect(defaults.tokenCountMode).toEqual({
+			value: "auto",
+			source: "default",
+		});
+		expect(defaults.tokenEstimateCharsPerToken).toEqual({
+			value: 3,
+			source: "default",
+		});
 	});
 
 	it("merges engine default settings (qengine exposes tools)", () => {
@@ -535,7 +577,10 @@ describe("effective defaults expose calculated values for placeholders", () => {
 			{ contextWindow: 220000 },
 			"qengine",
 		);
-		expect(defaults.supportsTools).toBe(true);
+		expect(defaults.supportsTools).toEqual({
+			value: true,
+			source: "default",
+		});
 		// Engines without discovery defaults stay on the neutral label.
 		const ninferDefaults = resolveLocalModelSettingsDefaults(
 			{ contextWindow: 220000 },
@@ -544,12 +589,38 @@ describe("effective defaults expose calculated values for placeholders", () => {
 		expect(ninferDefaults.supportsTools).toBeUndefined();
 	});
 
+	it("labels values read from the server as Server defaults", () => {
+		const defaults = resolveLocalModelSettingsDefaults(
+			{
+				contextWindow: 50000,
+				serverDefaults: { contextWindow: 220000, maxOutputTokens: 12000 },
+				disabledOverrides: ["contextWindow"],
+			},
+			"vllm",
+		);
+		// A disabled override falls back to the server value, which then
+		// renders as Server (…) instead of Default (…).
+		expect(defaults.contextWindow).toEqual({
+			value: 220000,
+			source: "server",
+		});
+		expect(defaults.maxOutputTokens).toEqual({
+			value: 12000,
+			source: "server",
+		});
+	});
+
 	it("degrades gracefully without a context window", () => {
 		const defaults = resolveLocalModelSettingsDefaults({}, "vllm");
 		expect(defaults.contextWindow).toBeUndefined();
 		expect(defaults["compaction.bufferTokens"]).toBeUndefined();
 		expect(defaults["compaction.summaryTokens"]).toBeUndefined();
-		// Counting defaults do not depend on the budget resolver.
-		expect(defaults.tokenCountMode).toBe("auto");
+		// Context-independent defaults still resolve.
+		expect(defaults["compaction.chunkSizeTokens"]).toEqual({
+			value: 12000,
+			source: "default",
+		});
+		expect(defaults["compaction.notesToMerge"]?.value).toBe(3);
+		expect(defaults.tokenCountMode?.value).toBe("auto");
 	});
 });

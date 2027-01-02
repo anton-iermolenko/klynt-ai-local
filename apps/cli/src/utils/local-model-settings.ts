@@ -1,5 +1,6 @@
 import type { ProviderSettingsManager } from "@cline/core";
 import {
+	DEFAULT_COMPACTION_NOTES_TO_MERGE,
 	DEFAULT_TOKEN_ESTIMATE_CHARS_PER_TOKEN,
 	type ExecutionModelProfileId,
 	getEngineDescriptor,
@@ -7,9 +8,11 @@ import {
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	localInferenceUserOverrides,
+	resolveDefaultCompactionChunkSizeTokens,
 	resolveExecutionModelProfile,
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
+	resolveThinkingOffFormat,
 	resolveTokenCountMode,
 } from "@cline/shared";
 import type { Config } from "./types";
@@ -460,19 +463,34 @@ export function readLocalModelSettingsFieldValue(
 	] as number | boolean | string | undefined;
 }
 
+/** Placeholder default with provenance: server-resolved or locally calculated. */
+export interface LocalModelSettingsDefault {
+	value: number | boolean | string;
+	/**
+	 * `server` = resolved from values read off the model endpoint
+	 * (`serverDefaults`); `default` = calculated or engine-catalog default.
+	 */
+	source: "server" | "default";
+}
+
 /**
  * Effective defaults per field, for placeholder display only. Layers, in
- * order: stored/resolved settings, calculated compaction-budget values
- * (counting margin, raw-history and summary allowances, and the hard cap the
- * compaction turn applies behind maxTargetTokens), counting defaults, then
- * the engine's default settings. Entries that stay undefined fall back to
- * the dialog's neutral label. Never seed drafts with these values.
+ * order: stored/resolved settings (whose provenance is then checked against
+ * `serverDefaults` to tell `Server (…)` from `Default (…)`), calculated
+ * compaction-budget values (counting margin, input capacity, raw-history and
+ * summary allowances, the hard cap behind maxTargetTokens, the chunk size and
+ * notes-merge defaults, and the recent-token window the compaction cut uses
+ * when unset), engine-descriptor metadata (thinking-off format, reasoning
+ * format, budget field), counting defaults, then engine discovery defaults.
+ * Entries that stay undefined fall back to the dialog's neutral label. Fields
+ * the engine manages without a product default (thinking budget, image edge,
+ * server counter) intentionally stay absent. Never seed drafts with these.
  */
 export function resolveLocalModelSettingsDefaults(
 	settings: LocalInferenceSettings,
 	providerId: string,
 ): Partial<
-	Record<LocalModelSettingsFieldKey, number | boolean | string | undefined>
+	Record<LocalModelSettingsFieldKey, LocalModelSettingsDefault | undefined>
 > {
 	const resolved = resolveLocalInferenceSettings(settings);
 	let budget: ReturnType<typeof resolveLocalModelBudget> | undefined;
@@ -480,19 +498,42 @@ export function resolveLocalModelSettingsDefaults(
 		budget = resolveLocalModelBudget(resolved);
 	} catch {
 		// Missing context window or inconsistent overrides: no calculated
-		// defaults, the neutral labels apply instead.
+		// budget defaults; the constant-based ones below still apply.
 	}
+	const descriptor = getEngineDescriptor(providerId);
 	// Dynamic per-field lookup over a plain settings bag; dotted compaction
 	// paths can never match engine keys, so a miss is simply undefined.
-	const engineDefaults = getEngineDescriptor(providerId)?.discovery
-		?.defaultSettings as Record<string, unknown> | undefined;
+	const engineDefaults = descriptor?.discovery?.defaultSettings as
+		| Record<string, unknown>
+		| undefined;
 	const map: Partial<
-		Record<LocalModelSettingsFieldKey, number | boolean | string | undefined>
+		Record<LocalModelSettingsFieldKey, LocalModelSettingsDefault | undefined>
 	> = {};
 	for (const field of LOCAL_MODEL_SETTINGS_FIELDS) {
 		let value = readLocalModelSettingsFieldValue(resolved, field.key);
+		if (value === undefined && field.key === "compaction.chunkSizeTokens") {
+			value = resolveDefaultCompactionChunkSizeTokens(resolved.contextWindow);
+		}
+		if (value === undefined && field.key === "compaction.notesToMerge") {
+			value = DEFAULT_COMPACTION_NOTES_TO_MERGE;
+		}
+		if (value === undefined && descriptor) {
+			if (field.key === "compaction.thinkingOffFormat") {
+				value = resolveThinkingOffFormat(
+					descriptor,
+					resolved.compaction,
+				).format;
+			} else if (field.key === "reasoningFormat") {
+				value = descriptor.thinking.defaultReasoningFormat;
+			} else if (field.key === "thinkingBudgetField") {
+				value = descriptor.thinking.budgetField;
+			}
+		}
 		if (value === undefined && budget) {
 			switch (field.key) {
+				case "maxInputTokens":
+					value = budget.inputTokens;
+					break;
 				case "compaction.bufferTokens":
 					value = budget.marginTokens;
 					break;
@@ -500,11 +541,23 @@ export function resolveLocalModelSettingsDefaults(
 					value = budget.rawHistoryTokens;
 					break;
 				case "compaction.summaryTokens":
+				case "compaction.maxOutputTokens":
+					// The summarizer's generation allowance defaults to the
+					// summarized-history budget (compaction.ts passes
+					// localBudget.summaryTokens through resolveSummarizerConfig).
 					value = budget.summaryTokens;
 					break;
 				case "compaction.maxTargetTokens":
 					value = budget.hardCapTokens;
 					break;
+				case "compaction.preserveRecentTokens": {
+					// Unset, the compaction cut keeps everything up to the target
+					// minus the summary reserve (agentic-compaction clamps the
+					// configured value the same way).
+					const preserve = budget.targetTokens - budget.summaryTokens;
+					value = preserve > 0 ? preserve : undefined;
+					break;
+				}
 			}
 		}
 		if (value === undefined && field.key === "tokenCountMode") {
@@ -523,7 +576,22 @@ export function resolveLocalModelSettingsDefaults(
 				value = engineValue;
 			}
 		}
-		map[field.key] = value;
+		if (value !== undefined) {
+			// Provenance: a value the server itself reported (and that the
+			// resolver picked) renders as `Server (…)`; everything else is a
+			// local calculation or engine-catalog default.
+			const serverValue = readLocalModelSettingsFieldValue(
+				settings.serverDefaults ?? {},
+				field.key,
+			);
+			map[field.key] = {
+				value,
+				source:
+					serverValue !== undefined && Object.is(serverValue, value)
+						? "server"
+						: "default",
+			};
+		}
 	}
 	return map;
 }

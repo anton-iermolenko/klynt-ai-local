@@ -10,6 +10,7 @@ import {
 	cycleLocalModelSettingsDraft,
 	LOCAL_MODEL_SETTINGS_FIELDS,
 	LOCAL_MODEL_SETTINGS_TABS,
+	type LocalModelSettingsDefault,
 	type LocalModelSettingsDrafts,
 	type LocalModelSettingsFieldKey,
 	type LocalModelSettingsSnapshot,
@@ -46,16 +47,27 @@ function formatDefaultDisplay(value: number | boolean | string): string {
 	return String(value);
 }
 
+/**
+ * `Server (…)` when the value was resolved from values read off the model
+ * endpoint, `Default (…)` for locally calculated or engine-catalog defaults.
+ */
+function formatDefaultLabel(
+	entry: LocalModelSettingsDefault | undefined,
+): string | undefined {
+	if (entry === undefined) return undefined;
+	const origin = entry.source === "server" ? "Server" : "Default";
+	return `${origin} (${formatDefaultDisplay(entry.value)})`;
+}
+
 function placeholderFor(
 	fieldKey: LocalModelSettingsFieldKey,
-	effectiveValue: number | boolean | string | undefined,
+	defaultEntry: LocalModelSettingsDefault | undefined,
 ): string {
-	// Unstored fields show their effective default — stored, server-discovered
-	// or calculated (budget-derived allowances, counting defaults) — as a
+	// Unstored fields show their effective default — server-resolved or
+	// calculated (budget allowances, chunk size, counting defaults) — as a
 	// placeholder instead of a phantom set value.
-	if (effectiveValue !== undefined) {
-		return `Default (${formatDefaultDisplay(effectiveValue)})`;
-	}
+	const label = formatDefaultLabel(defaultEntry);
+	if (label) return label;
 	if (fieldKey === "contextWindow") return "Required";
 	if (fieldKey === "tokenCounterPlugin") return "Plugin id";
 	return "Server default";
@@ -292,12 +304,10 @@ export function LocalModelSettingsContent(
 			{win.items.map((field) => {
 				const focused = focusedField === field.key;
 				const draft = drafts[field.key] ?? "";
-				const defaultValue = effectiveDefaults[field.key];
 				const display =
 					draft === ""
-						? defaultValue !== undefined
-							? `Default (${formatDefaultDisplay(defaultValue)})`
-							: "server default"
+						? (formatDefaultLabel(effectiveDefaults[field.key]) ??
+							"server default")
 						: draft === "true"
 							? "on"
 							: draft === "false"
