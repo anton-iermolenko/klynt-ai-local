@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
 	DEFAULT_LOCAL_INFERENCE_TIMEOUT_MS,
+	type EngineDescriptor,
 	type EngineTokenCountDescriptor,
 	engineInferenceSuffix,
 	getEngineDescriptor,
@@ -9,10 +10,12 @@ import {
 	type LocalInferenceSettings,
 	localInferenceUrl,
 	type RequestInputTokenCount,
+	resolveDefaultThinkingBudgetTokens,
 	resolveEngineDescriptor,
 	resolveLocalInferenceInputTokens,
 	resolveLocalInferenceSettings,
 	resolveLocalModelLimits,
+	resolveReasoningTransportFormat,
 } from "@cline/shared";
 import { normalizeAnthropicMessagesRequest } from "./local-messages";
 import { normalizeOllamaRequest } from "./local-ollama";
@@ -24,6 +27,80 @@ export interface NativeCountOptions {
 	baseUrl: string;
 	settings: LocalInferenceSettings;
 	timeoutMs?: number;
+}
+
+/**
+ * Whether the engine's wire format can carry a numeric thinking budget for
+ * the resolved transport format. Mirrors the per-builder carrier rules so a
+ * synthesized budget never lands on a "select a budget field" error path.
+ */
+function carriesNumericThinkingBudget(
+	descriptor: EngineDescriptor,
+	settings: LocalInferenceSettings,
+): boolean {
+	if (descriptor.apiStyle === "ollama-chat") return false;
+	const format = resolveReasoningTransportFormat(
+		descriptor,
+		settings.reasoningFormat,
+	);
+	if (descriptor.apiStyle === "anthropic-messages") {
+		// The thinking object is native; the disabled and effort formats carry
+		// no budget (the builder zeroes it for reasoning-effort).
+		return format !== "none" && format !== "reasoning-effort";
+	}
+	switch (descriptor.thinking.budgetMode) {
+		case "anthropic-object":
+			return true;
+		case "compatible-field":
+			return (
+				format === "thinking" ||
+				(settings.thinkingBudgetField !== undefined &&
+					settings.thinkingBudgetField !== "none")
+			);
+		default: {
+			const field = descriptor.thinking.budgetField;
+			return field !== undefined && field !== "none";
+		}
+	}
+}
+
+/**
+ * Product default for the thinking budget: 65% of the request's effective
+ * output allowance (the same derivation the settings forms display and
+ * validate against). Applied only when thinking is explicitly enabled, the
+ * user has not saved a budget, no reasoning effort competes with it, and the
+ * wire format can carry a numeric budget. A synthesis below the engine's
+ * minimum budget is skipped so the request keeps its previous budget-less
+ * wire shape instead of failing validation.
+ */
+function applyDefaultThinkingBudget(
+	body: Record<string, unknown>,
+	settings: LocalInferenceSettings,
+	descriptor: EngineDescriptor,
+): LocalInferenceSettings {
+	if (settings.thinkingBudgetTokens !== undefined || settings.thinking !== true)
+		return settings;
+	const effort = settings.reasoningEffort;
+	if (effort !== undefined && effort !== "none" && effort !== "off")
+		return settings;
+	if (!carriesNumericThinkingBudget(descriptor, settings)) return settings;
+	// Derive from the effective output allowance for this request: the body's
+	// own cap when it carries one, otherwise the configured allowance.
+	const bodyCap =
+		typeof body.max_completion_tokens === "number"
+			? (body.max_completion_tokens as number)
+			: typeof body.max_tokens === "number"
+				? (body.max_tokens as number)
+				: undefined;
+	const cap = Math.min(
+		bodyCap ?? Number.POSITIVE_INFINITY,
+		settings.maxOutputTokens ?? Number.POSITIVE_INFINITY,
+	);
+	const derived = resolveDefaultThinkingBudgetTokens(cap);
+	if (derived === undefined || derived <= 0) return settings;
+	const min = descriptor.thinking.minBudgetTokens;
+	if (min !== undefined && derived < min) return settings;
+	return { ...settings, thinkingBudgetTokens: derived };
 }
 
 /** A single descriptor-driven dispatcher is used by transport and count requests. */
@@ -40,6 +117,7 @@ export function normalizeLocalInferenceRequest(
 	// Validate only normal model limits; compaction settings never gate inference.
 	resolveLocalModelLimits(settings);
 	const descriptor = resolveEngineDescriptor(engine);
+	settings = applyDefaultThinkingBudget(body, settings, descriptor);
 	if (
 		continueAssistantMessage &&
 		!descriptor.capabilities?.assistantContinuation

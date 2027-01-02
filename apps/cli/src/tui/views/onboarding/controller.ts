@@ -1,15 +1,15 @@
 import {
 	getLocalProviderModels,
 	getProviderConfigFields,
-	type ProviderConfigFieldKey,
 	type ProviderConfigFields,
 	ProviderSettingsManager,
 	refreshProviderModelsFromSource,
 	resolveProviderConfig,
 	saveLocalProviderSettings,
 } from "@cline/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isChatProviderModel } from "../../../utils/chat-models";
+import { isNativeLocalProvider } from "../../../utils/local-model-profiles";
 import { getPersistedProviderApiKey } from "../../../utils/provider-auth";
 import { listSelectableProviders } from "../../../utils/provider-catalog";
 import {
@@ -22,7 +22,15 @@ import {
 	updateProviderConfigValue,
 } from "../../utils/provider-config-values";
 import { getProviderSection } from "../../utils/provider-sections";
-import { FIELD_ORDER } from "./fields";
+import {
+	buildHeadersPatch,
+	firstFieldNeedingInput,
+	formatCustomHeaders,
+	formatTimeoutSeconds,
+	parseCustomHeaders,
+	parseTimeoutSeconds,
+} from "./endpoint-fields";
+import { type EndpointFieldId, FIELD_ORDER } from "./fields";
 import { useOnboardingKeyboard } from "./keyboard";
 import {
 	DEFAULT_THINKING_LEVEL_INDEX,
@@ -44,6 +52,15 @@ export interface OnboardingControllerProps {
 	onComplete: (result: OnboardingResult) => void;
 	onExit: () => void;
 	providerSettingsManager?: ProviderSettingsManager;
+	/**
+	 * Opens the model-settings confirmation dialog for a native local
+	 * provider before onboarding finishes. Resolves when the dialog closes;
+	 * onboarding proceeds to "done" either way.
+	 */
+	onConfirmModelSettings?: (info: {
+		providerId: string;
+		modelId: string;
+	}) => Promise<void>;
 }
 
 export function useOnboardingController(props: OnboardingControllerProps) {
@@ -64,8 +81,10 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	);
 	const [byoDescription, setByoDescription] = useState<string | undefined>();
 	const [byoValues, setByoValues] = useState<ProviderConfigValues>({});
+	const [byoHeaders, setByoHeaders] = useState("");
+	const [byoTimeout, setByoTimeout] = useState("");
 	const [byoFocusedField, setByoFocusedField] =
-		useState<ProviderConfigFieldKey>("apiKey");
+		useState<EndpointFieldId>("apiKey");
 
 	// Provider catalog
 	const [providers, setProviders] = useState<ProviderEntry[]>([]);
@@ -214,26 +233,35 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			setByoFields(config.fields);
 			setByoDescription(config.description);
 
-			// Build initial values from existing settings
+			// Build initial values from existing settings. Catalog defaults
+			// are deliberately NOT seeded into the inputs — they render as
+			// placeholders instead, so a pre-filled field never silently
+			// absorbs keystrokes meant for another field (an API key typed
+			// into a prefilled Base URL used to corrupt the saved endpoint).
 			const existing = providerSettingsManager.getProviderSettings(provider.id);
 			const initialValues: ProviderConfigValues = {};
 			if (config.fields.baseUrl) {
-				initialValues.baseUrl =
-					existing?.baseUrl?.trim() ??
-					config.fields.baseUrl?.defaultValue ??
-					"";
+				initialValues.baseUrl = existing?.baseUrl?.trim() ?? "";
 			}
 			if (config.fields.apiKey) {
 				initialValues.apiKey = existing?.apiKey?.trim() ?? "";
 			}
 			setByoValues(initialValues);
+			// Endpoint-level fields seed from stored ProviderConfig values.
+			setByoHeaders(formatCustomHeaders(existing?.headers));
+			setByoTimeout(formatTimeoutSeconds(existing?.timeout));
 			setProviderSaveError("");
 
-			// Focus the first visible field
-			const firstField = FIELD_ORDER.find(
+			// Focus the first field that still needs input; fall back to the
+			// first visible field when everything is pre-filled.
+			const visibleCatalogFields = FIELD_ORDER.filter(
 				(k) => config.fields[k] !== undefined,
 			);
-			setByoFocusedField(firstField ?? "apiKey");
+			setByoFocusedField(
+				firstFieldNeedingInput(visibleCatalogFields, initialValues) ??
+					visibleCatalogFields[0] ??
+					"apiKey",
+			);
 			setStep("byo_apikey");
 		},
 		[providers, providerSettingsManager],
@@ -242,15 +270,35 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	const saveByoConfig = useCallback(async () => {
 		// No required-field validation. If credentials are missing or wrong,
 		// the provider's own auth response is the authoritative error and is
-		// surfaced by model discovery or the first turn.
+		// surfaced by model discovery or the first turn. Optional endpoint
+		// fields (headers, timeout) still validate their own syntax.
 		const apiKey = byoValues.apiKey?.trim();
+		const parsedHeaders = parseCustomHeaders(byoHeaders);
+		if (parsedHeaders.error) {
+			setProviderSaveError(parsedHeaders.error);
+			return;
+		}
+		const parsedTimeout = parseTimeoutSeconds(byoTimeout);
+		if (parsedTimeout.error) {
+			setProviderSaveError(parsedTimeout.error);
+			return;
+		}
 
 		setProviderSaveError("");
 		try {
+			const existingHeaders =
+				providerSettingsManager.getProviderSettings(activeProviderId)?.headers;
 			await saveLocalProviderSettings(providerSettingsManager, {
 				providerId: activeProviderId,
 				apiKey: byoFields.apiKey ? apiKey : undefined,
 				baseUrl: byoFields.baseUrl ? byoValues.baseUrl?.trim() : undefined,
+				// The input is the source of truth: parsed entries overwrite and
+				// stored entries missing from it are cleared via empty patch values.
+				headers: buildHeadersPatch(
+					parsedHeaders.headers ?? {},
+					existingHeaders,
+				),
+				timeout: parsedTimeout.timeoutMs,
 			});
 			transitionToModelPicker(activeProviderId);
 		} catch (error) {
@@ -261,10 +309,33 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	}, [
 		byoValues,
 		byoFields,
+		byoHeaders,
+		byoTimeout,
 		activeProviderId,
 		providerSettingsManager,
 		transitionToModelPicker,
 	]);
+
+	// The confirm-step callback is read through a ref so the model_settings
+	// effect can depend on the step alone; parent re-renders must not
+	// re-trigger (and re-open) the dialog.
+	const confirmModelSettingsRef = useRef(props.onConfirmModelSettings);
+	confirmModelSettingsRef.current = props.onConfirmModelSettings;
+
+	const goToEnd = useCallback(
+		(modelId: string) => {
+			if (
+				modelId &&
+				isNativeLocalProvider(activeProviderId) &&
+				confirmModelSettingsRef.current
+			) {
+				setStep("model_settings");
+				return;
+			}
+			setStep("done");
+		},
+		[activeProviderId],
+	);
 
 	const completeModelSelection = useCallback(
 		(modelId: string) => {
@@ -281,10 +352,10 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				setThinkingSelected(DEFAULT_THINKING_LEVEL_INDEX);
 				setStep("thinking_level");
 			} else {
-				setStep("done");
+				goToEnd(modelId);
 			}
 		},
-		[activeProviderId, modelEntries, providerSettingsManager],
+		[activeProviderId, goToEnd, modelEntries, providerSettingsManager],
 	);
 
 	const selectModelItem = useCallback(
@@ -333,11 +404,31 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				setSelectedThinking(true);
 				setSelectedReasoningEffort(level);
 			}
-			setStep("done");
+			goToEnd(selectedModelId);
 		},
-		[activeProviderId, providerSettingsManager],
+		[activeProviderId, goToEnd, providerSettingsManager, selectedModelId],
 	);
 
+	// Model-settings confirmation for native local providers: opens the
+	// dialog exactly once per entry into the step, then finishes onboarding.
+	useEffect(() => {
+		if (step !== "model_settings") return;
+		let cancelled = false;
+		void (async () => {
+			try {
+				await confirmModelSettingsRef.current?.({
+					providerId: activeProviderId,
+					modelId: selectedModelId,
+				});
+			} catch {
+				// A failing confirmation dialog must not block onboarding.
+			}
+			if (!cancelled) setStep("done");
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [step, activeProviderId, selectedModelId]);
 	useEffect(() => {
 		if (step !== "done") return undefined;
 		const timer = setTimeout(() => {
@@ -376,6 +467,8 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		resetByoFields: () => {
 			setByoFields({});
 			setByoValues({});
+			setByoHeaders("");
+			setByoTimeout("");
 			setByoDescription(undefined);
 		},
 		byoFields,
@@ -396,6 +489,8 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		byoDescription,
 		byoFields,
 		byoFocusedField,
+		byoHeaders,
+		byoTimeout,
 		byoValues,
 		customModelError,
 		customModelId,
@@ -403,7 +498,15 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			activeProviderId === "openai-compatible"
 				? "Set model ID"
 				: "Create custom model ID",
-		handleByoFieldInput: (field: ProviderConfigFieldKey, value: string) => {
+		handleByoFieldInput: (field: EndpointFieldId, value: string) => {
+			if (field === "headers") {
+				setByoHeaders(value);
+				return;
+			}
+			if (field === "timeout") {
+				setByoTimeout(value);
+				return;
+			}
 			setByoValues((prev) => updateProviderConfigValue(prev, field, value));
 		},
 		handleCustomModelIdInput: (value: string) => {

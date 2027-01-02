@@ -2,7 +2,7 @@ import type { ProviderConfigFieldKey } from "@cline/core";
 import { useKeyboard } from "@opentui/react";
 import type { Dispatch, SetStateAction } from "react";
 import type { SearchableListState } from "../../components/searchable-list";
-import { FIELD_ORDER } from "./fields";
+import { type EndpointFieldId, EXTRA_FIELD_ORDER, FIELD_ORDER } from "./fields";
 import {
 	type MenuOption,
 	type OnboardingStep,
@@ -23,8 +23,8 @@ export function useOnboardingKeyboard(input: {
 	setMenuSelected: Dispatch<SetStateAction<number>>;
 	resetByoFields: () => void;
 	byoFields: Partial<Record<ProviderConfigFieldKey, unknown>>;
-	byoFocusedField: ProviderConfigFieldKey;
-	setByoFocusedField: Dispatch<SetStateAction<ProviderConfigFieldKey>>;
+	byoFocusedField: EndpointFieldId;
+	setByoFocusedField: Dispatch<SetStateAction<EndpointFieldId>>;
 	setThinkingSelected: Dispatch<SetStateAction<number>>;
 	selectProvider: (providerId: string) => void;
 	loadModelsForProvider: (providerId: string) => void;
@@ -33,7 +33,8 @@ export function useOnboardingKeyboard(input: {
 	saveThinkingLevel: (level: ThinkingLevel) => void;
 }) {
 	useKeyboard((key) => {
-		if (input.step === "done") return;
+		// "done" and "model_settings" (dialog overlay) ignore screen keys.
+		if (input.step === "done" || input.step === "model_settings") return;
 
 		if (key.ctrl && key.name === "c") {
 			input.onExit();
@@ -109,16 +110,17 @@ export function useOnboardingKeyboard(input: {
 
 		if (input.step === "byo_apikey") {
 			if (key.name === "tab") {
-				const visible = FIELD_ORDER.filter(
-					(k) => input.byoFields[k] !== undefined,
-				);
+				const visible: EndpointFieldId[] = [
+					...FIELD_ORDER.filter((k) => input.byoFields[k] !== undefined),
+					...EXTRA_FIELD_ORDER,
+				];
 				if (visible.length > 1) {
 					const idx = visible.indexOf(input.byoFocusedField);
 					const nextIdx = key.shift
 						? (idx - 1 + visible.length) % visible.length
 						: (idx + 1) % visible.length;
 					const next = visible[nextIdx];
-					if (next) input.setByoFocusedField(next as ProviderConfigFieldKey);
+					if (next) input.setByoFocusedField(next);
 				}
 			}
 			return;

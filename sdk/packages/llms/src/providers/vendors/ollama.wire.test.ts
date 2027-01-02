@@ -246,4 +246,71 @@ describe("ollama wire contract (real provider package)", () => {
 		// by re-issuing the request; error finishes are never retried.
 		expect(requests).toHaveLength(1);
 	});
+
+	it("surfaces streamed message.thinking deltas as reasoning parts", async () => {
+		const thinkingChunk = (thinking: string): Record<string, unknown> => ({
+			model: "test-model",
+			created_at: "2024-01-01T00:00:00Z",
+			done: false,
+			message: { role: "assistant", content: "", thinking },
+		});
+
+		const { parts } = await streamThroughVendor({
+			responseLines: [
+				thinkingChunk("Let me "),
+				thinkingChunk("think."),
+				textChunk("ok"),
+				DONE_CHUNK,
+			],
+			prompt: userText("hi"),
+		});
+
+		const reasoningDeltas = parts.filter(
+			(part) => part.type === "reasoning-delta",
+		);
+		expect(
+			reasoningDeltas.map((part) => (part as { delta: string }).delta).join(""),
+		).toBe("Let me think.");
+		expect(parts.some((part) => part.type === "reasoning-start")).toBe(true);
+		expect(parts.some((part) => part.type === "reasoning-end")).toBe(true);
+
+		// Visible text must keep streaming alongside the reasoning.
+		const textDeltas = parts.filter((part) => part.type === "text-delta");
+		expect(
+			textDeltas
+				.map(
+					(part) =>
+						(part as { text?: string; delta?: string }).text ??
+						(part as { delta?: string }).delta,
+				)
+				.join(""),
+		).toBe("ok");
+	});
+
+	it("replays assistant reasoning as the native thinking field on later turns", async () => {
+		const prompt: LanguageModelV4Prompt = [
+			{ role: "user", content: [{ type: "text", text: "hi" }] },
+			{
+				role: "assistant",
+				content: [
+					{ type: "reasoning", text: "Let me think." },
+					{ type: "text", text: "ok" },
+				],
+			},
+			{ role: "user", content: [{ type: "text", text: "again" }] },
+		];
+
+		const { requests } = await streamThroughVendor({
+			responseLines: [DONE_CHUNK],
+			prompt,
+		});
+
+		// Ollama thinking models continue a turn from the echoed `thinking`
+		// field; dropping it would silently reset the model's reasoning.
+		expect(requests[0].messages[1]).toMatchObject({
+			role: "assistant",
+			content: "ok",
+			thinking: "Let me think.",
+		});
+	});
 });

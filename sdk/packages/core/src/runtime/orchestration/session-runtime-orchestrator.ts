@@ -62,6 +62,7 @@ import {
 } from "../../services/llms/handler-factory";
 import { toPersistedToolResultContent } from "../../session/persisted-tool-result-content";
 import type { HistoryResourceKey } from "../../session/services/history-resource-access";
+import { resizeImagesInMessages } from "../../session/services/image-resize";
 import {
 	DEFAULT_MAX_TOOL_RESULT_CHARS,
 	getMessageBuilderOptionsFromEnv,
@@ -1421,8 +1422,9 @@ export class SessionRuntime {
 
 	/**
 	 * Projects canonical messages into the provider-request shape: extension
-	 * message builders, then `MessageBuilder.buildForApi` (tool-result
-	 * truncation, repairs). Produces the `apiMessages` given to `prepareTurn`.
+	 * message builders, oversized-image downscaling, then
+	 * `MessageBuilder.buildForApi` (tool-result truncation, repairs). Produces
+	 * the `apiMessages` given to `prepareTurn`.
 	 */
 	async prepareProviderMessagesForApi(
 		messages: MessageWithMetadata[],
@@ -1434,6 +1436,13 @@ export class SessionRuntime {
 		for (const builder of messageBuilders) {
 			providerMessages = await builder.build(providerMessages);
 		}
+		// Downscale oversized images before the byte-size media budgets run,
+		// so large-but-valid screenshots survive instead of being omitted.
+		providerMessages = await resizeImagesInMessages(
+			providerMessages,
+			this.config.maxImageEdgePx,
+			this.logger,
+		);
 		return preview
 			? this.messageBuilder.buildPreviewForApi(providerMessages)
 			: this.messageBuilder.buildForApi(providerMessages);

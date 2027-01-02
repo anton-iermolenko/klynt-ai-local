@@ -18,6 +18,14 @@ export interface OnboardingViewProps {
 	onComplete: (result: OnboardingResult) => void;
 	onExit: () => void;
 	providerSettingsManager?: ProviderSettingsManager;
+	/**
+	 * Opens the model-settings confirmation dialog for native local providers
+	 * before onboarding finishes. See OnboardingControllerProps.
+	 */
+	onConfirmModelSettings?: (info: {
+		providerId: string;
+		modelId: string;
+	}) => Promise<void>;
 }
 
 export function OnboardingView(props: OnboardingViewProps) {
@@ -27,7 +35,8 @@ export function OnboardingView(props: OnboardingViewProps) {
 	const contentWidth = Math.min(width - 4, HOME_VIEW_MAX_WIDTH);
 	const compact = height < 28;
 
-	if (state.step === "done") {
+	if (state.step === "done" || state.step === "model_settings") {
+		// model_settings renders the done frame underneath the dialog overlay.
 		return <OnboardingDoneScreen mouse={mouse} />;
 	}
 
@@ -42,7 +51,11 @@ export function OnboardingView(props: OnboardingViewProps) {
 				fields={state.byoFields}
 				focusedField={state.byoFocusedField}
 				mouse={mouse}
-				values={state.byoValues}
+				values={{
+					...state.byoValues,
+					headers: state.byoHeaders,
+					timeout: state.byoTimeout,
+				}}
 				onFieldInput={state.handleByoFieldInput}
 				onSubmit={state.saveByoConfig}
 			/>

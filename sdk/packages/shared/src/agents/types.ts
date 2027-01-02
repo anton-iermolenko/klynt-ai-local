@@ -803,6 +803,12 @@ export interface AgentConfig {
 	 * Enable default thinking/reasoning behavior for supported models.
 	 */
 	thinking?: boolean;
+	/**
+	 * Longest-edge pixel cap for images sent to the model. Images larger than
+	 * this are downscaled before the byte-size media budgets apply. When
+	 * undefined, only the byte-size media limits are enforced.
+	 */
+	maxImageEdgePx?: number;
 
 	// -------------------------------------------------------------------------
 	// Callbacks
@@ -970,6 +976,8 @@ export const AgentConfigSchema = z.object({
 	reasoningEffort: ReasoningEffortSchema.optional(),
 	thinkingBudgetTokens: z.number().positive().optional(),
 	thinking: z.boolean().optional(),
+	// Image Settings
+	maxImageEdgePx: z.number().int().positive().optional(),
 
 	// Callbacks
 	onEvent: z

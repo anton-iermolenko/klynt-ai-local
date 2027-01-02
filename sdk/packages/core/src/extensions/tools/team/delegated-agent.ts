@@ -36,6 +36,7 @@ export type DelegatedAgentConnectionConfig = Pick<
 	| "thinkingBudgetTokens"
 	| "maxTokensPerTurn"
 	| "temperature"
+	| "maxImageEdgePx"
 >;
 
 export interface DelegatedAgentRuntimeConfig
@@ -144,6 +145,7 @@ export function createDelegatedAgentConfigProvider(
 			thinkingBudgetTokens: runtimeConfig.thinkingBudgetTokens,
 			maxTokensPerTurn: runtimeConfig.maxTokensPerTurn,
 			temperature: runtimeConfig.temperature,
+			maxImageEdgePx: runtimeConfig.maxImageEdgePx,
 		}),
 		updateConnectionDefaults: (overrides) => {
 			runtimeConfig = {

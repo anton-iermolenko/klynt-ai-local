@@ -13,6 +13,7 @@ import {
 	editCompactionRetryPromptInCli,
 	resetCompactionRetryPromptInCli,
 } from "../../utils/compaction-retry-prompt";
+import { isNativeLocalProvider } from "../../utils/local-model-profiles";
 import type { Config } from "../../utils/types";
 import { getMcpManagerEntryStatus } from "../components/dialogs/mcp-manager-dialog";
 import { resolveModelDisplayName } from "../components/status-bar";
@@ -46,6 +47,7 @@ type ConfigRow =
 	| { kind: "detail"; text: string }
 	| { kind: "provider" }
 	| { kind: "model" }
+	| { kind: "model-settings" }
 	| { kind: "toggle"; id: string; label: string }
 	| { kind: "tool-group"; label: string; rightLabel: string; indent?: number }
 	| {
@@ -91,6 +93,7 @@ function isNavigable(row: ConfigRow): boolean {
 	return (
 		row.kind === "provider" ||
 		row.kind === "model" ||
+		row.kind === "model-settings" ||
 		row.kind === "toggle" ||
 		row.kind === "ext" ||
 		row.kind === "mcp-manager"
@@ -466,6 +469,9 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 		if (activeTab === "general") {
 			r.push({ kind: "provider" });
 			r.push({ kind: "model" });
+			if (isNativeLocalProvider(props.config.providerId)) {
+				r.push({ kind: "model-settings" });
+			}
 			r.push({ kind: "toggle", id: "mode", label: "Mode" });
 			r.push({ kind: "toggle", id: "theme", label: "Theme" });
 			r.push({
@@ -549,7 +555,13 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 		}
 
 		return r;
-	}, [activeTab, configData, pluginToolsError, pluginToolsLoading]);
+	}, [
+		activeTab,
+		configData,
+		pluginToolsError,
+		pluginToolsLoading,
+		props.config.providerId,
+	]);
 
 	const navIndices = useMemo(
 		() => rows.map((r, i) => (isNavigable(r) ? i : -1)).filter((i) => i >= 0),
@@ -607,6 +619,9 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 				break;
 			case "model":
 				resolve({ kind: "open-model" });
+				break;
+			case "model-settings":
+				resolve({ kind: "open-model-settings" });
 				break;
 			case "toggle":
 				switch (row.id) {
@@ -861,6 +876,19 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 							>
 								<text fg={isSel ? palette.act : undefined}>{pfx}Model</text>
 								<text fg="white">{displayName}</text>
+							</box>
+						);
+					case "model-settings":
+						return (
+							<box
+								key={absIdx}
+								flexDirection="row"
+								justifyContent="space-between"
+							>
+								<text fg={isSel ? palette.act : undefined}>
+									{pfx}Model settings
+								</text>
+								<text fg="gray">context, output &amp; compaction budgets</text>
 							</box>
 						);
 					case "toggle": {

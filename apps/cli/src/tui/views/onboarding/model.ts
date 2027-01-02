@@ -20,6 +20,7 @@ export type OnboardingStep =
 	| "model_picker"
 	| "custom_model_id"
 	| "thinking_level"
+	| "model_settings"
 	| "done";
 
 export type ThinkingLevel = "none" | "low" | "medium" | "high" | "xhigh";

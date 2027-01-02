@@ -1,4 +1,4 @@
-import { Llms } from "@cline/core";
+import { Llms, ProviderSettingsManager } from "@cline/core";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import type { DialogActions } from "@opentui-ui/dialog/react";
 import { useCallback, useMemo } from "react";
@@ -8,6 +8,7 @@ import type {
 	InteractiveConfigTab,
 	LoadInteractiveConfigDataOptions,
 } from "../../tui/interactive-config";
+import { readLocalModelSettingsSnapshot } from "../../utils/local-model-settings";
 import type { Config } from "../../utils/types";
 import {
 	ConfigErrorContent,
@@ -15,6 +16,7 @@ import {
 	ExtDetailContent,
 } from "../components/dialogs/config-dialogs";
 import { withLoadingDialog } from "../components/dialogs/loading-dialog";
+import { LocalModelSettingsContent } from "../components/dialogs/local-model-settings-dialog";
 import { ConfigPanelContent } from "../views/config-view";
 import type { ConfigAction } from "../views/config-view-helpers";
 import type { OpenModelSelectorOptions } from "./use-model-selector";
@@ -44,6 +46,7 @@ export function useConfigPanel(opts: {
 	openModelSelector: (options?: OpenModelSelectorOptions) => Promise<void>;
 	openMcpManager: (options?: { refocus?: boolean }) => Promise<boolean>;
 	openThemePicker: (options?: { refocus?: boolean }) => Promise<void>;
+	onModelSettingsChanged?: () => Promise<void>;
 	refocusTextarea: () => void;
 }) {
 	const emptyConfigData = useMemo(
@@ -116,6 +119,42 @@ export function useConfigPanel(opts: {
 					});
 				} else if (action.kind === "open-model") {
 					await opts.openModelSelector({ onCancel: () => {} });
+				} else if (action.kind === "open-model-settings") {
+					const providerSettingsManager = new ProviderSettingsManager();
+					const snapshot = readLocalModelSettingsSnapshot(
+						providerSettingsManager,
+						opts.config.providerId,
+						opts.config.modelId,
+					);
+					if (!snapshot) {
+						await opts.dialog.choice<void>({
+							closeOnEscape: true,
+							content: (ctx: ChoiceContext<void>) => (
+								<ConfigErrorContent
+									{...ctx}
+									title="Model settings unavailable"
+									message="Select a model on a native local provider before editing its settings."
+								/>
+							),
+						});
+					} else {
+						const saved = await opts.dialog.choice<boolean>({
+							style: { maxHeight: opts.termHeight - 2 },
+							closeOnEscape: true,
+							content: (ctx: ChoiceContext<boolean>) => (
+								<LocalModelSettingsContent
+									{...ctx}
+									config={opts.config}
+									snapshot={snapshot}
+									providerSettingsManager={providerSettingsManager}
+								/>
+							),
+						});
+						if (saved) {
+							keepOpen = false;
+							await opts.onModelSettingsChanged?.();
+						}
+					}
 				} else if (action.kind === "open-theme") {
 					await opts.openThemePicker({ refocus: false });
 				} else if (action.kind === "toggle-item") {

@@ -15,12 +15,20 @@
 //      otherwise keep thinking, except to models known not to reason and
 //      models whose catalog advertises no off option.
 import type {
+	LanguageModelV4CallOptions,
+	LanguageModelV4Prompt,
+	LanguageModelV4StreamPart,
+} from "@ai-sdk/provider";
+import type {
+	GatewayProviderContext,
+	GatewayResolvedProviderConfig,
 	GatewayStreamRequest,
 	ModelInfo,
 	ModelReasoningOption,
 } from "@cline/shared";
 import { describe, expect, it } from "vitest";
 import { createGateway } from "../gateway";
+import { createOpenAICompatibleProviderModule } from "./openai-compatible";
 
 const PROVIDER_ID = "openai-compatible";
 const KIMI_K3_ID = "moonshotai/kimi-k3";
@@ -181,5 +189,129 @@ describe("OpenAI-compatible reasoning disable wire contract", () => {
 			capabilities: ["text"],
 		});
 		expect(body).not.toHaveProperty("reasoning_effort");
+	});
+});
+
+describe("openai-compatible reasoning round-trip (real provider package)", () => {
+	/**
+	 * Run one `doStream` turn against a canned SSE response, capturing the
+	 * outgoing request bodies and the resulting stream parts.
+	 */
+	async function streamViaVendor({
+		chunks,
+		prompt,
+	}: {
+		chunks: string[];
+		prompt: LanguageModelV4Prompt;
+	}): Promise<{
+		requests: Array<Record<string, unknown>>;
+		parts: LanguageModelV4StreamPart[];
+	}> {
+		const requests: Array<Record<string, unknown>> = [];
+		const fetchStub = (async (_input, init) => {
+			requests.push(JSON.parse(init?.body as string));
+			const body = `${chunks.map((chunk) => `data: ${chunk}`).join("\n\n")}\n\ndata: [DONE]\n\n`;
+			return new Response(body, {
+				status: 200,
+				headers: { "content-type": "text/event-stream" },
+			});
+		}) as typeof fetch;
+
+		const module = await createOpenAICompatibleProviderModule(
+			{
+				providerId: PROVIDER_ID,
+				baseUrl: "http://localhost:1/v1",
+				fetch: fetchStub,
+			} as GatewayResolvedProviderConfig,
+			{
+				provider: {
+					id: PROVIDER_ID,
+					name: "OpenAI Compatible",
+					defaultModelId: "",
+					models: [],
+				},
+				model: {
+					id: "test-model",
+					name: "test-model",
+					providerId: PROVIDER_ID,
+				},
+			} as unknown as GatewayProviderContext,
+		);
+		const model = module.operations.language("test-model");
+		const result = await model.doStream({
+			prompt,
+		} as LanguageModelV4CallOptions);
+
+		const parts: LanguageModelV4StreamPart[] = [];
+		const reader = result.stream.getReader();
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) {
+				break;
+			}
+			parts.push(value);
+		}
+		return { requests, parts };
+	}
+
+	function sseDelta(delta: Record<string, unknown>): string {
+		return JSON.stringify({
+			id: "chatcmpl-test",
+			object: "chat.completion.chunk",
+			choices: [{ index: 0, delta }],
+		});
+	}
+
+	const userText = (text: string): LanguageModelV4Prompt => [
+		{ role: "user", content: [{ type: "text", text }] },
+	];
+
+	it("parses reasoning_content deltas into reasoning parts", async () => {
+		const { parts } = await streamViaVendor({
+			chunks: [
+				sseDelta({ reasoning_content: "Let me " }),
+				sseDelta({ reasoning_content: "think." }),
+				sseDelta({ content: "ok" }),
+				sseDelta({ finish_reason: "stop" }),
+			],
+			prompt: userText("hi"),
+		});
+
+		const reasoningDeltas = parts.filter(
+			(part) => part.type === "reasoning-delta",
+		);
+		expect(
+			reasoningDeltas.map((part) => (part as { delta: string }).delta).join(""),
+		).toBe("Let me think.");
+		expect(parts.some((part) => part.type === "reasoning-start")).toBe(true);
+		expect(parts.some((part) => part.type === "reasoning-end")).toBe(true);
+	});
+
+	it("replays assistant reasoning as reasoning_content on later turns", async () => {
+		const prompt: LanguageModelV4Prompt = [
+			{ role: "user", content: [{ type: "text", text: "hi" }] },
+			{
+				role: "assistant",
+				content: [
+					{ type: "reasoning", text: "Let me think." },
+					{ type: "text", text: "ok" },
+				],
+			},
+			{ role: "user", content: [{ type: "text", text: "again" }] },
+		];
+
+		const { requests } = await streamViaVendor({
+			chunks: [sseDelta({ content: "ok", finish_reason: "stop" })],
+			prompt,
+		});
+
+		// Engines behind this wire (DeepSeek, vLLM, llama-swap relays) continue
+		// a turn from the echoed `reasoning_content`; dropping it silently
+		// resets the model's reasoning chain.
+		expect(requests[0].messages?.[1]).toMatchObject({
+			role: "assistant",
+			content: "ok",
+			reasoning_content: "Let me think.",
+		});
 	});
 });

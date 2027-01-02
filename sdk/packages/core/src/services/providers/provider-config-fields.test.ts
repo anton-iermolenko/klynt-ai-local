@@ -63,4 +63,18 @@ describe("getProviderConfigFields", () => {
 		expect(result.authMethod).toBe("api-key");
 		expect(result.fields).toEqual({ apiKey: {} });
 	});
+
+	// The catalog metadata declares a baseUrl config field for every local
+	// inference engine, so self-hosted servers on arbitrary endpoints get an
+	// editable Base URL instead of being locked to their localhost default.
+	it.each([
+		["llamacpp", "http://localhost:8080/v1"],
+		["vllm", "http://localhost:8000/v1"],
+		["anthropic-compatible", "http://localhost:8080/v1"],
+	])("returns api-key auth with baseUrl for %s via catalog metadata", (id, url) => {
+		const result = getProviderConfigFields(id);
+		expect(result.authMethod).toBe("api-key");
+		expect(result.fields.apiKey).toBeDefined();
+		expect(result.fields.baseUrl?.defaultValue).toBe(url);
+	});
 });
