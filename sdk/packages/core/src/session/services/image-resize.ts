@@ -1,3 +1,4 @@
+/// <reference path="../../types/webassembly.d.ts" />
 /**
  * Dimension-aware image downscaling for provider-bound messages.
  *
