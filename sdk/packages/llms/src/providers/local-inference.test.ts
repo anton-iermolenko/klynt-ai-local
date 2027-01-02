@@ -788,9 +788,15 @@ describe.each([
 				expect(sent).toHaveProperty("reasoning_effort", effort);
 		}
 		if (providerId === "llamacpp") {
-			if (budget === undefined)
+			// Enabled thinking without an explicit budget now synthesizes the
+			// product default (65% of the 20-token allowance = 13); effort-
+			// driven and thinking-off cases keep the field absent.
+			const expectedBudget =
+				budget ?? (thinking === true && effort === undefined ? 13 : undefined);
+			if (expectedBudget === undefined)
 				expect(sent).not.toHaveProperty("reasoning_budget_tokens");
-			else expect(sent).toHaveProperty("reasoning_budget_tokens", budget);
+			else
+				expect(sent).toHaveProperty("reasoning_budget_tokens", expectedBudget);
 		}
 	});
 });
@@ -1022,4 +1028,164 @@ it("serializes QEngine thinking budget and rejects vLLM assistant continuation",
 	expect(() =>
 		normalizeLocalInferenceRequest(body, "qengine", settings, true),
 	).toThrow("native vLLM");
+});
+describe("default thinking budget synthesis", () => {
+	const base = {
+		contextWindow: 200_000,
+		maxOutputTokens: 10_000,
+		thinking: true,
+	};
+	const request = (maxTokens: number) => ({
+		model: "fixture",
+		messages: [{ role: "user", content: "hi" }],
+		max_tokens: maxTokens,
+	});
+
+	it("sends 65% of the output allowance on Anthropic-compatible instead of adaptive", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"anthropic-compatible",
+			base,
+		);
+		expect(result.thinking).toEqual({
+			type: "enabled",
+			budget_tokens: 6_500,
+		});
+	});
+
+	it("keeps an explicitly saved budget untouched", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"ninfer-all",
+			{
+				...base,
+				thinkingBudgetTokens: 2_048,
+			},
+		);
+		expect(result.thinking).toEqual({ type: "enabled", budget_tokens: 2_048 });
+	});
+
+	it("derives from the request-level cap when it is smaller than the setting", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(2_000),
+			"anthropic-compatible",
+			base,
+		);
+		expect(result.thinking).toEqual({ type: "enabled", budget_tokens: 1_300 });
+	});
+
+	it("skips synthesis below the engine minimum budget", () => {
+		// ninfer-all uses chat-template transport: 910 < its 1024 minimum, so
+		// the request keeps the budget-less enable_thinking shape.
+		const result = normalizeLocalInferenceRequest(
+			request(1_400),
+			"ninfer-all",
+			base,
+		);
+		expect(result).not.toHaveProperty("thinking");
+		expect(result.chat_template_kwargs).toMatchObject({
+			enable_thinking: true,
+		});
+	});
+
+	it("synthesizes once the budget clears the engine minimum", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(1_600),
+			"ninfer-all",
+			base,
+		);
+		expect(result.thinking).toEqual({ type: "enabled", budget_tokens: 1_040 });
+	});
+
+	it("leaves unset thinking untouched", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"anthropic-compatible",
+			{
+				contextWindow: 200_000,
+				maxOutputTokens: 10_000,
+			},
+		);
+		expect(result).not.toHaveProperty("thinking");
+	});
+
+	it("keeps thinking off without synthesizing a budget", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"ninfer-all",
+			{
+				...base,
+				thinking: false,
+			},
+		);
+		expect(result.thinking).toEqual({ type: "disabled" });
+	});
+
+	it("skips synthesis when a reasoning effort competes with the budget", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"anthropic-compatible",
+			{
+				...base,
+				reasoningEffort: "high",
+			},
+		);
+		expect(result.thinking).toEqual({ type: "adaptive" });
+	});
+
+	it("fills the budget the thinking-object format requires on compatible servers", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"openai-compatible",
+			{
+				...base,
+				reasoningFormat: "thinking",
+			},
+		);
+		expect(result.thinking).toEqual({ type: "enabled", budget_tokens: 6_500 });
+	});
+
+	it("feeds a selected compatible budget field without requiring an explicit value", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"openai-compatible",
+			{
+				...base,
+				thinkingBudgetField: "thinking_budget",
+			},
+		);
+		expect(result.thinking_budget).toBe(6_500);
+	});
+
+	it("does not invent a budget field for chat-template compatible servers", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"openai-compatible",
+			base,
+		);
+		expect(result).not.toHaveProperty("thinking_budget");
+		expect(result).not.toHaveProperty("thinking");
+		expect(result.chat_template_kwargs).toMatchObject({
+			enable_thinking: true,
+		});
+	});
+
+	it("synthesizes into the declared top-level budget field for native engines", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"vllm",
+			base,
+		);
+		expect(result.thinking_token_budget).toBe(6_500);
+	});
+
+	it("never synthesizes for Ollama, which rejects budgets", () => {
+		const result = normalizeLocalInferenceRequest(
+			request(10_000),
+			"ollama",
+			base,
+		);
+		expect(result.think).toBe(true);
+		expect(result).not.toHaveProperty("thinking_budget");
+	});
 });
