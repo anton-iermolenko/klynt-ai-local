@@ -447,6 +447,22 @@ class ReleaseTests(unittest.TestCase):
         release_job = workflow.split("  release:\n", 1)[1].split("  macos:\n", 1)[0]
         self.assertNotIn("windows", release_job)
 
+    def test_release_workflow_retry_preserves_platform_checksum_lines(self):
+        root = Path(__file__).resolve().parent.parent
+        workflow = (root / release.RELEASE_WORKFLOW).read_text()
+        release_job = workflow.split("  release:\n", 1)[1].split("  macos:\n", 1)[0]
+        # A manual retry on an already published release refreshes the Linux
+        # assets but keeps the checksum lines the platform jobs appended.
+        self.assertIn('if gh release view "$RELEASE_TAG"', release_job)
+        self.assertIn("SHA256SUMS.published", release_job)
+        self.assertIn("gh release upload", release_job)
+        self.assertIn("gh release create", release_job)
+        # The uploaded Windows artifact keeps the version directory, so the
+        # Windows job locates the archive instead of assuming a flat layout.
+        test_job = workflow.split("  windows-test:\n", 1)[1].split("\n  searxng:\n", 1)[0]
+        self.assertIn('Get-ChildItem -Path dist -Recurse -Filter "klynt-ai-local-$version-windows-amd64.zip"', test_job)
+        self.assertNotIn("dist/klynt-release/*/", workflow)
+
     def test_attach_release_asset_script_retries_concurrent_checksum_updates(self):
         root = Path(__file__).resolve().parent.parent
         script = (root / "local/attach-release-asset.sh").read_text()
